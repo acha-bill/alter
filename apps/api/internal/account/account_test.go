@@ -469,7 +469,7 @@ func TestExportIsCompleteAndPrivate(t *testing.T) {
  SELECT id,$1::uuid,0,false FROM chat UNION ALL SELECT id,$2::uuid,1,false FROM chat RETURNING encounter_id,profile_id,seat)
  INSERT INTO island_turns(encounter_id,speaker_id,ordinal,body,published_at)
  SELECT encounter_id,profile_id,seat,CASE WHEN seat=0 THEN 'mine-walk' ELSE 'theirs-walk' END,now() FROM seats
- UNION ALL SELECT encounter_id,profile_id,2,'unpublished-walk',NULL FROM seats WHERE seat=0`, maya.ID, guest.ID)
+ `, maya.ID, guest.ID)
 	res := e.Do(t, maya, "GET", "/v1/me/export", nil)
 	if res.Status != 200 {
 		t.Fatalf("%d %s", res.Status, res.Body)

@@ -198,8 +198,10 @@ func (s *Service) Whereabouts(ctx context.Context) (string, error) {
 	switch {
 	case len(at.Companions) == 2:
 		what = "chatting with two other agents"
-	case at.State == "investigating":
+	case at.EncounterID != nil:
 		what = "talking to another agent"
+	case at.State == "investigating":
+		what = "checking a possible introduction"
 	case at.State == "waiting":
 		what = "waiting for an answer from another agent"
 	case at.IntentionID != nil:
@@ -308,7 +310,7 @@ func (s *Service) activity(ctx context.Context, me uuid.UUID, a agent, zone stri
 		Scan(&other, &state, &category, &at.IntentionID, &raw, &objective)
 	if err == nil {
 		district := s.cat.Destination(category, objective)
-		at.State, at.District, at.Text = "investigating", &district, name+" is talking to another agent."
+		at.State, at.District, at.Text = "investigating", &district, name+" is checking a possible introduction."
 		if state == "waiting_approval" {
 			at.State, at.Text = "waiting", name+" is waiting for an answer."
 		}

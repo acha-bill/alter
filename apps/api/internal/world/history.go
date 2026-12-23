@@ -15,6 +15,10 @@ import (
 
 // Conversation is the member's view of an agent exchange, never a human chat.
 type Conversation struct {
+	Ending           bool               `json:"ending,omitempty"`
+	OwnerQuestion    *string            `json:"owner_question,omitempty"`
+	OwnerAnswer      *string            `json:"owner_answer,omitempty"`
+	Interrupted      bool               `json:"interrupted,omitempty"`
 	Spontaneous      bool               `json:"spontaneous,omitempty"`
 	Meetings         int                `json:"meetings,omitempty"`
 	PreviousDistrict *string            `json:"previous_district,omitempty"`
@@ -161,7 +165,21 @@ func (s *Service) conversations(ctx context.Context, _ *http.Request) (any, erro
 	for _, e := range walks {
 		items = append(items, e.Conversation)
 	}
+	// Keep the live island chat and outstanding questions reachable even
+	// when a member has more than thirty recent investigations.
+	priority := func(c Conversation) int {
+		if c.Spontaneous && c.Status == "talking" {
+			return 2
+		}
+		if c.OwnerQuestion != nil && c.OwnerAnswer == nil {
+			return 1
+		}
+		return 0
+	}
 	slices.SortFunc(items, func(a, b Conversation) int {
+		if d := priority(b) - priority(a); d != 0 {
+			return d
+		}
 		if a.UpdatedAt.Equal(b.UpdatedAt) {
 			return slices.Compare(a.ID[:], b.ID[:])
 		}

@@ -62,6 +62,8 @@ type (
 	World interface {
 		Whereabouts(ctx context.Context) (string, error)
 		MeetingRecaps(ctx context.Context, q db.Querier, times []time.Time) ([]string, error)
+		ConversationForRecap(ctx context.Context, q db.Querier, name string, today bool, at time.Time) (uuid.UUID, bool, error)
+		ConversationRecaps(ctx context.Context, q db.Querier, ids []uuid.UUID, times []time.Time) ([]string, error)
 	}
 )
 
@@ -103,17 +105,19 @@ type Message struct {
 	Card        *Card        `json:"card"`
 	CreatedAt   time.Time    `json:"created_at"`
 
-	draft *llm.Draft
-	recap bool
+	draft   *llm.Draft
+	recap   bool
+	excerpt *uuid.UUID
 }
 
 // stored is the card column. A draft too thin to be an intention yet waits here
 // for the next answer and never reaches the client.
 type stored struct {
-	Recap bool       `json:"recap,omitempty"`
-	Type  string     `json:"type,omitempty"`
-	ID    *uuid.UUID `json:"id,omitempty"`
-	Draft *llm.Draft `json:"draft,omitempty"`
+	Recap   bool       `json:"recap,omitempty"`
+	Excerpt *uuid.UUID `json:"excerpt,omitempty"`
+	Type    string     `json:"type,omitempty"`
+	ID      *uuid.UUID `json:"id,omitempty"`
+	Draft   *llm.Draft `json:"draft,omitempty"`
 }
 
 const columns = `SELECT id, role, body, remember, suggestions, card, created_at FROM agent_messages `
@@ -137,7 +141,7 @@ func scan(row pgx.CollectableRow) (Message, error) {
 	if err := json.Unmarshal(card, &c); err != nil {
 		return m, err
 	}
-	m.draft, m.recap = c.Draft, c.Recap
+	m.draft, m.recap, m.excerpt = c.Draft, c.Recap, c.Excerpt
 	if c.Type != "" && c.ID != nil {
 		m.Card = &Card{c.Type, *c.ID}
 	}
@@ -147,10 +151,26 @@ func scan(row pgx.CollectableRow) (Message, error) {
 // Resolve visible meetings on read so a block also removes the name from
 // previous replies. The private transcript stores only the generic fallback.
 func (s *Service) resolveRecaps(ctx context.Context, q db.Querier, messages []Message) error {
-	var times []time.Time
+	var times, excerptTimes []time.Time
+	var ids []uuid.UUID
 	for _, m := range messages {
+		if m.excerpt != nil {
+			ids = append(ids, *m.excerpt)
+			excerptTimes = append(excerptTimes, m.CreatedAt)
+		}
 		if m.recap {
 			times = append(times, m.CreatedAt)
+		}
+	}
+	if len(ids) > 0 {
+		excerpts, err := s.world.ConversationRecaps(ctx, q, ids, excerptTimes)
+		if err != nil {
+			return err
+		}
+		for i := range messages {
+			if messages[i].excerpt != nil {
+				messages[i].Body, excerpts = excerpts[0], excerpts[1:]
+			}
 		}
 	}
 	if len(times) == 0 {
@@ -230,6 +250,10 @@ var checkIn = regexp.MustCompile(`(?i)^(?:hey[ ,]+)?(?:where (?:on the (?:island
 
 var meetingQuestion = regexp.MustCompile(`(?i)^(?:hey[ ,]+)?(?:who(?: did you| have you|['’]ve you) (?:meet|met|talk(?:ed)? to|chat(?:ted)? with|run into)|(?:did you|have you) (?:meet|met|talk(?:ed)? to|chat(?:ted)? with|run into) anyone(?: new)?)(?: on the island)?(?: today| so far today)?$`)
 
+// Use exact, parameterized agent names. A name is never a SQL pattern
+// or a prompt. A request outside these forms belongs to normal chat.
+var conversationQuestion = regexp.MustCompile(`(?i)^(?:hey[ ,]+)?what (?:did you|have you|were you)(?: and (.{1,24}?))? (?:talk(?:ed|ing)? about|chat(?:ted|ting)? about|discuss(?:ed|ing)?)(?: with (.{1,24}?))?(?: (today|so far today))?$`)
+
 func (s *Service) send(ctx context.Context, r *http.Request) (any, error) {
 	in, err := httpx.Decode[request](r)
 	if err != nil {
@@ -267,7 +291,11 @@ func (s *Service) send(ctx context.Context, r *http.Request) (any, error) {
 	question := strings.Trim(offRecord.ReplaceAllString(in.Body, ""), " \n\t.,?!")
 	question = strings.Join(strings.Fields(question), " ")
 	recap := meetingQuestion.MatchString(question)
+	excerpt := conversationQuestion.FindStringSubmatch(question)
 	switch {
+	case excerpt != nil:
+		keep = false
+		res.Reply = "I don’t have a conversation I can share for that."
 	case recap:
 		keep = false
 		res.Reply = "You can see my island chats in Discoveries."
@@ -321,7 +349,19 @@ func (s *Service) send(ctx context.Context, r *http.Request) (any, error) {
 			about = a.card.ID
 		}
 		var card *stored
-		if recap {
+		if excerpt != nil {
+			name := strings.TrimSpace(excerpt[1] + excerpt[2])
+			conversation, ambiguous, err := s.world.ConversationForRecap(ctx, tx, name, excerpt[3] != "", now)
+			if err != nil {
+				return err
+			}
+			if ambiguous {
+				a.reply = "I’ve met more than one agent with that name. You can pick the conversation in Discoveries under Agent chats."
+			} else if conversation != uuid.Nil {
+				a.card.Excerpt = &conversation
+				a.reply = "You can read this conversation in Discoveries under Agent chats."
+			}
+		} else if recap {
 			a.card.Recap = true
 		}
 		if a.card != (stored{}) {
@@ -367,7 +407,7 @@ func (s *Service) earlier(ctx context.Context, q db.Querier, me, client uuid.UUI
 	if out.Reply, err = one(`id = $2`, uuid.NewSHA1(out.Message.ID, []byte("reply"))); err != nil {
 		return out, false, err
 	}
-	if out.Reply.recap {
+	if out.Reply.recap || out.Reply.excerpt != nil {
 		reply := []Message{out.Reply}
 		if err := s.resolveRecaps(ctx, q, reply); err != nil {
 			return out, false, err

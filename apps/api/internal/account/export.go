@@ -20,8 +20,8 @@ var sections = []struct{ name, sql string }{
 		FROM profiles WHERE id = $1`},
 	{"personality", `SELECT bank_version, answers, dimensions, archetype_id, summary, edited_summary, updated_at
 		FROM personality_results WHERE profile_id = $1`},
-	{"agent", `SELECT name, avatar_id, personality_id, accent, accessory, home_theme, autonomy, paused_at, created_at, updated_at
-		FROM agents WHERE profile_id = $1`},
+	{"agent", `SELECT name, avatar_id, personality_id, accent, accessory, home_theme, autonomy, paused_at, created_at, updated_at, w.walk_day, w.stops AS island_stops
+		FROM agents a LEFT JOIN island_walks w ON w.agent_id=a.id WHERE profile_id = $1`},
 	{"discovery_controls", `SELECT serendipity_enabled, serendipity_categories, excluded_categories, excluded_topics,
 		max_distance_km, frequency, spontaneous_enabled, social_mode FROM discovery_controls WHERE profile_id = $1`},
 	{"memories", `SELECT id, category, key, body, visibility, certainty, source, source_ref, review_after, created_at, updated_at
@@ -82,8 +82,8 @@ var sections = []struct{ name, sql string }{
 	{"notifications", `SELECT n.id, n.kind, n.title, n.body, n.link, n.read_at, n.created_at, e.state AS email_state
 		FROM notifications n LEFT JOIN email_deliveries e ON e.notification_id = n.id
 		WHERE n.profile_id = $1 ORDER BY n.created_at, n.id`},
-	{"island_conversations", `SELECT e.id,e.district,t.ordinal,t.body,t.published_at
- FROM island_seats s JOIN visible_island_encounters e ON s.encounter_id=e.id JOIN island_turns t ON t.encounter_id=e.id
+	{"island_conversations", `SELECT e.id,e.district,source.live,s.owner_question,s.owner_answer,t.ordinal,t.body,t.published_at
+ FROM island_seats s JOIN permitted_island_encounters e ON s.encounter_id=e.id JOIN island_encounters source ON source.id=e.id JOIN island_turns t ON t.encounter_id=e.id
  WHERE s.profile_id=$1 AND t.speaker_id=s.profile_id AND t.published_at IS NOT NULL ORDER BY t.published_at`},
 	{"world_events", `SELECT kind, district, refs, text, created_at FROM world_events WHERE profile_id = $1 ORDER BY seq`},
 	{"subscription", `SELECT stripe_customer_id, stripe_subscription_id, status, current_period_end, cancel_at_period_end, updated_at

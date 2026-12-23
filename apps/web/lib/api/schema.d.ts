@@ -540,6 +540,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/world/conversations/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["decideIslandQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/world/events": {
         parameters: {
             query?: never;
@@ -1401,6 +1417,11 @@ export interface components {
             id: string;
             district: string;
             spontaneous?: boolean;
+            owner_question?: string;
+            /** @enum {unknown} */
+            owner_answer?: "investigate" | "dismiss";
+            interrupted?: boolean;
+            ending?: boolean;
             meetings?: number;
             previous_district?: string | null;
             participants?: components["schemas"]["AgentLook"][];
@@ -2847,6 +2868,33 @@ export interface operations {
                         items: components["schemas"]["WorldConversation"][];
                     };
                 };
+            };
+        };
+    };
+    decideIslandQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {unknown} */
+                    decision: "investigate" | "dismiss";
+                };
+            };
+        };
+        responses: {
+            /** @description Decision recorded */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

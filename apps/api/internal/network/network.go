@@ -64,8 +64,9 @@ func New(d platform.Deps, cat *catalog.Catalog, engine llm.Engine, rules *llm.Ru
 	return &Service{Deps: d, cat: cat, matcher: match.New(cat), engine: engine, rules: rules, mem: mem, plans: plans, notes: notes, stats: stats}
 }
 
-// Routes is empty. Members see the results through discoveries and the World.
-func (s *Service) Routes(httpx.Router) {}
+func (s *Service) Routes(r httpx.Router) {
+	r.Handle("POST /v1/world/conversations/{id}/decision", httpx.Handle(s.decideQuestion))
+}
 
 // Job arguments hold ids only.
 type (

@@ -2,168 +2,313 @@ package network
 
 import (
 	"context"
+	"errors"
+	"reflect"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"alter/internal/llm"
-	"alter/internal/platform/config"
+	"alter/internal/notify"
 	"alter/internal/platform/db"
 	"alter/internal/platform/realtime"
 )
 
-// PlanEncounter writes one bounded exchange outside the transaction. Only the
-// current place, public voices, permitted topic and a mutual memory reach it.
-func (s *Service) PlanEncounter(ctx context.Context, id uuid.UUID) error {
-	var stop, topic, previous string
-	var ids []uuid.UUID
-	var local bool
-	in := llm.EncounterInput{Seed: id.String()}
-	err := s.DB.QueryRow(ctx, `SELECT e.district,COALESCE(e.topic,''),array_agg(s.profile_id ORDER BY s.seat),
- array_agg(a.personality_id ORDER BY s.seat),bool_or(p.synthetic) OR ($3 AND NOT bool_or(EXISTS(
- SELECT 1 FROM realtime_presence r WHERE r.profile_id=p.id AND r.expires_at>$2)))
- FROM permitted_island_encounters e JOIN island_seats s ON e.id=s.encounter_id JOIN profiles p ON p.id=s.profile_id JOIN agents a ON a.profile_id=p.id
- WHERE e.id=$1 AND e.state='preparing' AND e.expires_at>$2 GROUP BY e.district,e.topic`, id, s.Clock(), s.Config.Env == config.Development).Scan(&stop, &topic, &ids, &in.Personalities, &local)
-	if missing(err) {
-		return s.release(ctx, id, nil, nil, true)
-	}
-	if err != nil {
-		return err
-	}
-	d, ok := s.cat.District(stop)
-	if !ok || d.OwnerOnly {
-		return s.release(ctx, id, nil, nil, true)
-	}
-	in.ProfileID, in.Place, in.Scene = ids[0].String(), d.Name, d.Scene
-	if t, ok := s.cat.Topic(topic); ok {
-		in.Topic = t.Label
-	}
-	// Recall only meetings shared by everyone now listening.
-	err = s.DB.QueryRow(ctx, `SELECT count(*),COALESCE((array_agg(e.district ORDER BY e.started_at DESC))[1],'')
- FROM island_seats mine JOIN visible_island_encounters e ON e.id=mine.encounter_id WHERE mine.profile_id=($1::uuid[])[1] AND e.state='closed' AND
- (SELECT count(*) FROM island_seats x WHERE x.encounter_id=e.id AND x.profile_id=ANY($1::uuid[]))=cardinality($1::uuid[])`, ids).Scan(&in.Meetings, &previous)
-	if err != nil {
-		return err
-	}
-	if p, ok := s.cat.District(previous); ok {
-		in.PreviousPlace = p.Name
-	}
-	if len(ids) == 3 {
-		in.Speakers = []int{0, 1, 2, 0, 1, 2, 0, 2}
-	} else {
-		in.Speakers = []int{0, 1, 0, 1, 0, 1, 0, 1}[:4+2*int(id[0]%3)]
-	}
-	writer, ok := s.engine.(llm.EncounterWriter)
-	if !ok || local {
-		writer = s.rules
-	}
-	lines, err := writer.WriteEncounter(ctx, in)
-	if err != nil || len(lines) != len(in.Speakers) {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		lines, err = s.rules.WriteEncounter(ctx, in)
-		if err != nil {
-			return s.release(ctx, id, nil, nil, true)
-		}
-	}
-	speakers := make([]uuid.UUID, len(lines))
-	for i, seat := range in.Speakers {
-		speakers[i] = ids[seat]
-	}
-	return s.release(ctx, id, lines, speakers, true)
-}
-
-// A delayed worker never dumps the remaining script all at once. Every
-// published line gets its own period on the map, including the farewell.
+// Dispatch independently so a slow reply never stalls another conversation.
+// Jobs carry only the chat ID and the next ordinal. A periodic scan also
+// recovers work after a worker crashes between claiming and committing.
 func (s *Service) AdvanceEncounters(ctx context.Context) error {
-	rows, err := s.DB.Query(ctx, `SELECT id FROM island_encounters WHERE state IN ('preparing','talking') AND next_at<=$1 ORDER BY next_at LIMIT 200`, s.Clock())
+	rows, err := s.DB.Query(ctx, `SELECT id,(SELECT count(*) FROM island_turns t WHERE t.encounter_id=e.id)
+ FROM island_encounters e WHERE live AND state IN ('talking','preparing') AND next_at<=$1
+ AND (lease_until IS NULL OR lease_until <= $1) ORDER BY next_at LIMIT 200`, s.Clock())
 	if err != nil {
 		return err
 	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	due, err := pgx.CollectRows(rows, pgx.RowToStructByPos[IslandTurnArgs])
 	if err != nil {
 		return err
 	}
-	for _, id := range ids {
-		if err = s.release(ctx, id, nil, nil, false); err != nil {
+	for _, job := range due {
+		if _, err = s.Jobs.Insert(ctx, job, once(0)); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (s *Service) release(ctx context.Context, id uuid.UUID, lines []string, speakers []uuid.UUID, plan bool) error {
-	return db.Tx(ctx, s.DB, func(tx pgx.Tx) error {
+type chatState struct {
+	ID                            uuid.UUID
+	State, Place, Category, Topic string
+	Next, Expires                 time.Time
+	Ending                        bool
+	Lease                         *uuid.UUID
+	Until                         *time.Time
+	Attempts, Ordinal             int
+	Participants                  []uuid.UUID
+	Allowed                       bool
+}
+
+func (s *Service) lockChat(ctx context.Context, tx pgx.Tx, id uuid.UUID) (c chatState, err error) {
+	c.ID = id
+	err = tx.QueryRow(ctx, `SELECT state,district,category,COALESCE(topic,''),next_at,expires_at,ending,lease,lease_until,attempts
+ FROM island_encounters WHERE id=$1 AND live AND state IN ('preparing','talking') FOR UPDATE`, id).
+		Scan(&c.State, &c.Place, &c.Category, &c.Topic, &c.Next, &c.Expires, &c.Ending, &c.Lease, &c.Until, &c.Attempts)
+	if missing(err) {
+		return c, nil
+	}
+	if err != nil {
+		return c, err
+	}
+	rows, err := tx.Query(ctx, `SELECT p.id FROM island_seats x JOIN profiles p ON x.profile_id=p.id
+ WHERE x.encounter_id=$1 ORDER BY x.seat FOR KEY SHARE OF p`, id)
+	if err != nil {
+		return c, err
+	}
+	c.Participants, err = pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		return c, err
+	}
+	err = tx.QueryRow(ctx, `SELECT count(*),EXISTS(SELECT 1 FROM permitted_island_encounters WHERE id=$1)
+ AND NOT EXISTS(SELECT 1 FROM island_seats x JOIN memories m ON m.id=x.memory_id WHERE x.encounter_id=$1 AND m.review_after<=$2)
+ FROM island_turns WHERE encounter_id=$1`, id, s.Clock()).Scan(&c.Ordinal, &c.Allowed)
+	return c, err
+}
+
+type turnContext struct {
+	Input llm.TurnInput
+	Goals []uuid.UUID
+	Prior uuid.UUID
+}
+
+func (s *Service) contextForTurn(ctx context.Context, tx pgx.Tx, c chatState) (turnContext, error) {
+	var t turnContext
+	in := &t.Input
+	d, ok := s.cat.District(c.Place)
+	if !ok || d.OwnerOnly || c.Ordinal >= 8 || len(c.Participants) < 2 {
+		return t, llm.ErrInput
+	}
+	in.Place, in.Scene, in.Participants = d.Name, d.Scene, len(c.Participants)
+	in.Speaker = c.Ordinal % 2
+	if in.Participants == 3 {
+		in.Speaker = []int{0, 1, 2, 0, 1, 2, 0, 2}[c.Ordinal]
+	}
+	me := c.Participants[in.Speaker]
+	in.ProfileID = me.String()
+	if err := tx.QueryRow(ctx, `SELECT a.personality_id,COALESCE(w.stops[2:4],'{}') FROM agents a
+ LEFT JOIN island_walks w ON w.agent_id=a.id AND w.stops[1]=$2
+ WHERE a.profile_id=$1`, me, c.Place).Scan(&in.Personality, &in.RecentStops); err != nil {
+		return t, err
+	}
+	if topic, ok := s.cat.Topic(c.Topic); ok {
+		in.Topic = topic.Label
+	}
+	// Remap the earlier speaker IDs to today's seats. Never pass a private
+	// exchange into a group, or recall a group exchange to a subset of it.
+	read := func(id uuid.UUID) ([]llm.TurnLine, error) {
+		rows, err := tx.Query(ctx, `SELECT array_position($2::uuid[],speaker_id)-1,body FROM island_turns
+  WHERE encounter_id=$1 AND published_at IS NOT NULL ORDER BY ordinal`, id, c.Participants)
+		if err != nil {
+			return nil, err
+		}
+		return pgx.CollectRows(rows, pgx.RowToStructByPos[llm.TurnLine])
+	}
+	var err error
+	if in.History, err = read(c.ID); err != nil {
+		return t, err
+	}
+	var priorPlace string
+	err = tx.QueryRow(ctx, `SELECT e.id,e.district FROM visible_island_encounters e JOIN island_seats mine ON mine.encounter_id=e.id
+ WHERE mine.profile_id=$1 AND e.state='closed' AND NOT e.interrupted
+ AND (e.topic IS NULL OR (e.topic=$3 AND NOT EXISTS(
+  SELECT 1 FROM island_seats x JOIN island_seats y USING(profile_id)
+  WHERE x.encounter_id=e.id AND y.encounter_id=$4 AND x.memory_id IS DISTINCT FROM y.memory_id)))
+ AND (SELECT count(*)=cardinality($2::uuid[]) AND bool_and(x.profile_id=ANY($2)) FROM island_seats x WHERE x.encounter_id=e.id)
+ ORDER BY e.started_at DESC LIMIT 1`, me, c.Participants, c.Topic, c.ID).Scan(&t.Prior, &priorPlace)
+	if err != nil && !missing(err) {
+		return t, err
+	}
+	if t.Prior != uuid.Nil {
+		if in.Previous, err = read(t.Prior); err != nil {
+			return t, err
+		}
+		in.PreviousPlace = priorPlace
+	}
+	if len(c.Participants) == 2 {
+		// Active requests are private decision context for this speaker only.
+		// Never use the member's original free text or another agent's goals.
+		rows, err := tx.Query(ctx, `SELECT i.id,i.category,i.topics,COALESCE(dc.excluded_topics,'{}')
+   FROM intentions i LEFT JOIN discovery_controls dc ON dc.profile_id=i.profile_id
+   WHERE i.profile_id=$1 AND i.status='active' AND (i.expires_at IS NULL OR i.expires_at>$2)
+   AND i.category<>'dating' AND NOT i.category=ANY(COALESCE(dc.excluded_categories,'{}'))
+   AND (COALESCE(cardinality(dc.serendipity_categories),0)=0 OR i.category=ANY(dc.serendipity_categories))
+   ORDER BY i.priority DESC,i.created_at DESC,i.id LIMIT 4`, me, s.Clock())
+		if err != nil {
+			return t, err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var id uuid.UUID
+			var cat string
+			var topics, excluded, labels []string
+			if err = rows.Scan(&id, &cat, &topics, &excluded); err != nil {
+				return t, err
+			}
+			x, ok := s.cat.Category(cat)
+			if !ok || x.Sensitive {
+				continue
+			}
+			for _, key := range topics {
+				if v, ok := s.cat.Topic(key); ok && !v.Sensitive && v.Group != "communities" && v.Group != "parenting" && !slices.Contains(excluded, key) && !strings.Contains(v.Label, ", ") {
+					labels = append(labels, v.Label)
+				}
+				if len(labels) == 3 {
+					break
+				}
+			}
+			if len(topics) > 0 && len(labels) == 0 {
+				continue
+			}
+			label := x.Label
+			if len(labels) > 0 {
+				label += " · " + strings.Join(labels, ", ")
+			}
+			t.Goals = append(t.Goals, id)
+			in.Goals = append(in.Goals, label)
+		}
+		if err = rows.Err(); err != nil {
+			return t, err
+		}
+	}
+	return t, nil
+}
+
+// TakeTurn yields the database connection during inference. A lease prevents
+// duplicate model calls. The second transaction rejects late or superseded
+// replies, including changes to a goal, a previous chat or sharing rights.
+func (s *Service) TakeTurn(ctx context.Context, id uuid.UUID, ordinal int) error {
+	var before turnContext
+	token := uuid.New()
+	var claimed bool
+	writer, connected := s.engine.(llm.TurnWriter)
+	err := db.Tx(ctx, s.DB, func(tx pgx.Tx) error {
+		claimed = false
+		c, err := s.lockChat(ctx, tx, id)
 		now := s.Clock()
-		var state, category, topic string
-		var next, expires time.Time
-		err := tx.QueryRow(ctx, `SELECT state,category,COALESCE(topic,''),next_at,expires_at FROM island_encounters WHERE id=$1 FOR UPDATE`, id).Scan(&state, &category, &topic, &next, &expires)
-		if missing(err) {
-			return nil
+		if err != nil || c.State == "" || c.Ordinal != ordinal || c.Next.After(now) || c.Until != nil && c.Until.After(now) {
+			return err
+		}
+		if !c.Allowed || c.Ending || !now.Before(c.Expires) || !connected || ordinal >= 8 {
+			return s.finish(ctx, tx, c, !c.Ending)
+		}
+		before, err = s.contextForTurn(ctx, tx, c)
+		if errors.Is(err, llm.ErrInput) {
+			return s.finish(ctx, tx, c, true)
 		}
 		if err != nil {
 			return err
 		}
-		if (state != "preparing" && state != "talking") || (plan && state != "preparing") || (!plan && next.After(now)) {
-			return nil
-		}
-		rows, err := tx.Query(ctx, `SELECT p.id FROM profiles p JOIN island_seats x ON x.profile_id=p.id WHERE x.encounter_id=$1 ORDER BY x.seat FOR KEY SHARE OF p`, id)
-		if err != nil {
+		_, err = tx.Exec(ctx, `UPDATE island_encounters SET lease=$2,lease_until=$3 WHERE id=$1`, id, token, now.Add(40*time.Second))
+		claimed = err == nil
+		return err
+	})
+	if err != nil || !claimed {
+		return err
+	}
+	result, callErr := writer.WriteTurn(ctx, before.Input)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	return db.Tx(ctx, s.DB, func(tx pgx.Tx) error {
+		c, err := s.lockChat(ctx, tx, id)
+		now := s.Clock()
+		if err != nil || c.Lease == nil || *c.Lease != token || c.Ordinal != ordinal {
 			return err
 		}
-		ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
-		if err != nil {
+		if !c.Allowed || !now.Before(c.Expires) || !now.Before(*c.Until) {
+			return s.finish(ctx, tx, c, true)
+		}
+		current, err := s.contextForTurn(ctx, tx, c)
+		if err != nil && !errors.Is(err, llm.ErrInput) {
 			return err
 		}
-		var allowed bool
-		err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM permitted_island_encounters WHERE id=$1)
-   AND NOT EXISTS(SELECT 1 FROM island_seats x JOIN memories m ON m.id=x.memory_id WHERE x.encounter_id=$1 AND m.review_after<=$2)`, id, now).Scan(&allowed)
-		if err != nil {
-			return err
+		if err != nil || !reflect.DeepEqual(before, current) {
+			return s.finish(ctx, tx, c, true)
 		}
-		if !allowed || !now.Before(expires) || (state == "preparing" && len(lines) == 0) {
-			state = "cancelled"
-			if _, err = tx.Exec(ctx, `DELETE FROM island_turns WHERE encounter_id=$1 AND published_at IS NULL`, id); err != nil {
+		if callErr != nil {
+			if errors.Is(callErr, llm.ErrTurnRejected) && c.Attempts == 0 {
+				_, err = tx.Exec(ctx, `UPDATE island_encounters SET attempts=1,lease=NULL,lease_until=NULL,next_at=$2 WHERE id=$1`, id, now.Add(2*time.Second))
 				return err
 			}
-		} else {
-			if state == "preparing" {
-				for i, line := range lines {
-					if _, err = tx.Exec(ctx, `INSERT INTO island_turns(encounter_id,ordinal,speaker_id,body) VALUES ($1,$2,$3,$4)`, id, i, speakers[i], line); err != nil {
-						return err
-					}
-				}
-				expires = now.Add(3 * time.Minute)
-				state = "talking"
+			return s.finish(ctx, tx, c, true)
+		}
+		speaker := c.Participants[before.Input.Speaker]
+		if result.Action == "ask_owner" || result.Action == "suggest" {
+			if len(c.Participants) != 2 || ordinal < 3 || result.Goal < 0 || result.Goal > len(before.Goals) || result.Goal == 0 && c.Topic == "" {
+				return s.finish(ctx, tx, c, true)
 			}
-			tag, err := tx.Exec(ctx, `UPDATE island_turns SET published_at=$2 WHERE encounter_id=$1 AND ordinal=(SELECT min(ordinal) FROM island_turns WHERE encounter_id=$1 AND published_at IS NULL)`, id, now)
+			var goal *uuid.UUID
+			if result.Goal > 0 {
+				goal = &before.Goals[result.Goal-1]
+			}
+			_, err = tx.Exec(ctx, `UPDATE island_seats SET proposed=true,goal_id=$3,goal_required=$3::uuid IS NOT NULL,owner_question=NULLIF($4,'')
+   WHERE encounter_id=$1 AND profile_id=$2`, id, speaker, goal, result.Question)
 			if err != nil {
 				return err
 			}
-			if tag.RowsAffected() == 0 {
-				state = "closed"
-			}
 		}
-		if _, err = tx.Exec(ctx, `UPDATE island_encounters SET state=$2,updated_at=$3,next_at=$3::timestamptz+interval '4 seconds',expires_at=$4 WHERE id=$1`, id, state, now, expires); err != nil {
+		_, err = tx.Exec(ctx, `INSERT INTO island_turns(encounter_id,ordinal,speaker_id,body,published_at) VALUES($1,$2,$3,$4,$5)`, id, ordinal, speaker, result.Body, now)
+		if err != nil {
 			return err
 		}
-		if state != "talking" {
-			if _, err = tx.Exec(ctx, `UPDATE island_seats SET active=false WHERE encounter_id=$1`, id); err != nil {
-				return err
-			}
-			if state == "closed" && len(ids) == 2 && topic != "" {
-				if err = s.considerMeeting(ctx, tx, id, ids, category, topic); err != nil {
-					return err
-				}
-			}
+		_, err = tx.Exec(ctx, `UPDATE island_encounters SET state='talking',ending=$2,updated_at=$3,next_at=$4,expires_at=$5,
+   lease=NULL,lease_until=NULL,attempts=0 WHERE id=$1`, id, result.Action != "continue" || ordinal == 7, now, now.Add(2*time.Second), now.Add(90*time.Second))
+		if err != nil {
+			return err
 		}
-		for _, p := range ids {
-			if err = s.Realtime.Publish(ctx, tx, p, realtime.WorldEvent, realtime.Payload{"id": id}); err != nil {
-				return err
-			}
-		}
-		return nil
+		return s.signal(ctx, tx, c)
 	})
+}
+
+func (s *Service) signal(ctx context.Context, tx pgx.Tx, c chatState) error {
+	for _, p := range c.Participants {
+		if err := s.Realtime.Publish(ctx, tx, p, realtime.WorldEvent, realtime.Payload{"id": c.ID}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Service) finish(ctx context.Context, tx pgx.Tx, c chatState, interrupted bool) error {
+	state := "closed"
+	if !c.Allowed || c.Ordinal == 0 {
+		state = "cancelled"
+	}
+	if _, err := tx.Exec(ctx, `UPDATE island_encounters SET state=$2,updated_at=$3,interrupted=$4,lease=NULL,lease_until=NULL WHERE id=$1`, c.ID, state, s.Clock(), interrupted); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE island_seats SET active=false WHERE encounter_id=$1`, c.ID); err != nil {
+		return err
+	}
+	if state == "closed" && !interrupted {
+		var owner uuid.UUID
+		var question bool
+		err := tx.QueryRow(ctx, `SELECT profile_id,owner_question IS NOT NULL FROM island_seats WHERE encounter_id=$1 AND proposed`, c.ID).Scan(&owner, &question)
+		if err != nil && !missing(err) {
+			return err
+		}
+		if question {
+			err = s.notes.Send(ctx, tx, owner, notify.Notice{Kind: notify.Clarification, Title: "Your agent has a question", Body: "Review the conversation and decide whether to explore an introduction.", Link: "/discoveries?view=chats&chat=" + c.ID.String(), DedupeKey: "walk/" + c.ID.String()})
+			if err != nil {
+				return err
+			}
+		} else if owner != uuid.Nil {
+			if err = s.followMeeting(ctx, tx, c.ID, owner); err != nil {
+				return err
+			}
+		}
+	}
+	return s.signal(ctx, tx, c)
 }

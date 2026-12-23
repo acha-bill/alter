@@ -70,7 +70,7 @@ type Diagnostic struct {
 	CostMicro    int64
 }
 
-// OpenAI calls the Responses API and hands over to Rules on any failure.
+// OpenAI calls the Responses API. TurnWriter never falls back to Rules.
 type OpenAI struct {
 	c       *Catalog
 	rules   *Rules

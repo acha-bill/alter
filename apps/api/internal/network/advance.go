@@ -226,20 +226,19 @@ func (s *Service) talk(ctx context.Context, tx pgx.Tx, v investigation) (*presen
 	if err != nil {
 		return nil, err
 	}
-	var island bool
-	if v.Kind == "serendipitous" {
-		var permitted bool
-		err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM island_encounters WHERE investigation_id=$1),
+	var island, permitted bool
+	err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM island_encounters WHERE live AND investigation_id=$1),
  EXISTS(SELECT 1 FROM visible_island_encounters e WHERE e.investigation_id=$1 AND NOT EXISTS(
  SELECT 1 FROM island_seats x JOIN agents ag ON ag.profile_id=x.profile_id LEFT JOIN discovery_controls c ON c.profile_id=x.profile_id
  WHERE x.encounter_id=e.id AND (ag.autonomy='selective' OR NOT COALESCE(c.spontaneous_enabled,true) OR NOT COALESCE(c.serendipity_enabled,true))))`, v.ID).Scan(&island, &permitted)
-		if err != nil {
-			return nil, err
+	if err != nil {
+		return nil, err
+	}
+	if island {
+		if !permitted {
+			return nil, s.stop(ctx, tx, v)
 		}
-		if island {
-			if !permitted {
-				return nil, s.stop(ctx, tx, v)
-			}
+		if v.Kind == "serendipitous" {
 			if err = s.meetingFacts(ctx, tx, &a, &b); err != nil {
 				return nil, err
 			}
@@ -267,7 +266,7 @@ func (s *Service) talk(ctx context.Context, tx pgx.Tx, v investigation) (*presen
 	}
 	district := s.cat.Destination(v.Category, objective)
 	if err := world.Record(ctx, tx, v.Seeker, world.Event{Kind: world.InvestigationStarted, District: district,
-		Refs: world.Refs{Intention: v.SeekerWant, Investigation: &v.ID}, Text: "Talking to another agent.",
+		Refs: world.Refs{Intention: v.SeekerWant, Investigation: &v.ID}, Text: "Checking a possible introduction.",
 		Dedupe: "investigation/" + v.ID.String() + "/start"}); err != nil {
 		return nil, err
 	}
@@ -278,7 +277,7 @@ func (s *Service) talk(ctx context.Context, tx pgx.Tx, v investigation) (*presen
 		return nil, err
 	}
 	q := messageID(v.ID, "open")
-	if _, err := s.say(ctx, tx, v.ID, q, line{from: v.Seeker, kind: "question", body: "Could " + b.Name + " be open to an introduction for this?"}); err != nil {
+	if _, err := s.say(ctx, tx, v.ID, q, line{from: v.Seeker, kind: "question", body: "Check whether " + b.Name + " is open to this kind of introduction."}); err != nil {
 		return nil, err
 	}
 	reply, facts := s.introduce(v, b, res.A, res)
@@ -322,7 +321,7 @@ func (s *Service) introduce(v investigation, x match.Side, seen match.View, res 
 	label := s.categoryLabel(v.Category)
 	switch {
 	case x.Want == nil && x.ID == v.Seeker:
-		parts = append(parts, x.Name+" didn't ask for this. I noticed something you may have in common.")
+		parts = append(parts, x.Name+" has no active request for this. The search found a possible overlap.")
 	case x.Want == nil:
 		parts = append(parts, x.Name+" didn't ask for this, and is open to unexpected introductions.")
 	default:
@@ -392,7 +391,7 @@ func (s *Service) askOpen(ctx context.Context, tx pgx.Tx, v investigation, asker
 	return nil
 }
 
-const notShared = "I can't confirm that. It may be something to ask in person."
+const notShared = "Unconfirmed. You can ask about this if you connect."
 
 type asked struct {
 	ID     uuid.UUID

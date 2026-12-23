@@ -12,29 +12,38 @@ import (
 
 type encounter struct {
 	Conversation
-	speaker  int // zero is the viewer, others follow Participants in seat order
-	finished bool
+	speaker int // zero is the viewer, others follow Participants in seat order
 }
 
 // The map and history read the same snapshot of the seats, permissions and
 // published turns. No user ID, unreleased line or interest key leaves SQL.
 // A reunion only counts meetings that every current participant attended.
 const encountersSQL = `
-WITH recent AS (
+WITH eligible AS (
 	SELECT e.id, e.district, e.state, e.investigation_id, e.started_at, last.published_at,
-	       last.speaker_id, last.ordinal
+	       last.speaker_id, (e.state = 'talking' AND e.ending) AS ending,
+	       CASE WHEN e.state = 'closed' AND
+	           (mine.owner_answer IS NOT NULL OR NOT mine.goal_required OR goal.id IS NOT NULL)
+	            THEN mine.owner_question END AS owner_question,
+	       CASE WHEN e.state = 'closed' THEN mine.owner_answer END AS owner_answer,
+	       (e.state = 'closed' AND e.interrupted) AS interrupted
 	FROM island_seats mine
 	JOIN visible_island_encounters e ON e.id = mine.encounter_id
+	LEFT JOIN intentions goal ON goal.id = mine.goal_id AND goal.profile_id = mine.profile_id
+		AND goal.status = 'active' AND (goal.expires_at IS NULL OR goal.expires_at > $3)
 	CROSS JOIN LATERAL (
-		SELECT published_at, speaker_id, ordinal FROM island_turns
+		SELECT published_at, speaker_id FROM island_turns
 		WHERE encounter_id = e.id AND published_at IS NOT NULL ORDER BY ordinal DESC LIMIT 1
 	) last
 	WHERE mine.profile_id = $1 AND (NOT $2 OR (mine.active AND e.state = 'talking' AND e.expires_at > $3))
-	ORDER BY last.published_at DESC, e.id LIMIT 30
+), recent AS (
+	SELECT * FROM eligible
+	ORDER BY (state = 'talking') DESC, (owner_question IS NOT NULL AND owner_answer IS NULL) DESC,
+	         published_at DESC, id LIMIT 30
 )
 SELECT e.id, e.district, e.published_at, peers.looks,
        COALESCE(array_position(peers.ids, e.speaker_id), 0),
-       NOT EXISTS (SELECT 1 FROM island_turns WHERE encounter_id = e.id AND ordinal > e.ordinal),
+       e.ending, e.owner_question, e.owner_answer, e.interrupted,
        CASE WHEN e.state = 'talking' THEN 'talking'
             WHEN d.status = 'connected' THEN 'connected'
             WHEN d.status = 'investigating' THEN 'waiting'
@@ -78,7 +87,8 @@ func (s *Service) encounters(ctx context.Context, me uuid.UUID, live bool) ([]en
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (e encounter, err error) {
-		err = row.Scan(&e.ID, &e.District, &e.UpdatedAt, &e.Participants, &e.speaker, &e.finished,
+		err = row.Scan(&e.ID, &e.District, &e.UpdatedAt, &e.Participants, &e.speaker, &e.Ending,
+			&e.OwnerQuestion, &e.OwnerAnswer, &e.Interrupted,
 			&e.Status, &e.DiscoveryID, &e.Meetings, &e.PreviousDistrict, &e.Exchange)
 		if err != nil {
 			return e, err
@@ -90,7 +100,7 @@ func (s *Service) encounters(ctx context.Context, me uuid.UUID, live bool) ([]en
 
 func (e encounter) activity(name string) activity {
 	phase := "talking"
-	if e.finished {
+	if e.Ending {
 		phase = "goodbye"
 	} else if len(e.Exchange) == 1 {
 		phase = "greeting"

@@ -34,9 +34,6 @@ func EndContact(ctx context.Context, tx pgx.Tx, a, b uuid.UUID) error {
 		if err != nil {
 			return err
 		}
-		if _, err = tx.Exec(ctx, `DELETE FROM island_turns WHERE encounter_id=$1 AND published_at IS NULL`, id); err != nil {
-			return err
-		}
 		for _, p := range viewers {
 			if err = (realtime.Publisher{}).Publish(ctx, tx, p, realtime.WorldEvent, realtime.Payload{"id": id}); err != nil {
 				return err

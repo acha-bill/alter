@@ -12,23 +12,26 @@ import (
 	"github.com/riverqueue/river"
 
 	"alter/internal/catalog"
+	"alter/internal/llm"
+	"alter/internal/platform/config"
 	"alter/internal/platform/db"
 )
 
 type MeetArgs struct{}
 type SpeakArgs struct{}
-type PlanEncounterArgs struct {
-	ID uuid.UUID `json:"id"`
+type IslandTurnArgs struct {
+	ID      uuid.UUID `json:"id"`
+	Ordinal int       `json:"ordinal"`
 }
 
-func (MeetArgs) Kind() string          { return "island.meet" }
-func (SpeakArgs) Kind() string         { return "island.speak" }
-func (PlanEncounterArgs) Kind() string { return "island.plan" }
+func (MeetArgs) Kind() string       { return "island.meet" }
+func (SpeakArgs) Kind() string      { return "island.speak" }
+func (IslandTurnArgs) Kind() string { return "island.plan" }
 func (s *Service) islandWorkers(w *river.Workers) {
 	river.AddWorker(w, river.WorkFunc(func(ctx context.Context, _ *river.Job[MeetArgs]) error { return s.Meet(ctx) }))
 	river.AddWorker(w, river.WorkFunc(func(ctx context.Context, _ *river.Job[SpeakArgs]) error { return s.AdvanceEncounters(ctx) }))
-	river.AddWorker(w, river.WorkFunc(func(ctx context.Context, j *river.Job[PlanEncounterArgs]) error {
-		return s.PlanEncounter(ctx, j.Args.ID)
+	river.AddWorker(w, river.WorkFunc(func(ctx context.Context, j *river.Job[IslandTurnArgs]) error {
+		return s.TakeTurn(ctx, j.Args.ID, j.Args.Ordinal)
 	}))
 }
 
@@ -52,8 +55,11 @@ const freeWalkers = `SELECT p.id,a.id,a.personality_id,p.timezone,COALESCE(c.soc
  AND NOT EXISTS (SELECT 1 FROM discoveries d WHERE d.profile_id=p.id AND d.status='new' AND d.created_at>$1::timestamptz-interval '15 minutes')
  AND NOT EXISTS (SELECT 1 FROM intentions i WHERE i.profile_id=p.id AND i.status='active' AND (i.expires_at IS NULL OR i.expires_at>$1)
  AND GREATEST(i.last_explored_at,i.activated_at)>$1::timestamptz-interval '15 minutes')
+ AND NOT EXISTS (SELECT 1 FROM island_seats x JOIN island_encounters e ON e.id=x.encounter_id
+ WHERE x.profile_id=p.id AND e.live AND e.interrupted AND e.state='cancelled'
+ AND e.started_at>$1::timestamptz-interval '5 minutes')
  AND (SELECT count(*)<6 AND COALESCE(max(e.started_at)<=$1::timestamptz-interval '10 minutes',true)
- FROM island_seats s JOIN island_encounters e ON e.id=s.encounter_id WHERE s.profile_id=p.id AND e.started_at>$1::timestamptz-interval '24 hours'
+ FROM island_seats s JOIN island_encounters e ON e.id=s.encounter_id WHERE s.profile_id=p.id AND e.live AND e.started_at>$1::timestamptz-interval '24 hours'
  AND EXISTS(SELECT 1 FROM island_turns t WHERE t.encounter_id=e.id AND t.published_at IS NOT NULL))`
 
 // A stable roll per minute prevents retries from making quiet agents outgoing.
@@ -77,8 +83,16 @@ func (s *Service) Meet(ctx context.Context) error {
 	if s.Island == nil {
 		return nil
 	}
+	if _, ok := s.engine.(llm.TurnWriter); !ok {
+		return nil
+	}
 	now := s.Clock()
-	rows, err := s.DB.Query(ctx, freeWalkers+` ORDER BY random()`, now)
+	// Stale browser-test accounts are not participants in the development island.
+	query := freeWalkers
+	if s.Config.Env == config.Development {
+		query += ` AND p.email NOT LIKE 'e2e-%@alter.test'`
+	}
+	rows, err := s.DB.Query(ctx, query+` ORDER BY random()`, now)
 	if err != nil {
 		return err
 	}
@@ -87,14 +101,43 @@ func (s *Service) Meet(ctx context.Context) error {
 		return err
 	}
 	stops := make(map[string][]walker)
+	var walkers []uuid.UUID
+	var places, days []string
 	for _, w := range list {
 		stop := s.Island.WalkStop(w.Agent, w.Personality, w.Zone, now)
+		d, ok := s.cat.District(stop)
+		if !ok || d.OwnerOnly || stop == "worship" || stop == catalog.HomeDistrict {
+			continue
+		}
 		stops[stop] = append(stops[stop], w)
+		local := now
+		if zone, err := time.LoadLocation(w.Zone); err == nil {
+			local = now.In(zone)
+		}
+		walkers = append(walkers, w.Agent)
+		places = append(places, stop)
+		days = append(days, local.Format("2006-01-02"))
+	}
+	// Record observations, never interpolate a route the agent might have taken.
+	// Keep the current stop and the three preceding distinct public stops.
+	if len(walkers) > 0 {
+		_, err = s.DB.Exec(ctx, `INSERT INTO island_walks AS w(agent_id,walk_day,stops)
+    SELECT a.id,o.day::date,ARRAY[o.stop] FROM unnest($1::uuid[],$2::text[],$3::text[]) o(id,stop,day)
+    JOIN agents a ON a.id=o.id WHERE a.paused_at IS NULL
+    AND NOT EXISTS(SELECT 1 FROM island_seats x WHERE x.profile_id=a.profile_id AND x.active)
+    ORDER BY a.id
+    ON CONFLICT(agent_id) DO UPDATE SET walk_day=EXCLUDED.walk_day,
+     stops=CASE WHEN w.walk_day<>EXCLUDED.walk_day THEN EXCLUDED.stops
+       ELSE EXCLUDED.stops || (array_remove(w.stops,EXCLUDED.stops[1]))[1:3] END
+    WHERE w.walk_day<>EXCLUDED.walk_day OR w.stops[1]<>EXCLUDED.stops[1]`, walkers, places, days)
+		if err != nil {
+			return err
+		}
 	}
 	taken := map[uuid.UUID]bool{}
 	for stop, ws := range stops {
 		d, ok := s.cat.District(stop)
-		if !ok || d.OwnerOnly || stop == "home" || stop == "worship" || len(ws) < 2 {
+		if !ok || len(ws) < 2 {
 			continue
 		}
 		for i, w := range ws {
@@ -170,7 +213,7 @@ func (s *Service) reserve(ctx context.Context, d catalog.District, party []walke
   OR EXISTS (SELECT 1 FROM investigations v WHERE (v.seeker_id,v.candidate_id) IN ((p.id,q.id),(q.id,p.id))
      AND (v.closed_reason='contact_ended' OR (v.state='closed' AND v.closed_reason IS DISTINCT FROM 'stopped')))
   OR EXISTS(SELECT 1 FROM island_seats x JOIN island_seats y USING(encounter_id) JOIN island_encounters e ON e.id=x.encounter_id
-     WHERE x.profile_id=p.id AND y.profile_id=q.id AND e.started_at>$2::timestamptz-interval '6 hours' AND e.state<>'cancelled')))`, ids, now).Scan(&skip)
+     WHERE x.profile_id=p.id AND y.profile_id=q.id AND e.live AND e.started_at>$2::timestamptz-interval '6 hours' AND e.state<>'cancelled')))`, ids, now).Scan(&skip)
 		if err != nil || skip {
 			return err
 		}
@@ -193,8 +236,8 @@ func (s *Service) reserve(ctx context.Context, d catalog.District, party []walke
 			return err
 		}
 		var id uuid.UUID
-		err = tx.QueryRow(ctx, `INSERT INTO island_encounters(district,category,state,topic,started_at,updated_at,next_at,expires_at)
- VALUES($1,$2,'preparing',NULLIF($3,''),$4,$4,$4::timestamptz+interval '90 seconds',$4::timestamptz+interval '90 seconds') RETURNING id`, d.ID, category, topic, now).Scan(&id)
+		err = tx.QueryRow(ctx, `INSERT INTO island_encounters(live,district,category,state,topic,started_at,updated_at,next_at,expires_at)
+ VALUES(true,$1,$2,'preparing',NULLIF($3,''),$4,$4,$4,$4::timestamptz+interval '90 seconds') RETURNING id`, d.ID, category, topic, now).Scan(&id)
 		if err != nil {
 			return err
 		}
@@ -210,7 +253,7 @@ func (s *Service) reserve(ctx context.Context, d catalog.District, party []walke
 			_, err = tx.Exec(ctx, `DELETE FROM island_encounters WHERE id=$1`, id)
 			return err
 		}
-		_, err = s.Jobs.InsertTx(ctx, tx, PlanEncounterArgs{id}, nil)
+		_, err = s.Jobs.InsertTx(ctx, tx, IslandTurnArgs{ID: id}, once(0))
 		return err
 	})
 	return joined, err
@@ -245,7 +288,14 @@ func (s *Service) commonTopic(ctx context.Context, tx pgx.Tx, party []walker, ca
 			}
 		}
 	}
-	for key, refs := range options {
+	// A stable topic keeps a reunion grounded even at a different landmark.
+	var keys []string
+	for key := range options {
+		keys = append(keys, key)
+	}
+	slices.Sort(keys)
+	for _, key := range keys {
+		refs := options[key]
 		if len(refs) == len(party) && counts[key] == len(party)*(len(party)-1) {
 			return key, refs, nil
 		}

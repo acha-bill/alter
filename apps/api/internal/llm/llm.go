@@ -1,8 +1,9 @@
 // Package llm turns language into structured, validated data. It never acts.
 //
 // Two engines implement Engine. "rules" is deterministic and needs no key.
-// "openai" is used when a key is configured and falls back to rules on any
-// failure. Results are proposals: the caller checks permissions, limits, blocks
+// "openai" is used when a key is configured. Engine methods may fall back to
+// rules, but live island speech is a separate provider-only TurnWriter.
+// Results are proposals: the caller checks permissions, limits, blocks
 // and consent before it stores or sends anything.
 package llm
 
@@ -12,7 +13,7 @@ import (
 	"time"
 )
 
-// Engine is the only thing domain packages depend on. Every method is free of
+// Engine supplies the general language tasks. Every method is free of
 // side effects apart from the usage record. The only errors are ErrInput and
 // the context's own error; provider failures never surface.
 type Engine interface {

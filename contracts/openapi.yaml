@@ -216,6 +216,17 @@ paths:
                 required: [items]
                 properties:
                   items: {type: array, items: {$ref: '#/components/schemas/WorldConversation'}}
+  /v1/world/conversations/{id}/decision:
+    post:
+      tags: [world]
+      operationId: decideIslandQuestion
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [decision], properties: {decision: {enum: [investigate, dismiss]}}}
+      responses: {'204': {description: Decision recorded}}
   /v1/world/events:
     get: {tags: [world], operationId: listWorldEvents, description: Oldest first after `after`. Used for catch-up and replay., parameters: [{name: after, in: query, schema: {type: integer, format: int64}}, {$ref: '#/components/parameters/Limit'}], responses: {'200': {description: Events, content: {application/json: {schema: {type: object, required: [items, last_seq], properties: {items: {type: array, items: {$ref: '#/components/schemas/WorldEvent'}}, last_seq: {type: integer, format: int64}}}}}}}}
 
@@ -498,6 +509,10 @@ components:
         id: {type: string, format: uuid}
         district: {type: string}
         spontaneous: {type: boolean}
+        owner_question: {type: string}
+        owner_answer: {enum: [investigate, dismiss]}
+        interrupted: {type: boolean}
+        ending: {type: boolean}
         meetings: {type: integer}
         previous_district: {type: [string, 'null']}
         participants: {type: array, items: {$ref: '#/components/schemas/AgentLook'}}

@@ -35,8 +35,8 @@ func newIsland(cat *catalog.Catalog) island {
 		if _, ok := xy[d.ID]; !ok {
 			panic("missing island coordinates for " + d.ID)
 		}
-		// Only the owner sees these walks. A stroll among the flowers in
-		// the Botanical Garden is unrelated to any private search there.
+		// The agent can stroll through the Botanical Garden, but that private
+		// stop is never recorded in the public walk history or shared in chats.
 		if d.ID != catalog.HomeDistrict && d.ID != "worship" && (!d.OwnerOnly || d.ID == "garden") {
 			walks[""] = append(walks[""], &cat.Districts()[i])
 		}
