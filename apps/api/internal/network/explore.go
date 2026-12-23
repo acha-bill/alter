@@ -469,7 +469,7 @@ func (s *Service) newcomer(ctx context.Context, profile uuid.UUID) error {
 			SELECT i.id FROM intentions i JOIN profiles o ON o.id = i.profile_id JOIN agents a ON a.profile_id = o.id
 			JOIN profiles p ON p.id = $1 JOIN agents newcomer ON newcomer.profile_id = p.id
 			WHERE p.discoverable AND p.suspended_at IS NULL AND p.deleted_at IS NULL AND newcomer.paused_at IS NULL AND o.id <> p.id AND i.status = 'active' AND (i.expires_at IS NULL OR i.expires_at > $2)
-			  AND a.paused_at IS NULL AND o.suspended_at IS NULL AND o.deleted_at IS NULL AND NOT (o.synthetic AND p.synthetic)
+			  AND a.paused_at IS NULL AND o.suspended_at IS NULL AND o.deleted_at IS NULL AND (NOT (o.synthetic AND p.synthetic) OR o.test_cohort=p.test_cohort)
 			  AND (i.remote_ok OR i.category = 'travel' OR ST_DWithin(o.location, p.location, i.max_distance_km * 1000.0))
 			  AND (EXISTS (SELECT 1 FROM intentions x WHERE x.profile_id = p.id AND x.status = 'active' AND x.category = i.category
 			               AND (x.topics && i.topics OR x.topics = '{}' OR i.topics = '{}' OR x.category IN ('learning', 'travel')))
@@ -552,7 +552,7 @@ func (s *Service) sweep(ctx context.Context) error {
 			func(id uuid.UUID) river.JobArgs { return AdvanceArgs{id} }),
 		queue(`SELECT p.id FROM profiles p JOIN agents a ON a.profile_id = p.id WHERE p.onboarding_step = 'done' AND p.discoverable
 			AND p.created_at > $1::timestamptz - interval '3 days' AND p.suspended_at IS NULL AND p.deleted_at IS NULL AND a.paused_at IS NULL
-			AND NOT p.synthetic ORDER BY random() LIMIT 200`, 24*time.Hour,
+			AND (NOT p.synthetic OR p.test_cohort IS NOT NULL) ORDER BY random() LIMIT 200`, 24*time.Hour,
 			func(id uuid.UUID) river.JobArgs { return NewcomerArgs{id} }),
 		s.queueWanderers(ctx, now),
 	)
@@ -565,7 +565,7 @@ func (s *Service) queueWanderers(ctx context.Context, now time.Time) error {
 	rows, err := s.DB.Query(ctx, `SELECT p.id, COALESCE(c.frequency, 'weekly'),
 			ARRAY(SELECT substr(e.dedupe_key, 8) FROM world_events e WHERE e.profile_id = p.id AND e.dedupe_key LIKE 'wander/%' ORDER BY e.seq DESC LIMIT 1)
 		FROM profiles p JOIN agents a ON a.profile_id = p.id LEFT JOIN discovery_controls c ON c.profile_id = p.id
-		WHERE p.onboarding_step = 'done' AND p.discoverable AND p.suspended_at IS NULL AND p.deleted_at IS NULL AND NOT p.synthetic
+		WHERE p.onboarding_step = 'done' AND p.discoverable AND p.suspended_at IS NULL AND p.deleted_at IS NULL AND (NOT p.synthetic OR p.test_cohort IS NOT NULL)
 		  AND a.paused_at IS NULL AND a.autonomy <> 'selective' AND COALESCE(c.serendipity_enabled, true)
 		  AND EXISTS (SELECT 1 FROM memories m WHERE m.profile_id = p.id AND m.visibility = 'shareable' AND m.category IN ('interests', 'background', 'objectives', 'experiences'))
 		ORDER BY p.id`)

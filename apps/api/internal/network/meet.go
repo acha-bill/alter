@@ -39,7 +39,7 @@ type walker struct {
 	ID, Agent                uuid.UUID
 	Personality, Zone, Mode  string
 	Allowed, Excluded, Avoid []string
-	Synthetic, MayMeet       bool
+	PassiveSeed, MayMeet     bool
 }
 
 // The map gives idle agents their own itineraries even while their member
@@ -55,7 +55,7 @@ const idle = `p.onboarding_step='done' AND p.deleted_at IS NULL AND p.suspended_
 // Count even a cancelled chat if it actually started. Cooldowns regulate
 // conversations only, never the agent's own movements.
 const walkersSQL = `SELECT p.id,a.id,a.personality_id,p.timezone,COALESCE(c.social_mode,'balanced'),
- COALESCE(c.serendipity_categories,'{}'),COALESCE(c.excluded_categories,'{}'),COALESCE(c.excluded_topics,'{}'),p.synthetic,
+ COALESCE(c.serendipity_categories,'{}'),COALESCE(c.excluded_categories,'{}'),COALESCE(c.excluded_topics,'{}'),p.synthetic AND p.test_cohort IS NULL,
  p.discoverable AND p.location IS NOT NULL AND a.autonomy<>'selective'
  AND COALESCE(c.spontaneous_enabled,true) AND COALESCE(c.serendipity_enabled,true)
  AND NOT EXISTS (SELECT 1 FROM island_seats x JOIN island_encounters e ON e.id=x.encounter_id
@@ -146,7 +146,7 @@ func (s *Service) Meet(ctx context.Context) error {
 			continue
 		}
 		for i, w := range ws {
-			if taken[w.ID] || w.Synthetic || !w.starts(now) {
+			if taken[w.ID] || w.PassiveSeed || !w.starts(now) {
 				continue
 			}
 			for offset := 1; offset <= min(6, len(ws)-1); offset++ {
@@ -159,7 +159,7 @@ func (s *Service) Meet(ctx context.Context) error {
 				if w.Mode != "reserved" && other.Mode != "reserved" {
 					for k := 1; k <= min(6, len(ws)-1); k++ {
 						third := ws[(j+k)%len(ws)]
-						if third.ID != w.ID && !taken[third.ID] && third.Mode == "outgoing" && !third.Synthetic {
+						if third.ID != w.ID && !taken[third.ID] && third.Mode == "outgoing" && !third.PassiveSeed {
 							party = append(party, third)
 							break
 						}
@@ -213,6 +213,7 @@ func (s *Service) reserve(ctx context.Context, d catalog.District, party []walke
   LEFT JOIN discovery_controls pc ON pc.profile_id=p.id
   LEFT JOIN discovery_controls qc ON qc.profile_id=q.id
   WHERE p.id=ANY($1) AND q.id=ANY($1) AND (is_blocked(p.id,q.id)
+  OR (p.synthetic AND q.synthetic AND (p.test_cohort IS NULL OR p.test_cohort IS DISTINCT FROM q.test_cohort))
   OR ST_DWithin(p.location,q.location,1000.0*LEAST(COALESCE(pc.max_distance_km,25),COALESCE(qc.max_distance_km,25))) IS NOT TRUE
   OR EXISTS (SELECT 1 FROM connections WHERE a_id=p.id AND b_id=q.id AND ended_at IS NOT NULL)
   OR EXISTS (SELECT 1 FROM investigations v WHERE (v.seeker_id,v.candidate_id) IN ((p.id,q.id),(q.id,p.id))

@@ -2,7 +2,11 @@
 
 `alter seed` (or `alter migrate` with `SEED_MEMBERS=true`, the Compose default) creates 46 synthetic members, so one person can try the whole product alone. They exist only when `APP_ENV=development`, carry `synthetic = true`, and every screen labels them **Test member**. Repeating the command adds the missing ones and changes nothing else.
 
-Most live around the Greater Toronto Area. A few are in Montréal, Vancouver, Lisbon, Douala and London. Together they cover all 16 categories. Test members are never matched with each other.
+Most live around the Greater Toronto Area. A few are in Montréal, Vancouver, Lisbon, Douala and London. Together they cover all 16 categories. These built-in test members are never matched with each other.
+
+## Manual test groups
+
+In development a local operator can assign the same non-null `profiles.test_cohort` UUID to a group of synthetic members with individual sign-ins. They remain labelled as test members. They can start searches and island conversations with each other and with eligible members, subject to the usual limits, permissions and pauses. They cannot approach other test groups or ordinary seed accounts. Their owners sign in to answer requests and decide on introductions. The seed autopilot only acts for its original roster.
 
 ## Try it
 

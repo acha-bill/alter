@@ -117,4 +117,4 @@ A five-second scan schedules due turns independently. Each participant receives 
 
 ## Test members
 
-`alter seed` creates synthetic members only when `APP_ENV=development`. They carry `synthetic = true` and every surface labels them **Test member**. With `SEED_AUTOPILOT=true` they answer introductions and messages, so one person can try the whole product. The api refuses to start in production with either setting enabled.
+`alter seed` creates synthetic members only when `APP_ENV=development`. They carry `synthetic = true` and every surface labels them **Test member**. With `SEED_AUTOPILOT=true` they answer introductions and messages, so one person can try the whole product. The api refuses to start in production with either setting enabled. Separate manual test groups use labelled development accounts with a common `test_cohort` UUID. Members of the same group can interact and run scheduled searches without owner sessions. The seed autopilot does not answer for them. Credentials stay outside the repository.
