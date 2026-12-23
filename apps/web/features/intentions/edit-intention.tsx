@@ -1,13 +1,13 @@
 'use client'
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Button, ButtonLink, ChoiceGroup, ErrorState, Icon, IconButton, Loading, Segmented, Skeleton, TextField, useToast } from '@/components'
 import { api, call, type Schemas } from '@/lib/api/client'
 import { errorMessage } from '@/lib/api/errors'
 import { keys } from '@/lib/api/keys'
-import { useIntention, useMyAgent, type Intention, type MyAgent, type Slot } from './api'
+import { useDiscoveryControls, useIntention, useMyAgent, type Intention, type MyAgent, type Slot } from './api'
 import { PageError, PageLoading, Problem, Subpage } from './parts'
 import { ANYWHERE, autonomyWords, conditionsOf, isOver, moment, slots, termsFrom, topicName, type Condition, type Weight } from './words'
 
@@ -254,14 +254,8 @@ type Pace = 'off' | Controls['frequency']
 
 /** Applies to the whole account, so it is saved on its own and says so. */
 function Unasked({ agent }: { agent: MyAgent }) {
-  const queries = useQueryClient()
-  const key = [...keys.intentions, 'controls']
-  const controls = useQuery({ queryKey: key, queryFn: ({ signal }) => call(api.GET('/v1/discovery-controls', { signal })) })
-  const save = useMutation({
-    mutationFn: (pace: Pace) => call(api.PUT('/v1/discovery-controls', { body: { ...controls.data!, serendipity_enabled: pace !== 'off', frequency: pace === 'off' ? controls.data!.frequency : pace } })),
-    onSuccess: (saved) => queries.setQueryData(key, saved),
-  })
-  const pace: Pace | null = save.isPending ? save.variables : controls.data ? (controls.data.serendipity_enabled ? controls.data.frequency : 'off') : null
+  const { controls, save, current } = useDiscoveryControls()
+  const pace: Pace | null = current ? (current.serendipity_enabled ? current.frequency : 'off') : null
   return (
     <section aria-labelledby="unasked" className="border-t-2 border-dashed border-ink/15 pt-7">
       <h2 id="unasked" className="display text-[1.625rem]">How often I report on other people</h2>
@@ -272,11 +266,11 @@ function Unasked({ agent }: { agent: MyAgent }) {
         <ErrorState className="py-4" error={controls.error} onRetry={() => void controls.refetch()} />
       ) : (
         <>
-          <ChoiceGroup<Pace> legend="Suggestions you did not ask for" value={pace} onChange={(value) => save.mutate(value)} options={[
+          <ChoiceGroup<Pace> legend="Suggestions you did not ask for" value={pace} onChange={(value) => !save.isPending && save.mutate(value === 'off' ? { serendipity_enabled: false } : { serendipity_enabled: true, frequency: value })} options={[
             { value: 'daily', label: 'At most once a day' },
             { value: 'weekly', label: 'At most once a week' },
             { value: 'monthly', label: 'At most once a month' },
-            { value: 'off', label: 'Never', description: 'I only bring people who fit an intention of yours.' },
+            { value: 'off', label: 'Never', description: 'I only look for people you asked for. Chance conversations on walks stop too.' },
           ]} />
           <p role="status" className="mt-3 text-[0.9375rem] text-bark">{save.isPending ? 'Saving.' : save.isSuccess ? 'Saved for all your intentions.' : ''}</p>
           {save.isError && <Problem>{errorMessage(save.error)}</Problem>}

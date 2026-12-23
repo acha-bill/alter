@@ -38,7 +38,7 @@ const affected: Record<Exclude<RealtimeType, 'ready' | 'error'>, QueryKey[]> = {
   'disclosure.requested': [keys.world, keys.disclosure, keys.me],
   'intention.updated': [keys.intentions, keys.world],
   'agent.message': [keys.agent],
-  'me.updated': [keys.me],
+  'me.updated': [keys.me, keys.world],
 }
 
 export function refreshAfter(client: QueryClient, type: RealtimeType) {

@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Avatar, Banner, Button, ButtonLink, cx, EmptyState, Icon, Sheet, SpeechBubble, TestMemberBadge, useToast } from '@/components'
 import { errorMessage } from '@/lib/api/errors'
 import type { Schemas } from '@/lib/api/client'
-import { agentLabel, type AgentLook, type World, type WorldEvent } from '@/world'
+import { agentLabel, companions, type AgentLook, type World, type WorldEvent } from '@/world'
 import { activityTitle, checkWords, inSentence, isOut, isStrolling, landmark, PLACES, whatHappensAt, whereabouts, when, type Place } from './copy'
 import { useAskForUpdate, useIntentionAction } from './use-world'
 
@@ -14,11 +14,12 @@ type Intention = Schemas['Intention']
 export function ActivitySheet({ onTalks, world, intention, onClose, onShow, onWords }: { world: World; intention?: Intention; onClose: () => void; onShow: () => void; onWords: () => void; onTalks: () => void }) {
   const { agent, activity } = world
   const { partner, checks = [] } = activity
+  const others = companions(activity)
   const ask = useAskForUpdate()
   const change = useIntentionAction()
   const toast = useToast()
   const { name } = agent
-  const working = isOut(world) && !isStrolling(world) && activity.state !== 'returning'
+  const working = !activity.encounter_id && isOut(world) && !isStrolling(world) && activity.state !== 'returning'
 
   function stop(id: string) {
     change.mutate({ id, action: 'pause' }, {
@@ -36,11 +37,11 @@ export function ActivitySheet({ onTalks, world, intention, onClose, onShow, onWo
     <Sheet open onClose={onClose} title={activityTitle(world)}>
       <div className="space-y-6">
         <div className="flex flex-wrap items-end gap-1">
-          <Avatar avatar={agent.avatar_id} accent={agent.accent} size={104} />
-          {partner && <Avatar avatar={partner.avatar_id} accent={partner.accent} size={104} className="-scale-x-100" />}
-          <p className="min-w-0 flex-[1_1_9rem] pb-2 pl-3 leading-snug">{isStrolling(world) ? `${name} is taking a walk around the island. A walk doesn’t start a search or share anything about you.` : activity.text}</p>
+          <Avatar avatar={agent.avatar_id} accent={agent.accent} size={others.length > 1 ? 76 : 104} />
+          {others.map((look, i) => <Avatar key={i} avatar={look.avatar_id} accent={look.accent} size={others.length > 1 ? 76 : 104} className="-scale-x-100" />)}
+          <p className="min-w-0 flex-[1_1_9rem] pb-2 pl-3 leading-snug">{isStrolling(world) ? `${name} is taking a walk around the island. A walk doesn’t start a search. You can choose whether ${name} stops to chat along the way.` : activity.text}</p>
         </div>
-        {partner?.test_member && <p className="flex flex-wrap items-center gap-2">{partner.name}’s owner is a <TestMemberBadge /></p>}
+        {others.map((look, i) => look.test_member && <p key={i} className="flex flex-wrap items-center gap-2">{look.name}’s owner is a <TestMemberBadge /></p>)}
 
         {intention && (
           <p>
@@ -71,6 +72,7 @@ export function ActivitySheet({ onTalks, world, intention, onClose, onShow, onWo
 
         <div className="grid gap-3">
           {partner && <Button block icon="chats" variant="secondary" onClick={onTalks}>See {name}’s conversations</Button>}
+          {(activity.encounter_id || isStrolling(world)) && <ButtonLink block replace variant="secondary" href="/settings/social">Change social behaviour</ButtonLink>}
           {working ? (
             <>
               <Button block busy={ask.isPending} busyLabel={`${name} is answering`} onClick={() => ask.mutate({ intentionId: activity.intention_id ?? null, objective: intention?.objective })}>
@@ -186,7 +188,7 @@ export function WordsSheet({ world, events, timezone, canPlay, onPlay, onClose, 
         <section>
           <h3 className="font-bold">Now</h3>
           <p className="mt-1">{activity.text}</p>
-          {activity.partner && <p className="mt-1">{activityTitle(world)}. {activity.partner.test_member && <TestMemberBadge />}</p>}
+          {activity.partner && <p className="mt-1">{activityTitle(world)}. {companions(activity).some((look) => look.test_member) && <TestMemberBadge />}</p>}
         </section>
         <section>
           <h3 className="font-bold">Agents you’re connected to</h3>

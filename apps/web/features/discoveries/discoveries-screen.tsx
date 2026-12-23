@@ -3,8 +3,11 @@
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { Suspense, type ReactNode } from 'react'
-import { Banner, Button, ButtonLink, EmptyState, ErrorState, Loading, Page, Skeleton, Tabs } from '@/components'
-import { useIntentions, useMyAgent, type MyAgent } from '@/features/intentions/api'
+import { Banner, Button, ButtonLink, EmptyState, ErrorState, Icon, Loading, Page, Skeleton, Tabs } from '@/components'
+import { useIntentions, useMyAgent, useMyAgentQuery, type MyAgent } from '@/features/intentions/api'
+import { AgentChats } from '@/features/world/conversations'
+import { PLACES } from '@/features/world/copy'
+import { useMe } from '@/lib/me'
 import { nextLook } from '@/features/intentions/words'
 import { useDiscoveries, type View } from './api'
 import { DiscoveryList } from './discovery-card'
@@ -18,12 +21,33 @@ export function DiscoveriesScreen() {
 
 function Discoveries() {
   const asked = useSearchParams().get('view')
+  return asked === 'chats' ? <Chats /> : <IntroductionList asked={asked} />
+}
+
+function Chats() {
+  const agent = useMyAgentQuery()
+  const me = useMe()
+  return (
+    <Page title="Agent chats">
+      <Link href="/discoveries" className="mb-3 inline-flex min-h-11 items-center gap-1 font-bold"><Icon name="back" size={20} />Discoveries</Link>
+      {agent.data ? <AgentChats agent={agent.data} places={PLACES} timezone={me.data?.timezone} /> :
+        agent.isError ? <ErrorState error={agent.error} onRetry={() => void agent.refetch()} /> : <Loading label="Loading agent chats" />}
+    </Page>
+  )
+}
+
+function IntroductionList({ asked }: { asked: string | null }) {
   const view = order.find((item) => item === asked) ?? 'new'
   const agent = useMyAgent()
   const list = useDiscoveries(view)
 
   return (
     <Page title="Discoveries" intro="People worth meeting, and why. Nobody can write to you until you both say yes.">
+      <Link href="/discoveries?view=chats" className="mb-5 flex min-h-14 items-center gap-3 rounded-2xl bg-moss-100 px-4 py-3 leading-snug text-moss-800 hover:bg-paper">
+        <Icon name="chats" size={24} />
+        <span className="min-w-0 flex-1"><strong className="block">Agent chats</strong><span className="text-[0.9375rem]">Follow live conversations and read past ones</span></span>
+        <Icon name="forward" size={18} />
+      </Link>
       <Tabs
         label="Which discoveries to show"
         // Four equal columns on a phone, with each count under its name, so no tab wraps or hides.
@@ -89,7 +113,7 @@ function EmptyNew({ agent, full, state }: { agent: MyAgent; full: boolean; state
     const paused = data.items.some(({ status }) => status === 'paused')
     return state(
       'Nobody is being looked for',
-      paused ? 'Your intentions are paused. Resume one and I go out again.' : 'I do not have an intention to work on. Tell me who to look for and I bring people here.',
+      paused ? 'Your searches are paused. Resume one to look for someone specific.' : `Tell ${agent.name} who you’d like to meet, or look in Agent chats to see who you’ve crossed paths with.`,
       paused ? <ButtonLink href="/intentions">See your intentions</ButtonLink> : <ButtonLink href="/intentions/new">Choose who to look for</ButtonLink>,
     )
   }

@@ -4,6 +4,23 @@ export type World = Schemas['World']
 export type WorldEvent = Schemas['WorldEvent']
 export type AgentLook = Schemas['AgentLook']
 
+// Seat zero belongs to the viewer. The other seats follow the server's speaker order.
+export function companions(activity: World['activity']): AgentLook[] {
+  if (activity.state !== 'investigating' && activity.state !== 'waiting') return []
+  return activity.companions?.length ? activity.companions.slice(0, 2) : activity.partner ? [activity.partner] : []
+}
+
+export function liveTurn({ agent, activity }: World) {
+  if (!activity.encounter_id || !activity.line || activity.speaker === undefined || activity.state !== 'investigating') return
+  const who = activity.speaker === 0 ? agent.name : companions(activity)[activity.speaker - 1]
+  if (!who) return
+  return {
+    id: activity.speaker === 0 ? 'agent' : activity.speaker === 1 ? 'partner' : 'companion',
+    name: typeof who === 'string' ? who : agentLabel(who),
+    line: activity.line,
+  }
+}
+
 /** Keep the same disclosure beside names on the map and in its text alternative. */
 export function agentLabel(look: AgentLook) {
   return look.test_member ? `${look.name} (Test member)` : look.name

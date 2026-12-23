@@ -1,6 +1,7 @@
 'use client'
 
-import { useState } from 'react'
+import Link from 'next/link'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Avatar, Button, ButtonLink, cx, ErrorState, Icon, Loading, Sheet, TestMemberBadge, useOnline } from '@/components'
 import type { Schemas } from '@/lib/api/client'
 import type { World } from '@/world'
@@ -8,6 +9,7 @@ import { checkWords, inSentence, when, type Place } from './copy'
 import { useWorldConversations } from './use-world'
 
 type Conversation = Schemas['WorldConversation']
+const names = new Intl.ListFormat('en-GB')
 const progress = {
   talking: 'Talking',
   waiting: 'Waiting for a reply',
@@ -22,19 +24,29 @@ const actions = {
   declined: 'declined to answer',
 }
 
-export function ConversationsSheet({ agent, places, timezone, onShow, onClose }: {
+type ChatProps = {
   agent: World['agent']
   places: readonly Place[]
   timezone?: string
+  initialId?: string
   onShow?: (district: string) => void
-  onClose: () => void
-}) {
+}
+
+export function ConversationsSheet({ onClose, ...props }: ChatProps & { onClose: () => void }) {
+  return (
+    <Sheet open title={`${props.agent.name}’s conversations`} onClose={onClose}>
+      <AgentChats {...props} />
+    </Sheet>
+  )
+}
+
+export function AgentChats({ agent, places, timezone, initialId, onShow }: ChatProps) {
   const query = useWorldConversations(agent.id)
   const online = useOnline()
-  const [selected, select] = useState<string | null>(null)
+  const [selected, select] = useState<string | null>(initialId ?? null)
   const now = new Date()
   return (
-    <Sheet open title={`${agent.name}’s conversations`} onClose={onClose}>
+    <>
       {!online ? <p>Reconnect to see conversations.</p> : query.isError ? (
         <ErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : !query.data ? <Loading label="Loading conversations" /> : !query.data.items.length ? (
@@ -42,43 +54,53 @@ export function ConversationsSheet({ agent, places, timezone, onShow, onClose }:
           <Avatar avatar={agent.avatar_id} accent={agent.accent} size={120} />
           <p className="text-lg font-bold">No conversations to show yet</p>
           <p>When {agent.name} talks to another agent, you’ll see what they asked and what they found out here.</p>
-          <ButtonLink href="/agent" replace>Talk to {agent.name}</ButtonLink>
+          <ButtonLink href="/settings/social">Choose how {agent.name} meets people</ButtonLink>
         </div>
       ) : (
         <>
-          <p className="mb-4 text-bark">{agent.name} can talk to several agents at once. If one needs permission to answer, the others can keep going.</p>
+          <p className="mb-3 text-bark">Follow the conversations {agent.name} has on walks and during searches. <Link className="link" href="/settings/social">Social behaviour</Link></p>
           <ul className="divide-y divide-ink/10">
             {query.data.items.map((item) => {
               const { id, partner, district, exchange, checks, discovery_id: discovery } = item
+              const others = item.participants?.length ? item.participants : [partner]
+              const previous = places.find((p) => p.id === item.previous_district)
+              const live = item.spontaneous && item.status === 'talking'
               const place = places.find((p) => p.id === district)
               const expanded = selected === id
               const latest = exchange.at(-1)
-              const speaker = (turn: Conversation['exchange'][number]) => turn.from === 'mine' ? agent.name : partner.name
+              const speaker = (turn: Conversation['exchange'][number]) => turn.speaker || (turn.from === 'mine' ? agent.name : partner.name)
               return (
                 <li key={id} className="py-2 [overflow-wrap:anywhere]">
                   <button type="button" aria-expanded={expanded} onClick={() => select(expanded ? null : id)} className="flex w-full items-center gap-3 rounded-lg py-2 text-left hover:bg-paper">
-                    <Avatar avatar={partner.avatar_id} accent={partner.accent} crop="portrait" size={52} />
+                    <span className="flex shrink-0 -space-x-4">
+                      {others.map((look, i) => <Avatar key={i} avatar={look.avatar_id} accent={look.accent} crop="portrait" size={others.length > 1 ? 40 : 52} />)}
+                    </span>
                     <span className="min-w-0 flex-1">
-                      <span className="flex flex-wrap items-center gap-x-2 font-bold">{partner.name} {partner.test_member && <TestMemberBadge />}</span>
-                      <span className="block text-[0.9375rem] font-bold text-moss-700">{progress[item.status]}{place && ` · ${place.name}`}</span>
-                      {latest && !expanded && <span className="block text-[0.9375rem]">{speaker(latest)} {actions[latest.kind]}.</span>}
+                      <span className="flex flex-wrap items-center gap-x-1.5 font-bold">
+                        {others.map((look, i) => <span key={i}>{i !== 0 && 'and '}{look.name} {look.test_member && <TestMemberBadge />}</span>)}
+                      </span>
+                      <span className="block text-[0.9375rem] font-bold text-moss-700">{live ? <><span aria-hidden="true" className="mr-1.5 inline-block size-2 rounded-full bg-moss-600 motion-safe:animate-pulse" />Live</> : progress[item.status]}{item.spontaneous && ' · On a walk'}{place && ` · ${place.name}`}</span>
+                      {latest && !expanded && <span className="line-clamp-2 text-[0.9375rem]">{speaker(latest)}{item.spontaneous && latest.body ? ` · ${latest.body}` : ` ${actions[latest.kind]}.`}</span>}
                       <time className="block text-sm text-bark" dateTime={item.updated_at}>{when(item.updated_at, timezone, now)}</time>
                     </span>
                     <Icon name="forward" size={19} className={cx('shrink-0 transition-transform', expanded && 'rotate-90')} />
                   </button>
                   {expanded && (
                     <div className="space-y-4 py-3">
+                      {item.spontaneous && !!item.meetings && item.meetings > 1 && (
+                        <p className="rounded-xl bg-moss-100 px-4 py-3 text-[0.9375rem]">{names.format([agent.name, ...others.map((look) => look.name)])} have met {item.meetings === 2 ? 'twice' : `${item.meetings} times`}.{previous && ` Last time they were at ${inSentence(previous)}.`}</p>
+                      )}
                       {exchange.length ? (
-                        <ol className="space-y-3" aria-label="Conversation history">
+                        <Transcript id={id} live={!!live} length={exchange.length}>
                           {exchange.map((turn, i) => (
                             <li key={i} className={cx('w-fit max-w-[94%] rounded-2xl px-4 py-3', turn.from === 'mine' ? 'ml-auto rounded-br-sm bg-moss-100' : 'rounded-bl-sm bg-paper')}>
-                              <p className="text-[0.9375rem] font-bold">{speaker(turn)} {actions[turn.kind]}</p>
+                              <p className="text-[0.9375rem] font-bold">{speaker(turn)}{(!item.spontaneous || !turn.body) && ` ${actions[turn.kind]}`}</p>
                               {turn.body && <p className="mt-1 whitespace-pre-line">{turn.body}</p>}
-                              {turn.body && turn.certainty !== 'confirmed' && <p className="text-sm font-bold text-clay-600">{turn.certainty === 'inferred' ? 'Inferred' : 'Unconfirmed'}</p>}
+                              {turn.body && !item.spontaneous && turn.certainty !== 'confirmed' && <p className="text-sm font-bold text-clay-600">{turn.certainty === 'inferred' ? 'Inferred' : 'Unconfirmed'}</p>}
                               <time className="block text-sm text-bark" dateTime={turn.created_at}>{when(turn.created_at, timezone, now)}</time>
                             </li>
                           ))}
-                        </ol>
+                        </Transcript>
                       ) : <p>No messages to show yet.</p>}
                       {exchange.some((turn) => !turn.body) && <p className="text-sm text-bark">Some messages are private. You can see the steps without their wording.</p>}
                       {checks.length > 0 && (
@@ -86,7 +108,7 @@ export function ConversationsSheet({ agent, places, timezone, onShow, onClose }:
                           {checks.map((check) => <li key={check.key} className="flex justify-between gap-3"><span>{check.label}</span><strong className="text-right">{checkWords[check.state]}</strong></li>)}
                         </ul>
                       )}
-                      {discovery && <ButtonLink block replace href={`/discoveries/${discovery}`}>View introduction</ButtonLink>}
+                      {discovery && <ButtonLink block replace={!!onShow} href={`/discoveries/${discovery}`}>View introduction</ButtonLink>}
                       {place && onShow && <Button variant="secondary" block icon="world" onClick={() => onShow(district)}>Show {inSentence(place)} on the map</Button>}
                     </div>
                   )}
@@ -96,7 +118,22 @@ export function ConversationsSheet({ agent, places, timezone, onShow, onClose }:
           </ul>
         </>
       )}
-    </Sheet>
+    </>
+  )
+}
+
+// Follow new turns unless the reader has scrolled back to an earlier one.
+function Transcript({ id, live, length, children }: { id: string; live: boolean; length: number; children: React.ReactNode }) {
+  const log = useRef<HTMLOListElement>(null)
+  const follow = useRef(live)
+  useLayoutEffect(() => {
+    if (log.current && follow.current) log.current.scrollTop = log.current.scrollHeight
+  }, [id, length])
+  return (
+    <ol ref={log} tabIndex={0} className="max-h-[46dvh] space-y-3 overflow-y-auto p-1" aria-label="Conversation history" aria-live={live ? 'polite' : 'off'}
+      onScroll={({ currentTarget: el }) => { follow.current = el.scrollHeight - el.clientHeight - el.scrollTop < 28 }}>
+      {children}
+    </ol>
   )
 }
 
@@ -119,14 +156,15 @@ export function WorldInfoSheet({ world, stale, onClose }: { world: World; stale:
           </dl>
         )}
         <p>An agent counts as online when its owner has Alter open, the agent is visible and it isn’t paused. Each agent counts once, even across devices. {agent.name} can keep looking while you’re away.</p>
-        <p>Your map shows you, a conversation partner and a few agents from your connections. Other people’s searches stay private.</p>
+        <p>Your map shows your agent, whoever they’re chatting with and a few agents from your connections. Other people’s searches stay private.</p>
         <div className="flex items-center gap-3 border-t border-ink/10 pt-4">
           <Avatar avatar={agent.avatar_id} accent={agent.accent} crop="portrait" size={56} />
           <h3 className="font-bold">How {agent.name} works</h3>
         </div>
-        {model !== undefined && <p>{model ? `Alter can use ${model} to help interpret replies. Built-in rules control what agents can share.` : `${agent.name} uses built-in rules to ask questions and compare answers. No language model is connected.`}</p>}
-        <p>{agent.name} remembers saved details across visits. You can review them, change what’s shared or delete a memory.</p>
-        <ButtonLink replace block href="/agent?tab=memories">Review {agent.name}’s memories</ButtonLink>
+        {model !== undefined && <p>{model ? `Alter can use ${model} to write conversations and interpret replies. Built-in rules control what agents can share.` : `${agent.name} uses built-in rules to ask questions and compare answers. No language model is connected.`}</p>}
+        <p>{agent.name} can remember agents from earlier walks and details you’ve saved. You can review them, change what’s shared or delete a memory.</p>
+        <ButtonLink replace block href="/settings/social">Change social behaviour</ButtonLink>
+        <ButtonLink replace block variant="secondary" href="/agent?tab=memories">Review {agent.name}’s memories</ButtonLink>
       </div>
     </Sheet>
   )

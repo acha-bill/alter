@@ -23,9 +23,14 @@ export function whereabouts({ activity }: World): string {
 
 export function activityTitle(world: World): string {
   const { agent, activity } = world
-  const partner = activity.partner?.name
+  const partner = activity.companions?.map((look) => look.name).join(' and ') || activity.partner?.name
   switch (activity.state) {
     case 'investigating':
+      if (partner && activity.encounter_id) {
+        if (activity.phase === 'goodbye') return `${agent.name} is saying goodbye to ${partner}`
+        if (activity.phase === 'greeting') return `${agent.name} is saying hello to ${partner}${(activity.meetings ?? 0) > 1 ? ' again' : ''}`
+        return `${agent.name} is chatting with ${partner}`
+      }
       return partner ? `${agent.name} is talking to ${partner}` : `${agent.name} is checking a possible match`
     case 'waiting':
       return partner ? `${agent.name} is waiting to hear from ${partner}` : `${agent.name} is waiting for an answer`

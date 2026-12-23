@@ -1,6 +1,6 @@
 import type { AvatarMotion, Point } from '@/lib/art'
 import type { Occluder, WorldArt } from './art'
-import type { AgentLook, World, WorldEvent } from './events'
+import { companions, type AgentLook, type World, type WorldEvent } from './events'
 import { along, buildGraph, findPath, nearestNode, smooth, toRoute, type Graph, type Route } from './graph'
 import type { Replay } from './replay'
 
@@ -110,7 +110,7 @@ type Options = {
 export class Director {
   readonly graph: Graph
   private agent: Actor | null = null
-  private partner: Actor | null = null
+  private partners: Actor[] = []
   private neighbours: Actor[] = []
   private world: World | null = null
   private seen = 0
@@ -148,6 +148,18 @@ export class Director {
       // a real search interrupts a casual trip even before the first stop.
       if (!this.replaying && before?.state === 'exploring' && !before.intention_id && this.agent?.walking) this.agent.stand(this.agent)
     }
+    if (!this.replaying && after.encounter_id && before?.encounter_id !== after.encounter_id) {
+      // The live turn takes precedence over animating an older search or walk.
+      this.steps = []
+      this.queue = []
+      this.wait = 0
+      this.jump = null
+      if (this.agent) {
+        this.agent.leaving = false
+        this.agent.stand(this.agent)
+      }
+    }
+    if (!this.replaying && before?.encounter_id && before.encounter_id !== after.encounter_id) this.dismissPartners()
     this.world = world
     this.setNeighbours(world.neighbours)
     if (!this.agent) this.agent = new Actor('agent', 'agent', lookOfAgent(world.agent), this.art.characterHeight)
@@ -165,7 +177,7 @@ export class Director {
     const fresh = events.filter((event) => event.seq > this.seen).sort((a, b) => a.seq - b.seq)
     if (!fresh.length) return
     this.seen = fresh.at(-1)!.seq
-    if (this.replaying) return
+    if (this.replaying || this.world.activity.encounter_id) return
     this.stopStroll()
     // After a long gap only the latest moments are worth walking through.
     this.queue = [...this.queue, ...fresh.map((event) => ({ event, steps: this.liveSteps(event) }))].slice(-4)
@@ -177,7 +189,7 @@ export class Director {
     this.replaying = { onStep, onEnd }
     this.steps = []
     this.wait = 0
-    this.dismissPartner()
+    this.dismissPartners()
     this.queue = replay.events.map((event, index) => ({ event, index, steps: [...stepsFor(event), { do: 'act', motion: 'idle', seconds: reading(event.text) }] }))
     this.jump = this.spot(replay.from).at
   }
@@ -212,9 +224,9 @@ export class Director {
       agent.step(dt, pace)
       if (!agent.walking) this.direct(dt)
     }
-    if (this.partner) {
-      this.partner.step(dt, 1)
-      if (this.partner.leaving && this.partner.alpha <= 0) this.partner = null
+    for (const partner of this.partners) partner.step(dt, 1)
+    if (this.partners.some((partner) => partner.leaving && partner.alpha <= 0)) {
+      this.partners = this.partners.filter((partner) => !partner.leaving || partner.alpha > 0)
     }
     for (const neighbour of this.neighbours) neighbour.step(dt, 1)
   }
@@ -254,7 +266,7 @@ export class Director {
   }
 
   private actors(): Actor[] {
-    return [...this.neighbours, ...(this.partner ? [this.partner] : []), ...(this.agent ? [this.agent] : [])]
+    return [...this.neighbours, ...this.partners, ...(this.agent ? [this.agent] : [])]
   }
 
   /** With the other agent's look known, both meet and talk for real, so nothing is mimed alone first. */
@@ -321,32 +333,40 @@ export class Director {
 
   private settle(immediately: boolean) {
     const agent = this.agent!
-    const { state, partner } = this.world!.activity
+    const { state, encounter_id, speaker, phase } = this.world!.activity
     const pose = this.pose()
     const atPose = Math.hypot(agent.x - pose.at.x, agent.y - pose.at.y) < 2
-
-    if (!this.pairs || this.partner?.leaving || (this.partner && !sameLook(this.partner.look, partner!))) this.dismissPartner()
+    const others = companions(this.world!.activity)
+    if (this.partners.some((actor, index) => !others[index] || !sameLook(actor.look, others[index]!))) this.dismissPartners()
     if (!atPose && !this.stroll) return this.send(pose)
 
-    if (this.pairs) {
-      if (!this.partner) {
+    if (others.length) {
+      if (this.partners.some((actor) => actor.leaving)) return agent.play('idle')
+      while (this.partners.length < others.length) {
+        const second = this.partners.length === 1
         const beside = this.beside(pose.at)
-        this.partner = new Actor('partner', 'partner', partner!, this.art.characterHeight)
-        const approach = this.approach(pose.node)
-        this.partner.stand(immediately || this.options.still ? beside : approach)
-        if (!immediately && !this.options.still) this.partner.walk([approach, this.graph.nodes[pose.node]!, beside])
+        if (second) beside.x = pose.at.x * 2 - beside.x
+        const actor = new Actor(second ? 'companion' : 'partner', 'partner', others[this.partners.length]!, this.art.characterHeight)
+        actor.stand(beside)
+        if (!immediately && !this.options.still) {
+          const approach = this.approach(pose.node, beside.x > pose.at.x ? 1 : -1)
+          actor.stand(approach)
+          actor.walk([approach, beside])
+        }
+        this.partners.push(actor)
       }
-      agent.face(this.partner)
-      if (this.partner.walking) return agent.play('greet')
-      this.partner.face(agent)
-      if (state === 'waiting') {
-        agent.play('idle')
-        this.partner.play('idle')
-        return
+      const group = [agent, ...this.partners]
+      // Search snapshots have no turn information. Only those use the legacy idle animation.
+      const speaking = encounter_id ? speaker : this.clock % 9 < 4.5 ? 0 : 1
+      const voice = speaking === undefined ? undefined : group[speaking]
+      const approaching = this.partners.find((actor) => actor.walking)
+      for (const actor of group) {
+        if (actor.walking) continue
+        actor.face(actor === agent ? (approaching ?? (voice && voice !== agent ? voice : this.partners[0]!)) : agent)
+        if (state === 'waiting') actor.play('idle')
+        else if (approaching || phase === 'greeting' || phase === 'goodbye') actor.play('greet')
+        else actor.play(actor === voice ? 'talk' : 'idle')
       }
-      const mine = this.clock % 9 < 4.5
-      agent.play(mine ? 'talk' : 'idle')
-      this.partner.play(mine ? 'idle' : 'talk')
       return
     }
 
@@ -367,10 +387,10 @@ export class Director {
   }
 
   /** A point on the path about two steps from `node`, on the side the partner will stand if there is one. */
-  private approach(node: string): Point {
+  private approach(node: string, side: number): Point {
     const at = this.graph.nodes[node]!
     const wanted = this.art.characterHeight * 1.8
-    const score = (point: Point) => Math.abs(Math.hypot(point.x - at.x, point.y - at.y) - wanted) + (point.x < at.x ? wanted / 3 : 0)
+    const score = (point: Point) => Math.abs(Math.hypot(point.x - at.x, point.y - at.y) - wanted) + ((point.x - at.x) * side < 0 ? wanted : 0)
     return Object.values(this.graph.nodes).reduce((best, point) => (score(point) < score(best) ? point : best), at)
   }
 
@@ -418,8 +438,16 @@ export class Director {
     if (this.agent?.walking) this.agent.stand(this.agent)
   }
 
-  private dismissPartner() {
-    if (this.partner) this.partner.leaving = true
+  private dismissPartners() {
+    for (const actor of this.partners) {
+      if (actor.leaving) continue
+      actor.leaving = true
+      if (this.options.still) actor.alpha = 0
+      else {
+        const side = actor.x < this.agent!.x ? -1 : 1
+        actor.walk([{ x: actor.x, y: actor.y }, { x: actor.x + side * this.art.characterHeight * 0.7, y: actor.y }])
+      }
+    }
   }
 
   /** Both the canvas and keyboard controls use the same bounded, stable selection. */

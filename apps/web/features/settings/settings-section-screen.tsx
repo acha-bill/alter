@@ -13,6 +13,7 @@ import { Devices } from './devices'
 import { Discoverability } from './discoverability'
 import { NotificationSettings } from './notification-settings'
 import { Profile } from './profile'
+import { Social } from './social'
 import { Sharing } from './sharing'
 import { type Section, SettingsLayout } from './sections'
 
@@ -20,6 +21,7 @@ const pages: Record<Section, { title: string; intro?: string; Body: ComponentTyp
   profile: { title: 'Name and photo', Body: Profile },
   area: { title: 'My location', Body: Area },
   sharing: { title: 'What I share', Body: Sharing },
+  social: { title: 'Social behaviour', Body: Social },
   discoverability: { title: 'Being found', Body: Discoverability },
   dating: { title: 'Relationships', intro: 'You can meet new people and make friends either way.', Body: Dating },
   notifications: { title: 'Notifications and emails', intro: 'Changes are saved as you make them.', Body: NotificationSettings },

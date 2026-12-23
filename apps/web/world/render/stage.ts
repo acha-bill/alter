@@ -625,7 +625,8 @@ export class Stage {
       // In the narrow strip above a short phone’s controls, give the ten
       // neighbourhoods priority over name tags. The figure remains tappable.
       if (compact && this.focused !== actor.id) continue
-      if (label) boxes.push({ id: actor.id, x: feet.x, y: feet.y - height - 3, width: label.width, height: label.height, priority: actor.kind === 'agent' ? 90 : lead ? 80 : 5 })
+      const speaking = label?.element.dataset.speaking === 'true'
+      if (label) boxes.push({ id: actor.id, x: feet.x, y: feet.y - height - (speaking ? 9 : 3), width: label.width, height: label.height, priority: speaking ? 95 : actor.kind === 'agent' ? 90 : lead ? 80 : 5 })
     }
     for (const group of overview ? this.areas : []) {
       const label = this.labels.get(group.id)
@@ -676,6 +677,10 @@ export class Stage {
       const actor = box.priority === 5 || box.priority >= 80 ? actors.find((item) => item.id === box.id) : undefined
       const state = spot.shown ? (actor && actor.alpha < 0.5 ? 'hidden' : 'shown') : actor || !spot.clear ? 'hidden' : 'dot'
       if (state !== label.state) label.element.dataset.state = label.state = state
+      if (label.element.dataset.speaking && spot.shown) {
+        const tail = Math.max(16, Math.min(box.width - 16, box.width / 2 + box.x - spot.x))
+        label.element.style.setProperty('--tail', `${Math.round(tail)}px`)
+      }
       const transform = `translate3d(${Math.round((spot.x - box.width / 2) * grid) / grid}px,${Math.round((spot.y - box.height) * grid) / grid}px,0)`
       if (transform !== label.transform) label.element.style.transform = label.transform = transform
     }
@@ -709,7 +714,11 @@ export class Stage {
 
   private agentCamera(zoom: number): Camera {
     const at = this.director.position ?? { x: this.options.art.width / 2, y: this.options.art.height / 2 }
-    return lookingAt({ x: at.x, y: at.y - this.options.art.characterHeight * 0.7 }, zoom, this.view)
+    // Leave headroom for a turn without pushing feet behind the phone controls.
+    const speaking = ['agent', 'partner', 'companion'].some((id) => this.labels.get(id)?.element.dataset.speaking)
+    const room = this.view.height - this.view.insets.top - this.view.insets.bottom
+    const offset = speaking ? Math.max(0, Math.min(40, room / 2 - this.options.art.characterHeight * zoom * 0.7 - 12)) : 0
+    return lookingAt({ x: at.x, y: at.y - this.options.art.characterHeight * 0.7 - offset / zoom }, zoom, this.view)
   }
 
   private clamp(camera: Camera) {

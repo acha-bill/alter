@@ -15,6 +15,7 @@ function current(slug: Section, me: Me, preferences?: Preferences, blocked?: num
     case 'profile': return `${me.first_name}. ${me.photo_url ? 'People you are connected to see your photo.' : 'No photo.'}`
     case 'area': return me.area_label || 'Choose a city, province or country'
     case 'sharing': return 'Choose what your agent can tell other agents about you'
+    case 'social': return 'Choose whether your agent stops to chat on walks'
     case 'discoverability': return me.discoverable ? 'On. Other agents can find you.' : 'Off. Other agents cannot find you.'
     case 'dating': return me.dating_opt_in ? 'On' : 'Off'
     case 'notifications': return !preferences ? 'What you hear about, and when' : preferences.email_enabled ? `Emails on, ${preferences.email_mode === 'immediate' ? 'as things happen' : 'once a day'}` : 'Emails off. Everything is in your inbox here.'
@@ -45,7 +46,7 @@ export function SettingsScreen() {
       <div className="space-y-9">
         <Group title="You">{rows(['profile', 'area', 'sharing'])}</Group>
         <Group title="Who can reach you">
-          {rows(['discoverability', 'dating', 'blocked'])}
+          {rows(['social', 'discoverability', 'dating', 'blocked'])}
         </Group>
         <Group title="What you hear about">{rows(['notifications'])}</Group>
         <Group title="Your account">

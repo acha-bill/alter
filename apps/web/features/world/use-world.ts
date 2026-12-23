@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, call } from '@/lib/api/client'
 import { keys } from '@/lib/api/keys'
-import { addEvents, emptyTimeline, type Timeline } from '@/world'
+import { addEvents, emptyTimeline, type Timeline, type World } from '@/world'
 import { historyStart } from './visits'
 
 const PAGE = 100
@@ -11,15 +11,21 @@ const MOST_PAGES = 40
 
 /** The member's own state. Realtime `world.event` refetches it. */
 export const useWorldState = () =>
-  useQuery({ queryKey: [...keys.world, 'state'], refetchInterval: 25_000, queryFn: ({ signal }) => call(api.GET('/v1/world', { signal })) })
+  useQuery<World>({
+    queryKey: [...keys.world, 'state'],
+    queryFn: ({ signal }) => call(api.GET('/v1/world', { signal })),
+    gcTime: 0,
+    staleTime: 0,
+    refetchInterval: (query) => query.state.data?.activity.encounter_id ? 4_000 : 25_000,
+  })
 
-// The transcript is only needed while the conversation sheet is open.
+// The transcript is only needed while reading Agent chats.
 export const useWorldConversations = (agentId: string) =>
   useQuery({
     queryKey: [...keys.world, 'conversations', agentId],
     queryFn: ({ signal }) => call(api.GET('/v1/world/conversations', { signal })),
     gcTime: 0,
-    refetchInterval: 20_000,
+    refetchInterval: (query) => query.state.data?.items.some((item) => item.spontaneous && item.status === 'talking') ? 4_000 : 20_000,
     staleTime: 0,
   })
 

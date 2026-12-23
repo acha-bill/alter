@@ -6,7 +6,7 @@ import type { ArtManifest } from '@/lib/art'
 import { parseWorldArt, type Rect, type WorldArt } from './core/art'
 import { noInsets, type Insets } from './core/camera'
 import { daylightAt, hourIn } from './core/daylight'
-import { agentLabel, type World, type WorldEvent } from './core/events'
+import { agentLabel, companions, liveTurn, type World, type WorldEvent } from './core/events'
 import { neighbourhoods } from './core/neighbourhoods'
 import type { Replay } from './core/replay'
 import type { Stage, StageStats, Target } from './render/stage'
@@ -36,6 +36,7 @@ export type WorldCanvasProps = {
   onDistrictTap: (id: string) => void
   onAgentTap: () => void
   onPartnerTap: () => void
+  showSpeech?: boolean
   onNeighbourTap: (connectionId: string) => void
   onFollowingChange?: (following: boolean) => void
   /** `picture` when this device cannot draw the live map. */
@@ -90,7 +91,7 @@ export function WorldCanvas(props: WorldCanvasProps) {
   return <LiveWorld key={failures} {...props} map={art} onFail={(final) => setFailures((n) => (final ? 3 : n + 1))} />
 }
 
-function LiveWorld({ map, onFail, art, world, events, places, insets = noInsets, obstacles = noObstacles, timezone, now = deviceTime, className, ref, onFollowingChange, onModeChange, ...taps }: WorldCanvasProps & { map: WorldArt; onFail: (final: boolean) => void }) {
+function LiveWorld({ map, onFail, showSpeech = true, art, world, events, places, insets = noInsets, obstacles = noObstacles, timezone, now = deviceTime, className, ref, onFollowingChange, onModeChange, ...taps }: WorldCanvasProps & { map: WorldArt; onFail: (final: boolean) => void }) {
   const still = useStill()
   const host = useRef<HTMLDivElement>(null)
   const mount = useRef<HTMLDivElement>(null)
@@ -152,6 +153,7 @@ function LiveWorld({ map, onFail, art, world, events, places, insets = noInsets,
   useEffect(() => stage?.setObstacles(obstacles), [stage, obstacles])
 
   const labels = useMemo(() => labelsFor(world, places, map, stage?.visibleNeighbours(world.neighbours) ?? []), [world, places, map, stage])
+  const turn = showSpeech ? liveTurn(world) : undefined
   const names = labels.map((label) => `${label.id}:${label.text}`).join('|')
   useEffect(() => {
     if (!stage) return
@@ -204,8 +206,9 @@ function LiveWorld({ map, onFail, art, world, events, places, insets = noInsets,
         <MapLabel
           key={label.id}
           {...label}
+          line={turn?.id === label.id ? turn.line : undefined}
           ref={register(label.id)}
-          onClick={() => tap(label.target)}
+          onClick={() => turn?.id === label.id ? taps.onPartnerTap() : tap(label.target)}
           onFocus={(event) => {
             if (!event.currentTarget.matches(':focus-visible')) return
             stage?.setFocus(label.id)
@@ -224,11 +227,10 @@ type Label = { id: string; text: string; spoken: string; target: Target; look: '
 
 function labelsFor(world: World, places: WorldCanvasProps['places'], map: WorldArt, neighbours: World['neighbours']): Label[] {
   const { agent, activity } = world
-  const partner = activity.partner && (activity.state === 'investigating' || activity.state === 'waiting') ? activity.partner : null
   const district = activity.state === 'home' || activity.state === 'paused' ? 'home' : activity.district
   return [
     { id: 'agent', text: agent.name, spoken: `${agent.name}, your agent`, target: { kind: 'agent' }, look: 'agent' },
-    ...(partner ? [{ id: 'partner', text: agentLabel(partner), spoken: `${agentLabel(partner)}, the agent ${agent.name} is ${activity.state === 'waiting' ? 'waiting to hear from' : 'talking to'}`, target: { kind: 'partner' }, look: 'partner' } as const] : []),
+    ...companions(activity).map((partner, index): Label => ({ id: index === 0 ? 'partner' : 'companion', text: agentLabel(partner), spoken: `${agentLabel(partner)}, the agent ${agent.name} is ${activity.state === 'waiting' ? 'waiting to hear from' : 'talking to'}`, target: { kind: 'partner' }, look: 'partner' })),
     ...neighbourhoods(map).map(({ id, name, caption }): Label => ({
       id, text: caption, spoken: `Zoom in on ${name}`, target: { kind: 'neighbourhood', id }, look: 'neighbourhood',
     })),
@@ -252,33 +254,41 @@ const looks: Record<Label['look'], string> = {
   neighbourhood: 'bg-moss-800 text-paper ring-1 ring-paper/90',
 }
 
-function MapLabel({ id, text, spoken, look, target, ref, ...events }: Label & { ref: Ref<HTMLButtonElement>; onClick: () => void; onFocus: (event: React.FocusEvent<HTMLButtonElement>) => void; onBlur: () => void }) {
+function MapLabel({ id, text, spoken, look, target, ref, line, ...events }: Label & { line?: string; ref: Ref<HTMLButtonElement>; onClick: () => void; onFocus: (event: React.FocusEvent<HTMLButtonElement>) => void; onBlur: () => void }) {
   return (
     <button
       ref={ref}
       type="button"
       data-label={id}
       data-kind={target.kind}
-      aria-label={spoken}
+      data-speaking={line ? 'true' : undefined}
+      aria-label={line ? `${text} says “${line}”. Read chat` : spoken}
       aria-haspopup={look === 'neighbourhood' ? undefined : 'dialog'}
       {...events}
       // The button keeps its size when it shrinks to a dot, so measuring it is always right.
       className="group absolute top-0 left-0 rounded-full outline-none before:absolute before:-inset-x-1 before:-inset-y-2 not-data-[state=shown]:pointer-events-none not-data-[state=shown]:before:hidden"
     >
-      <span className={cx('block rounded-full font-bold opacity-0 shadow-lift transition-opacity duration-200 group-data-[state=shown]:opacity-100 group-focus-visible:outline-3 group-focus-visible:outline-offset-2 group-focus-visible:outline-ink',
+      {line ? (
+        <span className="relative block w-[min(68vw,17rem)] rounded-2xl bg-paper px-3.5 py-2 text-left text-[0.9375rem] leading-snug text-ink opacity-0 shadow-lift ring-1 ring-ink/10 transition-opacity group-data-[state=shown]:opacity-100 group-focus-visible:outline-3 group-focus-visible:outline-ink">
+          <span aria-hidden="true" className="absolute -bottom-1.5 left-(--tail) size-3 -translate-x-1/2 rotate-45 rounded-br-sm bg-paper" />
+          <strong className={cx('block truncate text-sm', look === 'agent' ? 'text-clay-600' : 'text-moss-700')}>{text}</strong>
+          <span className="line-clamp-3 [overflow-wrap:anywhere]">{line}</span>
+        </span>
+      ) : <span className={cx('block rounded-full font-bold opacity-0 shadow-lift transition-opacity duration-200 group-data-[state=shown]:opacity-100 group-focus-visible:outline-3 group-focus-visible:outline-offset-2 group-focus-visible:outline-ink',
         look === 'neighbourhood' ? 'px-2 py-2 text-[0.8125rem] leading-none whitespace-nowrap sm:px-3 sm:text-[0.9375rem]'
           : look === 'place' || look === 'here' ? 'w-max max-w-[6.25rem] px-1.5 py-1.5 text-[0.8125rem] leading-tight text-balance min-[375px]:max-w-[7.25rem] min-[375px]:px-2 min-[375px]:text-sm sm:max-w-44 sm:px-3 sm:text-[0.9375rem]'
           : 'px-3 py-1.5 text-[0.9375rem] leading-none whitespace-nowrap', looks[look])}>
         {text}
         {look === 'neighbourhood' && <span aria-hidden="true" className="ml-1 text-moss-100">+</span>}
-      </span>
+      </span>}
       <span aria-hidden="true" className="absolute bottom-0 left-1/2 hidden size-3.5 -translate-x-1/2 rounded-full bg-paper shadow-lift ring-2 ring-ink/50 before:absolute before:-inset-3 group-data-[state=dot]:pointer-events-auto group-data-[state=dot]:block" />
     </button>
   )
 }
 
 /** The painted island with the same places to tap, for devices that cannot draw the live map. */
-function WorldPicture({ map, world, places, insets = noInsets, className, ref, onDistrictTap, onAgentTap, now = deviceTime, timezone }: WorldCanvasProps & { map: WorldArt | null }) {
+function WorldPicture({ map, world, places, insets = noInsets, className, ref, onDistrictTap, onAgentTap, onPartnerTap, showSpeech = true, now = deviceTime, timezone }: WorldCanvasProps & { map: WorldArt | null }) {
+  const turn = showSpeech ? liveTurn(world) : undefined
   const frame = useRef<HTMLDivElement>(null)
   const at = (x: number, y: number) => ({ left: `${(x / map!.width) * 100}%`, top: `${(y / map!.height) * 100}%` })
   const { agent, activity } = world
@@ -304,8 +314,8 @@ function WorldPicture({ map, world, places, insets = noInsets, className, ref, o
       <div className="relative w-full" style={{ minWidth: Math.max(736, map.width * 0.4), aspectRatio: `${map.width} / ${map.height}` }}>
         <img src={plate.sizes.at(-1)!.src} width={map.width} height={map.height} alt="" className="size-full" />
         {here && (
-          <button type="button" onClick={onAgentTap} aria-haspopup="dialog" style={at(here.x, here.bounds.y + here.bounds.height)} className="absolute z-10 min-h-11 -translate-x-1/2 -translate-y-1/2 rounded-full bg-clay-500 px-4 font-bold text-paper shadow-lift">
-            {agent.name} is here
+          <button type="button" onClick={turn ? onPartnerTap : onAgentTap} aria-haspopup="dialog" style={at(here.x, here.bounds.y + here.bounds.height)} className={cx('absolute z-10 min-h-11 -translate-x-1/2 -translate-y-1/2 px-4 font-bold shadow-lift', turn ? 'rounded-2xl bg-paper text-ink' : 'rounded-full bg-clay-500 text-paper')}>
+            {turn ? <span className="block w-[min(66vw,16rem)] py-2 text-left leading-snug"><span className="block truncate">{turn.name}</span><span className="line-clamp-3 font-normal [overflow-wrap:anywhere]">{turn.line}</span><span className="sr-only">Read chat</span></span> : `${agent.name} is here`}
           </button>
         )}
         {places.map((place) => {

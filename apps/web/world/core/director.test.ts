@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { Director, stepsFor } from './director'
+import { liveTurn } from './events'
 import { art, event, look, world } from './fixture'
 import { buildReplay } from './replay'
 
@@ -132,6 +133,49 @@ describe('director', () => {
     director.setWorld(world({ state: 'exploring', district: 'arena' }))
     run(director, 2)
     expect(partner(director)).toBeUndefined()
+  })
+
+  it('stops to greet two agents, faces the real speaker, then parts ways', () => {
+    const director = new Director(art)
+    const luna = look('Luna')
+    const pip = { ...look('Pip'), test_member: true }
+    const scene = { state: 'investigating', district: 'plaza', encounter_id: 'walk', partner: luna } as const
+    const snapshot = (speaker: number, phase: 'greeting' | 'talking' | 'goodbye') =>
+      world({ ...scene, companions: [luna, pip], speaker, phase, line: 'Hi' })
+    director.setWorld(world({ state: 'exploring', district: 'plaza' }))
+    director.setWorld(snapshot(1, 'greeting'))
+    run(director, 0.2)
+    expect(director.views().some((view) => view.motion === 'walk')).toBe(true)
+    run(director, 4)
+    expect(director.views().map((view) => view.motion)).toEqual(['greet', 'greet', 'greet'])
+    expect(new Set(director.views().map((view) => view.x)).size).toBe(3)
+    expect(liveTurn(snapshot(2, 'talking'))?.name).toBe('Pip (Test member)')
+    for (const [i, id] of ['agent', 'partner', 'companion'].entries()) {
+      director.setWorld(snapshot(i, 'talking'))
+      run(director, 10)
+      const speaker = director.views().filter((view) => view.motion === 'talk')
+      expect(speaker.map((view) => view.id)).toEqual([id])
+      if (i) expect(agent(director).facing).toBe(Math.sign(speaker[0]!.x - agent(director).x))
+    }
+    director.setWorld(snapshot(1, 'goodbye'))
+    run(director, 0.2)
+    expect(agent(director).motion).toBe('greet')
+    director.setWorld(world({ state: 'exploring', district: 'plaza' }))
+    run(director, 0.1)
+    expect(partner(director)?.motion).toBe('walk')
+    run(director, 1)
+    expect(director.views()).toHaveLength(1)
+  })
+
+  it('never guesses a live line or a speaker for a redacted or incomplete encounter', () => {
+    const scene = { state: 'investigating', encounter_id: 'walk', partner: look('Luna') } as const
+    expect(liveTurn(world({ ...scene, speaker: 1, line: null }))).toBeUndefined()
+    expect(liveTurn(world({ ...scene, line: 'Hi' }))).toBeUndefined()
+    expect(liveTurn(world({ ...scene, line: 'Hi', speaker: 2 }))).toBeUndefined()
+    const director = new Director(art, { still: true })
+    director.setWorld(world(scene))
+    run(director, 8)
+    expect(director.views().every((view) => view.motion === 'idle')).toBe(true)
   })
 
   it('rests at home when paused', () => {
