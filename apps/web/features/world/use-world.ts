@@ -11,7 +11,17 @@ const MOST_PAGES = 40
 
 /** The member's own state. Realtime `world.event` refetches it. */
 export const useWorldState = () =>
-  useQuery({ queryKey: [...keys.world, 'state'], queryFn: ({ signal }) => call(api.GET('/v1/world', { signal })) })
+  useQuery({ queryKey: [...keys.world, 'state'], refetchInterval: 25_000, queryFn: ({ signal }) => call(api.GET('/v1/world', { signal })) })
+
+// The transcript is only needed while the conversation sheet is open.
+export const useWorldConversations = (agentId: string) =>
+  useQuery({
+    queryKey: [...keys.world, 'conversations', agentId],
+    queryFn: ({ signal }) => call(api.GET('/v1/world/conversations', { signal })),
+    gcTime: 0,
+    refetchInterval: 20_000,
+    staleTime: 0,
+  })
 
 /** Every event of the last week or so, extended with only what is new on each refetch. */
 export function useWorldEvents(agentId: string) {

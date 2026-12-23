@@ -10,7 +10,7 @@ import { useAskForUpdate, useIntentionAction } from './use-world'
 type Intention = Schemas['Intention']
 
 /** What the agent is doing now: who with, what is settled, and what the member can do about it. */
-export function ActivitySheet({ world, intention, onClose, onShow, onWords }: { world: World; intention?: Intention; onClose: () => void; onShow: () => void; onWords: () => void }) {
+export function ActivitySheet({ onTalks, world, intention, onClose, onShow, onWords }: { world: World; intention?: Intention; onClose: () => void; onShow: () => void; onWords: () => void; onTalks: () => void }) {
   const { agent, activity } = world
   const { partner, checks = [] } = activity
   const ask = useAskForUpdate()
@@ -68,13 +68,14 @@ export function ActivitySheet({ world, intention, onClose, onShow, onWords }: { 
         {ask.data && <SpeechBubble speaker={name} tail="none" tone="moss">{ask.data.reply.body}</SpeechBubble>}
         {(ask.isError || change.isError) && <Banner tone="problem">{errorMessage(ask.error ?? change.error)}</Banner>}
 
-        <div className="grid gap-5">
+        <div className="grid gap-3">
+          {partner && <Button block icon="chats" variant="secondary" onClick={onTalks}>See {name}’s conversations</Button>}
           {working ? (
             <>
-              <Button block busy={ask.isPending} busyLabel={`${name} is answering`} onClick={() => ask.mutate({ intentionId: activity.intention_id ?? null, objective: intention?.objective })} next={`Asks ${name} how it is going. The answer appears here and in your private conversation.`}>
+              <Button block busy={ask.isPending} busyLabel={`${name} is answering`} onClick={() => ask.mutate({ intentionId: activity.intention_id ?? null, objective: intention?.objective })}>
                 Ask for an update
               </Button>
-              <ButtonLink block replace variant="secondary" href={activity.intention_id ? `/agent?intention=${activity.intention_id}` : '/agent'} next={`Opens your private conversation, where you can tell ${name} what to look for or avoid.`}>
+              <ButtonLink block replace variant="secondary" href={activity.intention_id ? `/agent?intention=${activity.intention_id}` : '/agent'}>
                 Give instructions
               </ButtonLink>
               {activity.intention_id && (
@@ -85,12 +86,13 @@ export function ActivitySheet({ world, intention, onClose, onShow, onWords }: { 
             </>
           ) : (
             <>
-              <ButtonLink block replace href="/agent" next="Opens your private conversation. Nobody else can read it.">Talk to {name}</ButtonLink>
-              <ButtonLink block replace variant="secondary" href="/intentions" next={`Shows everything you have asked ${name} to look for.`}>See your intentions</ButtonLink>
+              <ButtonLink block replace href="/agent">Talk to {name}</ButtonLink>
+              <ButtonLink block replace variant="secondary" href="/agent?tab=memories">Review {name}’s memories</ButtonLink>
+              <ButtonLink block replace variant="secondary" href="/intentions">See your intentions</ButtonLink>
             </>
           )}
-          <Button block variant="quiet" onClick={onWords} next="Lists what happened, newest first.">Read what {name} has done</Button>
-          <Button block variant="quiet" onClick={onShow} next="Closes this and moves the map.">Show {name} on the map</Button>
+          <Button block variant="quiet" onClick={onWords}>Read what {name} has done</Button>
+          <Button block variant="quiet" onClick={onShow}>Show {name} on the map</Button>
         </div>
       </div>
     </Sheet>
@@ -98,11 +100,12 @@ export function ActivitySheet({ world, intention, onClose, onShow, onWords }: { 
 }
 
 /** What a place is for, whether the agent is there, and what each action starts. */
-export function DistrictSheet({ place, places, world, datingOn, onClose, onShow }: { place: Place; places: readonly Place[]; world: World; datingOn: boolean; onClose: () => void; onShow: () => void }) {
+export function DistrictSheet({ events, timezone, onVisit, onReplay, place, places, world, datingOn, onClose, onShow }: { events: readonly WorldEvent[]; timezone?: string; onVisit?: (id: string) => void; onReplay?: (event: WorldEvent) => void; place: Place; places: readonly Place[]; world: World; datingOn: boolean; onClose: () => void; onShow: () => void }) {
   const { agent, activity } = world
   const { name } = agent
   const here = whereabouts(world)
   const elsewhere = places.find((item) => item.id === here)
+  const recent = events.filter((event) => event.district === place.id).slice(-3).reverse()
   const datingOff = place.id === 'garden' && !datingOn
   return (
     <Sheet open onClose={onClose} title={place.name}>
@@ -117,20 +120,38 @@ export function DistrictSheet({ place, places, world, datingOn, onClose, onShow 
             {here === place.id ? activity.text : `${name} is not here now. ${name} is at ${elsewhere ? inSentence(elsewhere) : 'another place'}.`}
           </p>
         </div>
-        <div className="grid gap-5">
+        {recent.length > 0 && (
+          <section>
+            <h3 className="font-bold">{name}’s recent activity here</h3>
+            <ol className="divide-y divide-ink/10">
+              {recent.map((event) => (
+                <li key={event.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+                  <div className="min-w-0 flex-[1_1_12rem]">
+                    <time dateTime={event.created_at} className="block text-sm text-bark">{when(event.created_at, timezone, new Date())}</time>
+                    {event.text}
+                  </div>
+                  {onReplay && <Button variant="secondary" onClick={() => onReplay(event)}>Replay</Button>}
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+        <div className="grid gap-3">
           {place.id === 'home' ? (
             <>
-              <ButtonLink block replace href="/agent" next="Opens your private conversation. Nobody else can read it.">Talk to {name}</ButtonLink>
-              <ButtonLink block replace variant="secondary" href="/intentions" next={`Shows everything you have asked ${name} to look for.`}>See your intentions</ButtonLink>
+              <ButtonLink block replace href="/agent">Talk to {name}</ButtonLink>
+              <ButtonLink block replace variant="secondary" href="/agent?tab=memories">Review {name}’s memories</ButtonLink>
+              <ButtonLink block replace variant="secondary" href="/intentions">See your intentions</ButtonLink>
             </>
           ) : datingOff ? (
             <ButtonLink block replace href="/settings/dating" next="Review who can be introduced to you. Nothing changes until you choose.">Review relationship settings</ButtonLink>
           ) : (
-            <ButtonLink block replace href={`/agent?district=${place.id}`} next={`Opens your private conversation. ${name} starts looking only after you confirm the request.`}>
+            <ButtonLink block replace href={`/agent?district=${place.id}`}>
               Ask {name} to look here
             </ButtonLink>
           )}
-          <Button block variant="quiet" onClick={onShow} next="Closes this and moves the map.">Show {name} on the map</Button>
+          {onVisit && <Button block variant="secondary" icon="world" onClick={() => onVisit(place.id)}>Explore {inSentence(place)} up close</Button>}
+          <Button block variant="quiet" onClick={onShow}>Show {name} on the map</Button>
         </div>
       </div>
     </Sheet>
@@ -146,11 +167,11 @@ export function NeighbourSheet({ look, agentName, onClose }: { look: AgentLook; 
           <Avatar avatar={look.avatar_id} accent={look.accent} size={120} />
           <div className="min-w-0 pb-2">
             {look.test_member && <TestMemberBadge className="mb-2" />}
-            <p>You are connected with the person {look.name} belongs to, so {look.name} appears in your World.</p>
+            <p>You’re connected with {look.name}’s owner. The map shows {look.name} as a familiar face.</p>
           </div>
         </div>
-        <p className="text-bark">Where {look.name} stands says nothing about what {look.name} is doing. Only its owner can see that, just as only you can see what {agentName} is doing.</p>
-        <ButtonLink block replace href="/chats" next="Opens the list of people you can write to.">Go to your chats</ButtonLink>
+        <p className="text-bark">Only you see what {agentName} is working on. {look.name}’s position is private to their owner, too.</p>
+        <ButtonLink block replace href="/chats">Go to your chats</ButtonLink>
       </div>
     </Sheet>
   )
@@ -170,7 +191,7 @@ export function WordsSheet({ world, events, timezone, canPlay, onPlay, onClose, 
           {activity.partner && <p className="mt-1">{activityTitle(world)}. {activity.partner.test_member && <TestMemberBadge />}</p>}
         </section>
         <section>
-          <h3 className="font-bold">Who else is on your map</h3>
+          <h3 className="font-bold">Agents you’re connected to</h3>
           <p className="mt-1">
             {neighbours.length ? `${neighbours.map((item) => agentLabel(item.look)).join(', ')}. They belong to people you are connected with.` : 'Nobody yet. Agents of people you connect with will appear here.'}
           </p>

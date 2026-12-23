@@ -124,6 +124,16 @@ describe('camera', () => {
     expect(toScreen(camera, phone, { x: 0, y: art.height / 2 }).y).toBeCloseTo(70 + (844 - 70 - 250) / 2)
   })
 
+  it('fits the island above the card on a short phone and can zoom in to see the agent up close', () => {
+    const view = { ...phone, width: 375, height: 540 }
+    const camera = clampCamera({ x: 0, y: 0, zoom: 0 }, view, art, 2)
+    expect(toScreen(camera, view, { x: 0, y: 0 }).y).toBeCloseTo(view.insets.top)
+    expect(toScreen(camera, view, { x: 0, y: art.height }).y).toBeCloseTo(view.height - view.insets.bottom)
+    const opening = openingZoom(view, art, art.characterHeight, 2)
+    expect(opening * art.characterHeight).toBeGreaterThanOrEqual(80)
+    expect(zoomLimits(view, art, 2).max).toBeGreaterThan(opening * 2)
+  })
+
   it('glides to rest at any frame rate and coasts to a stop', () => {
     const target = { x: 2000, y: 900, zoom: 0.7 }
     let slow = start
@@ -164,6 +174,14 @@ describe('daylight', () => {
 describe('labels', () => {
   const box = (id: string, x: number, y: number, priority = 0): LabelBox => ({ id, x, y, width: 90, height: 30, priority })
   const bounds = { x: 0, y: 0, width: 390, height: 700 }
+
+  it('keeps partial names out of the navigation and off the edges', () => {
+    const area = { ...bounds, y: 120, height: 420 }
+    const layout = layoutLabels([box('top', 125, 110), box('left', -5, 220), box('right', 380, 525)], [], area)
+    expect(layout.get('top')).toMatchObject({ shown: false, clear: false })
+    expect(layout.get('left')).toMatchObject({ shown: false, clear: false })
+    expect(layout.get('right')).toMatchObject({ shown: true, x: 341 })
+  })
 
   it('never lets two shown labels touch', () => {
     const labels = Array.from({ length: 10 }, (_, i) => box(`l${i}`, 60 + (i * 53) % 280, 200 + (i * 37) % 160, i))

@@ -13,19 +13,17 @@ const clamp = (value: number, low: number, high: number) => Math.min(high, Math.
 const safeWidth = (view: View) => Math.max(80, view.width - view.insets.left - view.insets.right)
 const safeHeight = (view: View) => Math.max(80, view.height - view.insets.top - view.insets.bottom)
 
-/** From the whole island in view to a character about a quarter of a phone tall. */
+/** Fit the whole island above the cards, then allow a close look even on high-density phones. */
 export function zoomLimits(view: View, world: Size, density = 1): { min: number; max: number } {
-  const clear = Math.min(safeWidth(view) / world.width, safeHeight(view) / world.height)
-  // On a very short screen the cards leave little room. The island may then run under them.
-  const min = Math.max(clear, Math.min(view.width / world.width, view.height / world.height) * 0.92)
-  return { min, max: Math.max(clamp(1.5 / density, 0.75, 1.25), min * 1.5) }
+  const min = Math.min(safeWidth(view) / world.width, safeHeight(view) / world.height)
+  return { min, max: Math.max(clamp(2.4 / density, 1.2, 1.6), min * 1.5) }
 }
 
 /** Close enough to read an agent's face, and filled with island rather than sea. */
 export function openingZoom(view: View, world: Size, characterHeight: number, density = 1): number {
   const { min, max } = zoomLimits(view, world, density)
   const cover = Math.max(view.width / world.width, view.height / world.height)
-  return clamp(Math.max(64 / characterHeight, cover * 1.12), min, max)
+  return clamp(Math.max(84 / characterHeight, cover * 1.12), min, max)
 }
 
 export const toScreen = (camera: Camera, view: View, point: Point): Point => ({

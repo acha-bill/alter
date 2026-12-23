@@ -171,6 +171,10 @@ export class Stage {
     this.director.setEvents(events)
   }
 
+  visibleNeighbours(list: World['neighbours']) {
+    return this.director.visibleNeighbours(list)
+  }
+
   play(replay: Replay, onStep: (index: number, event: WorldEvent) => void, onEnd: () => void) {
     this.director.play(replay, onStep, onEnd)
     this.follow()
@@ -230,8 +234,15 @@ export class Stage {
   setInsets(insets: Insets) {
     const { insets: old } = this.view
     if (old.top === insets.top && old.right === insets.right && old.bottom === insets.bottom && old.left === insets.left) return
-    this.view = { ...this.view, insets }
-    if (!this.following && !this.goal) this.goal = this.clamp(this.camera)
+    this.updateView({ ...this.view, insets })
+  }
+
+  /** Keep the overview fitted if a card changes height or the phone rotates. */
+  private updateView(view: View) {
+    const target = this.goal ?? this.camera
+    const fitted = target.zoom <= zoomLimits(this.view, this.options.art, this.density).min * 1.001
+    this.view = view
+    if (!this.following) this.goal = this.clamp(fitted ? { ...target, zoom: 0 } : target)
     this.dirty = true
   }
 
@@ -246,6 +257,14 @@ export class Stage {
 
   setFocus(id: string | null) {
     this.focused = id
+    if (id) {
+      const neighbour = this.director.views().find((actor) => actor.kind === 'neighbour' && actor.id === id)
+      if (neighbour) {
+        this.setFollowing(false)
+        const zoom = openingZoom(this.view, this.options.art, this.options.art.characterHeight, this.density)
+        this.glideTo(lookingAt(neighbour, Math.max(this.camera.zoom, zoom), this.view))
+      }
+    }
     this.dirty = true
   }
 
@@ -647,7 +666,7 @@ export class Stage {
     const { clientWidth: width, clientHeight: height } = this.options.host
     if (!width || !height || this.closed) return
     this.renderer.resize(width, height, this.density)
-    this.view = { ...this.view, width, height }
+    this.updateView({ ...this.view, width, height })
     this.setCamera(this.camera)
     this.wake()
   }

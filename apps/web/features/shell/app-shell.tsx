@@ -34,7 +34,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const full = within(path, '/world')
 
   return (
-    <div className="[--shell-bottom:0px] [--shell-left:0px] [--shell-top:0px] max-lg:[--shell-bottom:calc(5.75rem+env(safe-area-inset-bottom))] max-lg:[--shell-top:calc(4.25rem+env(safe-area-inset-top))] lg:[--shell-left:6.5rem]">
+    <div data-app-shell="" className="[--shell-bottom:0px] [--shell-left:0px] [--shell-top:0px] max-lg:[--shell-bottom:calc(5.75rem+env(safe-area-inset-bottom))] max-lg:[--shell-top:calc(4.25rem+env(safe-area-inset-top))] lg:[--shell-left:6.5rem]">
       <a href="#content" className="fixed top-3 left-3 z-50 -translate-y-20 rounded-full bg-ink px-5 py-3 font-bold text-paper focus:translate-y-0">Skip to content</a>
       <Rail path={path} me={me} />
       <div className="flex min-h-dvh flex-col lg:pl-[var(--shell-left)]">

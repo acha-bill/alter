@@ -1,11 +1,12 @@
 'use client'
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { Avatar, Banner, Button, ButtonLink, ConfirmAction, cx, ErrorState, Loading, TestMemberBadge, useOnline } from '@/components'
+import { Avatar, Banner, Button, ButtonLink, ConfirmAction, cx, ErrorState, Icon, Loading, TestMemberBadge, useOnline } from '@/components'
 import { errorMessage } from '@/lib/api/errors'
 import { useArt } from '@/lib/art'
 import { useMe } from '@/lib/me'
 import { buildReplay, eventsAfter, noInsets, summarise, WorldCanvas, type Insets, type Replay, type World, type WorldEvent, type WorldHandle } from '@/world'
+import { ConversationsSheet, WorldInfoSheet } from './conversations'
 import { activityTitle, isOut, PLACES, when } from './copy'
 import { ActivitySheet, DistrictSheet, NeighbourSheet, WordsSheet } from './sheets'
 import { useIntentionList, usePause, usePlaces, useResume, useWorldEvents, useWorldState } from './use-world'
@@ -27,7 +28,7 @@ export function WorldScreen() {
   )
 }
 
-type Open = { kind: 'activity' } | { kind: 'words' } | { kind: 'district'; id: string } | { kind: 'neighbour'; id: string } | null
+type Open = { kind: 'info' | 'conversations' } | { kind: 'activity' } | { kind: 'words' } | { kind: 'district'; id: string } | { kind: 'neighbour'; id: string } | null
 type Playing = { index: number; total: number; event: WorldEvent } | null
 
 const RECENT = 12
@@ -48,6 +49,15 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
   const { insets, obstacles } = useCovered(screen, top, bottom)
 
   const [open, setOpen] = useState<Open>(null)
+  const [expanded, expand] = useState(false)
+  useEffect(() => {
+    if (!expanded || open) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') expand(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [expanded, open])
   const [following, setFollowing] = useState(true)
   const [mode, setMode] = useState<'loading' | 'live' | 'picture'>('loading')
   const [playing, setPlaying] = useState<Playing>(null)
@@ -64,6 +74,7 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
 
   const play = useCallback((replay: Replay | null) => {
     if (!replay) return
+    expand(false)
     if (map.current?.play(replay, (index, event) => setPlaying({ index, total: replay.events.length, event }), () => setPlaying(null))) {
       setCaughtUp(true)
       setOpen(null)
@@ -75,6 +86,10 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
     setOpen(null)
     map.current?.follow()
   }
+  const visit = mode === 'live' && !playing ? (district: string) => {
+    close()
+    map.current?.lookAt(district)
+  } : undefined
   const intention = intentions.data?.items.find((item) => item.id === activity.intention_id)
   const nothingToDo = activity.state === 'home' && !activity.intention_id && intentions.isSuccess && !intentions.data.items.some((item) => ['active', 'paused', 'needs_input'].includes(item.status))
   const neighbour = open?.kind === 'neighbour' ? world.neighbours.find((item) => item.connection_id === open.id) : undefined
@@ -101,8 +116,13 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
     card = <StatusCard world={world} nothingToDo={nothingToDo} onDetails={() => setOpen({ kind: 'activity' })} />
   }
 
+  const unavailable = stale || !online
+  const count = world.totals.online_now
+  const controls = (
+    <MapControls live={mode === 'live'} map={map} expanded={expanded} toggle={playing ? undefined : () => expand(!expanded)} onWords={() => setOpen({ kind: 'words' })} />
+  )
   return (
-    <div ref={screen} className="relative min-h-[26rem] flex-1 overflow-clip bg-[#3db0a8]">
+    <div data-expanded-world={expanded || undefined} ref={screen} className="relative min-h-[26rem] flex-1 overflow-clip bg-[#3db0a8]">
       <h1 className="sr-only">World</h1>
       {/* Read out when it changes. The card shows the same words, with its buttons, below. */}
       <p role="status" className="sr-only">{playing ? playing.event.text : activity.text}</p>
@@ -134,7 +154,16 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
         ) : null}
       </div>
 
-      <div ref={top} className="pointer-events-none absolute inset-x-0 top-0 grid justify-items-center gap-2 px-4 pt-(--shell-top) lg:pt-4 [&>*]:pointer-events-auto">
+      <div ref={top} className="pointer-events-none absolute inset-x-0 top-0 grid justify-items-center gap-2 px-3 pt-(--shell-top) lg:pt-4 [&>*]:pointer-events-auto">
+        <div className="flex max-w-full flex-wrap items-center justify-center gap-2 rounded-[1.75rem] bg-paper/95 p-1 text-[0.9375rem] font-bold shadow-lift ring-1 ring-ink/10 backdrop-blur-sm">
+          <button type="button" className="flex min-h-11 items-center justify-center gap-2 rounded-full px-3 hover:bg-oat" onClick={() => setOpen({ kind: 'info' })}>
+            <span aria-hidden="true" className={cx('size-2.5 shrink-0 rounded-full', !unavailable && count ? 'bg-moss-600 ring-4 ring-moss-100' : 'bg-bark/50')} />
+            {unavailable || count === undefined ? 'World stats' : count === null ? 'Under 10 online' : `${count.toLocaleString()} online`}
+          </button>
+          <button type="button" className="flex min-h-11 items-center justify-center gap-2 rounded-full bg-moss-700 px-3.5 text-paper hover:bg-moss-800" onClick={() => setOpen({ kind: 'conversations' })}>
+            <Icon name="chats" size={20} /> Agent chats
+          </button>
+        </div>
         {(stale || !online) && (
           <Banner tone="warning" className="max-w-xl shadow-lift" action={online ? <Button variant="secondary" onClick={onRetry}>Check again</Button> : undefined}>
             {online ? 'This may be out of date. Alter did not answer the last time we checked.' : `You are offline. The map shows ${agent.name}’s last position and updates when you reconnect.`}
@@ -146,18 +175,20 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
       </div>
 
       <div ref={bottom} className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-3 px-3 pb-[calc(var(--shell-bottom)+0.5rem)] lg:right-auto lg:w-[28rem] lg:p-5 [&>*]:pointer-events-auto">
-        <div className="flex items-end justify-between gap-3 lg:hidden [&&]:pointer-events-none [&>*]:pointer-events-auto">
+        <div className="flex flex-wrap-reverse items-end justify-between gap-2 lg:hidden [&&]:pointer-events-none [&>*]:pointer-events-auto">
           <FollowButton name={agent.name} shown={mode === 'live' && !following && !playing} onClick={() => map.current?.follow()} />
-          <MapControls live={mode === 'live'} map={map} onWords={() => setOpen({ kind: 'words' })} />
+          {controls}
         </div>
-        <section aria-label={playing ? 'Replay' : `What ${agent.name} is doing`} className="max-h-[45dvh] overflow-y-auto rounded-xl bg-paper p-4 text-ink shadow-lift ring-1 ring-ink/10">{card}</section>
+        <section hidden={expanded} aria-label={playing ? 'Replay' : `What ${agent.name} is doing`} className="max-h-[45dvh] overflow-y-auto rounded-xl bg-paper/95 p-3 text-ink shadow-lift backdrop-blur-sm sm:p-4 ring-1 ring-ink/10">{card}</section>
       </div>
       <div className="pointer-events-none absolute right-5 bottom-5 hidden items-end gap-3 lg:flex [&>*]:pointer-events-auto">
         <FollowButton name={agent.name} shown={mode === 'live' && !following && !playing} onClick={() => map.current?.follow()} />
-        <MapControls live={mode === 'live'} map={map} onWords={() => setOpen({ kind: 'words' })} />
+        {controls}
       </div>
 
-      {open?.kind === 'activity' && <ActivitySheet world={world} intention={intention} onClose={close} onShow={show} onWords={() => setOpen({ kind: 'words' })} />}
+      {open?.kind === 'info' && <WorldInfoSheet world={world} stale={unavailable} onClose={close} />}
+      {open?.kind === 'conversations' && <ConversationsSheet agent={agent} places={places} timezone={me?.timezone} onShow={visit} onClose={close} />}
+      {open?.kind === 'activity' && <ActivitySheet onTalks={() => setOpen({ kind: 'conversations' })} world={world} intention={intention} onClose={close} onShow={show} onWords={() => setOpen({ kind: 'words' })} />}
       {open?.kind === 'words' && (
         <WordsSheet
           world={world}
@@ -169,39 +200,37 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
           onClose={close}
         />
       )}
-      {place && <DistrictSheet place={place} places={places} world={world} datingOn={me?.dating_opt_in ?? false} onClose={close} onShow={show} />}
+      {place && <DistrictSheet events={history} timezone={me?.timezone} onVisit={visit} onReplay={mode === 'live' && !playing ? (event) => play(buildReplay([event], history)) : undefined} place={place} places={places} world={world} datingOn={me?.dating_opt_in ?? false} onClose={close} onShow={show} />}
       {neighbour && <NeighbourSheet look={neighbour.look} agentName={agent.name} onClose={close} />}
     </div>
   )
 }
 
 function StatusCard({ world, nothingToDo, onDetails }: { world: World; nothingToDo: boolean; onDetails: () => void }) {
-  const { agent, activity, totals } = world
+  const { agent, activity } = world
   const { name } = agent
   const pause = usePause()
   const resume = useResume()
   const out = isOut(world)
   const paused = activity.state === 'paused'
-  const title = nothingToDo ? 'Your agent has nothing to look for yet' : activityTitle(world)
-  const detail = nothingToDo ? 'Tell it what you want.' : activity.text
+  const place = PLACES.find((p) => p.id === activity.district)
+  const title = nothingToDo ? `Who should ${name} look for?` : activityTitle(world)
   return (
     <>
-      <div className="flex items-center gap-3.5">
+      <div className="flex items-center gap-3">
         <Avatar avatar={agent.avatar_id} accent={agent.accent} crop="portrait" size={52} />
-        <div className="min-w-0 flex-1 leading-snug">
+        <div className="min-w-0 flex-1 leading-snug [overflow-wrap:anywhere]">
           {activity.partner?.test_member && <TestMemberBadge />}
-          {/* The server often says the same in more words; once is enough. */}
-          {!detail.startsWith(title) && <p className="font-bold">{title}</p>}
-          <p className={detail.startsWith(title) ? 'font-bold' : 'text-[0.9375rem] text-bark'}>{detail}</p>
+          {place && out && activity.state !== 'returning' && <p className="text-sm font-bold text-moss-700">{place.name}</p>}
+          <p className="font-bold">{title}</p>
         </div>
       </div>
-      {totals.exploring_now !== null && !nothingToDo && <p className="mt-2 text-[0.875rem] text-bark max-lg:hidden">{totals.exploring_now} agents went out in the last day.</p>}
       {resume.isError && <p role="alert" className="mt-2 font-bold text-clay-600">{errorMessage(resume.error)}</p>}
       <div className="mt-3 flex flex-wrap gap-2 [&>*]:flex-1">
         {nothingToDo ? (
-          <ButtonLink href="/agent" block next={`Opens your private conversation. ${name} leaves only after you confirm.`}>Tell {name} what you want</ButtonLink>
+          <ButtonLink href="/agent" block>Tell {name} what you want</ButtonLink>
         ) : paused ? (
-          <Button block busy={resume.isPending} busyLabel={`Waking ${name}`} onClick={() => resume.mutate()} next={`${name} starts working on your active intentions again.`}>Send {name} out again</Button>
+          <Button block busy={resume.isPending} busyLabel={`Waking ${name}`} onClick={() => resume.mutate()}>Send {name} out again</Button>
         ) : (
           <>
             <Button className="min-w-0 [overflow-wrap:anywhere] max-[359px]:px-2.5 max-[359px]:text-[0.9375rem]" onClick={onDetails}>{out ? 'See progress' : 'See details'}</Button>
@@ -267,19 +296,24 @@ function FollowButton({ name, shown, onClick }: { name: string; shown: boolean; 
 const controls = {
   in: 'M12 5v14M5 12h14',
   out: 'M5 12h14',
+  fit: 'M3 14c1.4-4 4.3-6 9-6s7.6 2 9 6M3 18q2 2 4.5 0t4.5 0 4.5 0 4.5 0M12 8V3l4 2-4 2',
+  expand: 'M9 4H4v5M15 4h5v5M4 15v5h5M20 15v5h-5',
+  shrink: 'M4 9h5V4M20 9h-5V4M9 20v-5H4M15 20v-5h5',
   words: 'M5 7h14M5 12h14M5 17h9',
 }
 
-function MapControls({ live, map, onWords }: { live: boolean; map: RefObject<WorldHandle | null>; onWords: () => void }) {
+function MapControls({ live, map, onWords, expanded, toggle }: { expanded: boolean; toggle?: () => void; live: boolean; map: RefObject<WorldHandle | null>; onWords: () => void }) {
   const button = (label: string, icon: keyof typeof controls, onClick: () => void) => (
-    <button type="button" aria-label={label} title={label} onClick={onClick} className="grid size-12 place-items-center transition-colors hover:bg-white active:bg-oat">
+    <button type="button" aria-label={label} title={label} onClick={onClick} className="grid size-[44px] place-items-center transition-colors hover:bg-white active:bg-oat">
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" aria-hidden="true"><path d={controls[icon]} /></svg>
     </button>
   )
   return (
-    <div data-floating="" className="grid divide-y divide-ink/10 overflow-hidden rounded-[1.5rem] bg-paper text-ink shadow-lift ring-1 ring-ink/10 lg:[&>button]:size-13">
+    <div data-floating="" className="flex max-w-full flex-wrap divide-ink/10 overflow-hidden max-lg:divide-x lg:flex-col lg:divide-y rounded-[1.5rem] bg-paper text-ink shadow-lift ring-1 ring-ink/10 lg:[&>button]:size-13">
       {live && button('Zoom in', 'in', () => map.current?.zoomBy(1.5))}
       {live && button('Zoom out', 'out', () => map.current?.zoomBy(1 / 1.5))}
+      {live && button('Show whole island', 'fit', () => map.current?.showAll())}
+      {toggle && button(expanded ? 'Exit expanded map' : 'Expand map', expanded ? 'shrink' : 'expand', toggle)}
       {button('Read the World in words', 'words', onWords)}
     </div>
   )
@@ -297,9 +331,9 @@ function useCovered(screen: RefObject<HTMLElement | null>, top: RefObject<HTMLEl
       const wide = window.matchMedia('(min-width: 64rem)').matches
       const card = bottom.current?.lastElementChild
       const box = root.getBoundingClientRect()
-      const cardTop = card ? box.bottom - card.getBoundingClientRect().top : 0
+      const cardTop = card && !card.hasAttribute('hidden') ? box.bottom - card.getBoundingClientRect().top : 0
       const next: Covered = {
-        insets: { top: Math.round(top.current?.offsetHeight ?? 0), right: 0, bottom: wide ? 24 : Math.round(cardTop), left: 0 },
+        insets: { top: Math.round(top.current?.offsetHeight ?? 0), right: 0, bottom: wide ? 24 : cardTop ? Math.round(cardTop) : Math.round(bottom.current?.offsetHeight ?? 0), left: 0 },
         obstacles: [...root.querySelectorAll('[data-floating]')].map((element) => element.getBoundingClientRect()).filter((rect) => rect.width > 0)
           .map((rect) => ({ x: Math.round(rect.x - box.x), y: Math.round(rect.y - box.y), width: Math.round(rect.width), height: Math.round(rect.height) })),
       }

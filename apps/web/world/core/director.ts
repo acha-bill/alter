@@ -111,13 +111,14 @@ export class Director {
   private wait = 0
   private jump: Point | null = null
   private clock = 0
-  private strolled = 0
-  private out = false
+  private stroll: { stops: Spot[]; recent: string[]; leaveAt: number | null } | null = null
   private readonly spots = new Map<string, Spot>()
+  private readonly neighbourPositions: Point[]
   private replaying: { onStep: (index: number, event: WorldEvent) => void; onEnd: () => void } | null = null
 
   constructor(private readonly art: WorldArt, private readonly options: Options = {}) {
     this.graph = buildGraph(art.nodes, art.paths)
+    this.neighbourPositions = neighbourSpots(art, this.graph, (id) => this.spot(id).at).slice(0, options.maxNeighbours ?? 12)
   }
 
   get isReplaying() {
@@ -131,6 +132,9 @@ export class Director {
 
   setWorld(world: World) {
     const first = !this.world
+    const before = this.world?.activity
+    const after = world.activity
+    if (before?.state !== after.state || before.district !== after.district || before.intention_id !== after.intention_id) this.stopStroll()
     this.world = world
     this.setNeighbours(world.neighbours)
     if (!this.agent) this.agent = new Actor('agent', 'agent', lookOfAgent(world.agent), this.art.characterHeight)
@@ -149,12 +153,14 @@ export class Director {
     if (!fresh.length) return
     this.seen = fresh.at(-1)!.seq
     if (this.replaying) return
+    this.stopStroll()
     // After a long gap only the latest moments are worth walking through.
     this.queue = [...this.queue, ...fresh.map((event) => ({ event, steps: this.liveSteps(event) }))].slice(-4)
   }
 
   play(replay: Replay, onStep: (index: number, event: WorldEvent) => void, onEnd: () => void) {
     if (!this.agent || !replay.events.length) return onEnd()
+    this.stopStroll()
     this.replaying = { onStep, onEnd }
     this.steps = []
     this.wait = 0
@@ -307,10 +313,9 @@ export class Director {
     const atPose = Math.hypot(agent.x - pose.at.x, agent.y - pose.at.y) < 2
 
     if (!this.pairs || this.partner?.leaving || (this.partner && !sameLook(this.partner.look, partner!))) this.dismissPartner()
-    if (!atPose && !this.out) return this.send(pose)
+    if (!atPose && !this.stroll) return this.send(pose)
 
     if (this.pairs) {
-      if (!atPose) return this.send(pose)
       if (!this.partner) {
         const beside = this.beside(pose.at)
         this.partner = new Actor('partner', 'partner', partner!, this.art.characterHeight)
@@ -333,17 +338,7 @@ export class Director {
     }
 
     agent.play(state === 'paused' ? 'rest' : 'idle')
-    // Looking around: a few steps out and back, only while the state says it is exploring.
-    if (state === 'exploring' && !this.options.still) {
-      if (this.clock - this.strolled < 7) return
-      this.strolled = this.clock
-      const target = this.out ? pose : this.nearby(pose.node)
-      this.out = !this.out
-      this.send(target)
-    } else if (this.out) {
-      this.out = false
-      this.send(pose)
-    }
+    if (state === 'exploring' && !this.options.still) this.explore(pose)
   }
 
   private send(spot: Spot) {
@@ -366,19 +361,62 @@ export class Director {
     return Object.values(this.graph.nodes).reduce((best, point) => (score(point) < score(best) ? point : best), at)
   }
 
-  private nearby(node: string): Spot {
-    const at = this.approach(node)
-    return { node: nearestNode(this.graph, at) ?? node, at }
+  /** Only use paths connected to this entrance. A nearby path across the water may be another district. */
+  private localStops(origin: Spot): Spot[] {
+    const { characterHeight: height, districts, occluders } = this.art
+    const visited = new Set(districts.map((place) => place.entry))
+    visited.add(origin.node)
+    const stops = [origin]
+    const queue = [origin.node]
+    for (const node of queue) {
+      for (const { to } of this.graph.edges[node] ?? []) {
+        if (visited.has(to)) continue
+        visited.add(to)
+        const at = this.graph.nodes[to]!
+        if (Math.hypot(at.x - origin.at.x, at.y - origin.at.y) > height * 2.5) continue
+        // Walk under a canopy if needed, but only pause where the solo agent is visible.
+        queue.push(to)
+        if (!occluders.some((item) => hides(item, at, height, height * 0.32))) stops.push({ node: to, at })
+      }
+    }
+    return stops
+  }
+
+  private explore(origin: Spot) {
+    if (!this.stroll) this.stroll = { stops: this.localStops(origin), recent: [origin.node], leaveAt: null }
+    const walk = this.stroll
+    // Start the pause on arrival, independent of the length of the previous walk or a data refresh.
+    walk.leaveAt ??= this.clock + 2.5 + Math.random() * 4
+    if (this.clock < walk.leaveAt) return
+    walk.leaveAt = null
+    const free = walk.stops.filter(({ at }) => this.neighbours.every((other) => Math.hypot(other.x - at.x, other.y - at.y) > this.art.characterHeight * 0.8))
+    // With just two free stops, wait here instead of pacing back and forth.
+    if (free.length < 3) return
+    walk.recent = walk.recent.slice(-Math.max(2, Math.min(4, free.length - 2)))
+    const next = free.filter(({ node }) => !walk.recent.includes(node))
+    const destination = next[Math.floor(Math.random() * next.length)]!
+    walk.recent.push(destination.node)
+    this.send(destination)
+  }
+
+  private stopStroll() {
+    if (!this.stroll) return
+    this.stroll = null
+    if (this.agent?.walking) this.agent.stand(this.agent)
   }
 
   private dismissPartner() {
     if (this.partner) this.partner.leaving = true
   }
 
+  /** Both the canvas and keyboard controls use the same bounded, stable selection. */
+  visibleNeighbours(list: World['neighbours']) {
+    return [...list].sort((a, b) => a.connection_id.localeCompare(b.connection_id)).slice(0, this.neighbourPositions.length)
+  }
+
   private setNeighbours(list: World['neighbours']) {
-    const spots = neighbourSpots(this.art, this.graph, (id) => this.spot(id).at)
-    const shown = [...list].sort((a, b) => a.connection_id.localeCompare(b.connection_id)).slice(0, Math.min(this.options.maxNeighbours ?? 12, spots.length))
-    this.neighbours = shown.map((neighbour, i) => {
+    const spots = this.neighbourPositions
+    this.neighbours = this.visibleNeighbours(list).map((neighbour, i) => {
       const existing = this.neighbours.find((actor) => actor.id === neighbour.connection_id)
       const actor = existing ?? new Actor(neighbour.connection_id, 'neighbour', neighbour.look, this.art.characterHeight)
       actor.look = neighbour.look
@@ -431,9 +469,9 @@ const reading = (text: string) => Math.min(4, 1 + text.length / 40)
 
 const sameLook = (a: AgentLook, b: AgentLook) => a.name === b.name && a.avatar_id === b.avatar_id && a.accent === b.accent
 
-/** True when someone standing at `feet` with a companion would be partly covered. */
-function hides(item: Occluder, feet: Point, height: number) {
-  return feet.y < item.sortY && feet.x + height > item.x && feet.x - height < item.x + item.width && feet.y > item.y && feet.y - height < item.y + item.height
+/** Leave room for a companion on either side unless the walker is alone. */
+function hides(item: Occluder, feet: Point, height: number, reach = height) {
+  return feet.y < item.sortY && feet.x + reach > item.x && feet.x - reach < item.x + item.width && feet.y > item.y && feet.y - height < item.y + item.height
 }
 
 /**

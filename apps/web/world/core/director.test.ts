@@ -24,6 +24,46 @@ describe('director', () => {
     expect(at(director, 'studio')).toBeLessThan(1)
   })
 
+  it('keeps exploring the café across refreshes without retracing the last stop or inventing meetings', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    const director = new Director(art)
+    const snapshot = () => world({ state: 'exploring', district: 'cafe' })
+    director.setWorld(snapshot())
+    const stops: string[] = []
+    const motions = new Set<string>()
+    let tick = 0
+    let furthest = 0
+    run(director, 90, () => {
+      if (++tick % 30 === 0) director.setWorld(snapshot())
+      const view = agent(director)
+      motions.add(view.motion)
+      furthest = Math.max(furthest, at(director, 'cafe'))
+      if (view.motion === 'idle') {
+        const spot = `${Math.round(view.x)},${Math.round(view.y)}`
+        if (spot !== stops.at(-1)) stops.push(spot)
+      }
+    })
+    expect(new Set(stops).size).toBeGreaterThanOrEqual(4)
+    expect(stops.length).toBeGreaterThan(7)
+    expect(stops.some((stop, i) => stops[i + 2] === stop)).toBe(false)
+    expect(furthest).toBeLessThan(near)
+    expect(motions).toEqual(new Set(['idle', 'walk']))
+    expect(partner(director)).toBeUndefined()
+  })
+
+  it('interrupts a stroll when a real conversation starts, then stays with that partner', () => {
+    const director = new Director(art)
+    director.setWorld(world({ state: 'exploring', district: 'cafe' }))
+    for (let i = 0; i < 240 && agent(director).motion !== 'walk'; i++) director.step(1 / 30)
+    expect(agent(director).motion).toBe('walk')
+    director.setWorld(world({ state: 'investigating', district: 'cafe', partner: look('Luna') }))
+    run(director, 10)
+    expect(at(director, 'cafe')).toBeLessThan(1)
+    expect(partner(director)?.look.name).toBe('Luna')
+    run(director, 30)
+    expect(at(director, 'cafe')).toBeLessThan(1)
+  })
+
   it('walks to a new district along the paths, facing where it goes', () => {
     const director = new Director(art)
     director.setWorld(world())
@@ -129,6 +169,36 @@ describe('director', () => {
     const before = views.find((view) => view.id === 'c3')!
     director.setWorld(world({}, { neighbours }))
     expect(director.views().find((view) => view.id === 'c3')).toMatchObject({ x: before.x, y: before.y })
+  })
+
+  it.each([8, 14])('limits 200 connections to %i stable actors and matching keyboard targets', (maxNeighbours) => {
+    const director = new Director(art, { maxNeighbours })
+    const neighbours = Array.from({ length: 200 }, (_, i) => ({ connection_id: `c${i}`, look: look(`N${i}`) }))
+    director.setWorld(world({}, { neighbours }))
+    const visible = () => director.views().filter((view) => view.kind === 'neighbour').map(({ id, x, y }) => ({ id, x, y }))
+    const before = visible()
+    expect(before.length).toBeGreaterThanOrEqual(Math.min(maxNeighbours, 12))
+    expect(before.length).toBeLessThanOrEqual(maxNeighbours)
+    expect(before.map(({ id }) => id)).toEqual(director.visibleNeighbours(neighbours).map((item) => item.connection_id))
+    director.setWorld(world({}, { neighbours: [...neighbours].reverse() }))
+    expect(visible()).toEqual(before)
+    expect(neighbours[0]?.connection_id).toBe('c0')
+  })
+
+  it('leaves room to explore every public district with 200 connections', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.999)
+    const neighbours = Array.from({ length: 200 }, (_, i) => ({ connection_id: `c${i}`, look: look(`N${i}`) }))
+    for (const { id } of art.districts) {
+      if (id === 'home') continue
+      const director = new Director(art, { maxNeighbours: 14 })
+      director.setWorld(world({ state: 'exploring', district: id }, { neighbours }))
+      const stops = new Set<string>()
+      run(director, 30, () => {
+        const view = agent(director)
+        if (view.motion === 'idle') stops.add(`${Math.round(view.x)},${Math.round(view.y)}`)
+      })
+      expect(stops.size, id).toBeGreaterThanOrEqual(3)
+    }
   })
 
   it('stands clear of everything painted in front', () => {

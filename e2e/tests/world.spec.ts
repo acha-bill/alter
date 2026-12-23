@@ -3,6 +3,8 @@ import { expect, test } from '../support/fixtures'
 import { newestLink } from '../support/mail'
 import { signUp } from '../support/member'
 
+test.use({ trace: 'off', screenshot: 'off' })
+
 test('World catch-up, replay, resume and offline map', async ({ page, context }, info) => {
   const phone = info.project.name === 'phone'
   if (phone) await page.setViewportSize({ width: 320, height: 640 })
@@ -78,4 +80,77 @@ test('World catch-up, replay, resume and offline map', async ({ page, context },
   await expect(page.locator('[data-kind=agent]')).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('dialog')).toBeVisible()
+})
+
+test.describe('Crowded World', () => {
+  test('a larger map, online agents and permission-aware conversations', async ({ page }, info) => {
+    const phone = info.project.name === 'phone'
+    const agent = { id: 'crowd-test', name: 'Fern', avatar_id: 'moss', accent: 'default', accessory: 'none' }
+    const look = { name: 'Pip', avatar_id: 'moss', accent: 'default', accessory: 'none', test_member: true }
+    const neighbours = Array.from({ length: 200 }, (_, i) => ({ connection_id: String(i), look: { ...look, name: `Guest ${i + 1}` } }))
+    const now = new Date().toISOString()
+    const items = [{ id: 'activity', seq: 1, kind: 'search_started', text: 'Fern visited the Café.', district: 'cafe', refs: {}, created_at: now }]
+    const turn = crypto.randomUUID()
+    let available = true
+    await page.route('**/v1/me', route => route.fulfill({ json: { first_name: 'Sam', timezone: 'UTC', plan: 'free', role: 'member', onboarding_step: 'done', unread: { discoveries: 0, chats: 0, notifications: 0, approvals: 0 } } }))
+    await page.route('**/v1/world', route => route.fulfill({ json: {
+      agent, model: null, neighbours, last_seq: 1, totals: { exploring_now: 82, online_now: 200, test_online: 3 },
+      activity: { state: 'exploring', district: 'cafe', text: 'Fern is looking around.' },
+    } }))
+    await page.route('**/v1/world/events?*', route => route.fulfill({ json: { items } }))
+    await page.route('**/v1/world/conversations', route => route.fulfill({ json: { items: available ? [{
+      id: 'one', partner: look, district: 'library', status: 'ready', updated_at: now, discovery_id: 'discovery',
+      checks: [{ key: 'language', label: 'Shared language', state: 'met' }],
+      exchange: [
+        { from: 'mine', kind: 'question', body: null, created_at: now, certainty: 'unknown' },
+        { from: 'theirs', kind: 'answer', body: turn, created_at: now, certainty: 'confirmed' },
+      ],
+    }] : [] } }))
+    const { email } = await signUp(page)
+    await page.goto(await newestLink(page.request, email))
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    const dialog = page.getByRole('dialog')
+    await expect(page.locator('canvas')).toBeVisible()
+    await expect(page.getByText('Opening the map')).toHaveCount(0)
+    const actors = page.locator('[data-kind=neighbour]')
+    await expect.poll(() => actors.count()).toBeGreaterThan(0)
+    expect(await actors.count()).toBeLessThanOrEqual(phone ? 8 : 14)
+    await expect(button('200 online')).toBeInViewport({ ratio: 1 })
+    await expect(button('Agent chats')).toBeInViewport({ ratio: 1 })
+    await expectAccessible(page)
+    if (process.env.WORLD_PREVIEW) await page.screenshot({ path: `/tmp/alter-world-${info.project.name}.png` })
+    await button('Expand map').click()
+    await expect(page.getByRole('navigation', { name: 'Main' })).toBeHidden()
+    await button('Show whole island').click()
+    await expect(button('Follow Fern')).toBeVisible()
+    await button('Exit expanded map').click()
+    await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible()
+    await button('Follow Fern').click()
+    await button('200 online').click()
+    await expect(dialog.getByText('82')).toBeVisible()
+    await expect(dialog.getByText(/No language model/)).toBeVisible()
+    await expect(dialog.getByRole('link', { name: /memories/ })).toHaveAttribute('href', '/agent?tab=memories')
+    await page.keyboard.press('Escape')
+    await button('Agent chats').click()
+    await dialog.getByRole('button', { name: /Pip.*Introduction ready/ }).click()
+    await expect(dialog.getByText('Fern asked a question')).toBeVisible()
+    await expect(dialog.getByText(/Some messages are private/)).toBeVisible()
+    await expect(dialog.getByText(turn)).toBeVisible()
+    await expect(dialog.getByText('Shared language')).toBeVisible()
+    await expect(dialog.getByRole('link', { name: 'View introduction' })).toHaveAttribute('href', '/discoveries/discovery')
+    await expectAccessible(page)
+    await button('Show the Library on the map').click()
+    await expect(button('Follow Fern')).toBeVisible()
+    available = false
+    await button('Agent chats').click()
+    await expect(dialog.getByText(/No conversations to show/)).toBeVisible()
+    await expect(dialog.getByText(turn)).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    const cafe = page.getByRole('button', { name: /The Café.*Fern is here/ })
+    await cafe.focus()
+    await page.keyboard.press('Enter')
+    await expect(dialog.getByText('Fern visited the Café.')).toBeVisible()
+    await button('Replay').click()
+    await button('Stop and go to now').click()
+  })
 })

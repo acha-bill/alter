@@ -25,26 +25,28 @@ export function layoutLabels(labels: readonly LabelBox[], obstacles: readonly Re
     const order = SLOTS.map((_, slot) => slot)
     if (last?.shown && last.slot > 0) order.unshift(last.slot)
     let placed: Placed | undefined
-    // Off-screen labels stay on their building; there is nothing to avoid out there.
-    const outside = label.x < bounds.x - 40 || label.x > bounds.x + bounds.width + 40 || label.y < bounds.y - 40 || label.y > bounds.y + bounds.height + 80
-    for (const slot of outside ? [0] : order) {
+    // Hide off-screen names at the edge instead of letting a partial label
+    // sit under navigation. The button stays available to keyboard users.
+    if (label.x < bounds.x || label.x > bounds.x + bounds.width || label.y < bounds.y ||
+        label.y > bounds.y + bounds.height || label.width + 8 > bounds.width || label.height + 8 > bounds.height) {
+      result.set(label.id, { id: label.id, x: label.x, y: label.y, slot: 0, shown: false, clear: false })
+      continue
+    }
+    for (const slot of order) {
       const [dx, dy] = SLOTS[slot]!
       const half = label.width / 2 + 4
-      let x = label.x + dx * label.width
-      let y = label.y + dy * label.height
-      // A building at the edge keeps its whole name on screen.
-      if (label.x >= bounds.x && label.x <= bounds.x + bounds.width) x = Math.max(bounds.x + half, Math.min(bounds.x + bounds.width - half, x))
-      if (label.y >= bounds.y && label.y <= bounds.y + bounds.height) y = Math.max(bounds.y + label.height + 4, y)
+      const x = Math.max(bounds.x + half, Math.min(bounds.x + bounds.width - half, label.x + dx * label.width))
+      const y = Math.max(bounds.y + label.height + 4, Math.min(bounds.y + bounds.height - 4, label.y + dy * label.height))
       const box = { x: x - label.width / 2, y: y - label.height, width: label.width, height: label.height }
-      if (!outside && taken.some((other) => overlap(box, other))) continue
+      if (taken.some((other) => overlap(box, other))) continue
       placed = { id: label.id, x, y, slot, shown: true, clear: true }
-      if (!outside) taken.push(box)
+      taken.push(box)
       break
     }
     result.set(label.id, placed ?? { id: label.id, x: label.x, y: label.y, slot: 0, shown: false, clear: true })
   }
   for (const label of result.values()) {
-    if (!label.shown) label.clear = !taken.some((other) => overlap(other, { x: label.x - 7, y: label.y - 14, width: 14, height: 14 }))
+    if (!label.shown && label.clear) label.clear = !taken.some((other) => overlap(other, { x: label.x - 7, y: label.y - 14, width: 14, height: 14 }))
   }
   return result
 }

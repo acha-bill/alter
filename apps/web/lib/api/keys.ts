@@ -30,12 +30,12 @@ export type RealtimeType = Schemas['RealtimeEvent']['type']
 /** What to read again after each event. `keys.me` carries the unread counts. */
 const affected: Record<Exclude<RealtimeType, 'ready' | 'error'>, QueryKey[]> = {
   'world.event': [keys.world, keys.intentions],
-  'discovery.updated': [keys.discoveries, keys.connections, keys.me],
+  'discovery.updated': [keys.world, keys.discoveries, keys.connections, keys.me],
   'conversation.updated': [keys.chats, keys.connections, keys.me],
   'message.created': [keys.chats, keys.me],
   'group.updated': [keys.groups, keys.chats, keys.me],
   'notification.created': [keys.notifications, keys.me],
-  'disclosure.requested': [keys.disclosure, keys.me],
+  'disclosure.requested': [keys.world, keys.disclosure, keys.me],
   'intention.updated': [keys.intentions, keys.world],
   'agent.message': [keys.agent],
   'me.updated': [keys.me],

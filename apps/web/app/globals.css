@@ -138,3 +138,14 @@
 @media (forced-colors: active) {
   .stitched { border: 2px solid; }
 }
+
+/* Keep the canvas mounted and the camera in place while freeing the edges of the map. */
+[data-app-shell]:has([data-expanded-world]) {
+  --shell-top: max(0.75rem, env(safe-area-inset-top));
+  --shell-bottom: env(safe-area-inset-bottom);
+  --shell-left: 0px;
+}
+[data-app-shell]:has([data-expanded-world]) > :is(nav, .on-dark),
+[data-app-shell]:has([data-expanded-world]) > div > header {
+  display: none;
+}

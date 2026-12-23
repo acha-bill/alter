@@ -14,6 +14,8 @@ export type WorldHandle = {
   follow: () => void
   /** Bring a district to the middle of the map. */
   lookAt: (district: string) => void
+  /** Stop following and fit the full island above the controls. */
+  showAll: () => void
   zoomBy: (factor: number) => void
   /** Act out real events. `onEnd` runs once, when it finishes or is skipped. False when the map cannot play it. */
   play: (replay: Replay, onStep: (index: number, event: WorldEvent) => void, onEnd: () => void) => boolean
@@ -146,7 +148,7 @@ function LiveWorld({ map, onFail, art, world, events, places, insets = noInsets,
   useEffect(() => stage?.setInsets(insets), [stage, insets])
   useEffect(() => stage?.setObstacles(obstacles), [stage, obstacles])
 
-  const labels = useMemo(() => labelsFor(world, places, map), [world, places, map])
+  const labels = useMemo(() => labelsFor(world, places, map, stage?.visibleNeighbours(world.neighbours) ?? []), [world, places, map, stage])
   const names = labels.map((label) => `${label.id}:${label.text}`).join('|')
   useEffect(() => {
     if (!stage) return
@@ -164,6 +166,7 @@ function LiveWorld({ map, onFail, art, world, events, places, insets = noInsets,
   useImperativeHandle(ref, () => ({
     follow: () => stage?.follow(),
     lookAt: (district) => stage?.lookAt(district),
+    showAll: () => stage?.showAll(),
     zoomBy: (factor) => stage?.zoomBy(factor),
     play(replay, onStep, onEnd) {
       stage?.play(replay, onStep, onEnd)
@@ -219,8 +222,8 @@ function LiveWorld({ map, onFail, art, world, events, places, insets = noInsets,
 
 type Label = { id: string; text: string; spoken: string; target: Target; look: 'agent' | 'partner' | 'neighbour' | 'here' | 'place' }
 
-function labelsFor(world: World, places: WorldCanvasProps['places'], map: WorldArt): Label[] {
-  const { agent, activity, neighbours } = world
+function labelsFor(world: World, places: WorldCanvasProps['places'], map: WorldArt, neighbours: World['neighbours']): Label[] {
+  const { agent, activity } = world
   const partner = activity.partner && (activity.state === 'investigating' || activity.state === 'waiting') ? activity.partner : null
   const district = activity.state === 'home' || activity.state === 'paused' ? 'home' : activity.district
   return [
@@ -268,7 +271,7 @@ function MapLabel({ id, text, spoken, look, target, ref, ...events }: Label & { 
 
 /** The painted island with the same places to tap, for devices that cannot draw the live map. */
 function WorldPicture({ map, world, places, insets = noInsets, className, ref, onDistrictTap, onAgentTap }: WorldCanvasProps & { map: WorldArt | null }) {
-  useImperativeHandle(ref, () => ({ follow() {}, lookAt() {}, zoomBy() {}, play: () => false, stopReplay() {}, stats: () => null }), [])
+  useImperativeHandle(ref, () => ({ follow() {}, lookAt() {}, showAll() {}, zoomBy() {}, play: () => false, stopReplay() {}, stats: () => null }), [])
   const frame = useRef<HTMLDivElement>(null)
   const at = (x: number, y: number) => ({ left: `${(x / map!.width) * 100}%`, top: `${(y / map!.height) * 100}%` })
   const { agent, activity } = world
