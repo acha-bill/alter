@@ -1,7 +1,7 @@
 import type { Browser, BrowserContext, Page, TestInfo, WebSocketRoute } from '@playwright/test'
 import { expectAccessible } from './axe'
 import { expect } from './fixtures'
-import { expectNoSidewaysScroll, shot } from './me'
+import { expectNoSidewaysScroll } from './me'
 import { register, type Member } from './member'
 
 /** Somebody made up for one run, with their own browser. */
@@ -99,10 +99,9 @@ export const heading = (page: Page, name: string | RegExp) => expect(page.getByR
 export const tap = (page: Page, name: string | RegExp) => page.getByRole('button', { name }).first().click()
 
 /** A main screen: accessible, and nothing sticks out sideways. */
-export async function check(page: Page, name: string) {
+export async function check(page: Page) {
   await expectAccessible(page)
   await expectNoSidewaysScroll(page)
-  await shot(page, `journey-${name}`)
 }
 
 type Story = { interest: string; hears: 'Shareable' | 'Ask me first'; search: string }

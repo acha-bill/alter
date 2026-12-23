@@ -14,6 +14,9 @@ const test = base.extend<{ cast: Cast }>({
   }, { timeout: 90_000 }],
 })
 
+// A failing run must not capture private chats, memories or credentials.
+test.use({ trace: 'off', screenshot: 'off' })
+
 const SEARCH = 'Find an archery partner on Saturday mornings within 10 km'
 
 test('strangers meet, talk, plan, form a group, and part', async ({ cast }, info) => {
@@ -41,9 +44,10 @@ test('strangers meet, talk, plan, form a group, and part', async ({ cast }, info
     await ana.page.goto('/discoveries')
     await ben.page.goto('/notifications')
     await ben.page.getByRole('link', { name: /Someone's agent asked a question/ }).click(live)
+    await expect(ben.page).toHaveURL(/\/agent\?tab=requests$/)
     await expect(ben.page.getByRole('heading', { name: 'Waiting for your answer' })).toBeVisible()
     await expect(ben.page.getByText('“Enjoys Birdwatching”')).toBeVisible()
-    await check(ben.page, 'request')
+    await check(ben.page)
     // Nothing reaches Ana before Ben has answered.
     await expect(ana.page.getByText(ben.name)).toHaveCount(0)
     await ben.page.getByRole('button', { name: `Yes, share this with ${ana.name}’s agent` }).click()
@@ -51,7 +55,7 @@ test('strangers meet, talk, plan, form a group, and part', async ({ cast }, info
 
     await ana.page.getByRole('link', { name: new RegExp(`Read why and decide about ${ben.name}`) }).click(live)
     await expect(ana.page.getByText(/Enjoys Birdwatching/).first()).toBeVisible()
-    await check(ana.page, 'discovery-outgoing')
+    await check(ana.page)
     await ana.page.getByRole('button', { name: 'Ask for an introduction' }).click()
     await expect(ana.page.getByRole('heading', { name: 'You said yes' })).toBeVisible()
 
@@ -59,7 +63,7 @@ test('strangers meet, talk, plan, form a group, and part', async ({ cast }, info
     await ben.page.getByRole('tab', { name: /Incoming/ }).click()
     await ben.page.getByRole('link', { name: new RegExp(`about ${ana.name}`) }).click(live)
     await expect(ben.page.getByRole('button', { name: 'Accept the introduction' })).toBeVisible()
-    await check(ben.page, 'discovery-incoming')
+    await check(ben.page)
     await ben.page.getByRole('button', { name: 'Accept the introduction' }).click()
     // Ana's page is not touched: it changes by itself.
     await ana.page.getByRole('link', { name: `Open the chat with ${ben.name}` }).click(live)
@@ -75,8 +79,8 @@ test('strangers meet, talk, plan, form a group, and part', async ({ cast }, info
     await expect(his.getByText('Hello, shall we shoot on Saturday?')).toBeVisible()
     await say(ben.page, ana.name, 'Yes, I would like that.')
     await expect(hers.getByText('Yes, I would like that.')).toBeVisible()
-    await check(ana.page, 'chat')
-    await check(ben.page, 'chat')
+    await check(ana.page)
+    await check(ben.page)
 
     await ben.offline(true)
     await say(ana.page, ben.name, 'I can bring a spare bow.')
@@ -93,7 +97,7 @@ test('strangers meet, talk, plan, form a group, and part', async ({ cast }, info
     await sheet.getByRole('radio', { name: 'Tomorrow' }).check()
     await sheet.getByRole('radio', { name: /^10:00/ }).check()
     await sheet.getByRole('radio', { name: 'A café' }).check()
-    await check(ana.page, 'plan')
+    await check(ana.page)
     await sheet.getByRole('button', { name: `Send this plan to ${ben.name}` }).click()
     await ben.page.getByRole('button', { name: /Coffee.*Answer/ }).click(live)
     await ben.page.getByRole('dialog').getByRole('radio', { name: 'Yes' }).click()
@@ -122,14 +126,14 @@ test('strangers meet, talk, plan, form a group, and part', async ({ cast }, info
     await ana.page.getByRole('radio', { name: 'Every week' }).check()
     await ana.page.getByRole('checkbox', { name: new RegExp(ben.name) }).check()
     await ana.page.getByRole('checkbox', { name: new RegExp(cleo.name) }).check()
-    await check(ana.page, 'new-group')
+    await check(ana.page)
     await ana.page.getByRole('button', { name: 'Start the group and invite 2' }).click()
     await expect(ana.page.getByRole('heading', { name: '2 more people and it starts' })).toBeVisible()
 
     for (const guest of [ben, cleo]) {
       await guest.page.goto('/chats?view=groups')
       await guest.page.getByRole('link', { name: new RegExp(group) }).click(live)
-      if (guest === ben) await check(guest.page, 'group-invitation')
+      if (guest === ben) await check(guest.page)
       await guest.page.getByRole('button', { name: 'Join the group' }).click()
       if (guest === ben) await expect(ana.page.getByRole('heading', { name: 'One more person and it starts' })).toBeVisible(live)
     }
@@ -140,7 +144,7 @@ test('strangers meet, talk, plan, form a group, and part', async ({ cast }, info
     for (const { page } of [ana, ben, cleo]) {
       for (const words of ['Welcome, both of you.', 'Glad to be here.', 'Me too.']) await expect(messagesWith(page, group).getByText(words)).toBeVisible()
     }
-    await check(ben.page, 'group-chat')
+    await check(ben.page)
   })
 
   await test.step('5. a report and a block', async () => {
@@ -153,7 +157,7 @@ test('strangers meet, talk, plan, form a group, and part', async ({ cast }, info
     await sheet.getByRole('radio', { name: /^No, only report/ }).check()
     await sheet.getByRole('button', { name: 'Send report', exact: true }).click()
     await expect(sheet.getByRole('heading', { name: 'Your report is in' })).toBeVisible()
-    await check(ben.page, 'report')
+    await check(ben.page)
     await sheet.getByRole('button', { name: 'Done' }).click()
 
     await ana.page.getByRole('button', { name: `Block or report ${cleo.name}` }).click()
@@ -168,11 +172,12 @@ test('strangers meet, talk, plan, form a group, and part', async ({ cast }, info
     await cleo.page.goto('/chats')
     await cleo.page.getByRole('link', { name: new RegExp(ana.name) }).click()
     await expect(cleo.page.getByText('This chat is closed')).toBeVisible()
-    expect(await cleo.page.getByRole('main').innerText()).not.toMatch(/block/i)
+    // The separate “Block Ana” control stays available to Cleo.
+    await expect(cleo.page.getByRole('status').filter({ hasText: 'This chat is closed' })).not.toContainText(/block/i)
 
     await ana.page.goto('/settings/blocked')
     await expect(ana.page.getByRole('button', { name: `Unblock ${cleo.name}` })).toBeVisible()
-    await check(ana.page, 'blocked')
+    await check(ana.page)
     await ana.page.goto('/chats')
     await ana.page.getByRole('link', { name: new RegExp(cleo.name) }).click()
     await expect(ana.page.getByText('This chat is closed')).toBeVisible()
@@ -180,7 +185,7 @@ test('strangers meet, talk, plan, form a group, and part', async ({ cast }, info
 
   await test.step('6. Ben deletes the account', async () => {
     await deleteAccount(ben)
-    await check(ben.page, 'account-deleted')
+    await check(ben.page)
     await ana.page.goto('/chats')
     await expect(ana.page.getByRole('link', { name: new RegExp(group) })).toBeVisible()
     await expect(ana.page.getByRole('link', { name: new RegExp(ben.name) })).toHaveCount(0)
