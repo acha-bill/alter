@@ -885,7 +885,8 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                id: components["parameters"]["Id"];
+                /** @description The id returned by listBlocks for this entry. */
+                id: string;
             };
             cookie?: never;
         };
@@ -3383,7 +3384,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: components["parameters"]["Id"];
+                /** @description The id returned by listBlocks for this entry. */
+                id: string;
             };
             cookie?: never;
         };

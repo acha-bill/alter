@@ -32,7 +32,7 @@ The following decisions require further design, technical or commercial explorat
 | Wording | Always "agent", never "companion", for the character that represents a member |
 | Chats after a deletion | A direct chat is erased for both people. Group messages stay without a name, and an owned group passes to the member who joined first |
 | Accessories | Not offered yet. They have no artwork, and Premium never sells something a member cannot see. Every avatar and personality is free |
-| Data retention | Account data is erased within 30 days of a deletion request. Safety reports are kept for 12 months. Legal review needed before launch |
+| Data retention | Account data is erased within 30 days of a deletion request. Safety reports are kept for 12 months. If another member blocked the deleted account, a keyed hash of its email is kept for up to 12 months to restore the block on re-registration. Legal review needed before launch |
 | Categories at launch | All 15. Dating is one optional category and stays off until a member opts in |
 
 ## Consolidated product decisions

@@ -294,7 +294,7 @@ paths:
       description: Immediate everywhere. The other person is not told.
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Subject'}}}}
       responses: {'204': {description: Blocked}}
-  /v1/blocks/{id}: {parameters: [{$ref: '#/components/parameters/Id'}], delete: {tags: [safety], operationId: unblockPerson, responses: {'204': {description: Unblocked. Past introductions stay closed}}}}
+  /v1/blocks/{id}: {parameters: [{name: id, in: path, required: true, description: The id returned by listBlocks for this entry., schema: {type: string, format: uuid}}], delete: {tags: [safety], operationId: unblockPerson, responses: {'204': {description: Unblocked. Past introductions stay closed}}}}
   /v1/reports:
     post:
       tags: [safety]

@@ -72,6 +72,16 @@ test('unblock says what it does and does not do', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'You have not blocked anyone' })).toBeVisible()
 })
 
+test('a deleted account can be unblocked using its list entry', async ({ page }) => {
+  await enter(page, { blocks: [{ ...people.priya, first_name: 'A deleted account', deleted_account: true }] })
+  await page.goto('/settings/blocked')
+  await page.getByRole('button', { name: 'Unblock this person' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Unblock this person?' })
+  await expect(dialog.getByText(/signs up again with the same email/)).toBeVisible()
+  await dialog.getByRole('button', { name: 'Unblock this person' }).click()
+  await expect(page.getByRole('heading', { name: 'You have not blocked anyone' })).toBeVisible()
+})
+
 test('deleting needs the typed word and ends on a public page', async ({ page }) => {
   const world = await enter(page)
   await page.goto('/settings/delete')

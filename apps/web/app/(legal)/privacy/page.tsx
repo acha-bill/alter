@@ -23,6 +23,7 @@ export default function Page() {
         <p>Supabase handles sign-in. Railway hosts the app and its data. Resend delivers email. Stripe handles payments, so we never see your card number. When the language service is switched on, OpenAI processes the text your agent needs to understand or write a reply.</p>
         <p>We do not sell your data and we do not show advertising.</p>
       </Clause>
+      <Clause title="After you delete your account"><p>If someone blocked you, we keep a coded version of your email address for up to 12 months after deletion. This keeps the block in place if you sign up again with the same address.</p></Clause>
       <Clause title="On this device"><p>We store what keeps you signed in. There are no advertising or tracking cookies.</p></Clause>
       <Clause title="Your choices"><p>In settings you can correct or delete anything your agent remembers, download everything we hold about you, or delete your account.</p></Clause>
       <Clause title="Still to be written"><p>Who the data controller is and how to contact them, how long each kind of record is kept, the legal basis for each use, and international transfers.</p></Clause>

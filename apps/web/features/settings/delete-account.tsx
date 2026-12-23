@@ -40,6 +40,7 @@ export function DeleteAccount({ me }: { me: Me }) {
       <Part title="What stays">
         <ul className="list-disc space-y-2 pl-5 marker:text-clay-400">
           <li>What you wrote in groups, without your name. A group you run passes to the member who joined first.</li>
+          <li>If someone blocked you, we keep a coded version of your email address for up to 12 months after deletion. This keeps the block in place if you sign up again with the same address.</li>
           <li>Safety reports, for 12 months, without naming you.</li>
         </ul>
       </Part>
