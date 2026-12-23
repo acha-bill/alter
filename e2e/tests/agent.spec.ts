@@ -1,0 +1,344 @@
+import type { Page } from '@playwright/test'
+import { expectAccessible } from '../support/axe'
+import { expect, test } from '../support/fixtures'
+import { expectNoSidewaysScroll, settle, shot } from '../support/me'
+
+const tab = (page: Page, name: string | RegExp) => page.getByRole('tab', { name })
+const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name })
+
+async function check(page: Page, name: string) {
+  await expectAccessible(page)
+  await expectNoSidewaysScroll(page)
+  await shot(page, name)
+}
+
+test.describe.configure({ timeout: 90_000 })
+
+test('talk: confirm a search, remember, keep something out of memory, clear', async ({ page }) => {
+  await settle(page)
+  await page.goto('/agent')
+  await expect(page.getByRole('heading', { level: 1, name: 'Pip' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Say what you are looking for' })).toBeVisible()
+  await check(page, '30-talk-empty')
+
+  const field = page.getByLabel('Message to Pip')
+  const send = async (text: string) => {
+    await field.fill(text)
+    await button(page, 'Send').click()
+    await expect(field).toHaveValue('')
+    await expect(page.getByText(/Pip is (reading|still)/)).toHaveCount(0)
+  }
+  await send('Remember that I play the cello')
+  await expect(page.getByText('Pip remembers')).toBeVisible()
+  await check(page, '33-talk-memory')
+  await button(page, 'Correct it or change who hears it').click()
+  await expect(page.getByRole('dialog', { name: 'Correct this memory' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await tab(page, 'Talk').click()
+
+  await send('I want to find someone to learn Spanish with on weekday evenings')
+  await expect(button(page, 'Start looking')).toBeVisible()
+  await expect(page.getByText('Nothing has started.')).toBeVisible()
+  await check(page, '31-talk-draft')
+  await page.reload()
+  await expect(button(page, 'Start looking')).toBeVisible()
+  await button(page, 'Start looking').click()
+  await expect(page.getByText('Looking now').or(page.getByRole('dialog'))).toBeVisible()
+  await shot(page, '32-talk-started')
+  if (await page.getByRole('dialog').isVisible()) await page.keyboard.press('Escape')
+
+  await page.getByLabel('Don’t remember this').check()
+  await check(page, '34-off-record')
+  await send('Remember that I dislike my neighbour')
+  await expect(page.getByText('Not remembered', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('Don’t remember this')).not.toBeChecked()
+
+  await button(page, 'Clear conversation').click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Clear conversation' }).click()
+  await expect(page.getByRole('heading', { name: 'Say what you are looking for' })).toBeVisible()
+  await tab(page, 'Memories').click()
+  await expect(page.getByText(/cello/)).toBeVisible()
+  await expect(page.getByText(/neighbour/)).toHaveCount(0)
+})
+
+test('a message that failed is sent again only once', async ({ page }) => {
+  await settle(page)
+  await page.goto('/agent')
+  const ids: string[] = []
+  let broken = true
+  await page.route('**/v1/agent/messages', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    ids.push(route.request().postDataJSON().client_id)
+    // The message arrives, but its answer is lost on the way back.
+    if (broken) {
+      await route.fetch()
+      return route.abort()
+    }
+    return route.fallback()
+  })
+  await page.route(/\/v1\/agent\/messages\?/, (route) => (broken && ids.length ? route.abort() : route.fallback()))
+  await page.getByLabel('Message to Pip').fill('How is it going?')
+  await button(page, 'Send').click()
+  await expect(page.getByText('This was not sent')).toBeVisible()
+  await check(page, '35-talk-failed')
+  broken = false
+  await button(page, 'Send it again').click()
+  await expect(page.getByText('This was not sent')).toHaveCount(0)
+  await expect(page.getByRole('log').getByText(/How is it going\?$/)).toHaveCount(1)
+  expect(new Set(ids).size, 'every try carries the same id').toBe(1)
+  await page.reload()
+  await expect(page.getByRole('log').getByText(/How is it going\?$/)).toHaveCount(1)
+})
+
+test('at the message limit it says when writing is possible again', async ({ page }) => {
+  await settle(page)
+  const usage = { used: 30, limit: 30, resets_at: new Date(Date.now() + 5 * 3_600_000).toISOString() }
+  let spent = false
+  await page.route('**/v1/agent/messages*', async (route) => {
+    if (route.request().method() === 'POST') {
+      spent = true
+      return route.fulfill({ status: 402, json: { error: { code: 'limit_reached', message: 'That was your last message for now.', allowance: usage } } })
+    }
+    const response = await route.fetch()
+    return route.fulfill({ response, json: { ...(await response.json()), usage: spent ? usage : { ...usage, used: 29 } } })
+  })
+  await page.goto('/agent')
+  await expect(page.getByText('1 message left')).toBeVisible()
+  await page.getByLabel('Message to Pip').fill('Find a chess partner')
+  await button(page, 'Send').click()
+  await expect(page.getByRole('heading', { name: 'You have used all 30 messages for now' })).toBeVisible()
+  await expect(page.getByText(/You can write again .*We kept what you wrote/)).toBeVisible()
+  await check(page, '36-talk-limit')
+})
+
+test('pause and resume', async ({ page }) => {
+  await settle(page)
+  await page.goto('/agent')
+  await button(page, 'Pause all looking').click()
+  await expect(page.getByText('Resting. It is not looking for anyone.')).toBeVisible()
+  await page.reload()
+  await expect(button(page, 'Resume looking')).toBeVisible()
+  await check(page, '37-paused')
+  await button(page, 'Resume looking').click()
+  await expect(button(page, 'Pause all looking')).toBeVisible()
+})
+
+test('change the look, personality and name, with a preview first', async ({ page }) => {
+  await settle(page)
+  await page.goto('/agent?tab=look')
+  await page.getByLabel('Your agent’s name').fill('Juniper')
+  await page.getByRole('radio', { name: 'Moss' }).check()
+  await page.getByRole('radio', { name: /^Storyteller/ }).or(button(page, /Show the other/)).first().click()
+  await page.getByRole('radio', { name: /^Storyteller/ }).check()
+  await check(page, '38-look')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pip')
+  await page.reload()
+  await expect(page.getByLabel('Your agent’s name')).toHaveValue('Juniper')
+  await button(page, 'Save changes').click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Juniper')
+  await expect(button(page, 'Save changes')).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByRole('radio', { name: 'Moss' })).toBeChecked()
+})
+
+test('memories: check, search, add, correct, share, hear and forget', async ({ page }) => {
+  await settle(page)
+  // What the personality check worked out is waiting to be confirmed.
+  await page.goto('/agent?tab=memories')
+  await expect(page.getByRole('heading', { name: 'Is this right?' })).toBeVisible()
+  await check(page, '39-memories')
+  const more = button(page, /Show \d+ more to check/)
+  if (await more.isVisible()) await more.click()
+  const right = button(page, 'Yes, that is right')
+  const count = await right.count()
+  await right.first().click()
+  await expect(right).toHaveCount(count - 1)
+
+  await button(page, 'Add a memory').click()
+  await button(page, 'Save this memory').click()
+  await expect(page.getByText('Write what it should remember.')).toBeVisible()
+  await page.getByLabel('What should it know?').fill('Learning to bake bread')
+  await page.getByRole('radio', { name: 'Interests' }).check()
+  await page.getByRole('radio', { name: /^Shareable/ }).check()
+  await expect(page.getByText('Yes. “Learning to bake bread”')).toBeVisible()
+  await check(page, '40-memory-add')
+  await button(page, 'Save this memory').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  await page.getByLabel(/Search memories/).fill('bread')
+  await expect(page.getByText('Enjoys tennis')).toHaveCount(0)
+  await button(page, /Learning to bake bread/).click()
+  await page.getByLabel('What should it know?').fill('Bakes bread at weekends')
+  await button(page, 'Save changes').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  await button(page, 'See what other agents can hear').click()
+  await page.getByRole('radio', { name: 'Friendship' }).check()
+  const heard = page.getByRole('region', { name: 'They can hear' }).or(page.locator('section', { has: page.getByRole('heading', { name: 'They can hear' }) })).last()
+  await expect(heard).toContainText('Bakes bread at weekends')
+  await check(page, '41-hearing')
+  await button(page, 'Change Interests').click()
+  await page.getByRole('group', { name: 'Interests, when looking for Friendship' }).getByRole('radio', { name: /^Private/ }).check()
+  await expect(heard).not.toContainText('Bakes bread at weekends')
+  await expect(page.getByText('Exception: Private')).toBeVisible()
+  await check(page, '42-hearing-exception')
+  await page.keyboard.press('Escape')
+
+  await button(page, /Bakes bread at weekends/).click()
+  await button(page, 'Forget this').click()
+  await page.getByRole('dialog', { name: 'Forget this?' }).getByRole('button', { name: 'Forget it' }).click()
+  await expect(page.getByText('No memory matches “bread”.')).toBeVisible()
+  await page.reload()
+  await expect(page.getByText('Enjoys tennis')).toBeVisible()
+  await expect(page.getByText(/bread/)).toHaveCount(0)
+})
+
+test('requests show exactly what is shared, and wait for an answer', async ({ page }) => {
+  await settle(page)
+  // A real request needs two agents in the middle of an investigation, so this one is a fixture.
+  const request = {
+    id: '00000000-0000-4000-8000-0000000000a1', question: 'When is Sam usually free?', purpose: 'So Dana can decide about an introduction. The subject is sports.', fact: 'Free on Saturday mornings', state: 'pending',
+    expires_at: new Date(Date.now() + 5 * 86_400_000).toISOString(),
+    recipient: { id: '00000000-0000-4000-8000-0000000000b1', first_name: 'Dana', test_member: true, photo_url: null, agent: { name: 'Sol', avatar_id: 'moss', accent: 'default', accessory: 'none' } },
+  }
+  const sent: unknown[] = []
+  await page.route('**/v1/disclosure/requests', (route) => route.fulfill({ json: { items: [request] } }))
+  await page.route(`**/v1/disclosure/requests/${request.id}`, (route) => {
+    const body = route.request().postDataJSON()
+    sent.push(body)
+    if (body.decision === 'revoke') return route.fulfill({ status: 409, json: { error: { code: 'already_shared', message: 'This has already been shared.' } } })
+    request.state = 'approved'
+    request.fact = body.answer ?? request.fact
+    return route.fulfill({ json: request })
+  })
+  await page.goto('/agent?tab=requests')
+  await expect(page.getByText('Exactly what would be shared')).toBeVisible()
+  await expect(page.getByText('Test member').first()).toBeVisible()
+  await check(page, '43-request')
+  await button(page, 'Change the words first').click()
+  await page.getByLabel('Share these words instead').fill('Free on Saturdays')
+  await button(page, 'Yes, share this with Dana’s agent').click()
+  await expect(page.getByText(/You said yes: “Free on Saturdays”/)).toBeVisible()
+  expect(sent).toEqual([{ decision: 'approve', answer: 'Free on Saturdays' }])
+  await button(page, 'Take back my yes').click()
+  await button(page, 'Take it back').click()
+  await expect(page.getByText('This has already been shared, so it cannot be taken back.')).toBeVisible()
+  await check(page, '44-request-settled')
+})
+
+test('small screen, less motion, keyboard and no connection', async ({ page, context }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await settle(page)
+  await page.goto('/agent')
+  await expect(page.getByLabel('Message to Pip')).toBeVisible()
+  await check(page, '45-small-talk')
+  await tab(page, 'Talk').focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(tab(page, 'Memories')).toBeFocused()
+  await expect(page.getByText('Enjoys tennis')).toBeVisible()
+  await check(page, '46-small-memories')
+  await page.keyboard.press('End')
+  await expect(page.getByLabel('Your agent’s name')).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  await shot(page, '47-small-look')
+  await page.keyboard.press('Home')
+  await context.setOffline(true)
+  await expect(page.getByText(/You are offline/)).toBeVisible()
+  await page.getByLabel('Message to Pip').fill('Are you there?')
+  await button(page, 'Send').click()
+  await expect(page.getByText('This was not sent')).toBeVisible()
+  await context.setOffline(false)
+  await button(page, 'Send it again').click()
+  await expect(page.getByText('This was not sent')).toHaveCount(0)
+})
+
+test('a page that did not load offers another try', async ({ page }) => {
+  await settle(page)
+  await page.route('**/v1/memories', (route) => route.fulfill({ status: 500, json: { error: { code: 'internal', message: 'Something broke.' } } }))
+  await page.goto('/agent?tab=memories')
+  await expect(page.getByRole('heading', { name: 'Memories did not load' }).or(page.getByText('Memories did not load')).first()).toBeVisible({ timeout: 20_000 })
+  await page.unroute('**/v1/memories')
+  await button(page, 'Try again').click()
+  await expect(page.getByText('Enjoys tennis')).toBeVisible()
+})
+
+/** Counts what is sent, to show that arriving never sends anything. */
+async function countSends(page: Page) {
+  const bodies: unknown[] = []
+  await page.route('**/v1/agent/messages', (route) => {
+    if (route.request().method() === 'POST') bodies.push(route.request().postDataJSON())
+    return route.fallback()
+  })
+  return bodies
+}
+
+test('arriving about a search: visible context, a draft to edit, nothing sent', async ({ page }) => {
+  const api = await settle(page)
+  const { items } = (await api('GET', '/v1/intentions')) as { items: { id: string }[] }
+  const sent = await countSends(page)
+  await page.goto(`/agent?intention=${items[0]!.id}`)
+  const field = page.getByLabel('Message to Pip')
+  await expect(page.getByText('Your next message is about “Find a relaxed tennis partner”.')).toBeVisible()
+  await expect(field).toHaveValue('How is it going with “Find a relaxed tennis partner”?')
+  await check(page, '48-about-search')
+  expect(sent).toHaveLength(0)
+  await field.fill('Only on Sundays, please')
+  await page.reload()
+  await expect(field).toHaveValue('Only on Sundays, please')
+  expect(sent).toHaveLength(0)
+  await button(page, 'Send').click()
+  await expect(page.getByRole('log').getByText(/Only on Sundays, please$/)).toBeVisible()
+  await expect(page.getByText(/Your next message is about/)).toHaveCount(0)
+  expect(sent).toMatchObject([{ body: 'Only on Sundays, please', about: { kind: 'intention', id: items[0]!.id } }])
+})
+
+test('arriving from a place: visible context, a draft to edit, nothing sent', async ({ page }) => {
+  await settle(page)
+  const sent = await countSends(page)
+  await page.goto('/agent?district=arena')
+  const field = page.getByLabel('Message to Pip')
+  await expect(page.getByText(/Pip goes to the Arena for sports and/)).toBeVisible()
+  await expect(field).not.toHaveValue('')
+  await check(page, '49-about-place')
+  await button(page, 'Write about something else').click()
+  await expect(field).toHaveValue('')
+  await expect(page).toHaveURL(/\/agent$/)
+  // Unknown ids open the ordinary conversation.
+  for (const query of ['district=nowhere', 'intention=nonsense', 'intention=00000000-0000-4000-8000-00000000dead']) {
+    await page.goto(`/agent?${query}`)
+    await expect(page.getByRole('heading', { name: 'Say what you are looking for' })).toBeVisible()
+    await page.waitForLoadState('networkidle').catch(() => undefined)
+    await expect(field).toHaveValue('')
+    await expect(button(page, 'Write about something else')).toHaveCount(0)
+    await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toHaveCount(0)
+  }
+  expect(sent).toHaveLength(0)
+})
+
+test('two agents: one asks first, for real, and hears only what was approved', async ({ page, newDevice }) => {
+  test.setTimeout(240_000)
+  test.skip(test.info().project.name !== 'desktop', 'once is enough for a wait this long')
+  const other = await newDevice()
+  const [mine, theirs] = [await settle(page), await settle(other)]
+  await theirs('PATCH', '/v1/me', { headline: 'Learning weaving' })
+  await mine('POST', '/v1/memories', { category: 'experiences', body: 'Owns a loom at home', visibility: 'ask' })
+  const search = { category: 'creative_collaboration', mode: 'one_to_one', remote_ok: true, max_distance_km: 20000, topics: ['live_music'] }
+  for (const [api, objective, requirements] of [[mine, 'Find a partner for loom music', []], [theirs, 'Find someone to play music beside a loom with', [{ label: 'Owns a loom' }]]] as const) {
+    const { items } = (await api('GET', '/v1/intentions')) as { items: { id: string; status: string }[] }
+    for (const { id, status } of items) if (status === 'active') await api('POST', `/v1/intentions/${id}/pause`)
+    const { id } = await api('POST', '/v1/intentions', { ...search, objective, requirements })
+    await api('POST', `/v1/intentions/${id}/activate`)
+  }
+  await page.goto('/agent?tab=requests')
+  // Arrives over the realtime connection, without a reload.
+  const request = page.getByRole('listitem').filter({ hasText: 'Owns a loom at home' })
+  await expect(request).toBeVisible({ timeout: 150_000 })
+  await expect(page.getByRole('tab', { name: 'Requests 1' })).toBeVisible()
+  await check(page, '50-request-real')
+  await request.getByRole('button', { name: /^Yes, share this with/ }).click()
+  await expect(page.getByText(/You said yes: “Owns a loom at home”/)).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Nothing needs your answer' }).or(page.getByText('Nothing needs your answer'))).toBeVisible()
+  // So that the next run does not meet these two.
+  for (const api of [mine, theirs]) await api('POST', '/v1/agent/pause')
+})

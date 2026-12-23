@@ -751,7 +751,7 @@
     },
     {
       "id": "calm_agent",
-      "name": "Calm Companion",
+      "name": "Calm Presence",
       "promise": "Goes at your pace and keeps things simple.",
       "traits": [
         "Steady",

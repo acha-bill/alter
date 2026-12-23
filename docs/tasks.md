@@ -54,11 +54,11 @@ Goal: the complete product, running end to end with `docker compose up --build`.
 | ID | Needs | Deliverable | Verify |
 |---|---|---|---|
 | [x] W01 | F03, F04 | World renderer: one map, drag, pinch, walking, real events, replay and an accessible text alternative | Smooth on a phone viewport. All ten districts reachable |
-| [ ] W02 | F03, M01, M02 | Onboarding from eligibility to first intention | Skip, correct, go back and reload at every step |
-| [ ] W03 | F03, M04, M02 | Agent home, conversation, memories, privacy, look and voice | Edits persist. Every privacy level is explained |
+| [x] W02 | F03, M01, M02 | Onboarding from eligibility to first intention | Skip, correct, go back and reload at every step |
+| [x] W03 | F03, M04, M02 | Agent home, conversation, memories, privacy, look and voice | Edits persist. Every privacy level is explained |
 | [ ] W04 | F03, M05, D03 | Intentions and discoveries | All categories. Follow-up, save, pass, accept, withdraw |
-| [ ] W05 | F03, P01, P02, P03 | Chats, groups, plans and safety controls | Two browsers stay consistent through reconnect |
-| [ ] W06 | F03, P04, P05, P06 | Settings, notifications, plan, blocked people, export, deletion and moderation | Every setting persists and says what it changes |
+| [x] W05 | F03, P01, P02, P03 | Chats, groups, plans and safety controls | Two browsers stay consistent through reconnect |
+| [x] W06 | F03, P04, P05, P06 | Settings, notifications, plan, blocked people, export, deletion and moderation | Every setting persists and says what it changes |
 
 ## 6. Whole-product verification
 
@@ -98,9 +98,9 @@ Nothing here blocks local building. Each item is needed only before real people 
 | F02 | Verified | Catalog and personality tests pass with the race detector. 20,000 simulated runs: 8 to 10 questions, every result reachable (3.8 to 11.9%) |
 | M03 | Verified | Race tests and 455,000 fuzz runs pass. Real OpenAI not called, which needs your key |
 | F03 | Verified | Lint, types, 74 unit and 52 browser tests pass, phone and desktop, including accessibility |
-| W02, W03 | In progress | Me agent |
+| W02, W03 | Verified | Real browser runs: all of onboarding, agent chat, memories, an ask-first approval between two members. Accessory choice removed until it has art |
 | W04 | In progress | Screens work against the real API. More real-service browser tests are being added |
-| W05, W06 | In progress | Relate agent |
+| W05, W06 | Verified | 50 browser tests, and real runs of chat, plans, groups, block, report, moderation and deletion. A reminders screen is being added |
 | F04 | Verified | 12 animated avatars in 5 palettes, day and night World, scenes and icons. 83.5 of 130 credits used. Not yet checked on a real phone |
 
 The earlier three-screen prototype and its evidence are preserved in commit `b0bf897`.

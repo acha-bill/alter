@@ -1,10 +1,130 @@
-import { EmptyState, Page } from '@/components'
+'use client'
 
-/** Placeholder. Owned by the agent task. */
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSearchParams } from 'next/navigation'
+import { Suspense, useState } from 'react'
+import { Button, ButtonLink, cx, EmptyState, ErrorState, Loading, Tabs, useToast } from '@/components'
+import { MemoriesPanel } from '@/features/memories/memories-panel'
+import { RequestsPanel, useRequests } from '@/features/memories/requests-panel'
+import { api, call } from '@/lib/api/client'
+import { errorMessage } from '@/lib/api/errors'
+import { keys } from '@/lib/api/keys'
+import { useMe } from '@/lib/me'
+import { useRealtimeEvent } from '@/lib/realtime/provider'
+import { useArrivalContext } from './arrival-context'
+import { ConversationPanel } from './conversation'
+import { useAgent, useCatalog, type Agent } from './data'
+import { useDraft } from './draft'
+import { HomeStage } from './home-stage'
+import { LookTab, type Edit } from './look-tab'
+import { useMoment } from './puppet'
+import { useConversation } from './use-conversation'
+
+const tabs = ['talk', 'memories', 'requests', 'look'] as const
+type TabId = (typeof tabs)[number]
+const isTab = (value: string | null): value is TabId => tabs.includes(value as TabId)
+
+const waiting = <Loading label="Opening your agent’s home" className="grid flex-1 place-content-center py-24" />
+
 export function AgentScreen() {
+  const agent = useAgent()
+  if (agent.data) return <Suspense fallback={waiting}><Home key={agent.data.id} agent={agent.data} /></Suspense>
+  if (agent.isError) return <div className="grid flex-1 place-content-center px-5"><h1 className="sr-only">Your agent</h1><ErrorState error={agent.error} onRetry={() => void agent.refetch()} /></div>
+  if (agent.data === null) {
+    return (
+      <div className="grid flex-1 place-content-center px-5">
+        <h1 className="sr-only">Your agent</h1>
+        <EmptyState title="You have no agent yet" action={<ButtonLink href="/onboarding">Set up your agent</ButtonLink>}>Choose its personality, look and name first.</EmptyState>
+      </div>
+    )
+  }
+  return waiting
+}
+
+function Home({ agent }: { agent: Agent }) {
+  const params = useSearchParams()
+  const client = useQueryClient()
+  const wanted = params.get('tab')
+  const tab: TabId = isTab(wanted) ? wanted : 'talk'
+  const memory = params.get('memory') ?? undefined
+  const open = (next: TabId, id?: string) => window.history.pushState(null, '', `/agent${next === 'talk' ? '' : `?tab=${next}${id ? `&memory=${id}` : ''}`}`)
+  const talk = useConversation(agent.id)
+  const { context, about } = useArrivalContext(params, agent.name, talk.text, talk.setText)
+  const requests = useRequests()
+  const [edit, setEdit] = useDraft<Edit>(`${agent.id}.look`)
+  // Another device, or the agent itself when asked in chat, may have changed these.
+  useRealtimeEvent('me.updated', () => {
+    void client.invalidateQueries({ queryKey: keys.agent, exact: true })
+    void client.invalidateQueries({ queryKey: keys.memories })
+  })
+  const pending = requests.data?.items.filter(({ state }) => state === 'pending').length ?? 0
+
   return (
-    <Page title="Agent">
-      <EmptyState title="Not built yet">This is where you will talk to your agent.</EmptyState>
-    </Page>
+    <div className={cx('flex min-w-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(21rem,5fr)_7fr]', tab === 'talk' && 'max-lg:h-[calc(100dvh-var(--shell-top)-var(--shell-bottom))] max-lg:flex-none')}>
+      <Room agent={agent} preview={tab === 'look' ? edit : null} speaking={talk.fresh} small={tab === 'talk'} pinned={tab === 'look'} />
+      <Tabs
+        label={`${agent.name}’s home`}
+        value={tab}
+        onChange={(next) => open(next)}
+        className={cx(
+          'flex min-h-0 min-w-0 flex-1 flex-col lg:h-dvh [&>[role=tablist]]:mx-5 [&>[role=tablist]]:shrink-0 [&>[role=tablist]]:gap-x-4 max-[23rem]:[&>[role=tablist]]:gap-x-3 max-[23rem]:[&>[role=tablist]]:text-[0.9375rem] sm:[&>[role=tablist]]:mx-8 sm:[&>[role=tablist]]:gap-x-7 lg:[&>[role=tablist]]:pt-6',
+          '[&>[role=tabpanel]]:min-h-0 [&>[role=tabpanel]]:flex-1',
+          tab === 'talk' ? '[&>[role=tabpanel]]:flex [&>[role=tabpanel]]:flex-col [&>[role=tabpanel]]:p-0' : 'lg:[&>[role=tabpanel]]:overflow-y-auto',
+        )}
+        tabs={[
+          { value: 'talk', label: 'Talk', panel: <ConversationPanel agent={agent} talk={talk} context={context} about={about} onContextDone={() => params.size && window.history.replaceState(null, '', '/agent')} onMemory={(id) => open('memories', id)} /> },
+          { value: 'memories', label: 'Memories', panel: <MemoriesPanel agent={agent} opened={memory} onOpened={() => memory && window.history.replaceState(null, '', '/agent?tab=memories')} /> },
+          { value: 'requests', label: 'Requests', count: pending, panel: <RequestsPanel agent={agent} /> },
+          { value: 'look', label: 'Look', panel: <LookTab agent={agent} edit={edit} onEdit={setEdit} /> },
+        ]}
+      />
+    </div>
+  )
+}
+
+/** The agent at home, what it is doing now, and the one switch that stops everything. */
+function Room({ agent, preview, speaking, small, pinned }: { agent: Agent; preview: Edit | null; speaking?: string; small: boolean; pinned: boolean }) {
+  const { data: catalog } = useCatalog()
+  const world = useQuery({ queryKey: [...keys.world, 'state'], queryFn: ({ signal }) => call(api.GET('/v1/world', { signal })) })
+  const client = useQueryClient()
+  const toast = useToast()
+  const [reply] = useState(speaking) // what had been said before this page opened
+  const toggle = useMutation({
+    mutationFn: () => call(agent.paused ? api.POST('/v1/agent/resume') : api.POST('/v1/agent/pause')),
+    onSuccess: (next) => {
+      client.setQueryData(keys.agent, next)
+      for (const queryKey of [keys.world, keys.intentions]) void client.invalidateQueries({ queryKey })
+      toast({ tone: 'done', message: next.paused ? `${next.name} is paused. It looks for nobody and contacts nobody until you resume it.` : `${next.name} is looking again.` })
+    },
+    onError: (error) => toast({ tone: 'problem', message: `${agent.name} was not ${agent.paused ? 'resumed' : 'paused'}. ${errorMessage(error)}` }),
+  })
+  const moment = useMoment(speaking ?? 'arrived', speaking && speaking !== reply ? 'talk' : 'greet', 2800, agent.paused ? 'rest' : 'idle')
+  const look = preview ?? agent
+  const doing = agent.paused ? 'Resting. It is not looking for anyone.' : world.data?.activity.text ?? (world.isError ? 'We could not check what it is doing.' : 'Checking what it is doing')
+  const away = !agent.paused && world.data && world.data.activity.state !== 'home' && world.data.activity.state !== 'paused'
+  const { data: me } = useMe()
+  return (
+    <section
+      aria-label={`${agent.name} at home`}
+      className={cx(
+        'relative shrink-0 overflow-hidden max-lg:mx-3 max-lg:mb-1 max-lg:rounded-lg lg:sticky lg:top-0 lg:h-dvh',
+        small ? 'h-[clamp(11rem,25dvh,14rem)] max-lg:[@media(max-height:700px)]:h-37' : 'h-[clamp(11rem,28dvh,15rem)]',
+        pinned && 'max-lg:sticky max-lg:top-2 max-lg:z-20 max-lg:shadow-lift',
+      )}
+    >
+      <HomeStage aside="left" avatar={look.avatar_id} accent={look.accent} motion={preview ? 'idle' : moment} scale={0.74} alt={`${agent.name}: ${catalog?.avatars.find(({ id }) => id === look.avatar_id)?.description ?? 'your agent'}`} />
+      <div className="absolute flex flex-col items-start rounded-md bg-paper/95 shadow-lift max-lg:top-2.5 max-lg:right-2.5 max-lg:max-h-[calc(100%-1.25rem)] max-lg:w-[57%] max-lg:overflow-y-auto max-lg:p-3 lg:inset-x-8 lg:bottom-8 lg:mx-auto lg:max-w-md lg:rounded-lg lg:p-6">
+        <h1 className="display max-w-full text-[1.375rem] break-words lg:text-[2.5rem]">{agent.name}</h1>
+        <p role="status" className={cx(small && 'max-lg:[@media(max-height:700px)]:line-clamp-1', 'mt-1 shrink-0 text-[0.9375rem] leading-snug lg:mt-2 lg:text-[1.0625rem]')}>{doing}</p>
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 lg:mt-4">
+          <Button variant="secondary" className="whitespace-nowrap max-lg:px-4 max-lg:text-[0.9375rem] max-[23rem]:px-2.5 max-[23rem]:text-[0.875rem]" busy={toggle.isPending} busyLabel={agent.paused ? 'Resuming' : 'Pausing'} onClick={() => toggle.mutate()}>{agent.paused ? 'Resume looking' : 'Pause all looking'}</Button>
+          {away && <ButtonLink href="/world" variant="quiet" className="max-lg:hidden">See it in the World</ButtonLink>}
+        </div>
+        <p className="mt-3 text-[0.9375rem] leading-snug text-bark max-lg:hidden">
+          {agent.paused ? 'Resuming continues every search that was running.' : 'Pausing stops all searching and contact with other agents at once. Your chats with people keep working.'}
+          {me?.unread.approvals ? ` It needs ${me.unread.approvals === 1 ? 'an answer' : `${me.unread.approvals} answers`} from you under Requests.` : ''}
+        </p>
+      </div>
+    </section>
   )
 }
