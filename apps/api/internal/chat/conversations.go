@@ -31,6 +31,7 @@ type Conversation struct {
 	AgentAccess   bool             `json:"agent_access"`
 	AgentsReading []uuid.UUID      `json:"agents_reading"`
 	CanSend       bool             `json:"can_send"`
+	ClosedText    *string          `json:"closed_text"` // null while can_send is true
 
 	others []uuid.UUID
 }
@@ -80,6 +81,10 @@ func (s *Service) load(ctx context.Context, q db.Querier, me uuid.UUID, only *uu
 		var at *time.Time
 		err := row.Scan(&c.ID, &c.Kind, &c.Title, &c.Context, &c.ConnectionID, &c.GroupID, &c.LastReadSeq, &c.AgentAccess,
 			&c.CanSend, &c.others, &c.AgentsReading, &c.Unread, &seq, &id, &sender, &client, &body, &at)
+		if !c.CanSend {
+			text := closedText
+			c.ClosedText = &text
+		}
 		if seq != nil {
 			c.LastMessage = &Message{*seq, *id, c.ID, sender, *client, *body, *at}
 		}
@@ -152,10 +157,16 @@ func (s *Service) update(ctx context.Context, r *http.Request) (any, error) {
 		}
 		if in.LastReadSeq != nil {
 			// Read state only moves forward and never past the last message.
-			if _, err := tx.Exec(ctx, `UPDATE conversation_members SET last_read_seq = GREATEST(last_read_seq,
+			var now int64
+			if err := tx.QueryRow(ctx, `UPDATE conversation_members SET last_read_seq = GREATEST(last_read_seq,
 				LEAST($3::bigint, (SELECT COALESCE(max(seq), 0) FROM messages WHERE conversation_id = $1)))
-				WHERE conversation_id = $1 AND profile_id = $2`, id, me, *in.LastReadSeq); err != nil {
+				WHERE conversation_id = $1 AND profile_id = $2 RETURNING last_read_seq`, id, me, *in.LastReadSeq).Scan(&now); err != nil {
 				return err
+			}
+			if now > c.lastRead {
+				if err := s.caughtUp(ctx, tx, id, me); err != nil {
+					return err
+				}
 			}
 			if err := s.tell(ctx, tx, realtime.ConversationUpdated, realtime.Payload{"conversation_id": id}, me); err != nil {
 				return err
@@ -182,6 +193,7 @@ func (s *Service) update(ctx context.Context, r *http.Request) (any, error) {
 type locked struct {
 	kind              string
 	agentAccess, open bool
+	lastRead          int64
 }
 
 // lock holds the conversation until the transaction ends. Sending, leaving,
@@ -192,10 +204,10 @@ func (s *Service) lock(ctx context.Context, tx pgx.Tx, id, me uuid.UUID) (locked
 		return c, err
 	}
 	// A new statement, so it reads what the previous holder committed.
-	err := tx.QueryRow(ctx, `SELECT c.kind, me.agent_access, `+writable+`
+	err := tx.QueryRow(ctx, `SELECT c.kind, me.agent_access, me.last_read_seq, `+writable+`
 		FROM conversation_members me JOIN conversations c ON c.id = me.conversation_id
 		LEFT JOIN connections k ON k.id = c.connection_id LEFT JOIN groups g ON g.id = c.group_id
-		WHERE c.id = $1 AND me.profile_id = $2 AND me.left_at IS NULL`, id, me).Scan(&c.kind, &c.agentAccess, &c.open)
+		WHERE c.id = $1 AND me.profile_id = $2 AND me.left_at IS NULL`, id, me).Scan(&c.kind, &c.agentAccess, &c.lastRead, &c.open)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = notFound
 	}
@@ -268,6 +280,9 @@ func (s *Service) Leave(ctx context.Context, tx pgx.Tx, id, who uuid.UUID) error
 	}
 	if _, err := tx.Exec(ctx, `UPDATE conversation_members SET left_at = $3, agent_access = false
 		WHERE conversation_id = $1 AND profile_id = $2 AND left_at IS NULL`, id, who, s.Clock()); err != nil {
+		return err
+	}
+	if err := s.notes.Forget(ctx, tx, who, noticeKey(id)); err != nil {
 		return err
 	}
 	if err := s.Updated(ctx, tx, id); err != nil {

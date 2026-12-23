@@ -200,7 +200,7 @@ func (s *Service) setSuspended(ctx context.Context, tx pgx.Tx, who uuid.UUID, on
 		return httpx.Conflict("not_suspended", "This account is not suspended.")
 	}
 	for _, id := range conversations {
-		if err := s.chat.Updated(ctx, tx, id); err != nil {
+		if err := s.chat.Recheck(ctx, tx, id); err != nil {
 			return err
 		}
 	}

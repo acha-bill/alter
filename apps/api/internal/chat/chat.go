@@ -10,7 +10,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/riverqueue/river"
 
+	"alter/internal/notify"
 	"alter/internal/platform"
 	"alter/internal/platform/httpx"
 	"alter/internal/platform/realtime"
@@ -20,6 +22,8 @@ type Service struct {
 	platform.Deps
 	people People
 	events Tracker
+	notes  *notify.Service
+	wait   time.Duration // before an unread message is worth a notification
 }
 
 // Tracker is the analytics package.
@@ -27,7 +31,11 @@ type Tracker interface {
 	Track(ctx context.Context, tx pgx.Tx, profile uuid.UUID, name string, props map[string]any) error
 }
 
-func New(d platform.Deps, people People, events Tracker) *Service { return &Service{d, people, events} }
+func New(d platform.Deps, people People, events Tracker) *Service {
+	return &Service{d, people, events, notify.New(d), noticeDelay(d)}
+}
+
+func (s *Service) Workers(w *river.Workers) { river.AddWorker(w, river.WorkFunc(s.unread)) }
 
 func (s *Service) Routes(r httpx.Router) {
 	r.Handle("GET /v1/conversations", httpx.Handle(s.list))
@@ -82,6 +90,9 @@ func (s *Service) OpenDirect(ctx context.Context, tx pgx.Tx, connection, a, b uu
 		ON CONFLICT (conversation_id, profile_id) DO UPDATE SET left_at = NULL`, id, a, b, s.Clock()); err != nil {
 		return uuid.Nil, err
 	}
+	if err := s.review(ctx, tx, id, a, b); err != nil {
+		return uuid.Nil, err
+	}
 	return id, s.tell(ctx, tx, realtime.ConversationUpdated, realtime.Payload{"conversation_id": id}, a, b)
 }
 
@@ -114,6 +125,9 @@ func (s *Service) CloseBetween(ctx context.Context, tx pgx.Tx, a, b uuid.UUID) e
 		if _, err := tx.Exec(ctx, sql, id); err != nil {
 			return err
 		}
+	}
+	if err := s.review(ctx, tx, id, a, b); err != nil {
+		return err
 	}
 	return s.tell(ctx, tx, realtime.ConversationUpdated, realtime.Payload{"conversation_id": id}, a, b)
 }

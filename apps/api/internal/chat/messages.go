@@ -24,7 +24,9 @@ const maxBody = 4000
 
 // ErrClosed is the same whether contact ended, someone blocked or an account
 // closed, so that it reveals nothing.
-var ErrClosed = httpx.Conflict("conversation_closed", "This conversation is closed. You can still read it, but new messages cannot be sent.")
+var ErrClosed = httpx.Conflict("conversation_closed", closedText)
+
+const closedText = "This conversation is closed. You can still read it, but new messages cannot be sent."
 
 // Message is the contract's Message.
 type Message struct {
@@ -101,6 +103,12 @@ func (s *Service) Post(ctx context.Context, tx pgx.Tx, conversation, sender, cli
 	// Writing means having read what came before.
 	if _, err := tx.Exec(ctx, `UPDATE conversation_members SET last_read_seq = $3
 		WHERE conversation_id = $1 AND profile_id = $2`, conversation, sender, m.Seq); err != nil {
+		return m, err
+	}
+	if err := s.notes.Clear(ctx, tx, sender, noticeKey(conversation)); err != nil {
+		return m, err
+	}
+	if err := s.watchNew(ctx, tx, conversation, sender, m.Seq); err != nil {
 		return m, err
 	}
 	if err := s.events.Track(ctx, tx, sender, analytics.MessageSent, map[string]any{"chat": c.kind}); err != nil {

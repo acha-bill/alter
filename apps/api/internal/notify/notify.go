@@ -21,6 +21,7 @@ import (
 
 // Kinds from the Notification schema in contracts/openapi.yaml.
 const (
+	Message       = "message"
 	Discovery     = "discovery"
 	Introduction  = "introduction"
 	Investigation = "investigation"
@@ -34,7 +35,7 @@ const (
 	Safety        = "safety"
 )
 
-var kinds = map[string]bool{Discovery: true, Introduction: true, Investigation: true, Clarification: true, Group: true,
+var kinds = map[string]bool{Message: true, Discovery: true, Introduction: true, Investigation: true, Clarification: true, Group: true,
 	Activity: true, FollowUp: true, Intention: true, Summary: true, Billing: true, Safety: true}
 
 // Notice is one thing worth telling a member.
@@ -129,6 +130,30 @@ func (s *Service) Withdraw(ctx context.Context, tx pgx.Tx, prefix string) error 
 		UPDATE email_deliveries SET state = 'suppressed', updated_at = $2
 		WHERE state = 'queued' AND notification_id IN (SELECT id FROM gone)`, prefix, s.Clock())
 	return err
+}
+
+// Clear marks a member's own notices read once they have dealt with the subject,
+// and drops the unsent emails about it.
+func (s *Service) Clear(ctx context.Context, tx pgx.Tx, profile uuid.UUID, prefix string) error {
+	return s.settled(ctx, tx, profile, `UPDATE notifications SET read_at = $3
+		WHERE profile_id = $1 AND starts_with(dedupe_key, $2) AND read_at IS NULL`, prefix, s.Clock())
+}
+
+// Forget deletes a member's own notices, with their unsent emails, about something
+// they no longer have access to.
+func (s *Service) Forget(ctx context.Context, tx pgx.Tx, profile uuid.UUID, prefix string) error {
+	return s.settled(ctx, tx, profile, `DELETE FROM notifications WHERE profile_id = $1 AND starts_with(dedupe_key, $2)`, prefix)
+}
+
+func (s *Service) settled(ctx context.Context, tx pgx.Tx, profile uuid.UUID, sql, prefix string, args ...any) error {
+	if prefix == "" {
+		return errors.New("notify: a prefix is required")
+	}
+	tag, err := tx.Exec(ctx, sql, append([]any{profile, prefix}, args...)...)
+	if err != nil || tag.RowsAffected() == 0 {
+		return err
+	}
+	return s.Realtime.Publish(ctx, tx, profile, realtime.MeUpdated, nil)
 }
 
 // ForgetBetween removes from both inboxes, and from unsent email, everything the
