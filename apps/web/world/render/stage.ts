@@ -16,7 +16,7 @@ import { listenForGestures } from './gestures'
 import { Textures } from './textures'
 import { createWater, readWater, type Water } from './water'
 
-export type Target = { kind: 'agent' } | { kind: 'partner' } | { kind: 'neighbour'; id: string } | { kind: 'district'; id: string } | { kind: 'neighbourhood'; id: string }
+export type Target = { kind: 'agent' } | { kind: 'partner' } | { kind: 'neighbour'; id: string } | { kind: 'walker'; id: string } | { kind: 'district'; id: string } | { kind: 'neighbourhood'; id: string }
 
 export type StageOptions = {
   host: HTMLElement
@@ -88,6 +88,7 @@ export class Stage {
   private district: string | null | undefined
   private readonly areas: Neighbourhood[]
   private selectedArea?: Neighbourhood
+  private selectedWalker?: string
   private view: View
   private camera: Camera
   private goal: Camera | null = null
@@ -166,7 +167,7 @@ export class Stage {
   // State from the member's World
 
   setWorld(world: World) {
-    this.director.setWorld(world)
+    this.director.setWorld(world, this.selectedWalker)
     this.district = world.activity.district
     this.dirty = true
   }
@@ -217,6 +218,22 @@ export class Stage {
       const first = [...this.labels].find(([key]) => area.places.some((place) => place.id === key))
       first?.[1].element.focus({ preventScroll: true })
     }
+  }
+
+  /** Track a public walker until the viewer pans or the walker leaves. */
+  lookAtWalker(id: string, district: string) {
+    const at = this.director.selectWalker(id)
+    if (!at) return this.lookAt(district)
+    this.selectedArea = undefined
+    this.setFollowing(false)
+    this.selectedWalker = id
+    const { art } = this.options
+    const zoom = Math.max(openingZoom(this.view, art, art.characterHeight, this.density), this.camera.zoom)
+    this.glideTo(this.walkerCamera(at, zoom))
+  }
+
+  private walkerCamera(at: Point, zoom: number) {
+    return lookingAt({ x: at.x, y: at.y - this.options.art.characterHeight * 0.65 }, zoom, this.view)
   }
 
   /** Brings a district to the middle, close enough to read. */
@@ -291,6 +308,7 @@ export class Stage {
     if (id) {
       if (this.areas.some((area) => area.id === id) && !this.placed.get(id)?.shown) this.showAll()
       if (this.options.art.districts.some((place) => place.id === id) && !this.selectedArea?.places.some((place) => place.id === id)) this.lookAt(id)
+      if (this.director.walkerPosition(id)) return this.lookAtWalker(id, '')
       const neighbour = this.director.views().find((actor) => actor.kind === 'neighbour' && actor.id === id)
       if (neighbour) {
         this.setFollowing(false)
@@ -474,6 +492,14 @@ export class Stage {
   }
 
   private moveCamera(dt: number) {
+    if (this.selectedWalker) {
+      const at = this.director.walkerPosition(this.selectedWalker)
+      if (!at) this.selectedWalker = undefined
+      else {
+        const target = this.clamp(this.walkerCamera(at, (this.goal ?? this.camera).zoom))
+        if (this.goal || !isNear(this.camera, target)) this.goal = target
+      }
+    }
     if (this.following) this.goal = this.clamp(this.agentCamera((this.goal ?? this.camera).zoom))
     if (this.zooming) {
       const { at, zoom } = this.zooming
@@ -532,6 +558,13 @@ export class Stage {
         this.people.set(actor.id, figure)
         this.sorted.addChild(figure.container)
       }
+      // Keep small figures legible at island scale. Skip animation and
+      // atlas requests until each walker is close to the viewport.
+      const scale = actor.kind === 'walker' ? Math.max(1, 16 / (camera.zoom * art.characterHeight)) : 1
+      const pad = art.characterHeight * scale
+      figure.container.visible = actor.kind !== 'walker' || (actor.x > seen.x - pad && actor.x < seen.x + seen.width + pad && actor.y > seen.y - pad && actor.y < seen.y + seen.height + pad)
+      if (!figure.container.visible) continue
+      figure.container.scale.set(scale)
       figure.update(actor, this.options.still)
       figure.container.tint = character
     }
@@ -614,13 +647,14 @@ export class Stage {
     const boxes: LabelBox[] = []
     const bodies: Rect[] = []
     for (const actor of actors) {
-      if (overview && actor.kind === 'neighbour') continue
+      const lead = actor.kind === 'agent' || actor.kind === 'partner'
+      if (overview && !lead) continue
       const figure = this.people.get(actor.id)!
+      if (!figure.container.visible) continue
       const feet = toScreen(camera, view, actor)
-      const height = figure.height * camera.zoom
-      const width = figure.width * camera.zoom
-      const lead = actor.kind !== 'neighbour'
-      if (lead && !compact) bodies.push({ x: feet.x - width / 2, y: feet.y - height * 0.9, width, height: height * 0.9 })
+      const height = figure.height * camera.zoom * figure.container.scale.y
+      const width = figure.width * camera.zoom * figure.container.scale.x
+      if ((lead || actor.id === this.selectedWalker) && !compact) bodies.push({ x: feet.x - width / 2, y: feet.y - height * 0.9, width, height: height * 0.9 })
       const label = this.labels.get(actor.id)
       // In the narrow strip above a short phone’s controls, give the ten
       // neighbourhoods priority over name tags. The figure remains tappable.
@@ -662,11 +696,18 @@ export class Stage {
       const priority = this.selectedArea && district.neighbourhood === this.selectedArea.name ? 50 : district.id === this.district ? 40 : 20
       boxes.push({ id: district.id, ...at, width: label.width, height: label.height, priority })
     }
-    for (const box of boxes) if (box.id === this.focused) box.priority = 100
+    for (const box of boxes) {
+      if (box.id === this.selectedWalker) box.priority = 98
+      if (box.id === this.focused) box.priority = 100
+    }
     this.placed = layoutLabels(boxes, [...bodies, ...this.obstacles], area, this.placed)
     // Never leave a previous zoom level floating over the new one. Keep
     // off-screen places focusable so Tab can still pan to their entrances.
     for (const [id, label] of this.labels) {
+      if (label.element.dataset.kind === 'walker') {
+        const hidden = !this.director.walkerPosition(id)
+        if (label.element.hidden !== hidden) label.element.hidden = hidden
+      }
       if (this.placed.has(id) || label.state === 'hidden') continue
       label.element.dataset.state = label.state = 'hidden'
     }
@@ -693,17 +734,27 @@ export class Stage {
     // A finger needs at least 44 pixels to aim at, however far out the map is.
     const reach = 22 / this.camera.zoom
     const overview = this.overview
-    const order = { agent: 0, partner: 1, neighbour: 2 }
+    const order = { agent: 0, partner: 1, neighbour: 2, walker: 2 }
+    let nearest: { target: Target; distance: number } | undefined
     for (const actor of [...this.director.views()].sort((a, b) => order[a.kind] - order[b.kind])) {
       if (overview && actor.kind === 'neighbour') continue
       const figure = this.people.get(actor.id)
-      if (!figure) continue
-      const halfWidth = Math.max(figure.width / 2, reach)
-      const halfHeight = Math.max(figure.height / 2, reach)
-      if (Math.abs(point.x - actor.x) <= halfWidth && Math.abs(point.y - (actor.y - figure.height / 2)) <= halfHeight) {
-        return actor.kind === 'neighbour' ? { kind: 'neighbour', id: actor.id } : { kind: actor.kind }
+      if (!figure?.container.visible || actor.alpha < 0.5) continue
+      const width = figure.width * figure.container.scale.x
+      const height = figure.height * figure.container.scale.y
+      const dx = point.x - actor.x
+      const dy = point.y - (actor.y - height / 2)
+      // At island scale a full 44px halo around every walker would
+      // prevent reaching the neighbourhood beneath a crowd.
+      const radius = overview && actor.kind === 'walker' ? 9 / this.camera.zoom : reach
+      if (Math.abs(dx) > Math.max(width / 2, radius) || Math.abs(dy) > Math.max(height / 2, radius)) continue
+      const distance = Math.hypot(dx, dy)
+      if (!nearest || nearest.distance > distance) {
+        const target: Target = actor.kind === 'neighbour' || actor.kind === 'walker' ? { kind: actor.kind, id: actor.id } : { kind: actor.kind }
+        nearest = { target, distance }
       }
     }
+    if (nearest) return nearest.target
     const inside = this.options.art.districts
       .filter(({ bounds }) => point.x >= bounds.x && point.x <= bounds.x + bounds.width && point.y >= bounds.y && point.y <= bounds.y + bounds.height)
       .sort((a, b) => Math.hypot(a.x - point.x, a.y - point.y) - Math.hypot(b.x - point.x, b.y - point.y))
@@ -750,6 +801,7 @@ export class Stage {
   }
 
   private setFollowing(following: boolean) {
+    this.selectedWalker = undefined
     if (this.following === following) return
     this.following = following
     if (!following) this.goal = null

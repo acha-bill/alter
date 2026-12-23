@@ -1,13 +1,13 @@
 import type { AvatarMotion, Point } from '@/lib/art'
 import type { Occluder, WorldArt } from './art'
-import { companions, type AgentLook, type World, type WorldEvent } from './events'
+import { companions, publicWalkers, type AgentLook, type World, type WorldEvent } from './events'
 import { along, buildGraph, findPath, nearestNode, smooth, toRoute, type Graph, type Route } from './graph'
 import type { Replay } from './replay'
 
 /** One character as it should be drawn right now. `x` and `y` are where its feet touch the ground. */
 export type ActorView = Point & {
   id: string
-  kind: 'agent' | 'partner' | 'neighbour'
+  kind: 'agent' | 'partner' | 'neighbour' | 'walker'
   look: AgentLook
   facing: 1 | -1
   motion: AvatarMotion
@@ -112,6 +112,7 @@ export class Director {
   private agent: Actor | null = null
   private partners: Actor[] = []
   private neighbours: Actor[] = []
+  private walkers = new Map<string, { actor: Actor; destination: Spot }>()
   private world: World | null = null
   private seen = 0
   private queue: { event: WorldEvent; steps: Step[]; index?: number }[] = []
@@ -138,7 +139,7 @@ export class Director {
     return !this.replaying && !this.queue.length && !this.steps.length && !this.wait && !this.jump && !this.actors().some((actor) => actor.walking || (actor.leaving ? actor.alpha > 0 : actor.alpha < 1))
   }
 
-  setWorld(world: World) {
+  setWorld(world: World, selectedWalker?: string) {
     const first = !this.world
     const before = this.world?.activity
     const after = world.activity
@@ -162,6 +163,7 @@ export class Director {
     if (!this.replaying && before?.encounter_id && before.encounter_id !== after.encounter_id) this.dismissPartners()
     this.world = world
     this.setNeighbours(world.neighbours)
+    this.setWalkers(world, selectedWalker)
     if (!this.agent) this.agent = new Actor('agent', 'agent', lookOfAgent(world.agent), this.art.characterHeight)
     this.agent.look = lookOfAgent(world.agent)
     if (first) {
@@ -229,6 +231,7 @@ export class Director {
       this.partners = this.partners.filter((partner) => !partner.leaving || partner.alpha > 0)
     }
     for (const neighbour of this.neighbours) neighbour.step(dt, 1)
+    for (const { actor } of this.walkers.values()) actor.step(dt, 1)
   }
 
   views(): ActorView[] {
@@ -266,7 +269,7 @@ export class Director {
   }
 
   private actors(): Actor[] {
-    return [...this.neighbours, ...this.partners, ...(this.agent ? [this.agent] : [])]
+    return [...this.neighbours, ...Array.from(this.walkers.values(), ({ actor }) => actor), ...this.partners, ...(this.agent ? [this.agent] : [])]
   }
 
   /** With the other agent's look known, both meet and talk for real, so nothing is mimed alone first. */
@@ -422,7 +425,8 @@ export class Director {
     walk.leaveAt ??= this.clock + 2.5 + Math.random() * 4
     if (this.clock < walk.leaveAt) return
     walk.leaveAt = null
-    const free = walk.stops.filter(({ at }) => this.neighbours.every((other) => Math.hypot(other.x - at.x, other.y - at.y) > this.art.characterHeight * 0.8))
+    const occupied = [...this.neighbours, ...Array.from(this.walkers.values(), ({ destination }) => destination.at)]
+    const free = walk.stops.filter(({ at }) => occupied.every((other) => Math.hypot(other.x - at.x, other.y - at.y) > this.art.characterHeight * 0.8))
     // With just two free stops, wait here instead of pacing back and forth.
     if (free.length < 3) return
     walk.recent = walk.recent.slice(-Math.max(2, Math.min(4, free.length - 2)))
@@ -448,6 +452,63 @@ export class Director {
         actor.walk([{ x: actor.x, y: actor.y }, { x: actor.x + side * this.art.characterHeight * 0.7, y: actor.y }])
       }
     }
+  }
+
+  walkerPosition(id: string): Point | undefined {
+    return this.walkers.get(id)?.actor
+  }
+
+  /** Make room for a visitor whose entrance was already full. */
+  selectWalker(id: string) {
+    if (this.world && !this.walkers.has(id)) this.setWalkers(this.world, id)
+    return this.walkerPosition(id)
+  }
+
+  // Public walkers are anchored to server observations. Reuse a free place
+  // on the same path so a refresh never restarts a walk or rearranges a crowd.
+  private setWalkers(world: World, selectedWalker?: string) {
+    const height = this.art.characterHeight
+    const origin = this.pose().at
+    const occupied: Point[] = [origin, ...this.neighbours]
+    if (this.agent) occupied.push(this.agent)
+    if (companions(world.activity).length) {
+      for (const side of [-1, 1]) occupied.push({ x: origin.x + side * height * 0.86, y: origin.y })
+    }
+    const next: typeof this.walkers = new Map()
+    const stops = new Map<string, Spot[]>()
+    const free = ({ at }: Spot) => occupied.every((other) => Math.hypot(at.x - other.x, at.y - other.y) >= height * 0.8)
+    const visitors = publicWalkers(world, this.art)
+    const selected = visitors.findIndex((item) => item.id === selectedWalker)
+    if (selected > 0) visitors.unshift(...visitors.splice(selected, 1))
+    for (const { id, district, look } of visitors) {
+      const previous = this.walkers.get(id)
+      const door = this.spot(district)
+      let candidates = stops.get(district)
+      if (!candidates) {
+        candidates = this.localStops(door)
+        stops.set(district, candidates)
+      }
+      const keep = previous && candidates.some((stop) => stop.node === previous.destination.node) && free(previous.destination)
+      const destination = keep ? previous.destination : candidates.find(free)
+      // If every path to this entrance is occupied, leave the overflow
+      // off the canvas instead of inventing another venue.
+      if (!destination) continue
+      const actor = previous?.actor ?? new Actor(id, 'walker', look, height)
+      actor.look = look
+      if (!previous) {
+        actor.stand(destination.at)
+        actor.time = (next.size * 1.37) % 3.5
+        actor.facing = actor.x > this.art.width / 2 ? -1 : 1
+      } else if (!keep) {
+        const from = !this.options.still && nearestNode(this.graph, actor)
+        const path = from && findPath(this.graph, from, destination.node)
+        if (path) actor.walk([{ x: actor.x, y: actor.y }, ...path.map((node) => this.graph.nodes[node]!)])
+        else actor.stand(destination.at)
+      }
+      occupied.push(destination.at)
+      next.set(id, { actor, destination })
+    }
+    this.walkers = next
   }
 
   /** Both the canvas and keyboard controls use the same bounded, stable selection. */

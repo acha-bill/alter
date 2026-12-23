@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { createRef } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { art, look, manifest, world } from './core/fixture'
@@ -34,6 +34,19 @@ it('centres the agent and lets the owner inspect all 60 places between the contr
   expect(frame.scrollLeft).toBeCloseTo(beach.x - 390 / 2)
   screen.getByRole('button', { name: 'beach' }).click()
   expect(onDistrictTap).toHaveBeenCalledWith('beach')
+  const walkers = [{ id: 'visitor-1', district: 'cafe', look: { ...look('Rue'), test_member: true } }]
+  rerender(<WorldCanvas {...props} world={world({}, { walkers })} />)
+  const visitor = screen.getByRole('button', { name: 'Rue (Test member)' })
+  act(() => props.ref.current!.lookAtWalker('visitor-1', 'cafe'))
+  expect(frame.scrollLeft).toBeCloseTo(art.width * parseFloat(visitor.style.left) / 100 - 390 / 2)
+  visitor.click()
+  expect(props.onNeighbourTap).toHaveBeenCalledWith('visitor-1')
+  const crowd = Array.from({ length: 25 }, (_, i) => ({ id: `v-${i}`, district: 'cafe', look: look(`Agent ${i}`) }))
+  rerender(<WorldCanvas {...props} world={world({}, { walkers: crowd })} />)
+  expect(screen.queryByRole('button', { name: 'Agent 24' })).not.toBeInTheDocument()
+  act(() => props.ref.current!.lookAtWalker('v-24', 'cafe'))
+  screen.getByRole('button', { name: 'Agent 24' }).click()
+  expect(props.onNeighbourTap).toHaveBeenLastCalledWith('v-24')
   const meeting = world({ state: 'investigating', district: 'beach', encounter_id: 'walk', speaker: 1, partner: look('Pip'), line: 'Hi' })
   rerender(<WorldCanvas {...props} world={meeting} />)
   screen.getByRole('button', { name: /Pip.*Read chat/ }).click()

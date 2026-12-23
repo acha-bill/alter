@@ -1,8 +1,16 @@
+import type { WorldArt } from './art'
 import type { Schemas } from '@/lib/api/client'
 
 export type World = Schemas['World']
 export type WorldEvent = Schemas['WorldEvent']
 export type AgentLook = Schemas['AgentLook']
+
+/** Keep the live map and its static alternative on the same public stops. */
+export function publicWalkers(world: World, map: WorldArt) {
+  const places = new Set(map.districts.map(({ id }) => id))
+  for (const id of ['home', 'garden', 'worship']) places.delete(id)
+  return (world.walkers ?? []).filter(({ district }) => places.has(district)).slice(0, 80)
+}
 
 // Seat zero belongs to the viewer. The other seats follow the server's speaker order.
 export function companions(activity: World['activity']): AgentLook[] {

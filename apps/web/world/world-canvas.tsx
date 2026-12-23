@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 import { cx } from '@/components'
-import type { ArtManifest } from '@/lib/art'
+import { lookOf, type ArtManifest } from '@/lib/art'
 import { parseWorldArt, type Rect, type WorldArt } from './core/art'
 import { noInsets, type Insets } from './core/camera'
 import { daylightAt, hourIn } from './core/daylight'
-import { agentLabel, companions, liveTurn, type World, type WorldEvent } from './core/events'
+import { Director } from './core/director'
+import { agentLabel, companions, liveTurn, publicWalkers, type World, type WorldEvent } from './core/events'
 import { neighbourhoods } from './core/neighbourhoods'
 import type { Replay } from './core/replay'
 import type { Stage, StageStats, Target } from './render/stage'
@@ -16,6 +17,8 @@ export type WorldHandle = {
   follow: () => void
   /** Bring a district to the middle of the map. */
   lookAt: (district: string) => void
+  /** Centre on an island visitor, or their last reported place if they left. */
+  lookAtWalker: (id: string, district: string) => void
   /** Stop following and fit the full island above the controls. */
   showAll: () => void
   zoomBy: (factor: number) => void
@@ -37,7 +40,7 @@ export type WorldCanvasProps = {
   onAgentTap: () => void
   onPartnerTap: () => void
   showSpeech?: boolean
-  onNeighbourTap: (connectionId: string) => void
+  onNeighbourTap: (id: string) => void
   onFollowingChange?: (following: boolean) => void
   /** `picture` when this device cannot draw the live map. */
   onModeChange?: (mode: 'loading' | 'live' | 'picture') => void
@@ -104,7 +107,7 @@ function LiveWorld({ map, onFail, showSpeech = true, art, world, events, places,
   const tap = (target: Target) => {
     if (target.kind === 'agent') taps.onAgentTap()
     else if (target.kind === 'partner') taps.onPartnerTap()
-    else if (target.kind === 'neighbour') taps.onNeighbourTap(target.id)
+    else if (target.kind === 'neighbour' || target.kind === 'walker') taps.onNeighbourTap(target.id)
     else if (target.kind === 'neighbourhood') stage?.showNeighbourhood(target.id)
     else taps.onDistrictTap(target.id)
   }
@@ -169,6 +172,7 @@ function LiveWorld({ map, onFail, showSpeech = true, art, world, events, places,
   useImperativeHandle(ref, () => ({
     follow: () => stage?.follow(),
     lookAt: (district) => stage?.lookAt(district),
+    lookAtWalker: (id, district) => stage?.lookAtWalker(id, district),
     showAll: () => stage?.showAll(),
     zoomBy: (factor) => stage?.zoomBy(factor),
     play(replay, onStep, onEnd) {
@@ -241,6 +245,10 @@ function labelsFor(world: World, places: WorldCanvasProps['places'], map: WorldA
       target: { kind: 'district', id: place.id },
       look: place.id === district ? 'here' : 'place',
     })),
+    ...publicWalkers(world, map).map(({ id, district, look }): Label => ({
+      id, text: agentLabel(look), spoken: `${agentLabel(look)}, ${places.find((place) => place.id === district)?.name ?? 'on the island'}`,
+      target: { kind: 'walker', id }, look: 'neighbour',
+    })),
     ...neighbours.map(({ connection_id: id, look }): Label => ({ id, text: agentLabel(look), spoken: `${agentLabel(look)}, agent of someone you are connected with`, target: { kind: 'neighbour', id }, look: 'neighbour' })),
   ]
 }
@@ -287,26 +295,51 @@ function MapLabel({ id, text, spoken, look, target, ref, line, ...events }: Labe
 }
 
 /** The painted island with the same places to tap, for devices that cannot draw the live map. */
-function WorldPicture({ map, world, places, insets = noInsets, className, ref, onDistrictTap, onAgentTap, onPartnerTap, showSpeech = true, now = deviceTime, timezone }: WorldCanvasProps & { map: WorldArt | null }) {
+function WorldPicture({ art, map, world, places, insets = noInsets, className, ref, onDistrictTap, onAgentTap, onPartnerTap, onNeighbourTap, showSpeech = true, now = deviceTime, timezone }: WorldCanvasProps & { map: WorldArt | null }) {
   const turn = showSpeech ? liveTurn(world) : undefined
   const frame = useRef<HTMLDivElement>(null)
+  const [selected, setSelected] = useState<string>()
+  const walkers = useMemo(() => {
+    if (!map || !world.walkers?.length) return []
+    const director = new Director(map, { still: true, maxNeighbours: 0 })
+    director.setWorld(world, selected)
+    return director.views().filter(({ kind }) => kind === 'walker').map((actor) => ({
+      ...actor, portrait: lookOf(art, actor.look.avatar_id, actor.look.accent).portrait,
+    }))
+  }, [art, map, world, selected])
   const at = (x: number, y: number) => ({ left: `${(x / map!.width) * 100}%`, top: `${(y / map!.height) * 100}%` })
   const { agent, activity } = world
   const district = activity.state === 'home' || activity.state === 'paused' || activity.state === 'returning' ? 'home' : (activity.district ?? 'plaza')
   const here = map?.districts.find((item) => item.id === district)
-  const centre = useCallback((id: string, agent = false) => {
-    const spot = map?.districts.find((item) => item.id === id)
+  const scrollToPoint = useCallback((spot: { x: number; y: number }) => {
     const element = frame.current
     const island = element?.firstElementChild
-    if (!element || !island || !map || !spot) return
+    if (!element || !island || !map) return
     const visibleHeight = element.clientHeight - insets.top - insets.bottom
     element.scrollLeft = island.clientWidth * spot.x / map.width - element.clientWidth / 2
-    element.scrollTop = island.clientHeight * (agent ? spot.bounds.y + spot.bounds.height : spot.label.y) / map.height - visibleHeight / 2
+    element.scrollTop = island.clientHeight * spot.y / map.height - visibleHeight / 2
   }, [map, insets.top, insets.bottom])
-  useEffect(() => centre(district, true), [district, centre])
+  const centre = useCallback((id: string, agent = false) => {
+    const spot = map?.districts.find((item) => item.id === id)
+    if (spot) scrollToPoint({ x: spot.x, y: agent ? spot.bounds.y + spot.bounds.height : spot.label.y })
+  }, [map, scrollToPoint])
+  const visitor = walkers.find((item) => item.id === selected)
+  const x = visitor?.x
+  const y = visitor?.y
+  useEffect(() => {
+    if (x !== undefined && y !== undefined) scrollToPoint({ x, y })
+    else if (selected === undefined) centre(district, true)
+  }, [district, centre, selected, scrollToPoint, x, y])
   useImperativeHandle(ref, () => ({
-    follow: () => centre(district, true), lookAt: centre, showAll() {}, zoomBy() {}, play: () => false, stopReplay() {}, stats: () => null,
-  }), [centre, district])
+    follow() { setSelected(undefined); centre(district, true) },
+    lookAt(id) { setSelected(''); centre(id) },
+    showAll() {}, zoomBy() {}, play: () => false, stopReplay() {}, stats: () => null,
+    lookAtWalker(id, district) {
+      setSelected(id)
+      if (id === selected && visitor) scrollToPoint(visitor)
+      else centre(district)
+    },
+  }), [centre, district, scrollToPoint, selected, visitor])
   let body: ReactNode = null
   if (map) {
     const plate = map.night && daylightAt(hourIn(timezone, now()), map.phases).night > 0.5 ? map.night : map.day
@@ -318,6 +351,12 @@ function WorldPicture({ map, world, places, insets = noInsets, className, ref, o
             {turn ? <span className="block w-[min(66vw,16rem)] py-2 text-left leading-snug"><span className="block truncate">{turn.name}</span><span className="line-clamp-3 font-normal [overflow-wrap:anywhere]">{turn.line}</span><span className="sr-only">Read chat</span></span> : `${agent.name} is here`}
           </button>
         )}
+        {walkers.map(({ id, x, y, look, portrait }) => (
+          <button key={id} type="button" data-kind="walker" data-label={id} aria-haspopup="dialog" aria-label={agentLabel(look)} onClick={() => onNeighbourTap(id)} style={at(x, y)} className={cx('absolute grid size-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-paper shadow-lift', selected === id && 'z-20 ring-2 ring-moss-800')}>
+            {portrait ? <img src={portrait.src} alt="" width={40} height={40} className="rounded-full" /> : look.name.slice(0, 1)}
+            {selected === id ? <span className="absolute bottom-full mb-1 w-max rounded-full bg-ink px-2 py-1 text-sm font-bold text-paper">{agentLabel(look)}</span> : look.test_member && <span className="absolute -bottom-1 rounded-full bg-ink px-1 text-xs font-bold text-paper">Test</span>}
+          </button>
+        ))}
         {places.map((place) => {
           const spot = map.districts.find((item) => item.id === place.id)
           return spot && (

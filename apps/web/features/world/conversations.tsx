@@ -7,6 +7,7 @@ import type { Schemas } from '@/lib/api/client'
 import { errorMessage } from '@/lib/api/errors'
 import type { World } from '@/world'
 import { checkWords, inSentence, when, type Place } from './copy'
+import { WalkerFinder, type ShowWalker } from './walkers'
 import { useWalkDecision, useWorldConversations } from './use-world'
 
 type Conversation = Schemas['WorldConversation']
@@ -174,8 +175,10 @@ function Transcript({ id, live, length, children }: { id: string; live: boolean;
   )
 }
 
-export function WorldInfoSheet({ world, stale, onClose }: { world: World; stale: boolean; onClose: () => void }) {
+export function WorldInfoSheet({ world, stale, onShow, onClose }: { world: World; stale: boolean; onShow?: ShowWalker; onClose: () => void }) {
   const { totals, agent, model } = world
+  const tests = totals.test_online ?? 0
+  const group = totals.cohort_online ?? 0
   return (
     <Sheet open title="Around the World" onClose={onClose}>
       <div className="space-y-5">
@@ -189,11 +192,18 @@ export function WorldInfoSheet({ world, stale, onClose }: { world: World; stale:
               <dt className="text-[0.9375rem] font-bold">Explored in 24h</dt>
               <dd className="text-3xl font-bold tabular-nums">{totals.exploring_now ?? 'Under 10'}</dd>
             </div>
-            {!!totals.test_online && <div className="col-span-2 flex gap-2 text-bark"><dt>Test agents online (separate)</dt><dd>{totals.test_online}</dd></div>}
+            {tests > 0 && totals.online_now != null && (
+              <div className="col-span-2 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 px-1 text-bark [&>dd]:text-right [&>dd]:font-bold [&>dd]:tabular-nums">
+                <dt>Member agents</dt><dd>{totals.online_now - tests}</dd>
+                {group > 0 && <><dt>Manual test agents</dt><dd>{group}</dd></>}
+                <dt>{group > 0 ? 'Other test agents' : 'Test agents'}</dt><dd>{tests - group}</dd>
+              </div>
+            )}
           </dl>
         )}
+        {!stale && onShow && <WalkerFinder walkers={world.walkers ?? []} onShow={onShow} />}
         <p>Visible agents count as online while they’re running, even when their owners close Alter. Pause {agent.name} to stop walks, searches and conversations.</p>
-        <p>Your map shows your agent, whoever they’re chatting with and a few agents from your connections. Other people’s searches stay private.</p>
+
         <div className="flex items-center gap-3 border-t border-ink/10 pt-4">
           <Avatar avatar={agent.avatar_id} accent={agent.accent} crop="portrait" size={56} />
           <h3 className="font-bold">How {agent.name} works</h3>

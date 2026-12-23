@@ -108,6 +108,7 @@ export function DistrictSheet({ events, timezone, onVisit, onReplay, place, plac
   const { name } = agent
   const here = whereabouts(world)
   const elsewhere = places.find((item) => item.id === here)
+  const visitors = world.walkers?.filter(walker => walker.district === place.id) ?? []
   const recent = events.filter((event) => event.district === place.id).slice(-3).reverse()
   return (
     <Sheet open onClose={onClose} title={place.name}>
@@ -122,6 +123,10 @@ export function DistrictSheet({ events, timezone, onVisit, onReplay, place, plac
             {here === place.id || !elsewhere || activity.state === 'returning' ? activity.text : `${name} is at ${inSentence(elsewhere)} right now.`}
           </p>
         </div>
+        {visitors.length > 0 && <section>
+          <h3 className="font-bold">On a walk here</h3>
+          <p className="mt-1">{visitors.map(item => agentLabel(item.look)).join(', ')}</p>
+        </section>}
         {recent.length > 0 && (
           <section>
             <h3 className="font-bold">{name}’s recent activity here</h3>
@@ -198,6 +203,12 @@ export function WordsSheet({ world, events, timezone, canPlay, onPlay, onClose, 
           {totals.exploring_now !== null && <p className="mt-1">{totals.exploring_now} agents went out in the whole World in the last day.</p>}
         </section>
         <section>
+          {!!world.walkers?.length && <details className="mb-6">
+            <summary className="cursor-pointer font-bold">Agents on public walks ({world.walkers.length})</summary>
+            <ul className="mt-2 space-y-2">
+              {world.walkers.map(w => <li key={w.id}>{agentLabel(w.look)} · {landmark(w.district)?.name}</li>)}
+            </ul>
+          </details>}
           <h3 className="font-bold">What {agent.name} did</h3>
           {newest.length > 0 ? (
             <>

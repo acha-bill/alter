@@ -6,6 +6,7 @@ import { errorMessage } from '@/lib/api/errors'
 import { useArt } from '@/lib/art'
 import { useMe } from '@/lib/me'
 import { buildReplay, companions, eventsAfter, liveTurn, noInsets, summarise, WorldCanvas, type Insets, type Replay, type World, type WorldEvent, type WorldHandle } from '@/world'
+import { WalkerSheet } from './walkers'
 import { ConversationsSheet, WorldInfoSheet } from './conversations'
 import { activityTitle, isOut, isStrolling, PLACES, when } from './copy'
 import { ActivitySheet, DistrictSheet, FindPlaceSheet, NeighbourSheet, WordsSheet } from './sheets'
@@ -28,7 +29,7 @@ export function WorldScreen() {
   )
 }
 
-type Open = { kind: 'info' | 'find' } | { kind: 'conversations'; id?: string } | { kind: 'activity' } | { kind: 'words' } | { kind: 'district'; id: string } | { kind: 'neighbour'; id: string } | null
+type Open = { kind: 'info' | 'find' } | { kind: 'conversations'; id?: string } | { kind: 'activity' } | { kind: 'words' } | { kind: 'district'; id: string } | { kind: 'neighbour' | 'walker'; id: string } | null
 type Playing = { index: number; total: number; event: WorldEvent } | null
 
 const RECENT = 12
@@ -93,9 +94,14 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
   const intention = intentions.data?.items.find((item) => item.id === activity.intention_id)
   const nothingToDo = activity.state === 'home' && !activity.intention_id && intentions.isSuccess && !intentions.data.items.some((item) => ['active', 'paused', 'needs_input'].includes(item.status))
   const neighbour = open?.kind === 'neighbour' ? world.neighbours.find((item) => item.connection_id === open.id) : undefined
+  const walker = open?.kind === 'walker' ? world.walkers?.find(item => item.id === open.id) : undefined
   const place = open?.kind === 'district' ? places.find((item) => item.id === open.id) : undefined
 
   const unavailable = stale || !online
+  const showWalker = !unavailable && mode !== 'loading' && !playing ? (id: string, district: string) => {
+    close()
+    map.current?.lookAtWalker(id, district)
+  } : undefined
   const turn = !unavailable && !playing && following ? liveTurn(world) : undefined
   const readChat = () => setOpen({ kind: 'conversations', id: activity.encounter_id })
   const details = () => activity.encounter_id ? readChat() : setOpen({ kind: 'activity' })
@@ -159,7 +165,7 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
             onAgentTap={() => setOpen({ kind: 'activity' })}
             showSpeech={!!turn}
             onPartnerTap={details}
-            onNeighbourTap={(id) => setOpen({ kind: 'neighbour', id })}
+            onNeighbourTap={(id) => setOpen({ kind: world.walkers?.some(item => item.id === id) ? 'walker' : 'neighbour', id })}
             onFollowingChange={setFollowing}
             onModeChange={setMode}
           />
@@ -206,7 +212,7 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
       </div>
 
       {open?.kind === 'find' && <FindPlaceSheet onVisit={(id) => { close(); map.current?.lookAt(id) }} onClose={close} />}
-      {open?.kind === 'info' && <WorldInfoSheet world={world} stale={unavailable} onClose={close} />}
+      {open?.kind === 'info' && <WorldInfoSheet world={world} stale={unavailable} onShow={showWalker} onClose={close} />}
       {open?.kind === 'conversations' && <ConversationsSheet initialId={open.id} agent={agent} places={places} timezone={me?.timezone} onShow={visit} onClose={close} />}
       {open?.kind === 'activity' && <ActivitySheet onTalks={readChat} world={world} intention={intention} onClose={close} onShow={show} onWords={() => setOpen({ kind: 'words' })} />}
       {open?.kind === 'words' && (
@@ -221,6 +227,7 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
         />
       )}
       {place && <DistrictSheet events={history} timezone={me?.timezone} onVisit={visit} onReplay={mode === 'live' && !playing ? (event) => play(buildReplay([event], history)) : undefined} place={place} places={places} world={world} onClose={close} onShow={show} />}
+      {open?.kind === 'walker' && <WalkerSheet walker={unavailable ? undefined : walker} stale={unavailable} onClose={close} onShow={showWalker} />}
       {neighbour && <NeighbourSheet look={neighbour.look} agentName={agent.name} onClose={close} />}
     </div>
   )

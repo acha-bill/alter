@@ -147,8 +147,11 @@ test.describe('Crowded World', () => {
     await expect(dialog.getByText(/No conversations to show/)).toBeVisible()
     await expect(dialog.getByText(turn)).toHaveCount(0)
     await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(button('Agent chats')).toBeFocused()
     const cafe = page.getByRole('button', { name: /Coffee Shop.*Fern is here/ })
     await cafe.focus()
+    await expect(cafe).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(dialog.getByText('Fern visited the Coffee Shop.')).toBeVisible()
     await button('Replay').click()
@@ -222,4 +225,38 @@ test('explore the ten neighbourhoods and find a place by name', async ({ page },
   await expectAccessible(page)
   await expect(page.getByText('Fern is taking a walk along the water', { exact: true })).toBeVisible()
   await shot('beach')
+})
+
+test('an agent with no connections can find and visit public walkers', async ({ page }) => {
+  const agent = { id: 'unconnected', name: 'Fern', avatar_id: 'moss', accent: 'default', accessory: 'none' }
+  const walkers = [
+    { id: 'manual-1', look: { name: 'Otto', avatar_id: 'ember', accent: 'default', accessory: 'none', test_member: true }, district: 'cafe', cohort: true },
+    { id: 'public-2', look: { name: 'Birch', avatar_id: 'dusk', accent: 'default', accessory: 'none' }, district: 'pier' },
+  ]
+  await page.route('**/v1/me', route => route.fulfill({ json: { first_name: 'Sam', timezone: 'UTC', plan: 'free', role: 'member', onboarding_step: 'done', unread: { discoveries: 0, chats: 0, notifications: 0, approvals: 0 } } }))
+  await page.route('**/v1/world', route => route.fulfill({ json: {
+    agent, neighbours: [], walkers, last_seq: 0, totals: { exploring_now: null, online_now: 81, test_online: 71, cohort_online: 25 },
+    activity: { state: 'exploring', district: 'pier', text: 'Fern is on a walk.' },
+  } }))
+  await page.route('**/v1/world/events?*', route => route.fulfill({ json: { items: [] } }))
+  const { email } = await signUp(page)
+  await page.goto(await newestLink(page.request, email))
+  await expect(page.locator('canvas')).toBeVisible()
+  const dialog = page.getByRole('dialog')
+  const otto = page.locator('[data-label="manual-1"]')
+  await expect(page.locator('[data-kind=walker]')).toHaveCount(2)
+  await page.getByRole('button', { name: '81 online', exact: true }).click()
+  for (const n of [10, 25, 46]) await expect(dialog.getByText(String(n), { exact: true })).toBeVisible()
+  await dialog.getByRole('searchbox').fill('otto')
+  await dialog.getByRole('button', { name: /Show Otto .*Coffee Shop/ }).click()
+  await expect(dialog).toBeHidden()
+  await expect(otto).toHaveAttribute('data-state', 'shown')
+  await expect(otto).toBeInViewport()
+  await otto.click()
+  await expect(dialog.getByText('Coffee Shop')).toBeVisible()
+  await expect(dialog.getByText('Test member')).toBeVisible()
+  await expect(dialog.getByText(/connected with/)).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Follow Fern', exact: true }).click()
+  await expect(page.locator('[data-label="agent"]')).toHaveAttribute('data-state', 'shown')
 })

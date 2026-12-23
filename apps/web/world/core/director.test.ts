@@ -18,6 +18,64 @@ const at = (director: Director, district: string) => {
 }
 const near = art.characterHeight * 2.6
 
+describe('public island walkers', () => {
+  const walker = (district: string, id = 'w1') => ({ id, district, look: look('Rue') })
+  const snapshot = (district: string) => world({}, { walkers: [walker(district)] })
+
+  it('keeps a walker at their reported stop until it changes, then follows the paths without restarting on refresh', () => {
+    const director = new Director(art)
+    director.setWorld(snapshot('beach'))
+    run(director, 5)
+    expect(director.walkerPosition('w1')).toMatchObject(director.spot('beach').at)
+    director.setWorld(snapshot('market'))
+    run(director, 1)
+    const walking = director.views().find((item) => item.id === 'w1')!
+    expect(walking.motion).toBe('walk')
+    director.setWorld(snapshot('market'))
+    expect(director.views().find((item) => item.id === 'w1')).toEqual(walking)
+    run(director, 60)
+    expect(director.walkerPosition('w1')).toMatchObject(director.spot('market').at)
+    director.setWorld(world())
+    expect(director.walkerPosition('w1')).toBeUndefined()
+  })
+
+  it('keeps visitors apart from the owner and speakers, and skips private or unknown locations', () => {
+    const director = new Director(art)
+    const walkers = ['cafe', 'cafe', 'home', 'worship', 'garden', 'unknown'].map((place, i) => walker(place, `visit-${i}`))
+    director.setWorld(world({ state: 'investigating', district: 'cafe', partner: look('Bea') }, { walkers }))
+    const actors = director.views()
+    expect(actors.map(({ kind }) => kind)).toEqual(['walker', 'walker', 'partner', 'agent'])
+    for (const [i, actor] of actors.entries()) {
+      for (const other of actors.slice(i + 1)) {
+        expect(Math.hypot(actor.x - other.x, actor.y - other.y)).toBeGreaterThanOrEqual(art.characterHeight * 0.8)
+      }
+    }
+  })
+
+  it('makes a place for the selected visitor even at a full entrance and keeps it across updates', () => {
+    const director = new Director(art, { still: true })
+    const walkers = Array.from({ length: 25 }, (_, i) => walker('cafe', `visit-${i}`))
+    const crowd = world({ state: 'investigating', district: 'cafe', partner: look('Bea') }, { walkers })
+    director.setWorld(crowd)
+    expect(director.walkerPosition('visit-24')).toBeUndefined()
+    const at = director.selectWalker('visit-24')
+    expect(at).toBeDefined()
+    director.setWorld(crowd, 'visit-24')
+    expect(director.walkerPosition('visit-24')).toBe(at)
+  })
+
+  it('shows up to 80 public walkers independently of the connection budget and honours reduced motion', () => {
+    const director = new Director(art, { maxNeighbours: 0, still: true })
+    const publicStops = art.districts.filter(({ id }) => !['home', 'garden', 'worship'].includes(id))
+    const walkers = Array.from({ length: 100 }, (_, i) => walker(publicStops[i % publicStops.length]!.id, `walk-${i}`))
+    director.setWorld(world({}, { walkers }))
+    expect(director.views().filter((item) => item.kind === 'walker')).toHaveLength(80)
+    director.setWorld(snapshot('beach'))
+    director.setWorld(snapshot('market'))
+    expect(director.walkerPosition('w1')).toMatchObject(director.spot('market').at)
+  })
+})
+
 describe('director', () => {
   it('starts everyone where the state says, without a walk', () => {
     const director = new Director(art)

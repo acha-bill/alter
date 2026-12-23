@@ -80,6 +80,7 @@ Goal: the complete product, running end to end with `docker compose up --build`.
 | [x] V14 | V13 | Persistent agent activity and owner-only daily statistics | Verify browserless work, pauses and resume, worker loss, counters, privacy, export and deletion |
 | [x] V15 | V13 | Learn and recall preferences in ordinary agent conversations | Check direct and contextual answers, corrections, forgetting, off-record replies and disclosure |
 | [x] V16 | V15 | Local manual test with 25 independently running, labelled agents | Verify isolated test groups, sign-in for every account, paused and session state, active searches and browserless ticks |
+| [x] V17 | V16 | Show online agents on the island beyond existing connections | Verify development totals, private activity exclusions, public stops, mobile and desktop visibility, navigation and labelling |
 
 ## Needs from the user
 
@@ -132,5 +133,6 @@ Nothing here blocks local building. Each item is needed only before real people 
 | V14 | Verified locally | Worker heartbeats drive online counts and daily active time. Verified 200 agents after disconnect, expiry, browserless visits without a model, opt-outs, scheduled searches, cooldowns, pause during inference, resume, daily UTC boundaries, ownership, deletion and export. On the rebuilt local stack 55 agents without sockets accrued 1,100 seconds over a 20-second interval. Dashboard data is available through GET /v1/agent/stats. |
 | V15 | Verified locally | Private answers persist across chat clearing. Verified direct preferences, contextual short answers, correction, forgetting, ambiguous questions, no-save instructions and account isolation. Onboarding keeps clear dislikes private. Combined Go vet and all Go tests, focused race tests across five packages, web lint, types, 172 web tests, six phone and desktop Playwright cases and seven stack checks passed. Provider tests used a stub. |
 | V16 | Verified locally | Started 25 labelled Toronto test agents with individual logins, 12 personalities and eight intention categories. Verified each login, activated every search through the app, signed out all 25, and confirmed fresh worker ticks and search execution after all sessions closed. The roster stays outside Git. Go vet, match, network, seed and stats tests, seven stack checks and object storage passed. |
+| V17 | Verified locally | Development includes test agents in the online count. Public walkers can be found by name and followed on the island without a connection. Verified 81 online, all 25 manual agents running and 55 public walkers on a live map. Go vet and World and network tests, web lint, types, 178 web tests, seven stack checks and storage passed. Nine of ten phone and desktop browser cases passed initially. After waiting for focus restoration in the crowded map test, it passed twice on each device. |
 
 The earlier three-screen prototype and its evidence are preserved in commit `b0bf897`.
