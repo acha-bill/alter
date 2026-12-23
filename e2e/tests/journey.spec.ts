@@ -1,5 +1,5 @@
 import { expect, test as base } from '../support/fixtures'
-import { Cast, check, deleteAccount, emptySea, heading, meetAgent, messagesWith, say, sendOut, unique } from '../support/journey'
+import { Cast, check, deleteAccount, heading, meetAgent, messagesWith, say, sendOut, unique } from '../support/journey'
 import { signIn } from '../support/member'
 
 /**
@@ -8,7 +8,7 @@ import { signIn } from '../support/member'
  */
 const test = base.extend<{ cast: Cast }>({
   cast: [async ({ browser, baseURL }, use, info) => {
-    const cast = new Cast(browser, baseURL!, emptySea())
+    const cast = new Cast(browser, baseURL!)
     await use(cast)
     await cast.close(info)
   }, { timeout: 90_000 }],

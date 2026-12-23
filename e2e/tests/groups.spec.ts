@@ -11,7 +11,7 @@ test('start a group with your own connections', async ({ page }) => {
   await page.getByRole('link', { name: 'Start a group' }).click()
   await page.getByRole('button', { name: /^Start the group/ }).click()
   await expect(page.getByText('Give the group a name.')).toBeVisible()
-  await expect(page.getByRole('radio', { name: 'Dating' })).toHaveCount(0)
+  await expect(page.getByRole('radio', { name: 'Relationships' })).toHaveCount(0)
   await page.getByLabel('Name', { exact: true }).fill('Sunday runners')
   await page.getByLabel('What is it for?').fill('An easy run, then coffee.')
   await page.getByRole('group', { name: 'What kind of group is it?' }).getByRole('radio').first().click()

@@ -40,9 +40,3 @@ export function languageName(stored: string): string {
 
 /** For showing and saving: every language once, by name, whichever form is stored. */
 export const languageNames = (stored: readonly string[]) => [...new Set(stored.map(languageName))]
-
-/** Languages the browser asks for, in English, limited to ones we can name plainly. */
-export function browserLanguages(codes: readonly string[] = typeof navigator === 'undefined' ? [] : navigator.languages): string[] {
-  const found = codes.map((code) => plainName(code.split('-')[0]!))
-  return [...new Set(found.filter((name): name is string => Boolean(name)))].slice(0, 5)
-}

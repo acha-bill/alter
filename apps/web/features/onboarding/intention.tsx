@@ -17,7 +17,7 @@ import { finishStep, useFlow, useKeepMe } from './flow'
 import { Frame } from './frame'
 
 type Question = Schemas['ParsedIntention']['question']
-type Draft = {
+export type Draft = {
   part: 'choose' | 'describe' | 'review'
   category?: string
   text: string
@@ -35,7 +35,7 @@ export function editable({ category, objective, description, mode, group_size, t
 }
 
 export function FirstIntention({ catalog, onStarted }: { catalog: Catalog; onStarted: (started: Started) => void }) {
-  const { me } = useFlow()
+  const { me, go } = useFlow()
   const { data: agent } = useAgent()
   const client = useQueryClient()
   const list = useQuery({ queryKey: [...keys.intentions, 'onboarding'], queryFn: ({ signal }) => call(api.GET('/v1/intentions', { signal })) })
@@ -104,7 +104,7 @@ export function FirstIntention({ catalog, onStarted }: { catalog: Catalog; onSta
       <Frame part="choose" title={`What should ${name} look for first?`} intro="Tap the closest one. You describe it in your own words next, and nothing starts until you confirm." stage={stage}>
         <Button variant="secondary" block className="mb-7" onClick={() => setDraft({ part: 'describe', text: state.text })}>Write it without choosing a kind</Button>
         <ul className="grid gap-3 sm:grid-cols-2">
-          {catalog.categories.map(({ id, label, description, sensitive }) => (
+          {catalog.categories.filter(({ sensitive }) => !sensitive || me.dating_opt_in).map(({ id, label, description, sensitive }) => (
             <li key={id} className="flex">
               <button
                 type="button"
@@ -132,7 +132,7 @@ export function FirstIntention({ catalog, onStarted }: { catalog: Catalog; onSta
       <form noValidate onSubmit={(event) => { event.preventDefault(); if (state.text.trim()) submit() }}>
         <Frame
           part="describe" title={category ? category.label : 'In your own words'} stage={stage} onBack={back}
-          intro={category?.sensitive ? 'Dating is on. Only people who also turned it on can be suggested.' : 'One sentence is enough. Say who, and where or when if it matters.'}
+          intro={category?.sensitive ? 'Romantic introductions are on. Only people who also turned it on can be suggested.' : 'One sentence is enough. Say who, and where or when if it matters.'}
           footer={
             <div className="space-y-3">
               <SaveProblem message={parse.error ? errorMessage(parse.error) : undefined} />
@@ -156,12 +156,13 @@ export function FirstIntention({ catalog, onStarted }: { catalog: Catalog; onSta
 
   const { draft = {}, question, understood } = state
   const complete = Boolean(draft.category && draft.objective)
+  const needsCity = complete && !me.has_location && !draft.remote_ok
   return (
     <Frame
       part="review" title={complete ? 'Here is the plan' : 'One more thing'} stage={stage}
       intro={complete ? 'Check it. This is exactly what your agent will look for.' : undefined}
       onBack={() => { parse.reset(); start.reset(); setDraft({ ...state, part: 'describe', category: state.category ?? draft.category, text: state.text || draft.description || draft.objective || '' }) }}
-      footer={complete && !datingOff ? (
+      footer={complete && !datingOff && !needsCity ? (
         <div className="space-y-3">
           <SaveProblem message={start.error ? errorMessage(start.error) : undefined} />
           <Button size="lg" block busy={start.isPending} busyLabel={`Sending ${name} out`} disabled={parse.isPending} next={`${name} goes into the World and starts looking. Nobody is introduced to you without your yes.`} onClick={() => start.mutate()}>Send {name} out</Button>
@@ -171,7 +172,13 @@ export function FirstIntention({ catalog, onStarted }: { catalog: Catalog; onSta
       <div className="space-y-7">
         {understood === false && <Banner tone="warning" title={complete ? 'That did not change the plan' : `${name} is not sure what you mean yet`}>{complete ? 'Say it another way, or tap one of the answers.' : 'Answer the question, or go back and say it another way.'}</Banner>}
         {parse.error && <SaveProblem message={errorMessage(parse.error)} />}
-        {complete && <DraftSummary draft={draft} category={category?.label} />}
+        {needsCity && <section className="space-y-3 rounded-lg bg-paper p-5 shadow-clay">
+          <h2 className="font-bold">Where should I look?</h2>
+          <p>For nearby introductions I use city centres. If you prefer, I can look for people open to meeting online.</p>
+          <Button block onClick={() => go('place')}>Choose my city</Button>
+          <Button block variant="secondary" onClick={() => setDraft({ ...state, draft: { ...draft, remote_ok: true, max_distance_km: undefined } })}>Look online instead</Button>
+        </section>}
+        {complete && <DraftSummary draft={draft} category={category?.label} where={needsCity ? 'Choose a city or online' : !me.has_location ? 'Online' : undefined} />}
         {datingOff && category && <DatingSwitch notice={category.notice ?? category.description} />}
         {question && <Ask key={question.text} question={question} busy={parse.isPending} optional={complete} onAnswer={(value) => parse.mutate(value)} />}
         {complete && <Refine key={draft.description} name={name} busy={parse.isPending} onChange={(value) => parse.mutate(value)} />}
@@ -222,7 +229,7 @@ function useDating() {
 
 function DatingGate({ stage, notice, onBack }: { stage: React.ReactNode; notice: string; onBack: () => void }) {
   return (
-    <Frame part="dating" title="Dating is off" stage={stage} onBack={onBack}>
+    <Frame part="dating" title="Romantic introductions are off" stage={stage} onBack={onBack}>
       <DatingSwitch notice={notice} />
       <Button variant="secondary" className="mt-5" onClick={onBack}>Leave it off and choose something else</Button>
     </Frame>
@@ -232,13 +239,13 @@ function DatingGate({ stage, notice, onBack }: { stage: React.ReactNode; notice:
 function DatingSwitch({ notice }: { notice: string }) {
   const dating = useDating()
   return (
-    <section aria-label="Dating" className="space-y-5">
+    <section aria-label="Romantic introductions" className="space-y-5">
       <p>{notice}</p>
       <ConfirmAction
-        trigger={(open) => <Button onClick={open}>Turn on dating</Button>}
-        title="Turn on dating?"
-        consequence="Your agent may then look for romantic matches when you ask it to, and may suggest you to others who turned dating on. You can turn it off again in Settings, which ends any dating search at once."
-        confirmLabel="Turn on dating"
+        trigger={(open) => <Button onClick={open}>Allow romantic introductions</Button>}
+        title="Allow romantic introductions?"
+        consequence="Your agent may then look for romantic matches when you ask it to, and may suggest you to others who also agreed. You can turn it off again in Settings, which ends any romantic search at once."
+        confirmLabel="Allow romantic introductions"
         cancelLabel="Leave it off"
         onConfirm={() => dating.mutateAsync()}
       />

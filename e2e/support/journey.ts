@@ -16,7 +16,6 @@ export type Someone = {
   deleted?: boolean
 }
 export type Device = 'phone' | 'desktop'
-export type Place = { latitude: number; longitude: number }
 
 const devices = {
   desktop: { viewport: { width: 1440, height: 900 } },
@@ -27,11 +26,6 @@ const devices = {
 export function unique(prefix: string): string {
   const letters = crypto.getRandomValues(new Uint8Array(5))
   return prefix + [...letters].map((n) => String.fromCharCode(97 + (n % 26))).join('')
-}
-
-/** A spot in the open South Atlantic. Searches reach a few kilometres, so only this run's people are near it. */
-export function emptySea(): Place {
-  return { latitude: -(12 + Math.random() * 35), longitude: -(2 + Math.random() * 20) }
 }
 
 /**
@@ -64,10 +58,10 @@ async function cable(context: BrowserContext): Promise<Someone['offline']> {
 export class Cast {
   private people: Someone[] = []
   private refused = new Set<string>()
-  constructor(private browser: Browser, private baseURL: string, private place: Place) {}
+  constructor(private browser: Browser, private baseURL: string) {}
 
   async join(prefix: string, device: Device): Promise<Someone> {
-    const context = await this.browser.newContext({ baseURL: this.baseURL, ...devices[device], permissions: ['geolocation'], geolocation: this.place })
+    const context = await this.browser.newContext({ baseURL: this.baseURL, ...devices[device] })
     // A test that waits on a dead server looks like a broken product. This tells them apart.
     context.on('requestfailed', (request) => {
       const why = request.failure()?.errorText ?? ''
@@ -111,25 +105,23 @@ export async function meetAgent(someone: Someone, { interest, hears, search }: S
   const { page, name, agent } = someone
   someone.member = await register(page)
 
-  await heading(page, /Let’s find the agent/)
-  await tap(page, 'Start')
-  await heading(page, 'First, who are you?')
+  await heading(page, /Who would you like to meet/)
+  await tap(page, 'Decide later')
+  await heading(page, 'What should I call you?')
   await page.getByLabel('First name').fill(name)
-  await page.getByLabel('Day').fill('24')
-  await page.getByLabel('Month').fill('6')
-  await page.getByLabel('Year').fill('1991')
+  await tap(page, 'Continue')
+
+  await tap(page, 'Add my area or languages')
+  await heading(page, 'Where should I look?')
+  await page.getByLabel(/City, province or country/).fill('Reykjavik')
+  await tap(page, 'Reykjavík, Capital Region, Iceland')
   await tap(page, 'Save and continue')
 
-  await heading(page, 'Where are you?')
-  await tap(page, 'Add my approximate position')
-  await expect(page.getByText('Your approximate position is included')).toBeVisible()
-  await tap(page, 'Save and continue')
-
-  await heading(page, 'How do you like to be with people?')
-  await tap(page, 'Start the questions')
+  await heading(page, 'How should we get started?')
+  await tap(page, 'Get to know me better')
   await answerQuestions(page)
   await tap(page, 'See my result')
-  await expect(page.getByRole('heading', { name: 'Why we say this' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'What stood out to me' })).toBeVisible()
   await tap(page, 'Meet your agent')
 
   await heading(page, 'Meet your agent')
@@ -140,12 +132,12 @@ export async function meetAgent(someone: Someone, { interest, hears, search }: S
   await page.getByLabel('Your agent’s name').fill(agent)
   await tap(page, `Create ${agent}`)
 
-  await heading(page, 'Tell your agent about you')
+  await heading(page, 'What could you connect over?')
   await page.getByLabel(/Something else you enjoy/).fill(interest)
   await page.keyboard.press('Enter')
   await expect(page.getByRole('checkbox', { name: interest })).toBeChecked()
   await page.getByRole('checkbox', { name: 'Saturday mornings' }).check()
-  await tap(page, 'Save and continue')
+  await tap(page, 'Review what I can share')
 
   await heading(page, `What may ${agent} say about you?`)
   const level = page.getByRole('group', { name: 'Who may hear this: Interests' }).getByRole('radio', { name: new RegExp(hears) })

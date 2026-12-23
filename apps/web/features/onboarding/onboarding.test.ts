@@ -1,20 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import type { Memory } from '@/features/memories/copy'
+import { nearbyCities } from './city'
 import { questionsLeft } from './check'
 import { changesFor, chosenFrom, interestBody } from './facts'
 import { fit } from './photo'
 import { matchZones } from './places'
 import { currentScreen, previousScreen, resolveScreen } from './steps'
 
-const at = (onboarding_step: 'eligibility' | 'personality' | 'agent' | 'about' | 'privacy' | 'intention', area_label = '') => ({ me: { onboarding_step, area_label, has_location: false }, hasResult: false, placeSkipped: false })
+const at = (onboarding_step: 'eligibility' | 'personality' | 'agent' | 'about' | 'privacy' | 'intention', area_label = '') => ({ me: { onboarding_step, area_label, has_location: false }, hasResult: false })
 const memory = (id: string, category: Memory['category'], body: string) => ({ id, category, body }) as Memory
 
 describe('which screen someone is on', () => {
   it('follows what the server has saved', () => {
     expect(currentScreen(at('eligibility'))).toBe('welcome')
-    expect(currentScreen(at('personality'))).toBe('place')
+    expect(currentScreen(at('personality'))).toBe('check')
     expect(currentScreen(at('personality', 'Port Credit'))).toBe('check')
-    expect(currentScreen({ ...at('personality'), placeSkipped: true })).toBe('check')
+    expect(previousScreen('place', 'about')).toBe('about')
     expect(currentScreen({ ...at('personality', 'Port Credit'), hasResult: true })).toBe('result')
     expect(currentScreen(at('intention'))).toBe('intention')
   })
@@ -39,13 +40,13 @@ describe('questions left', () => {
 })
 
 describe('interests and free times', () => {
-  const saved = [memory('a', 'interests', 'Enjoys tennis'), memory('b', 'interests', 'Enjoys Chess'), memory('c', 'availability', 'Free on Saturday mornings'), memory('d', 'availability', 'Works shifts')]
+  const saved = [memory('a', 'interests', 'Enjoys music'), memory('b', 'interests', 'Enjoys Chess'), memory('c', 'availability', 'Free on Saturday mornings'), memory('d', 'availability', 'Works shifts')]
   it('reads its own memories back', () => {
-    expect(chosenFrom(saved)).toEqual({ interests: ['Tennis', 'Chess'], times: ['Saturday mornings'] })
+    expect(chosenFrom(saved)).toEqual({ interests: ['Music', 'Chess'], times: ['Saturday mornings'] })
     expect(interestBody('Live music')).toBe('Enjoys live music')
   })
   it('changes only what differs, and leaves times said in other words alone', () => {
-    expect(changesFor(saved, { interests: ['Tennis', 'Yoga'], times: [] })).toEqual({ add: [{ category: 'interests', body: 'Enjoys yoga' }], remove: ['b', 'c'] })
+    expect(changesFor(saved, { interests: ['Music', 'Yoga'], times: [] })).toEqual({ add: [{ category: 'interests', body: 'Enjoys yoga' }], remove: ['b', 'c'] })
     expect(changesFor(saved, chosenFrom(saved))).toEqual({ add: [], remove: [] })
   })
 })
@@ -57,4 +58,10 @@ it('shrinks photos but never enlarges them', () => {
 
 it('finds a time zone by its city', () => {
   expect(matchZones('toronto', ['America/Toronto', 'Europe/Paris'])).toEqual(['America/Toronto'])
+})
+
+it('offers nearby city centres only, ignoring regions and distant places', () => {
+  const places = { Canada: [], Ontario: [], Toronto: [43.653, -79.384], Mississauga: [43.579, -79.658] }
+  expect(nearbyCities(places, 43.57, -79.65)).toEqual(['Mississauga', 'Toronto'])
+  expect(nearbyCities(places, 0, 0)).toEqual([])
 })

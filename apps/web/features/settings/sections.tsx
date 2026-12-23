@@ -10,7 +10,7 @@ export const sections = [
   { slug: 'profile', title: 'Name and photo', icon: 'agent' },
   { slug: 'area', title: 'Area, languages and time zone', glyph: 'place' },
   { slug: 'discoverability', title: 'Being found', icon: 'eye' },
-  { slug: 'dating', title: 'Dating', glyph: 'heart' },
+  { slug: 'dating', title: 'Relationships', glyph: 'heart' },
   { slug: 'notifications', title: 'Notifications and emails', icon: 'bell' },
   { slug: 'blocked', title: 'Blocked people', glyph: 'block' },
   { slug: 'data', title: 'Download my data', glyph: 'down' },

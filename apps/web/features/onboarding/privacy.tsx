@@ -3,6 +3,8 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Button, ChoiceGroup, ErrorState, Icon, Loading, Skeleton } from '@/components'
+import { useDraft } from '@/features/agent/draft'
+import type { Draft } from './intention'
 import { useAgent } from '@/features/agent/data'
 import { SaveProblem } from '@/features/agent/look-panels'
 import { KINDS, levelOf, LEVELS, visibilityOf, type Memory, type Visibility } from '@/features/memories/copy'
@@ -18,6 +20,7 @@ export function Privacy() {
   const { me, go } = useFlow()
   const { data: agent } = useAgent()
   const memories = useMemories()
+  const [idea] = useDraft<Draft>(`${me.id}.intention`)
   const finish = useFinish('privacy', 'intention')
   const [saving, setSaving] = useState(0)
   const name = agent?.name ?? 'your agent'
@@ -30,7 +33,7 @@ export function Privacy() {
       footer={
         <div className="space-y-3">
           <SaveProblem message={finish.error ? errorMessage(finish.error) : undefined} />
-          <Button size="lg" block busy={finish.isPending || saving > 0} busyLabel="Saving" next="Next: what to look for first. You can change these at any time." onClick={() => finish.mutate()}>Keep these settings</Button>
+          <Button size="lg" block busy={finish.isPending || saving > 0} busyLabel="Saving" next={idea?.text ? 'Next, review your idea. I’ll wait for your approval.' : 'Next, tell me who you want to meet.'} onClick={() => finish.mutate()}>Keep these settings</Button>
         </div>
       }
     >
@@ -40,7 +43,7 @@ export function Privacy() {
         <div className="space-y-12">
           <section aria-labelledby="always" className="rounded-lg bg-moss-100 px-5 py-4">
             <h2 id="always" className="flex items-center gap-2 font-bold"><Icon name="lock" size={20} />Never shared, whatever you choose</h2>
-            <p className="mt-1 leading-snug">Your email, birth date, exact position and your conversations with {name}. Your photo appears only after you and someone else both agree to meet.</p>
+            <p className="mt-1 leading-snug">Your email and your conversations with {name}. Your photo appears only after you and someone else both agree to meet.</p>
           </section>
           {groups.length ? groups.map(({ id, label, asks, items }) => (
             <Group key={id} label={label} asks={asks} items={items} you={me.first_name} onSaving={(on) => setSaving((count) => count + (on ? 1 : -1))} />

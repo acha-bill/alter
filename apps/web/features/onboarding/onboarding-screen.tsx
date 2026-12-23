@@ -4,7 +4,6 @@ import { useSearchParams } from 'next/navigation'
 import { Suspense, useCallback, useMemo, useState } from 'react'
 import { ErrorState, Loading } from '@/components'
 import { useCatalog, usePersonality } from '@/features/agent/data'
-import { useDraft } from '@/features/agent/draft'
 import { useMe, type Me } from '@/lib/me'
 import { About } from './about'
 import { Arrival } from './arrival'
@@ -33,7 +32,6 @@ function Flow({ me }: { me: Me }) {
   const wanted = useSearchParams().get('at')
   const result = usePersonality()
   const catalog = useCatalog()
-  const [placeSkipped, setPlaceSkipped] = useDraft<boolean>(`${me.id}.no-place`)
   const [started, setStarted] = useState<Started>()
   const go = useCallback((screen: ScreenId) => window.history.pushState(null, '', `/onboarding?at=${screen}`), [])
   const flow = useMemo(() => ({ me, go }), [me, go])
@@ -43,14 +41,14 @@ function Flow({ me }: { me: Me }) {
   if (result.data === undefined || !catalog.data) return waiting
   if (started) return <Arrival started={started} catalog={catalog.data} />
 
-  const screen = resolveScreen(wanted, { me, hasResult: result.data !== null, placeSkipped: Boolean(placeSkipped) })
+  const screen = resolveScreen(wanted, { me, hasResult: result.data !== null })
   const before = previousScreen(screen, me.onboarding_step)
   return (
     <FlowContext value={flow}>
       <ShellContext value={{ screen, back: before ? () => go(before) : null }}>
         {screen === 'welcome' && <Welcome />}
         {screen === 'you' && <You />}
-        {screen === 'place' && <Place onSkip={() => setPlaceSkipped(true)} />}
+        {screen === 'place' && <Place />}
         {screen === 'check' && <Check />}
         {screen === 'result' && result.data && <Result result={result.data} />}
         {(screen === 'personality' || screen === 'look' || screen === 'name') && <Meet part={screen} catalog={catalog.data} />}

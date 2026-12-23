@@ -10,28 +10,15 @@ Onboarding should provide immediate personal value and establish an emotional co
 
 The user should feel that the application has taken time to understand them.
 
-### Stage one — Personal discovery
+### Start with a conversation
 
-Explain up front that a short personality check helps match the user with a companion. Ask 8 to 10 everyday scenarios, one at a time, and choose each next question from the answers so far. Cover social energy, initiative, novelty, depth, planning and directness. Every question can be skipped. Show which answers led to the result before the companion reveal. Ask about activity and availability after naming.
+Pip asks who the member would like to meet. They can write their own idea, edit an example, or decide later. After a first name, turn the idea into a draft. Show it before asking about optional preferences. The member can keep Pip, customize their agent directly or ask for a recommendation.
 
-Use visible tap choices with clear selection feedback throughout Alter. Avoid dropdowns. Explain what each action does and where it leads.
+The personality conversation is optional. Ask one everyday question at a time, acknowledge the last answer and let the member finish early. Skipped answers provide no evidence. Explain recommendations using only what the member said.
 
-Potential questions include:
+On phones, keep the agent and speech separate from the cropped room artwork. Let the content grow when text is enlarged. Offer visible tap choices throughout.
 
-- What brings out your best qualities?
-- What would your ideal Saturday look like?
-- What kinds of conversations make you lose track of time?
-- How easily do you make new friends?
-- Do you prefer intimate gatherings or larger communities?
-- What do you wish you had more of in your life?
-- Are you usually the person who initiates plans?
-- What kinds of people inspire you?
-- What are you currently excited about?
-- What would you like someone else to take initiative on?
-
-Questions should adapt to previous responses.
-
-Users may skip questions they prefer not to answer.
+Location is optional. A member may choose a city, province or country. When asked, the browser suggests nearby cities locally. Only a confirmed directory label goes to the server. Use city centres for nearby searches. Offer online search when no city is set.
 
 ### Stage two — Personalized social profile
 
@@ -51,7 +38,7 @@ The generated description should be editable and presented as a working interpre
 
 ### Stage three — Agent introduction
 
-Reflect one of the user’s answers back to them and let them correct it. If they skipped the questions, invite them to learn together without inventing traits. Introduce the character without a default name. In this example the user has chosen Milo.
+Reflect one of the user’s answers back to them and let them correct it. If they skipped the questions, invite them to learn together without inventing traits. The initial guide is Pip. An agent selected through customization can be given a new name. In this example the user has chosen Milo.
 
 > ### Meet Milo
 >

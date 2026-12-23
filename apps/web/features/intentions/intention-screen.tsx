@@ -171,7 +171,7 @@ function MayShare({ category }: { category: string }) {
         <ErrorState className="py-4" title="I could not load what may be shared" error={preview.error} onRetry={() => void preview.refetch()} />
       ) : (
         <div className="space-y-4">
-          <p>Someone I introduce you to sees your first name, age range, headline and rough area. They see your photo only after you both say yes.</p>
+          <p>Someone I introduce you to sees your first name, headline and the place you chose. They see your photo only after you both say yes.</p>
           <Facts open title="I may tell another agent" facts={preview.data.shared} none="Nothing else. I will say so if their agent asks." />
           <Facts title="I ask you before I share" facts={preview.data.asked_first} none="Nothing is set to ask you first." />
           <Facts title="I use it to compare, and never say it" facts={preview.data.used_for_matching} none="Nothing is used this way." />

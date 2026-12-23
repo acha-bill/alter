@@ -1,6 +1,6 @@
 import { SLOTS, type Memory } from '@/features/memories/copy'
 
-export const INTERESTS = ['Tennis', 'Running', 'Football', 'Hiking', 'Yoga', 'Cooking', 'Reading', 'Films', 'Live music', 'Board games', 'Photography', 'Gardening', 'Coding', 'Art', 'Travel', 'Starting a business']
+export const INTERESTS = ['Music', 'Reading', 'Cooking', 'Hiking', 'Art', 'Games', 'Travel', 'Technology', 'Live music', 'Yoga']
 
 const ENJOYS = 'Enjoys '
 const FREE = 'Free on '

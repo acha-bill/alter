@@ -206,7 +206,7 @@ function Choose({ agent, categories, datingOn, onCategory, ...say }: SayProps & 
           <h1 className="display mt-2 text-[2.375rem] sm:text-[3.25rem]">Who should I look for?</h1>
           <AgentSays agent={agent} figure className="mt-5">Tell me the way you would tell a friend. I will ask about the rest.</AgentSays>
         </div>
-        <SayForm {...say} label="In your own words" hint="For example: a relaxed beginner to play tennis with on Saturday mornings." />
+        <SayForm {...say} label="In your own words" hint="Try “Find someone nearby for a weekend walk.”" />
       </div>
       <section aria-labelledby="kinds" className="mt-12">
         <h2 id="kinds" className="display text-[1.75rem]">Or start with what it is for</h2>

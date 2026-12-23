@@ -14,6 +14,25 @@ async function check(page: Page, name: string) {
 
 test.describe.configure({ timeout: 90_000 })
 
+test('the whole animation fits beside the agent card on narrow phones', async ({ page }, info) => {
+  await settle(page)
+  await page.goto('/agent')
+  const stage = page.getByRole('region', { name: 'Pip at home' })
+  const canvas = stage.locator('canvas')
+  await expect(canvas).toBeVisible()
+  for (const width of info.project.name === 'phone' ? [320, 390] : [768, 1440]) {
+    await page.setViewportSize({ width, height: 740 })
+    await expect.poll(async () => {
+      const bounds = await stage.boundingBox()
+      const figure = await canvas.boundingBox()
+      const card = await stage.getByRole('heading').locator('..').boundingBox()
+      return bounds && figure && card && figure.x >= bounds.x && figure.y >= bounds.y &&
+        figure.x + figure.width <= bounds.x + bounds.width && figure.y + figure.height <= bounds.y + bounds.height &&
+        (width >= 1024 ? figure.y + figure.height <= card.y : figure.x + figure.width <= card.x)
+    }).toBe(true)
+  }
+})
+
 test('talk: confirm a search, remember, keep something out of memory, clear', async ({ page }) => {
   await settle(page)
   await page.goto('/agent')
@@ -320,13 +339,15 @@ test('two agents: one asks first, for real, and hears only what was approved', a
   test.setTimeout(240_000)
   test.skip(test.info().project.name !== 'desktop', 'once is enough for a wait this long')
   const other = await newDevice()
-  const [mine, theirs] = [await settle(page), await settle(other)]
+  // Keep the setup searches from spending either agent’s introductions before this pair meets.
+  const [mine, theirs] = [await settle(page, 'Norway'), await settle(other, 'Norway')]
   await theirs('PATCH', '/v1/me', { headline: 'Learning weaving' })
   await mine('POST', '/v1/memories', { category: 'experiences', body: 'Owns a loom at home', visibility: 'ask' })
-  const search = { category: 'creative_collaboration', mode: 'one_to_one', remote_ok: true, max_distance_km: 20000, topics: ['live_music'] }
+  const search = { category: 'creative_collaboration', mode: 'one_to_one', remote_ok: false, max_distance_km: 5, topics: ['live_music'] }
   for (const [api, objective, requirements] of [[mine, 'Find a partner for loom music', []], [theirs, 'Find someone to play music beside a loom with', [{ label: 'Owns a loom' }]]] as const) {
     const { items } = (await api('GET', '/v1/intentions')) as { items: { id: string; status: string }[] }
     for (const { id, status } of items) if (status === 'active') await api('POST', `/v1/intentions/${id}/pause`)
+    await api('PATCH', '/v1/me', { area_label: 'Oslo, Oslo, Norway' })
     const { id } = await api('POST', '/v1/intentions', { ...search, objective, requirements })
     await api('POST', `/v1/intentions/${id}/activate`)
   }

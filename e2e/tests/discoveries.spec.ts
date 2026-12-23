@@ -166,7 +166,7 @@ test('failure, offline, a missing page and a phone 320 px wide', async ({ page, 
  */
 type Send = (method: string, path: string, body?: unknown) => Promise<{ id: string }>
 
-async function newcomer(page: Page): Promise<{ name: string; send: Send }> {
+async function newcomer(page: Page, city = 'Toronto'): Promise<{ name: string; send: Send }> {
   const name = `Ash${Array.from({ length: 6 }, () => String.fromCharCode(97 + Math.floor(Math.random() * 26))).join('')}`
   await signUpAndIn(page)
   const send: Send = (method, path, body) =>
@@ -180,8 +180,8 @@ async function newcomer(page: Page): Promise<{ name: string; send: Send }> {
       [method, path, body === undefined ? undefined : JSON.stringify(body)],
     )
   const step = (name: string) => send('POST', '/me/onboarding', { step: name })
-  await send('POST', '/me/eligibility', { first_name: name, birth_date: '1991-06-24' })
-  await send('PATCH', '/me', { area_label: 'Toronto', location: { lat: 43.75, lng: -79.41 }, timezone: 'America/Toronto' })
+  await send('POST', '/me/eligibility', { first_name: name })
+  await send('PATCH', '/me', { area_label: `${city}, Ontario, Canada`, timezone: 'America/Toronto' })
   await send('PUT', '/personality', { answers: [] })
   await step('personality')
   await send('PUT', '/agent', { name: 'Fern', avatar_id: 'moss', personality_id: 'dry_wit' })
@@ -221,7 +221,8 @@ test('with the real services: search, question, introduction and open chat', asy
   await needsTestMembers(page)
   // One subject per project, so the two runs do not find each other.
   const { subject, partner } = info.project.name === 'phone' ? { subject: 'climbing', partner: 'Hana' } : { subject: 'yoga', partner: 'Leila' }
-  const { send } = await newcomer(page)
+  // Each test member must be inside the default 25 km city-centre radius.
+  const { send } = await newcomer(page, subject === 'yoga' ? 'Richmond Hill' : 'Toronto')
   try {
     await describeSearch(page, `Find a ${subject} partner`)
     await page.getByRole('button', { name: 'Send my agent out' }).click()

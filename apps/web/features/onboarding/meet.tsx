@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { Button } from '@/components'
 import { useAgent, usePersonality, type Catalog } from '@/features/agent/data'
 import { useDraft } from '@/features/agent/draft'
-import { HomeStage } from '@/features/agent/home-stage'
+import { OnboardingStage } from './agent-stage'
 import { avatarFor, lookFrom, nameProblem, startingLook, tidyName, wearing, type Look } from '@/features/agent/look'
 import { LookPanel, NamePanel, PersonalityPanel, SaveProblem, useVoice, VoiceBubble } from '@/features/agent/look-panels'
 import { useMoment } from '@/features/agent/puppet'
@@ -52,11 +52,9 @@ export function Meet({ part, catalog }: { part: Part; catalog: Catalog }) {
   }
   const avatar = catalog.avatars.find(({ id }) => id === look.avatar_id)
   const stage = (
-    <HomeStage aside="left" avatar={look.avatar_id} accent={look.accent} motion={motion} alt={`Your agent: ${avatar?.description ?? 'an agent'}`} scale={0.66}>
-      <div className="absolute max-lg:top-3 max-[23rem]:top-[4.25rem] max-lg:right-3 max-lg:w-[56%] lg:inset-x-10 lg:top-28 lg:mx-auto lg:max-w-md">
-        <VoiceBubble voice={voice} mode={part === 'name' ? 'hello' : 'example'} tail="bottom" />
-      </div>
-    </HomeStage>
+    <OnboardingStage aside="left" avatar={look.avatar_id} accent={look.accent} motion={motion} alt={`Your agent: ${avatar?.description ?? 'an agent'}`} scale={0.66}>
+      <VoiceBubble voice={voice} mode={part === 'name' ? 'hello' : 'example'} tail="bottom" />
+    </OnboardingStage>
   )
 
   if (part === 'personality') {

@@ -9,7 +9,7 @@ const levels = { beginner: 'Beginner', intermediate: 'Intermediate', advanced: '
 export function whereText({ remote_ok: online, max_distance_km: km }: IntentionInput): string {
   // The API searches within 25 km when nothing was said.
   if (online && km === undefined) return 'Online, from anywhere'
-  return `Within ${(km ?? 25).toLocaleString('en')} km of you${online ? ', or online' : ''}`
+  return `Within ${(km ?? 25).toLocaleString('en')} km of your city centre${online ? ', or online' : ''}`
 }
 
 /** Every detail the search will use, including the ones nobody mentioned. */
@@ -30,7 +30,7 @@ export function draftRows(draft: IntentionInput, category?: string): [string, st
 }
 
 /** The search card: what the agent understood, before anything starts. */
-export function DraftSummary({ draft, category, children }: { draft: IntentionInput; category?: string; children?: ReactNode }) {
+export function DraftSummary({ draft, category, where, children }: { draft: IntentionInput; category?: string; where?: string; children?: ReactNode }) {
   return (
     <div className="rounded-lg bg-paper px-5 py-5 shadow-clay ring-1 ring-ink/10">
       <p className="display text-[1.5rem]">{draft.objective || 'Not described yet'}</p>
@@ -38,7 +38,7 @@ export function DraftSummary({ draft, category, children }: { draft: IntentionIn
         {draftRows(draft, category).map(([term, value]) => (
           <div key={term} className="grid grid-cols-[6.25rem_1fr] gap-3 border-t border-dashed border-ink/20 py-2 leading-snug">
             <dt className="text-bark">{term}</dt>
-            <dd className="font-bold">{value}</dd>
+            <dd className="font-bold">{term === 'Where' && where ? where : value}</dd>
           </div>
         ))}
       </dl>

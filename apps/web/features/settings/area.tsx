@@ -1,12 +1,11 @@
 'use client'
 
-import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Banner, Button, ChoiceGroup, TextField } from '@/components'
+import { Button, ChoiceGroup, TextField } from '@/components'
 import { Chips } from '@/features/onboarding/chips'
 import { browserZone, clockIn, languageNames, LANGUAGES, matchZones, zoneName } from '@/features/onboarding/places'
 import { useNow } from '@/features/plans/use-now'
-import { ApiError, errorMessage } from '@/lib/api/errors'
+import { CityPicker } from '@/features/onboarding/city'
 import type { Me } from '@/lib/me'
 import { Saved } from './saved'
 import { Part } from './sections'
@@ -16,7 +15,6 @@ export function Area({ me }: { me: Me }) {
   return (
     <>
       <Name me={me} />
-      <Location me={me} />
       <Languages me={me} />
       <Zone me={me} />
     </>
@@ -28,35 +26,10 @@ function Name({ me }: { me: Me }) {
   const [area, setArea] = useState(me.area_label)
   return (
     <form noValidate className="space-y-3" onSubmit={(event) => { event.preventDefault(); save.mutate({ area_label: area.trim() }) }}>
-      <TextField label="Your area" optional hint="A town or neighbourhood, such as “Leslieville, Toronto”. People you are suggested to see it. Never a street address." maxLength={80} autoComplete="off" value={area} onChange={(event) => { setArea(event.target.value); save.reset() }} />
+      <CityPicker value={area} onChange={label => { setArea(label); save.reset() }} />
       <Button type="submit" variant="secondary" busy={save.isPending} busyLabel="Saving" disabled={area.trim() === me.area_label}>Save area</Button>
       <Saved save={save}>{me.area_label ? `Saved. People see “${me.area_label}”.` : 'Saved. People see no area.'}</Saved>
     </form>
-  )
-}
-
-const locate = () => new Promise<{ lat: number; lng: number }>((resolve, reject) => {
-  if (!('geolocation' in navigator)) return reject(new ApiError(422, 'no_location', 'This browser cannot share a location. Your area name still works.'))
-  navigator.geolocation.getCurrentPosition(
-    ({ coords }) => resolve({ lat: coords.latitude, lng: coords.longitude }),
-    (error) => reject(new ApiError(422, 'no_location', error.code === error.PERMISSION_DENIED ? 'Your browser did not allow it. You can change that in the browser’s site settings, or carry on with your area name only.' : 'Your device could not find where it is. Try again in a moment.')),
-    { timeout: 15_000, maximumAge: 600_000 },
-  )
-})
-
-function Location({ me }: { me: Me }) {
-  const save = useUpdateMe()
-  const find = useMutation({ mutationFn: async () => save.mutateAsync({ location: await locate() }) })
-  return (
-    <Part title="Distance">
-      <p>{me.has_location ? 'Your agent knows roughly where you are, to within about 1 km. Others only see a rough distance, such as “within 5 km”.' : 'Your agent does not know where you are, so it cannot tell how far away people live.'}</p>
-      <div className="flex flex-wrap gap-3">
-        <Button variant="secondary" busy={find.isPending} busyLabel="Finding you" onClick={() => find.mutate()}>{me.has_location ? 'Update from this device' : 'Use this device’s location'}</Button>
-        {me.has_location && <Button variant="quiet" disabled={save.isPending} onClick={() => { find.reset(); save.mutate({ location: null }) }}>Forget my location</Button>}
-      </div>
-      {!me.has_location && <p className="text-[0.9375rem] text-bark">Your browser asks you first. We round it before we store it, and we never follow you.</p>}
-      {find.isError && !save.isError ? <Banner tone="problem">{errorMessage(find.error)}</Banner> : <Saved save={save}>{me.has_location ? 'Saved, rounded to about 1 km.' : 'Your location is deleted.'}</Saved>}
-    </Part>
   )
 }
 

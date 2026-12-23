@@ -46,7 +46,7 @@ export function IntentionsScreen() {
               title={over.length ? 'Nothing is running' : 'I do not know who to look for yet'}
               action={<ButtonLink size="lg" href="/intentions/new" next="You choose what it is for. Nobody is contacted until you say so.">Tell {agent.name === 'Your agent' ? 'your agent' : agent.name} who to look for</ButtonLink>}
             >
-              {over.length ? 'Every intention you made has ended. Start another and I will go out again.' : 'A tennis partner, a mentor, someone to practise French with. Tell me in a sentence and I will ask about the rest.'}
+              {over.length ? 'Every intention you made has ended. Start another and I will go out again.' : 'A new friend, a mentor, someone to practise French with. Tell me in a sentence and I will ask about the rest.'}
             </EmptyState>
           )}
           {waiting.length > 0 && <Group title="Needs your answer" items={waiting} agent={agent} />}

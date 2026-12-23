@@ -38,7 +38,7 @@ export function Profile({ me }: { me: Me }) {
           <Saved save={save}>Saved. People see the change from now on.</Saved>
         </div>
       </form>
-      <p className="flex gap-2.5 text-[0.9375rem] text-bark"><Icon name="lock" size={20} className="shrink-0" />Your birth date and email address cannot be changed here. Nobody else sees them, only an age range where you allow it.</p>
+      <p className="flex gap-2.5 text-[0.9375rem] text-bark"><Icon name="lock" size={20} className="shrink-0" />Your email stays private. You can’t change it here.</p>
     </>
   )
 }

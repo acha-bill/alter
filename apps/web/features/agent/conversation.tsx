@@ -9,7 +9,7 @@ import { dayLabel, whenResets, type About } from './messages'
 import type { Conversation } from './use-conversation'
 
 const MAX = 2000
-const starters = ['Help me find someone to play tennis with', 'How is it going?', 'What do you know about me?', 'I am free on Saturday mornings']
+const starters = ['Help me make new friends nearby', 'How is it going?', 'What do you know about me?', 'I am free on Saturday mornings']
 
 type Props = {
   agent: Agent

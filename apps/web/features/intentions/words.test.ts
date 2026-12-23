@@ -32,7 +32,7 @@ it('names the next search once', () => {
 describe('whoSentence', () => {
   it('states each criterion the search uses', () => {
     expect(whoSentence({ topics: ['trail_running'], level: 'advanced', max_distance_km: 10, remote_ok: true, availability: ['sun_morning', 'weekday_evening'], mode: 'group', group_size: 4 })).toBe(
-      'I will look for people interested in trail running at advanced level, within 10 km of you, or online from anywhere. They should be free on weekday evenings and Sunday mornings. I will put together a group of 4, counting you.',
+      'I will look for people interested in trail running at advanced level, within 10 km of your city centre, or online from anywhere. They should be free on weekday evenings and Sunday mornings. I will put together a group of 4, counting you.',
     )
   })
   it('does not invent limits', () => {

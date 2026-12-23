@@ -19,7 +19,7 @@ const pages: Record<Section, { title: string; intro?: string; Body: ComponentTyp
   profile: { title: 'Name and photo', Body: Profile },
   area: { title: 'Area, languages and time zone', Body: Area },
   discoverability: { title: 'Being found', Body: Discoverability },
-  dating: { title: 'Dating', intro: 'One optional kind of search. Alter works the same without it.', Body: Dating },
+  dating: { title: 'Relationships', intro: 'You can meet new people and make friends either way.', Body: Dating },
   notifications: { title: 'Notifications and emails', intro: 'Changes are saved as you make them.', Body: NotificationSettings },
   blocked: { title: 'Blocked people', Body: Blocked },
   data: { title: 'Download my data', Body: Data },

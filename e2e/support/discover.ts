@@ -119,9 +119,10 @@ function intentions(world: World, method: string, key: string | undefined, actio
   if (key === 'parse') {
     const prior = (body!.draft ?? {}) as Json
     const text = body!.text as string
-    const draft: Json = { ...prior, category: prior.category ?? (/date|relationship/i.test(text) ? 'dating' : /tennis/i.test(text) ? 'sports' : '') }
+    const sport = text.match(/tennis|badminton/i)?.[0].toLowerCase()
+    const draft: Json = { ...prior, category: prior.category ?? (/date|relationship/i.test(text) ? 'dating' : sport ? 'sports' : '') }
     if (!draft.category) return ok({ draft, understood: false, question: { field: 'category', text: 'What is this mainly for?', choices: [{ label: 'Friendship', value: 'It’s for friendship' }, { label: 'Learning', value: 'It’s for learning' }] } })
-    if (!draft.objective) return ok({ draft: { ...draft, objective: text, topics: /tennis/i.test(text) ? ['tennis'] : [] }, understood: true, question: { field: 'level', text: 'What level should the other person be?', choices: ['Beginner', 'Intermediate', 'Advanced', 'Any level'].map((label) => ({ label, value: label })) } })
+    if (!draft.objective) return ok({ draft: { ...draft, objective: text, topics: sport ? [sport] : [] }, understood: true, question: { field: 'level', text: 'What level should the other person be?', choices: ['Beginner', 'Intermediate', 'Advanced', 'Any level'].map((label) => ({ label, value: label })) } })
     if (!draft.level) return ok({ draft: { ...draft, level: /beginner/i.test(text) ? 'beginner' : 'any' }, understood: true, question: { field: 'availability', text: 'When are you usually free?', choices: [{ label: 'Weekday mornings', value: 'Weekday mornings' }] } })
     return ok({ draft, understood: true, question: null })
   }

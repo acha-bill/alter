@@ -3,7 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
-import { at, Brand, Button, cx, Scene } from '@/components'
+import { Brand, Button, cx, Scene } from '@/components'
 import { useAgent, type Catalog } from '@/features/agent/data'
 import { Puppet, useCalm } from '@/features/agent/puppet'
 import { useArt } from '@/lib/art'
@@ -33,20 +33,17 @@ export function Arrival({ started, catalog }: { started: Started; catalog: Catal
   const place = district && district.id !== 'home' ? district.name.replace(/^The /, 'the ') : 'the island'
   const name = agent?.name ?? 'Your agent'
   return (
-    <main className="relative isolate flex min-h-dvh flex-col justify-end overflow-hidden lg:justify-center">
-      <Scene scene="world" focus={{ x: `(${home.x} + var(--dx))`, y: `(${home.y} + var(--dy))` }} zoom={1.7} priority className="-z-10 [--dx:0] [--dy:0.13] lg:[--dx:0.1] lg:[--dy:0]">
+    <main className="relative isolate flex min-h-dvh flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center">
+      <Scene scene="world" focus={{ x: home.x, y: home.y }} zoom={1.7} priority className="-z-10" />
+      <div className="relative flex min-h-[max(310px,43svh)] flex-1 flex-col items-center justify-center gap-2 px-3 pb-8 lg:min-h-dvh">
+        <Brand className="mt-3 mr-auto bg-cream/95 px-4 text-ink lg:mt-8 lg:ml-5" />
         {agent && (
-          <div style={at(home.x, home.y)}>
-            <div className="-translate-x-1/2 -translate-y-full">
-              <div className={cx('transition-[transform,opacity] duration-[2500ms] ease-linear', walk === 'door' && !calm && '-translate-x-28 scale-90 opacity-0')}>
-                <Puppet avatar={agent.avatar_id} accent={agent.accent} motion={walk === 'here' || calm ? 'greet' : 'walk'} size={190} alt={`${name}, out on the island`} />
-              </div>
-            </div>
+          <div className={cx('my-auto flex transition-[translate,opacity] duration-[2500ms] ease-linear', walk === 'door' && !calm && '-translate-x-[min(12vw,112px)] opacity-0')}>
+            <Puppet avatar={agent.avatar_id} accent={agent.accent} motion={walk === 'here' || calm ? 'greet' : 'walk'} size={176} alt={`${name}, out on the island`} />
           </div>
         )}
-      </Scene>
-      <Brand className="absolute top-3 left-3 bg-cream/90 px-4 text-ink sm:left-6 lg:top-8 lg:left-8" />
-      <div className="mx-auto w-full max-w-xl animate-sheet rounded-t-xl bg-cream px-5 pt-7 pb-8 shadow-lift sm:px-8 lg:mr-[6vw] lg:rounded-xl lg:p-9">
+      </div>
+      <div className="mx-auto w-full max-w-xl animate-sheet rounded-t-xl bg-cream px-5 pt-7 pb-8 shadow-lift sm:px-8 lg:mx-0 lg:w-[92%] lg:rounded-xl lg:p-9">
         <h1 ref={heading} tabIndex={-1} className="display text-[2.125rem] outline-none sm:text-[2.75rem]">{name} is out in the World</h1>
         <p className="mt-3 text-[1.1875rem] leading-snug">It starts in {place}, looking for: “{started.objective}”.</p>
         <p className="mt-3 text-bark">Finding the right person can take days. You get a notification when there is someone to consider, and you decide what happens then.</p>

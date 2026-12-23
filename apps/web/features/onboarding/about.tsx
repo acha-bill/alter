@@ -23,6 +23,7 @@ type Draft = { interests: string[]; times: string[] }
 export function About() {
   const { me, go } = useFlow()
   const client = useQueryClient()
+  const [photo, setPhoto] = useState(false)
   const memories = useMemories()
   const [draft, setDraft] = useDraft<Draft>(`${me.id}.about`)
   const saved = memories.data?.items ?? []
@@ -41,26 +42,27 @@ export function About() {
     setDraft(null)
   })
 
-  const stage = <AgentStage says="Tell me about you. It helps me choose people." />
-  if (memories.isError && !memories.data) return <Frame title="Tell your agent about you" stage={stage}><ErrorState error={memories.error} onRetry={() => void memories.refetch()} /></Frame>
-  if (!memories.data) return <Frame title="Tell your agent about you" stage={stage}><Loading label="Loading what your agent knows" className="space-y-3"><Skeleton className="h-24" /><Skeleton className="h-24" /></Loading></Frame>
+  const stage = <AgentStage says={now.interests.length ? `You like ${now.interests.slice(0, 2).join(' and ')}.` : `What do you enjoy, ${me.first_name}?`} />
+  if (memories.isError && !memories.data) return <Frame title="What could you connect over?" stage={stage}><ErrorState error={memories.error} onRetry={() => void memories.refetch()} /></Frame>
+  if (!memories.data) return <Frame title="What could you connect over?" stage={stage}><Loading label="Loading what your agent knows" className="space-y-3"><Skeleton className="h-24" /><Skeleton className="h-24" /></Loading></Frame>
   const empty = !now.interests.length && !now.times.length
+  const needsDetail = empty && !me.has_location && !me.area_label
   return (
     <Frame
-      title="Tell your agent about you"
-      intro="Nothing here is shared yet. On the next screen you decide what other agents may hear."
+      title="What could you connect over?"
+      intro="Choose an interest, a time you’re free or your area. You’ll decide what I can share next."
       stage={stage}
       footer={
         <div className="space-y-3">
           <SaveProblem message={finish.error ? errorMessage(finish.error) : undefined} />
-          <Button size="lg" block busy={finish.isPending} busyLabel="Saving" next={empty ? 'You have not chosen anything, so your agent has less to go on. You can tell it later.' : 'Next: who may hear this.'} onClick={() => finish.mutate()}>
-            {empty ? 'Continue without choosing' : 'Save and continue'}
+          <Button size="lg" block disabled={needsDetail} busy={finish.isPending} busyLabel="Saving" next={needsDetail ? 'Choose one detail above to continue.' : 'You can change these details later.'} onClick={() => finish.mutate()}>
+            Review what I can share
           </Button>
         </div>
       }
     >
-      <div className="space-y-10">
-        <Chips legend="What do you enjoy?" hint="Tap everything that fits." suggestions={INTERESTS} value={now.interests} onChange={(interests) => setDraft({ ...now, interests })} max={12} addLabel="Something else you enjoy" />
+      <div className="space-y-6">
+        <Chips legend="My interests" suggestions={INTERESTS} value={now.interests} onChange={(interests) => setDraft({ ...now, interests })} max={12} addLabel="Something else you enjoy" />
         <ChoiceGroup
           multiple layout="wrap" legend="When are you usually free?" hint="Leave this empty if it changes a lot."
           value={now.times} onChange={(times) => setDraft({ ...now, times })} options={SLOTS.map(({ label }) => ({ value: label, label }))}
@@ -70,7 +72,8 @@ export function About() {
           <p className="mt-1">{me.languages.length ? languageNames(me.languages).join(', ') : 'None yet.'}</p>
           <Button variant="secondary" className="mt-3" onClick={() => go('place')}>Change languages or area</Button>
         </section>
-        <Photo />
+        <Button variant="quiet" onClick={() => setPhoto(true)} className={photo || me.photo_url ? 'hidden' : ''}>Add a photo (optional)</Button>
+        {(photo || me.photo_url) && <Photo />}
       </div>
     </Frame>
   )

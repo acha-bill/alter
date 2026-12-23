@@ -42,11 +42,11 @@ test('changes save visibly, and a failed one says so', async ({ page }) => {
 test('dating says what stops before it is turned off', async ({ page }) => {
   await enter(page, { me: { dating_opt_in: true } })
   await page.goto('/settings/dating')
-  await page.getByRole('button', { name: 'Turn dating off' }).click()
-  await expect(page.getByText('Your dating intentions are paused at once.')).toBeVisible()
+  await page.getByRole('button', { name: 'Stop romantic introductions' }).click()
+  await expect(page.getByText('Your relationship searches pause immediately.')).toBeVisible()
   await check(page, 'settings-dating-off')
-  await page.getByRole('dialog').getByRole('button', { name: 'Turn dating off' }).click()
-  await expect(page.getByText('Saved. Dating is off.')).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: 'Stop romantic introductions' }).click()
+  await expect(page.getByText('Saved. Romantic introductions are off.')).toBeVisible()
 })
 
 test('notification choices, quiet hours and the message kind', async ({ page }) => {

@@ -124,7 +124,7 @@ export function DistrictSheet({ place, places, world, datingOn, onClose, onShow 
               <ButtonLink block replace variant="secondary" href="/intentions" next={`Shows everything you have asked ${name} to look for.`}>See your intentions</ButtonLink>
             </>
           ) : datingOff ? (
-            <ButtonLink block replace href="/settings" next="Dating is off. Opens your settings, where you can turn it on. Nothing changes until you do.">Open settings</ButtonLink>
+            <ButtonLink block replace href="/settings/dating" next="Review who can be introduced to you. Nothing changes until you choose.">Review relationship settings</ButtonLink>
           ) : (
             <ButtonLink block replace href={`/agent?district=${place.id}`} next={`Opens your private conversation. ${name} starts looking only after you confirm the request.`}>
               Ask {name} to look here

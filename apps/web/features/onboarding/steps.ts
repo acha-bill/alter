@@ -17,21 +17,16 @@ export const SCREENS = [
 export type ScreenId = (typeof SCREENS)[number]['id']
 
 const STEPS: OnboardingStep[] = ['eligibility', 'personality', 'agent', 'about', 'privacy', 'intention', 'done']
-export const STEP_NAMES = ['You', 'Personality', 'Your agent', 'About you', 'Privacy', 'First search']
-
-const stepOf = (id: ScreenId) => SCREENS.find((screen) => screen.id === id)!.step
-export const stepNumber = (id: ScreenId) => STEPS.indexOf(stepOf(id)) + 1
-
-type Progress = { me: Pick<Me, 'onboarding_step' | 'area_label' | 'has_location'>; hasResult: boolean; placeSkipped: boolean }
+type Progress = { me: Pick<Me, 'onboarding_step' | 'area_label' | 'has_location'>; hasResult: boolean }
 
 /** Where someone who opens onboarding without an address belongs, from what the server has saved. */
-export function currentScreen({ me, hasResult, placeSkipped }: Progress): ScreenId {
+export function currentScreen({ me, hasResult }: Progress): ScreenId {
   switch (me.onboarding_step) {
     case 'eligibility':
       return 'welcome'
     case 'personality':
       if (hasResult) return 'result'
-      return me.area_label || me.has_location || placeSkipped ? 'check' : 'place'
+      return 'check'
     case 'agent':
       return 'personality'
     case 'about':
@@ -50,13 +45,15 @@ export function resolveScreen(wanted: string | null, progress: Progress): Screen
   const screen = SCREENS.find(({ id }) => id === wanted)
   if (!screen || STEPS.indexOf(screen.step) > STEPS.indexOf(progress.me.onboarding_step)) return currentScreen(progress)
   if (screen.id === 'result' && !progress.hasResult) return 'check'
-  // Age is confirmed once, so the welcome has nothing left to do.
-  if (screen.id === 'welcome' && progress.me.onboarding_step !== 'eligibility') return 'you'
+  if (screen.id === 'welcome' && !['eligibility', 'personality'].includes(progress.me.onboarding_step)) return currentScreen(progress)
   return screen.id
 }
 
 export function previousScreen(id: ScreenId, step: OnboardingStep): ScreenId | null {
+  if (id === 'check') return 'you'
+  if (id === 'place') return step === 'personality' ? 'check' : step === 'intention' ? 'intention' : 'about'
+  if (id === 'about') return 'personality'
   const index = SCREENS.findIndex((screen) => screen.id === id)
   const before = SCREENS[index - 1]?.id ?? null
-  return before === 'welcome' && step !== 'eligibility' ? null : before
+  return before === 'welcome' && !['eligibility', 'personality'].includes(step) ? null : before
 }

@@ -37,11 +37,11 @@ export async function apiFor(page: Page): Promise<Call> {
 }
 
 /** A real member with a real agent called Pip, a few memories and one search, past onboarding. */
-export async function settle(page: Page): Promise<Call> {
+export async function settle(page: Page, place = 'Mississauga, Ontario, Canada'): Promise<Call> {
   await enter(page)
   const api = await apiFor(page)
-  await api('POST', '/v1/me/eligibility', { first_name: 'Sam', birth_date: '1991-06-24' })
-  await api('PATCH', '/v1/me', { area_label: 'Port Credit, Mississauga', timezone: 'America/Toronto', languages: ['English'] })
+  await api('POST', '/v1/me/eligibility', { first_name: 'Sam' })
+  await api('PATCH', '/v1/me', { area_label: place, timezone: 'America/Toronto', languages: ['English'] })
   const answers: { question: string; choice: string | null }[] = []
   for (;;) {
     const { question } = (await api('POST', '/v1/personality/next', { answers })) as { question: { id: string; choices: { id: string }[] } | null }

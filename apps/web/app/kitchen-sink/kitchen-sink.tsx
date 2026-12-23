@@ -50,7 +50,7 @@ export function KitchenSink() {
             { value: 'small', label: 'A small group', description: 'Three to six people.' },
             { value: 'large', label: 'The more the merrier', disabled: true },
           ]} />
-          <ChoiceGroup multiple max={3} layout="wrap" legend="What do you enjoy?" value={many} onChange={setMany} options={['walks', 'tennis', 'books', 'cooking', 'films'].map((value) => ({ value, label: value[0]!.toUpperCase() + value.slice(1) }))} />
+          <ChoiceGroup multiple max={3} layout="wrap" legend="What do you enjoy?" value={many} onChange={setMany} options={['walks', 'music', 'books', 'cooking', 'films'].map((value) => ({ value, label: value[0]!.toUpperCase() + value.slice(1) }))} />
           <ChoiceGroup layout="tiles" legend="Who feels right?" value={look} onChange={setLook} options={['moss', 'reed', 'quill'].map((value) => ({ value, label: value[0]!.toUpperCase() + value.slice(1), media: <Avatar avatar={value} size={110} /> }))} />
           <Segmented label="How far it goes" value={mode} onChange={setMode} options={[{ value: 'selective', label: 'Selective' }, { value: 'balanced', label: 'Balanced' }, { value: 'exploratory', label: 'Exploratory' }]} />
           <Tabs label="Discoveries" value={tab} onChange={setTab} tabs={[{ value: 'new', label: 'New', count: 2, panel: 'New ones' }, { value: 'saved', label: 'Saved', panel: 'Saved ones' }]} />

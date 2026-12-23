@@ -39,7 +39,7 @@ it('names days and resets plainly', () => {
 it('makes valid ids', () => expect(newId()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/))
 
 it('shows the defaults nobody mentioned', () => {
-  expect(whereText({})).toBe('Within 25 km of you')
+  expect(whereText({})).toBe('Within 25 km of your city centre')
   expect(whereText({ remote_ok: true })).toBe('Online, from anywhere')
   expect(Object.fromEntries(draftRows({ objective: 'Play' }, 'Sports'))).toMatchObject({ Kind: 'Sports', 'Who with': 'One person', When: 'Any time', 'How often': 'Once' })
 })

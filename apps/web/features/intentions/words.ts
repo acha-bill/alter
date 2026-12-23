@@ -44,7 +44,7 @@ export function when(availability: readonly Slot[] | undefined): string {
 
 export function where({ max_distance_km: km = 25, remote_ok }: Pick<IntentionInput, 'max_distance_km' | 'remote_ok'>): string {
   if (km >= ANYWHERE) return remote_ok ? 'at any distance, or online' : 'at any distance'
-  return remote_ok ? `within ${km} km of you, or online from anywhere` : `within ${km} km of you`
+  return remote_ok ? `within ${km} km of your city centre, or online from anywhere` : `within ${km} km of your city centre`
 }
 
 /** One sentence with exactly the criteria the search uses. */

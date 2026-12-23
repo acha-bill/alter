@@ -1,8 +1,9 @@
 'use client'
 
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react'
-import { Brand, cx, Icon, Scene } from '@/components'
-import { STEP_NAMES, stepNumber, type ScreenId } from './steps'
+import { Brand, cx, Icon } from '@/components'
+import { GuideStage } from './agent-stage'
+import type { ScreenId } from './steps'
 
 type Shell = { screen: ScreenId; back: (() => void) | null }
 export const ShellContext = createContext<Shell | null>(null)
@@ -13,7 +14,7 @@ let lastPanel: string | null = null
 type Props = {
   title: ReactNode
   intro?: ReactNode
-  /** The picture beside the panel. The cottage unless there is an agent to show. */
+  /** Pip guides the member until they choose their own agent. */
   stage?: ReactNode
   /** How much of a phone the picture takes. */
   stageHeight?: 'low' | 'middle' | 'high'
@@ -44,28 +45,28 @@ export function Frame({ title, intro, stage, stageHeight = stage ? 'middle' : 'l
   }, [key])
 
   return (
-    <div className="flex min-h-dvh flex-col lg:grid lg:grid-cols-[1fr_1.1fr]">
+    <div className="@container flex min-h-dvh flex-col lg:grid lg:grid-cols-[minmax(0,47fr)_minmax(0,53fr)]">
       <div
         className={cx(
-          'relative shrink-0 overflow-hidden lg:sticky lg:top-0 lg:h-dvh',
-          { low: 'h-[clamp(7rem,19dvh,11rem)]', middle: 'h-[clamp(9rem,24dvh,13rem)]', high: 'h-[max(13rem,37dvh)]' }[stageHeight],
-          pinned && 'max-lg:sticky max-lg:top-0 max-lg:z-20',
+          'relative shrink-0 lg:sticky lg:top-0 lg:min-h-dvh lg:self-start',
+          { low: 'min-h-[clamp(150px,21svh,205px)]', middle: 'min-h-[clamp(170px,24svh,235px)]', high: 'min-h-[clamp(192px,29svh,288px)]' }[stageHeight],
+          pinned && '@min-[18rem]:[@media(min-height:44rem)_and_(max-width:63.99rem)]:sticky max-lg:top-0 max-lg:z-20',
         )}
       >
-        {stage ?? <Scene scene="onboarding" focus={{ x: 0.5, y: 'var(--y)' }} sizes="(min-width: 1024px) 48vw, 100vw" priority className="[--y:0.58] lg:[--y:0.56]" />}
-        <Brand className="absolute top-3 left-3 bg-cream/90 px-4 text-ink sm:left-6 lg:top-8 lg:left-8" />
+        {stage ?? <GuideStage says={guideLine(screen, part)} />}
+        <Brand className="absolute top-6 left-6 bg-cream/95 px-4 text-ink shadow-clay max-lg:hidden" />
       </div>
-      <main className={cx('relative flex min-w-0 flex-1 flex-col bg-cream lg:-ml-8 lg:rounded-l-xl', !pinned && 'max-lg:-mt-6 max-lg:rounded-t-xl')}>
-        <div className="mx-auto flex w-full max-w-xl flex-1 flex-col px-5 pt-4 sm:px-8 lg:pt-10">
+      <main className={cx('relative flex min-w-0 flex-1 flex-col bg-cream', !pinned && 'max-lg:-mt-3 max-lg:rounded-t-lg')}>
+        <div className="mx-auto flex w-full max-w-xl flex-1 flex-col px-5 pt-2 sm:px-8 lg:pt-[clamp(1rem,5vh,4rem)]">
           <Progress screen={screen} onBack={onBack ?? back} />
-          <div key={key} className={cx('animate-rise pt-5', footer ? 'pb-9' : 'pb-14')}>
-            <h1 ref={heading} tabIndex={-1} className="display text-[2.125rem] outline-none sm:text-[2.75rem]">{title}</h1>
-            {intro && <div className="mt-3 text-bark">{intro}</div>}
-            {children && <div className="mt-6">{children}</div>}
+          <div key={key} className={cx('animate-rise pt-3 [animation-duration:220ms] lg:pt-8', footer ? 'pb-6' : 'pb-12')}>
+            <h1 ref={heading} tabIndex={-1} className="display text-[1.875rem] text-moss-900 outline-none sm:text-[2.5rem] lg:text-[2.75rem]">{title}</h1>
+            {intro && <div className="mt-3 leading-snug text-bark">{intro}</div>}
+            {children && <div className="mt-5">{children}</div>}
           </div>
         </div>
         {footer && (
-          <div className="safe-bottom sticky bottom-0 z-10 border-t border-ink/10 bg-paper/95 pt-4 backdrop-blur-sm lg:rounded-bl-xl">
+          <div className="safe-bottom bottom-0 z-10 border-t border-ink/10 bg-cream/95 pt-3 backdrop-blur-sm @min-[18rem]:[@media(min-height:36rem)]:sticky">
             <div className="mx-auto w-full max-w-xl px-5 sm:px-8 lg:pb-3">{footer}</div>
           </div>
         )}
@@ -74,21 +75,40 @@ export function Frame({ title, intro, stage, stageHeight = stage ? 'middle' : 'l
   )
 }
 
+function guideLine(screen: ScreenId, part?: string | number) {
+  switch (screen) {
+    case 'welcome': return 'Hi, I’m Pip. I’ll help you meet new people.'
+    case 'you': return 'You can call me Pip.'
+    case 'place': return 'Your city is as close as I’ll get.'
+    case 'check': return part === 'done' ? 'Let’s see what stood out.' : 'I can adapt to how you like to meet people.'
+    case 'result': return 'Does this sound like you?'
+    default: return 'I’ll wait for your approval before I start.'
+  }
+}
+
+// Extra questions and customisation stay in the same chapter.
+const chapters = ['Your goal', 'About you', 'Your agent', 'Sharing', 'Your plan']
+const chapter: Record<ScreenId, number> = {
+  welcome: 0, you: 1, place: 1, check: 2, result: 2, personality: 2, look: 2, name: 2, about: 2, privacy: 3, intention: 4,
+}
+
 function Progress({ screen, onBack }: { screen: ScreenId; onBack: (() => void) | null }) {
-  const number = stepNumber(screen)
+  const index = chapter[screen]
   return (
-    <div className="flex min-h-12 items-center gap-3">
-      {onBack && (
+    <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      {onBack ? (
         <button type="button" onClick={onBack} className="-ml-3 flex min-h-12 shrink-0 items-center gap-1.5 rounded-full px-3 font-bold hover:bg-ink/7">
           <Icon name="back" size={21} />
           Back
         </button>
-      )}
-      <div className="min-w-0 flex-1">
-        <p className="text-right text-[0.9375rem] leading-tight text-bark">Step {number} of {STEP_NAMES.length}: {STEP_NAMES[number - 1]}</p>
-        <div aria-hidden="true" className="mt-2 flex gap-1.5">
-          {STEP_NAMES.map((name, index) => (
-            <span key={name} className={cx('h-1.5 flex-1 rounded-full transition-colors duration-500', index < number ? 'bg-moss-600' : 'bg-sand/70')} />
+      ) : <Brand className="lg:hidden" />}
+      <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1">
+        <p className="text-[0.9375rem] leading-tight font-bold text-bark">
+          <span className="sr-only">Step {index + 1} of {chapters.length}. </span>{chapters[index]}
+        </p>
+        <div aria-hidden="true" className="flex gap-1">
+          {chapters.map((name, i) => (
+            <span key={name} className={cx('h-1.5 w-3 rounded-full transition-colors sm:w-5', i <= index ? 'bg-moss-600' : 'bg-sand/70')} />
           ))}
         </div>
       </div>
