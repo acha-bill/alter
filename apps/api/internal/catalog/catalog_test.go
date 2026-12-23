@@ -24,7 +24,7 @@ func TestCatalogSize(t *testing.T) {
 	c := load(t)
 	for name, n := range map[string][2]int{
 		"archetypes": {len(c.Archetypes()), 12}, "personalities": {len(c.Personalities()), 12}, "avatars": {len(c.Avatars()), 12},
-		"categories": {len(c.Categories()), 16}, "districts": {len(c.Districts()), 10}, "questions": {len(c.Questions()), 20},
+		"categories": {len(c.Categories()), 16}, "districts": {len(c.Districts()), 14}, "questions": {len(c.Questions()), 20},
 	} {
 		if n[0] != n[1] {
 			t.Errorf("%s: %d, want %d", name, n[0], n[1])

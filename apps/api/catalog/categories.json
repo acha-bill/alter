@@ -1499,12 +1499,12 @@
       "label": "Community",
       "description": "Meet people who share your background, language or neighbourhood.",
       "examples": [
-        "Meet other Cameroonians living nearby",
         "Find people who recently moved to my city",
+        "Meet other Cameroonians living nearby",
         "Meet other Portuguese speakers in my area"
       ],
-      "district_id": "pavilion",
-      "public_district_id": "pavilion",
+      "district_id": "market",
+      "public_district_id": "market",
       "sensitive": false,
       "required_checks": [],
       "clarifier_ids": [
@@ -1682,12 +1682,12 @@
       "label": "Fitness",
       "description": "Find someone to exercise with regularly.",
       "examples": [
-        "Find someone interested in regular gym sessions",
         "Find a running partner for early mornings",
+        "Find someone interested in regular gym sessions",
         "Join a small yoga group near me"
       ],
-      "district_id": "arena",
-      "public_district_id": "arena",
+      "district_id": "trail",
+      "public_district_id": "trail",
       "sensitive": false,
       "required_checks": [],
       "clarifier_ids": [
@@ -1722,12 +1722,12 @@
       "label": "Volunteering",
       "description": "Find people and projects that help your community.",
       "examples": [
-        "Find people participating in community projects",
         "Join a group that plants trees",
+        "Find people participating in community projects",
         "Help teach older people to use a computer"
       ],
-      "district_id": "pavilion",
-      "public_district_id": "pavilion",
+      "district_id": "greenhouse",
+      "public_district_id": "greenhouse",
       "sensitive": false,
       "required_checks": [],
       "clarifier_ids": [
@@ -1763,12 +1763,12 @@
       "label": "Shared activities",
       "description": "Find company for a particular event or activity.",
       "examples": [
-        "Find people interested in attending a particular concert",
+        "Find a group for kayaking at the beach this Saturday",
         "Find someone to go to the book fair with",
         "Find a group for a pottery class on Saturday"
       ],
-      "district_id": "pavilion",
-      "public_district_id": "pavilion",
+      "district_id": "beach",
+      "public_district_id": "beach",
       "sensitive": false,
       "required_checks": [],
       "clarifier_ids": [

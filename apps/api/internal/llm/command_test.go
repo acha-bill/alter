@@ -143,15 +143,19 @@ func TestDraftEditsThatSoundLikeCommands(t *testing.T) {
 func TestPlacesAskWhatToLookFor(t *testing.T) {
 	c := testCatalog(t)
 	places := map[string][]string{
-		"harbour":  {"Someone to travel with"},
-		"arena":    {"Sports", "Fitness"},
-		"cafe":     {"Friendship", "Parenthood"},
-		"district": {"Entrepreneurship", "Professional networking"},
-		"library":  {"Mentorship", "Learning"},
-		"pavilion": {"Volunteering", "Community"},
-		"garden":   {"Relationships", "Something else"},
-		"studio":   {"Photography"},
-		"plaza":    {"Friendship", "Something else"},
+		"harbour":    {"Someone to travel with"},
+		"arena":      {"Badminton", "Squash"},
+		"cafe":       {"Friendship", "Parenthood"},
+		"district":   {"Entrepreneurship", "Professional networking"},
+		"library":    {"Mentorship", "Learning"},
+		"pavilion":   {"Saturday evenings"},
+		"market":     {"Weekday afternoons"},
+		"greenhouse": {"Saturday mornings"},
+		"trail":      {"Running", "Yoga"},
+		"beach":      {"Kayaking", "Stargazing"},
+		"garden":     {"Relationships", "Something else"},
+		"studio":     {"Photography"},
+		"plaza":      {"Friendship", "Something else"},
 	}
 	cases := map[string]string{
 		"Look for people in the Harbour for me.": "harbour",
@@ -169,6 +173,10 @@ func TestPlacesAskWhatToLookFor(t *testing.T) {
 		"look in The District please":            "district",
 		"explore the Library":                    "library",
 		"anyone in the Pavilion?":                "pavilion",
+		"Look around the Market":                 "market",
+		"Visit the Greenhouse":                   "greenhouse",
+		"Look on the Trail":                      "trail",
+		"Look for someone at the Beach":          "beach",
 		"Look in the Garden":                     "garden",
 		"visit the Studio for me":                "studio",
 		"Look for people in the Plaza":           "plaza",
@@ -218,11 +226,15 @@ func TestPlacesAskWhatToLookFor(t *testing.T) {
 func TestPlacesWithARequest(t *testing.T) {
 	r := NewRules(testCatalog(t))
 	for text, want := range map[string]string{
-		"Find me a tennis partner in the Arena":                   "cat=sports topics=tennis pref=",
-		"Look in the Harbour for someone to travel with to Japan": "cat=travel topics=japan pref=",
-		"Look in the Library for someone to practise French with": "cat=learning topics=french",
-		"Look for people in the Arena on Saturday mornings":       "cat= ask=category slots=sat-m",
-		"Find a tennis partner near the harbour":                  "cat=sports topics=tennis",
+		"Find me a tennis partner in the Arena":                       "cat=sports topics=tennis pref=",
+		"Look in the Harbour for someone to travel with to Japan":     "cat=travel topics=japan pref=",
+		"Look in the Library for someone to practise French with":     "cat=learning topics=french",
+		"Look for people in the Arena on Saturday mornings":           "cat=sports ask=topics slots=sat-m",
+		"Find a tennis partner near the harbour":                      "cat=sports topics=tennis",
+		"Look in the Market for people who recently moved to my city": "cat=community topics=newcomers",
+		"Find a group for kayaking at the beach this Saturday":        "cat=shared_activities topics=kayaking",
+		"Find a running partner on the Trail":                         "cat=fitness topics=running",
+		"Search the Greenhouse for a group that plants trees":         "cat=volunteering topics=environment",
 	} {
 		check(t, text, parseWith(t, r, text, nil), want)
 	}

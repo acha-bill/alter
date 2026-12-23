@@ -74,6 +74,44 @@ func TestWorldFollowsRealActivity(t *testing.T) {
 	}
 }
 
+// The live agent, replay and conversation history must all point to the same place.
+func TestSouthCoastSearches(t *testing.T) {
+	e := networktest.New(t)
+	for _, tc := range []struct{ category, topic, district string }{
+		{"community", "newcomers", "market"},
+		{"volunteering", "environment", "greenhouse"},
+		{"fitness", "running", "trail"},
+		{"shared_activities", "kayaking", "beach"},
+	} {
+		t.Run(tc.category, func(t *testing.T) {
+			a, b := e.Person(t, "Ana"), e.Person(t, "Ben")
+			w := match.Want{Category: tc.category, Topics: []string{tc.topic}}
+			e.Want(t, b, w)
+			id := e.Want(t, a, w)
+			s := testkit.Call[state](t, e.Env, a, "GET", "/v1/world", nil, 200)
+			if s.Activity.State != "exploring" || s.Activity.District == nil || *s.Activity.District != tc.district {
+				t.Fatalf("expected live search in %s", tc.district)
+			}
+			e.Explore(t, id)
+			type page struct{ Items []world.Entry }
+			events := testkit.Call[page](t, e.Env, a, "GET", "/v1/world/events", nil, 200)
+			found := false
+			for _, event := range events.Items {
+				if event.Kind == world.SearchStarted && event.Refs["intention"] == id.String() && event.District != nil && *event.District == tc.district {
+					found = true
+				}
+			}
+			if !found {
+				t.Fatalf("expected replay in %s", tc.district)
+			}
+			talks := history(t, e, a)
+			if len(talks) != 1 || talks[0].District != tc.district {
+				t.Fatalf("expected conversation in %s", tc.district)
+			}
+		})
+	}
+}
+
 func TestSmallCrowdsAreNotCounted(t *testing.T) {
 	e := networktest.New(t)
 	for i := range 12 {

@@ -28,8 +28,8 @@
     {
       "id": "arena",
       "name": "The Arena",
-      "purpose": "Sports and fitness",
-      "description": "Your agent comes here to look for people to play, train or run with.",
+      "purpose": "Sports",
+      "description": "Your agent comes here to look for teammates and people to play a sport with.",
       "scene": "Courts, playing fields and running paths",
       "owner_only": false
     },
@@ -68,8 +68,8 @@
     {
       "id": "pavilion",
       "name": "The Pavilion",
-      "purpose": "Events, communities and volunteering",
-      "description": "Your agent comes here to look for events, local communities, volunteer projects and people to go with.",
+      "purpose": "Entertainment and nights out",
+      "description": "Your agent comes here to look for people to go to shows, films and concerts with.",
       "scene": "An open-air stage and gathering spaces",
       "owner_only": false
     },
@@ -79,6 +79,38 @@
       "purpose": "Creative work",
       "description": "Your agent comes here to look for people to make things with.",
       "scene": "Workshops, easels and a small recording room",
+      "owner_only": false
+    },
+    {
+      "id": "market",
+      "name": "The Market",
+      "purpose": "Local community",
+      "description": "Your agent comes here to look for neighbours, other newcomers and people who share your language or background.",
+      "scene": "A bustling market square with colourful stalls",
+      "owner_only": false
+    },
+    {
+      "id": "greenhouse",
+      "name": "The Greenhouse",
+      "purpose": "Volunteering",
+      "description": "Your agent comes here to look for volunteer projects and people to help out with.",
+      "scene": "A glasshouse surrounded by growing beds",
+      "owner_only": false
+    },
+    {
+      "id": "trail",
+      "name": "The Trail",
+      "purpose": "Fitness",
+      "description": "Your agent comes here to look for people to run, walk or work out with.",
+      "scene": "A winding path through the trees",
+      "owner_only": false
+    },
+    {
+      "id": "beach",
+      "name": "The Beach",
+      "purpose": "Shared activities",
+      "description": "Your agent comes here to look for someone to join you for a specific outing, class or event.",
+      "scene": "A sandy cove where friends can meet",
       "owner_only": false
     }
   ]

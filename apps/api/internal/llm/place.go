@@ -43,7 +43,7 @@ func (c *Catalog) indexPlaces() {
 		name := regexp.QuoteMeta(strings.ToLower(foldPlace(strings.TrimPrefix(d.Name, "The "))))
 		name = strings.ReplaceAll(name, "harbour", "harbou?r")
 		c.places = append(c.places, placePattern{d,
-			regexp.MustCompile(`(?i)\b((?:(?:in|into|inside|at|around|to|from|over|by|through|of|for|check|try|visit|explore|search|is|happens in)\s+)+(?:the\s+)?` + name + `)\b`),
+			regexp.MustCompile(`(?i)\b((?:(?:in|into|inside|at|on|around|to|from|over|by|through|of|for|check|try|visit|explore|search|is|happens in)\s+)+(?:the\s+)?` + name + `)\b`),
 			regexp.MustCompile(`(?i)^(?:please,?\s+)?(?:the\s+)?` + name + `(?:,?\s+please)?[.!?]*$`)})
 	}
 }
@@ -127,7 +127,14 @@ func (r *Rules) placeDraft(d Draft, here []string) Draft {
 func (r *Rules) placeQuestion(d *District, here []string) *Question {
 	intro := d.Name + " is one of my places to look."
 	if m := placeCome.FindStringSubmatch(d.Description); m != nil {
-		intro = "In " + strings.Replace(d.Name, "The ", "the ", 1) + " I look for " + strings.TrimSuffix(m[1], ".") + "."
+		where := "In "
+		switch d.ID {
+		case "trail":
+			where = "On "
+		case "beach", "market", "arena", "pavilion":
+			where = "At "
+		}
+		intro = where + strings.Replace(d.Name, "The ", "the ", 1) + ", I look for " + strings.TrimSuffix(m[1], ".") + "."
 	}
 	choice := func(id string) Choice {
 		l := r.c.categoryLabel(id)
@@ -158,6 +165,16 @@ func (r *Rules) placeQuestion(d *District, here []string) *Question {
 	}
 	if q == nil {
 		return r.categoryQuestion(here, true)
+	}
+	// The Beach is for shared outings, including more than indoor entertainment.
+	if d.ID == "beach" && q.Field == "topics" {
+		q.Choices = nil
+		for _, topic := range []string{"kayaking", "hiking", "stargazing", "pottery", "cooking", "photography"} {
+			if x := r.c.topicByID[topic]; x != nil {
+				q.Choices = append(q.Choices, Choice{x.Label, x.Label})
+			}
+		}
+		q.Choices = append(q.Choices, Choice{"No preference", "No preference"})
 	}
 	q.Text = intro + " " + q.Text
 	return q
