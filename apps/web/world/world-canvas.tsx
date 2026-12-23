@@ -5,7 +5,7 @@ import { cx } from '@/components'
 import type { ArtManifest } from '@/lib/art'
 import { parseWorldArt, type Rect, type WorldArt } from './core/art'
 import { noInsets, type Insets } from './core/camera'
-import type { World, WorldEvent } from './core/events'
+import { agentLabel, type World, type WorldEvent } from './core/events'
 import type { Replay } from './core/replay'
 import type { Stage, StageStats, Target } from './render/stage'
 
@@ -35,7 +35,7 @@ export type WorldCanvasProps = {
   onNeighbourTap: (connectionId: string) => void
   onFollowingChange?: (following: boolean) => void
   /** `picture` when this device cannot draw the live map. */
-  onModeChange?: (mode: 'live' | 'picture') => void
+  onModeChange?: (mode: 'loading' | 'live' | 'picture') => void
   /** Edges covered by other controls, in pixels. */
   insets?: Insets
   /** Controls floating over the map, in pixels from its top left corner. Labels avoid them. */
@@ -77,20 +77,24 @@ export function WorldCanvas(props: WorldCanvasProps) {
   const live = art !== null && failures < 3
   const { onModeChange } = props
 
-  useEffect(() => onModeChange?.(live ? 'live' : 'picture'), [live, onModeChange])
+  useEffect(() => {
+    if (!live) onModeChange?.('picture')
+  }, [live, onModeChange])
 
   if (!live) return <WorldPicture {...props} map={art} />
   // A lost graphics context gets two fresh starts. No WebGL at all goes straight to the picture.
   return <LiveWorld key={failures} {...props} map={art} onFail={(final) => setFailures((n) => (final ? 3 : n + 1))} />
 }
 
-function LiveWorld({ map, onFail, art, world, events, places, insets = noInsets, obstacles = noObstacles, timezone, now = deviceTime, className, ref, onFollowingChange, ...taps }: WorldCanvasProps & { map: WorldArt; onFail: (final: boolean) => void }) {
+function LiveWorld({ map, onFail, art, world, events, places, insets = noInsets, obstacles = noObstacles, timezone, now = deviceTime, className, ref, onFollowingChange, onModeChange, ...taps }: WorldCanvasProps & { map: WorldArt; onFail: (final: boolean) => void }) {
   const still = useStill()
   const host = useRef<HTMLDivElement>(null)
   const mount = useRef<HTMLDivElement>(null)
   const elements = useRef(new Map<string, HTMLElement>())
   const [stage, setStage] = useState<Stage | null>(null)
   const [ready, setReady] = useState(false)
+
+  useEffect(() => onModeChange?.(stage && ready ? 'live' : 'loading'), [stage, ready, onModeChange])
 
   const tap = (target: Target) => {
     if (target.kind === 'agent') taps.onAgentTap()
@@ -129,6 +133,9 @@ function LiveWorld({ map, onFail, art, world, events, places, insets = noInsets,
       left = true
       setStage(null)
       setReady(false)
+      // A motion preference or graphics context change replaces the stage.
+      // Finish its replay so the new stage never inherits a stale Stop button.
+      current?.stopReplay()
       current?.destroy()
     }
   }, [art, map, still, timezone])
@@ -218,7 +225,7 @@ function labelsFor(world: World, places: WorldCanvasProps['places'], map: WorldA
   const district = activity.state === 'home' || activity.state === 'paused' ? 'home' : activity.district
   return [
     { id: 'agent', text: agent.name, spoken: `${agent.name}, your agent`, target: { kind: 'agent' }, look: 'agent' },
-    ...(partner ? [{ id: 'partner', text: partner.name, spoken: `${partner.name}, the agent ${agent.name} is talking to`, target: { kind: 'partner' }, look: 'partner' } as const] : []),
+    ...(partner ? [{ id: 'partner', text: agentLabel(partner), spoken: `${agentLabel(partner)}, the agent ${agent.name} is ${activity.state === 'waiting' ? 'waiting to hear from' : 'talking to'}`, target: { kind: 'partner' }, look: 'partner' } as const] : []),
     ...places.filter((place) => map.districts.some((item) => item.id === place.id)).map((place): Label => ({
       id: place.id,
       text: place.name,
@@ -226,7 +233,7 @@ function labelsFor(world: World, places: WorldCanvasProps['places'], map: WorldA
       target: { kind: 'district', id: place.id },
       look: place.id === district ? 'here' : 'place',
     })),
-    ...neighbours.map(({ connection_id: id, look }): Label => ({ id, text: look.name, spoken: `${look.name}, agent of someone you are connected with`, target: { kind: 'neighbour', id }, look: 'neighbour' })),
+    ...neighbours.map(({ connection_id: id, look }): Label => ({ id, text: agentLabel(look), spoken: `${agentLabel(look)}, agent of someone you are connected with`, target: { kind: 'neighbour', id }, look: 'neighbour' })),
   ]
 }
 

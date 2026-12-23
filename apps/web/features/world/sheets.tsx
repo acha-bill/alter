@@ -3,14 +3,11 @@
 import { Avatar, Banner, Button, ButtonLink, cx, EmptyState, Icon, Sheet, SpeechBubble, TestMemberBadge, useToast } from '@/components'
 import { errorMessage } from '@/lib/api/errors'
 import type { Schemas } from '@/lib/api/client'
-import type { AgentLook, World, WorldEvent } from '@/world'
+import { agentLabel, type AgentLook, type World, type WorldEvent } from '@/world'
 import { activityTitle, checkWords, inSentence, isOut, whatHappensAt, whereabouts, when, type Place } from './copy'
 import { useAskForUpdate, useIntentionAction } from './use-world'
 
 type Intention = Schemas['Intention']
-
-/** The API marks synthetic members so nobody mistakes them for people. */
-const isTestMember = (value: unknown) => (value as { test_member?: boolean } | null)?.test_member === true
 
 /** What the agent is doing now: who with, what is settled, and what the member can do about it. */
 export function ActivitySheet({ world, intention, onClose, onShow, onWords }: { world: World; intention?: Intention; onClose: () => void; onShow: () => void; onWords: () => void }) {
@@ -37,12 +34,12 @@ export function ActivitySheet({ world, intention, onClose, onShow, onWords }: { 
   return (
     <Sheet open onClose={onClose} title={activityTitle(world)}>
       <div className="space-y-6">
-        <div className="flex items-end gap-1">
+        <div className="flex flex-wrap items-end gap-1">
           <Avatar avatar={agent.avatar_id} accent={agent.accent} size={104} />
           {partner && <Avatar avatar={partner.avatar_id} accent={partner.accent} size={104} className="-scale-x-100" />}
-          <p className="min-w-0 flex-1 pb-2 pl-3 leading-snug">{activity.text}</p>
+          <p className="min-w-0 flex-[1_1_9rem] pb-2 pl-3 leading-snug">{activity.text}</p>
         </div>
-        {partner && isTestMember(partner) && <p className="flex flex-wrap items-center gap-2">{partner.name}’s owner is a <TestMemberBadge /></p>}
+        {partner?.test_member && <p className="flex flex-wrap items-center gap-2">{partner.name}’s owner is a <TestMemberBadge /></p>}
 
         {intention && (
           <p>
@@ -148,7 +145,7 @@ export function NeighbourSheet({ look, agentName, onClose }: { look: AgentLook; 
         <div className="flex items-end gap-4">
           <Avatar avatar={look.avatar_id} accent={look.accent} size={120} />
           <div className="min-w-0 pb-2">
-            {isTestMember(look) && <TestMemberBadge className="mb-2" />}
+            {look.test_member && <TestMemberBadge className="mb-2" />}
             <p>You are connected with the person {look.name} belongs to, so {look.name} appears in your World.</p>
           </div>
         </div>
@@ -170,12 +167,12 @@ export function WordsSheet({ world, events, timezone, canPlay, onPlay, onClose, 
         <section>
           <h3 className="font-bold">Now</h3>
           <p className="mt-1">{activity.text}</p>
-          {activity.partner && <p className="mt-1">{activityTitle(world)}.</p>}
+          {activity.partner && <p className="mt-1">{activityTitle(world)}. {activity.partner.test_member && <TestMemberBadge />}</p>}
         </section>
         <section>
           <h3 className="font-bold">Who else is on your map</h3>
           <p className="mt-1">
-            {neighbours.length ? `${neighbours.map((item) => item.look.name).join(', ')}. They belong to people you are connected with.` : 'Nobody yet. Agents of people you connect with will appear here.'}
+            {neighbours.length ? `${neighbours.map((item) => agentLabel(item.look)).join(', ')}. They belong to people you are connected with.` : 'Nobody yet. Agents of people you connect with will appear here.'}
           </p>
           {totals.exploring_now !== null && <p className="mt-1">{totals.exploring_now} agents went out in the whole World in the last day.</p>}
         </section>

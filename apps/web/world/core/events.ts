@@ -4,6 +4,11 @@ export type World = Schemas['World']
 export type WorldEvent = Schemas['WorldEvent']
 export type AgentLook = Schemas['AgentLook']
 
+/** Keep the same disclosure beside names on the map and in its text alternative. */
+export function agentLabel(look: AgentLook) {
+  return look.test_member ? `${look.name} (Test member)` : look.name
+}
+
 export type Timeline = {
   /** Oldest first, one entry per `seq`. */
   events: readonly WorldEvent[]

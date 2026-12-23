@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { Avatar, Banner, Button, ButtonLink, ConfirmAction, cx, ErrorState, Loading, useOnline } from '@/components'
+import { Avatar, Banner, Button, ButtonLink, ConfirmAction, cx, ErrorState, Loading, TestMemberBadge, useOnline } from '@/components'
 import { errorMessage } from '@/lib/api/errors'
 import { useArt } from '@/lib/art'
 import { useMe } from '@/lib/me'
@@ -49,7 +49,7 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
 
   const [open, setOpen] = useState<Open>(null)
   const [following, setFollowing] = useState(true)
-  const [mode, setMode] = useState<'live' | 'picture'>('live')
+  const [mode, setMode] = useState<'loading' | 'live' | 'picture'>('loading')
   const [playing, setPlaying] = useState<Playing>(null)
   // What was new when the World opened. Later events are acted out as they happen instead.
   const [opened] = useState(() => ({ seen: lastSeen(agent.id), last: world.last_seq }))
@@ -64,8 +64,10 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
 
   const play = useCallback((replay: Replay | null) => {
     if (!replay) return
-    setOpen(null)
-    map.current?.play(replay, (index, event) => setPlaying({ index, total: replay.events.length, event }), () => setPlaying(null))
+    if (map.current?.play(replay, (index, event) => setPlaying({ index, total: replay.events.length, event }), () => setPlaying(null))) {
+      setCaughtUp(true)
+      setOpen(null)
+    }
   }, [])
 
   const close = () => setOpen(null)
@@ -87,10 +89,7 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
         world={world}
         missed={missed}
         canPlay={mode === 'live'}
-        onPlay={() => {
-          setCaughtUp(true)
-          play(buildReplay(missed, history))
-        }}
+        onPlay={() => play(buildReplay(missed, history))}
         onRead={() => {
           setCaughtUp(true)
           setOpen({ kind: 'words' })
@@ -138,7 +137,7 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
       <div ref={top} className="pointer-events-none absolute inset-x-0 top-0 grid justify-items-center gap-2 px-4 pt-(--shell-top) lg:pt-4 [&>*]:pointer-events-auto">
         {(stale || !online) && (
           <Banner tone="warning" className="max-w-xl shadow-lift" action={online ? <Button variant="secondary" onClick={onRetry}>Check again</Button> : undefined}>
-            {online ? 'This may be out of date. Alter did not answer the last time we checked.' : `You are offline, so this is where ${agent.name} was last. The map updates when you are back.`}
+            {online ? 'This may be out of date. Alter did not answer the last time we checked.' : `You are offline. The map shows ${agent.name}’s last position and updates when you reconnect.`}
           </Banner>
         )}
         {mode === 'picture' && (
@@ -151,7 +150,7 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
           <FollowButton name={agent.name} shown={mode === 'live' && !following && !playing} onClick={() => map.current?.follow()} />
           <MapControls live={mode === 'live'} map={map} onWords={() => setOpen({ kind: 'words' })} />
         </div>
-        <section aria-label={playing ? 'Replay' : `What ${agent.name} is doing`} className="rounded-xl bg-paper p-4 text-ink shadow-lift ring-1 ring-ink/10">{card}</section>
+        <section aria-label={playing ? 'Replay' : `What ${agent.name} is doing`} className="max-h-[45dvh] overflow-y-auto rounded-xl bg-paper p-4 text-ink shadow-lift ring-1 ring-ink/10">{card}</section>
       </div>
       <div className="pointer-events-none absolute right-5 bottom-5 hidden items-end gap-3 lg:flex [&>*]:pointer-events-auto">
         <FollowButton name={agent.name} shown={mode === 'live' && !following && !playing} onClick={() => map.current?.follow()} />
@@ -190,6 +189,7 @@ function StatusCard({ world, nothingToDo, onDetails }: { world: World; nothingTo
       <div className="flex items-center gap-3.5">
         <Avatar avatar={agent.avatar_id} accent={agent.accent} crop="portrait" size={52} />
         <div className="min-w-0 flex-1 leading-snug">
+          {activity.partner?.test_member && <TestMemberBadge />}
           {/* The server often says the same in more words; once is enough. */}
           {!detail.startsWith(title) && <p className="font-bold">{title}</p>}
           <p className={detail.startsWith(title) ? 'font-bold' : 'text-[0.9375rem] text-bark'}>{detail}</p>
@@ -204,9 +204,9 @@ function StatusCard({ world, nothingToDo, onDetails }: { world: World; nothingTo
           <Button block busy={resume.isPending} busyLabel={`Waking ${name}`} onClick={() => resume.mutate()} next={`${name} starts working on your active intentions again.`}>Send {name} out again</Button>
         ) : (
           <>
-            <Button className="whitespace-nowrap max-[359px]:px-2.5 max-[359px]:text-[0.9375rem]" onClick={onDetails}>{out ? 'See progress' : 'See details'}</Button>
+            <Button className="min-w-0 [overflow-wrap:anywhere] max-[359px]:px-2.5 max-[359px]:text-[0.9375rem]" onClick={onDetails}>{out ? 'See progress' : 'See details'}</Button>
             <ConfirmAction
-              trigger={(ask) => <Button variant="secondary" className="whitespace-nowrap max-[359px]:px-2.5 max-[359px]:text-[0.9375rem]" onClick={ask}>{out ? `Call ${name} home` : `Pause ${name}`}</Button>}
+              trigger={(ask) => <Button variant="secondary" className="min-w-0 [overflow-wrap:anywhere] max-[359px]:px-2.5 max-[359px]:text-[0.9375rem]" onClick={ask}>{out ? `Call ${name} home` : `Pause ${name}`}</Button>}
               title={out ? `Call ${name} home?` : `Pause ${name}?`}
               consequence={`${name} ${out ? 'walks home and ' : ''}stops looking and stops talking to other agents, for all your intentions. Your chats and discoveries stay as they are. ${name} rests until you send it out again.`}
               confirmLabel={out ? `Call ${name} home` : `Pause ${name}`}
@@ -235,7 +235,7 @@ function AwayCard({ world, missed, canPlay, onPlay, onRead, onSkip }: { world: W
           ? `Watch ${agent.name} act out ${missed.length > shown ? `the ${shown} main moments of ${missed.length}` : shown === 1 ? 'that moment' : `those ${shown} moments`} on the map, or go straight to now.`
           : 'Read each step, or go straight to now.'}
       </p>
-      <div className="mt-3 flex gap-2 [&>*]:flex-1">
+      <div className="mt-3 flex flex-wrap gap-2 [&>*]:flex-1">
         <Button onClick={canPlay ? onPlay : onRead}>{canPlay ? 'Watch' : 'Read it'}</Button>
         <Button variant="secondary" onClick={onSkip}>Skip to now</Button>
       </div>
