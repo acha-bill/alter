@@ -493,7 +493,7 @@ func (s *Service) ready(ctx context.Context, q db.Querier, me uuid.UUID, i Inten
 	}
 	if i.Category == "dating" && (!opted || !verified) {
 		return httpx.Error{Status: http.StatusForbidden, Code: "dating_opt_in_required",
-			Message: "Dating is off. Turn it on in Settings first. It is only for people who choose it."}
+			Message: "Allow romantic introductions in Settings first. Both people must opt in."}
 	}
 	if excluded {
 		return httpx.Conflict("category_excluded", "You told your agent to leave this kind out. Allow it in your discovery controls first.")

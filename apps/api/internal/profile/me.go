@@ -3,7 +3,6 @@ package profile
 import (
 	"context"
 	"encoding/json"
-	"math"
 	"net/http"
 	"slices"
 	"strings"
@@ -34,7 +33,6 @@ type Me struct {
 	Email          string    `json:"email"`
 	EmailVerified  bool      `json:"email_verified"`
 	FirstName      string    `json:"first_name"`
-	BirthDate      *string   `json:"birth_date"`
 	Headline       string    `json:"headline"`
 	AreaLabel      string    `json:"area_label"`
 	HasLocation    bool      `json:"has_location"`
@@ -54,7 +52,7 @@ func (s *Service) load(ctx context.Context, q db.Querier, id uuid.UUID) (Me, err
 	m := Me{ID: id, Plan: "free"}
 	var photo *string
 	err := q.QueryRow(ctx, `
-		SELECT email, email_verified_at IS NOT NULL, first_name, to_char(birth_date, 'YYYY-MM-DD'), headline, area_label,
+		SELECT email, email_verified_at IS NOT NULL, first_name, headline, area_label,
 		       location IS NOT NULL, timezone, languages, photo_key, onboarding_step, discoverable,
 		       dating_opt_in_at IS NOT NULL, role, synthetic,
 		       (SELECT count(*) FROM discoveries WHERE profile_id = p.id AND status = 'new'),
@@ -65,7 +63,7 @@ func (s *Service) load(ctx context.Context, q db.Querier, id uuid.UUID) (Me, err
 		       (SELECT count(*) FROM disclosure_requests r WHERE r.owner_id = p.id AND r.state = 'pending'
 		          AND r.expires_at > $2 AND NOT is_blocked(r.owner_id, r.recipient_id))
 		FROM profiles p WHERE id = $1`, id, s.Clock()).
-		Scan(&m.Email, &m.EmailVerified, &m.FirstName, &m.BirthDate, &m.Headline, &m.AreaLabel, &m.HasLocation,
+		Scan(&m.Email, &m.EmailVerified, &m.FirstName, &m.Headline, &m.AreaLabel, &m.HasLocation,
 			&m.Timezone, &m.Languages, &photo, &m.OnboardingStep, &m.Discoverable, &m.DatingOptIn, &m.Role, &m.TestMember,
 			&m.Unread.Discoveries, &m.Unread.Chats, &m.Unread.Notifications, &m.Unread.Approvals)
 	if err != nil {
@@ -128,24 +126,18 @@ func (s *Service) change(ctx context.Context, fn func(tx pgx.Tx, current Me) err
 	return result(out, err)
 }
 
-type point struct {
-	Lat *float64 `json:"lat"`
-	Lng *float64 `json:"lng"`
-}
-
 type meUpdate struct {
 	FirstName    *string         `json:"first_name"`
 	Headline     *string         `json:"headline"`
 	AreaLabel    *string         `json:"area_label"`
-	Location     json.RawMessage `json:"location"` // null removes it, absent keeps it
+	Location     json.RawMessage `json:"location"` // Reject legacy device coordinates, allow null to forget.
 	Timezone     *string         `json:"timezone"`
 	Languages    *[]string       `json:"languages"`
 	Discoverable *bool           `json:"discoverable"`
 	DatingOptIn  *bool           `json:"dating_opt_in"`
 }
 
-// onlyTimezone reports whether the update holds nothing personal. The time zone
-// is needed to work out an age, so it may be set before the age is known.
+// Time zone can be set before the member chooses a name.
 func (u meUpdate) onlyTimezone() bool {
 	return u.FirstName == nil && u.Headline == nil && u.AreaLabel == nil && u.Location == nil &&
 		u.Languages == nil && u.Discoverable == nil && u.DatingOptIn == nil
@@ -157,7 +149,7 @@ func (s *Service) update(ctx context.Context, r *http.Request) (any, error) {
 		return nil, err
 	}
 	if auth.Profile(ctx).OnboardingStep == "eligibility" && !in.onlyTimezone() {
-		return nil, errAgeFirst
+		return nil, errNameFirst
 	}
 	at, err := in.check()
 	if err != nil {
@@ -170,12 +162,12 @@ func (s *Service) update(ctx context.Context, r *http.Request) (any, error) {
 			me.ID, in.FirstName, in.Headline, in.AreaLabel, in.Timezone, in.Languages, in.Discoverable, s.Clock()); err != nil {
 			return err
 		}
-		if in.Location != nil {
-			var lat, lng *float64
-			if at != nil {
-				lat, lng = at.Lat, at.Lng
+		if in.AreaLabel != nil || in.Location != nil {
+			var lat, lng any
+			if len(at) == 2 {
+				lat, lng = at[0], at[1]
 			}
-			if _, err := tx.Exec(ctx, `UPDATE profiles SET location = ST_SetSRID(ST_MakePoint($3, $2), 4326)::geography
+			if _, err := tx.Exec(ctx, `UPDATE profiles SET legacy_place = false, location = ST_SetSRID(ST_MakePoint($3, $2), 4326)::geography
 				WHERE id = $1`, me.ID, lat, lng); err != nil {
 				return err
 			}
@@ -207,8 +199,8 @@ func (s *Service) note(ctx context.Context, tx pgx.Tx, id uuid.UUID, category, k
 	return s.Note(ctx, tx, id, category, key, value)
 }
 
-// check trims and validates the update, and returns the rounded location.
-func (u *meUpdate) check() (*point, error) {
+// check trims and validates the update, and returns a public city centre, if chosen.
+func (u *meUpdate) check() ([]float64, error) {
 	if u.FirstName != nil {
 		name, err := cleanName(*u.FirstName)
 		if err != nil {
@@ -216,25 +208,13 @@ func (u *meUpdate) check() (*point, error) {
 		}
 		u.FirstName = &name
 	}
-	// Strangers see both of these before anyone has accepted anything.
-	for _, f := range []struct {
-		value   *string
-		max     int
-		tooLong string
-		precise string
-	}{
-		{u.Headline, 120, "Keep your headline to 120 characters.", "Leave addresses, links and contact details out of your headline. People you have not met can read it."},
-		{u.AreaLabel, 80, "Keep your area to 80 characters.", "Use a town or neighbourhood, not an exact address. People you have not met can read it."},
-	} {
-		if f.value == nil {
-			continue
+	if u.Headline != nil {
+		*u.Headline = strings.Join(strings.Fields(*u.Headline), " ")
+		if utf8.RuneCountInString(*u.Headline) > 120 {
+			return nil, httpx.Invalid("Keep your headline to 120 characters.")
 		}
-		*f.value = strings.Join(strings.Fields(*f.value), " ")
-		if utf8.RuneCountInString(*f.value) > f.max {
-			return nil, httpx.Invalid(f.tooLong)
-		}
-		if TooPrecise(*f.value) {
-			return nil, httpx.Invalid(f.precise)
+		if TooPrecise(*u.Headline) {
+			return nil, httpx.Invalid("Leave addresses, links and contact details out of your headline. People you have not met can read it.")
 		}
 	}
 	if u.Timezone != nil {
@@ -258,27 +238,17 @@ func (u *meUpdate) check() (*point, error) {
 		}
 		u.Languages = &list
 	}
-	if u.Location == nil || string(u.Location) == "null" {
+	if u.Location != nil && string(u.Location) != "null" {
+		return nil, httpx.Invalid("Choose a city, province or country. Device coordinates are not accepted.")
+	}
+	if u.AreaLabel == nil || *u.AreaLabel == "" {
 		return nil, nil
 	}
-	var p point
-	if err := json.Unmarshal(u.Location, &p); err != nil || p.Lat == nil || p.Lng == nil ||
-		math.Abs(*p.Lat) > 90 || math.Abs(*p.Lng) > 180 {
-		return nil, httpx.Invalid("We could not read that location. Try again, or type your area instead.")
+	centre, ok := places[*u.AreaLabel]
+	if !ok {
+		return nil, httpx.Invalid("Choose a city, province or country from the suggestions.")
 	}
-	lat, lng := coarse(*p.Lat, *p.Lng)
-	return &point{&lat, &lng}, nil
-}
-
-// coarse snaps a position to a grid of about 1 km. A degree of longitude shrinks
-// towards the poles, so its step grows to match.
-func coarse(lat, lng float64) (float64, float64) {
-	const step = 0.01 // 1.1 km of latitude
-	snap := func(v, step float64) float64 { return math.Round(v/step) * step }
-	tidy := func(v float64) float64 { return math.Round(v*1e5) / 1e5 }
-	lat = snap(lat, step)
-	lng = snap(lng, step/max(math.Cos(lat*math.Pi/180), step))
-	return tidy(lat), tidy(min(max(lng, -180), 180))
+	return centre, nil
 }
 
 func cleanName(name string) (string, error) {

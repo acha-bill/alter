@@ -78,7 +78,7 @@ func New(d platform.Deps, engine llm.Engine, mem Memories, wants Intentions, fou
 
 func (s *Service) Routes(r httpx.Router) {
 	r.Handle("GET /v1/agent/messages", httpx.Handle(s.list))
-	r.Handle("POST /v1/agent/messages", httpx.Limit(httpx.Rate{Count: 20, Per: time.Minute}, httpx.Handle(profile.Adult(s.send))))
+	r.Handle("POST /v1/agent/messages", httpx.Limit(httpx.Rate{Count: 20, Per: time.Minute}, httpx.Handle(profile.Named(s.send))))
 	r.Handle("DELETE /v1/agent/messages", httpx.Handle(s.clear))
 }
 

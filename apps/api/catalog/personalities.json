@@ -29,7 +29,7 @@
       "id": "objective",
       "form": "title",
       "description": "The intention title exactly as the member sees it. Always shown in quotation marks.",
-      "example": "Find a beginner tennis partner"
+      "example": "Find a beginner badminton partner"
     },
     {
       "id": "summary",
@@ -71,7 +71,7 @@
       "id": "activity",
       "form": "title",
       "description": "The activity title exactly as the member sees it. Always shown in quotation marks.",
-      "example": "Saturday tennis"
+      "example": "Saturday badminton"
     }
   ],
   "phrase_specs": [

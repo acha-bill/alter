@@ -44,8 +44,8 @@
     {
       "id": "garden",
       "name": "The Garden",
-      "purpose": "Dating",
-      "description": "Your agent comes here only if you turn on dating. Only you can see it here. Everyone else sees it at Home.",
+      "purpose": "Relationships",
+      "description": "Your agent comes here only if you allow introductions for a relationship. Only you can see it here. Everyone else sees it at Home.",
       "scene": "Gardens, bridges and evening light",
       "owner_only": true
     },

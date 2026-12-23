@@ -42,7 +42,7 @@ func (s *Service) SetControls(ctx context.Context, tx pgx.Tx, me uuid.UUID, c Co
 	c.SerendipityCategories, c.ExcludedCategories, c.ExcludedTopics = unique(c.SerendipityCategories), unique(c.ExcludedCategories), unique(c.ExcludedTopics)
 	for _, id := range c.SerendipityCategories {
 		if x, ok := s.cat.Category(id); !ok || x.Sensitive {
-			return c, httpx.Invalid("Choose kinds from the list. Dating is never a surprise.")
+			return c, httpx.Invalid("Choose from the list. Manage romantic introductions separately in Settings.")
 		}
 	}
 	for _, id := range c.ExcludedCategories {

@@ -62,7 +62,7 @@ func New(d platform.Deps, cat *catalog.Catalog, engine llm.Engine, rules *llm.Ru
 }
 
 func (s *Service) Routes(r httpx.Router) {
-	adult := func(fn httpx.Func) http.Handler { return httpx.Handle(profile.Adult(fn)) }
+	adult := func(fn httpx.Func) http.Handler { return httpx.Handle(profile.Named(fn)) }
 	r.Handle("GET /v1/intentions", httpx.Handle(s.list))
 	r.Handle("POST /v1/intentions", adult(s.create))
 	r.Handle("POST /v1/intentions/parse", httpx.Limit(httpx.Rate{Count: 30, Per: time.Minute}, adult(s.parse)))

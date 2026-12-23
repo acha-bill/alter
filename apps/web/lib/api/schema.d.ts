@@ -48,6 +48,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description GeoNames city centres as latitude and longitude pairs. Provinces and countries have empty arrays. Device coordinates stay on the device. */
+        get: operations["listPlaces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/catalog": {
         parameters: {
             query?: never;
@@ -108,7 +125,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Adults only. Requires a verified email. Under 18 returns 403 `under_age` and stores no birth date. */
+        /** @description Save a first name after email confirmation. No date of birth is collected. */
         post: operations["confirmEligibility"];
         delete?: never;
         options?: never;
@@ -1115,8 +1132,6 @@ export interface components {
             email: string;
             email_verified: boolean;
             first_name: string;
-            /** Format: date */
-            birth_date?: string | null;
             headline: string;
             area_label: string;
             has_location?: boolean;
@@ -1141,12 +1156,8 @@ export interface components {
         MeUpdate: {
             first_name?: string;
             headline?: string;
+            /** @description Exact label from listPlaces or an empty string to forget the place */
             area_label?: string;
-            /** @description Rounded to about 1 km before it is stored */
-            location?: {
-                lat: number;
-                lng: number;
-            } | null;
             timezone?: string;
             languages?: components["schemas"]["Lines"];
             discoverable?: boolean;
@@ -1899,6 +1910,28 @@ export interface operations {
             200: components["responses"]["Config"];
         };
     };
+    listPlaces: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Place names */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: number[];
+                    };
+                };
+            };
+        };
+    };
     getCatalog: {
         parameters: {
             query?: never;
@@ -1993,8 +2026,6 @@ export interface operations {
             content: {
                 "application/json": {
                     first_name: string;
-                    /** Format: date */
-                    birth_date: string;
                 };
             };
         };
@@ -2137,6 +2168,8 @@ export interface operations {
                         question: components["schemas"]["Question"] | null;
                         answered: number;
                         expected_total: number;
+                        /** @description Acknowledgement of the previous answer when given */
+                        reflection?: string;
                     };
                 };
             };

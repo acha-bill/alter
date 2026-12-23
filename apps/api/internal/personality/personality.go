@@ -30,9 +30,10 @@ type Answer struct {
 // Next is the next step of a run. Question is nil when Done.
 // It marshals to the body of POST /v1/personality/next.
 type Next struct {
-	Done     bool                    `json:"-"`
-	Question *catalog.PublicQuestion `json:"question"`
-	Answered int                     `json:"answered"`
+	Reflection string                  `json:"reflection,omitempty"`
+	Done       bool                    `json:"-"`
+	Question   *catalog.PublicQuestion `json:"question"`
+	Answered   int                     `json:"answered"`
 	// ExpectedTotal is the best estimate of the run's length. It can grow.
 	ExpectedTotal int `json:"expected_total"`
 }
@@ -177,12 +178,16 @@ func (e *Engine) NextQuestion(answers []Answer) (Next, error) {
 	}
 	run := e.c.Run()
 	n := len(as)
+	var reflection string
+	if n > 0 && as[n-1].ch != nil {
+		reflection = as[n-1].ch.Reflection
+	}
 	finish := func() (Next, error) {
-		return Next{Done: true, Answered: n, ExpectedTotal: n}, nil
+		return Next{Reflection: reflection, Done: true, Answered: n, ExpectedTotal: n}, nil
 	}
 	ask := func(q catalog.Question, total int) (Next, error) {
 		p := q.Public()
-		return Next{Question: &p, Answered: n, ExpectedTotal: total}, nil
+		return Next{Reflection: reflection, Question: &p, Answered: n, ExpectedTotal: total}, nil
 	}
 	// The last open question still follows any scored one.
 	expected := min(max(run.MinQuestions, n+2), run.MaxQuestions)

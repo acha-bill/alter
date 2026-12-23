@@ -47,8 +47,8 @@ const eligible = `
 	AND NOT @category = ANY (COALESCE(sc.excluded_categories, '{}'))
 	AND NOT COALESCE(dc.excluded_topics, '{}') && @topics::text[]
 	AND (@category <> 'dating' OR (
-		p.dating_opt_in_at IS NOT NULL AND p.email_verified_at IS NOT NULL AND p.birth_date <= (@now::timestamptz - interval '18 years')::date
-		AND s.dating_opt_in_at IS NOT NULL AND s.email_verified_at IS NOT NULL AND s.birth_date <= (@now::timestamptz - interval '18 years')::date))
+		p.dating_opt_in_at IS NOT NULL AND p.email_verified_at IS NOT NULL
+		AND s.dating_opt_in_at IS NOT NULL AND s.email_verified_at IS NOT NULL))
 	AND p.id NOT IN (
 		SELECT CASE WHEN v.seeker_id = @me THEN v.candidate_id ELSE v.seeker_id END FROM investigations v
 		WHERE (v.seeker_id = @me OR v.candidate_id = @me)

@@ -114,7 +114,7 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, p person) (bool, error)
 			onboarding_step, email_verified_at, dating_opt_in_at, synthetic, created_at, updated_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, ST_SetSRID(ST_MakePoint($8, $9), 4326)::geography, $10, $11, 'done', $12,
 			CASE WHEN $13 THEN $12::timestamptz END, true, $12, $12)
-		ON CONFLICT DO NOTHING`, id, p.subject(), p.email(), p.name, time.Date(1982+len(p.headline)%18, 5, 14, 0, 0, 0, 0, time.UTC),
+		ON CONFLICT DO NOTHING`, id, p.subject(), p.email(), p.name, nil,
 		p.headline, at.label, at.lon, at.lat, at.zone, langs, now, p.want.category == "dating")
 	if err != nil || tag.RowsAffected() == 0 {
 		return false, err

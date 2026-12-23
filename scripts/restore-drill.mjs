@@ -58,7 +58,7 @@ async function newMember() {
   const subject = JSON.parse(Buffer.from(token.split('.')[1], 'base64url')).sub
   assert.match(subject, /^[0-9a-f-]{36}$/)
   member = { token, subject }
-  await call('POST', '/v1/me/eligibility', token, { first_name: 'Drill', birth_date: '1990-01-01' })
+  await call('POST', '/v1/me/eligibility', token, { first_name: 'Drill' })
   const photo = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') // one pixel
   const upload = await call('POST', '/v1/me/photo', token, { content_type: 'image/png', size: photo.length })
   assert.equal((await fetch(upload.url, { method: 'PUT', headers: upload.headers, body: photo })).status, 200)

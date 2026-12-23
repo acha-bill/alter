@@ -3,7 +3,7 @@
   "checks": [
     {
       "id": "dating_opt_in",
-      "label": "You turned on dating yourself"
+      "label": "You chose to allow romantic introductions"
     },
     {
       "id": "age_18_or_over",
@@ -298,11 +298,11 @@
         },
         {
           "id": "dating_without_a_fixed_goal",
-          "label": "Dating, without a fixed goal",
+          "label": "See how it goes",
           "set": {
             "preferences": [
               {
-                "label": "Open to dating without a fixed goal"
+                "label": "Open to seeing how things go"
               }
             ]
           }
@@ -1183,12 +1183,12 @@
     },
     {
       "id": "dating",
-      "label": "Dating",
-      "description": "Meet someone for a romantic relationship. This stays off until you turn it on.",
+      "label": "Relationships",
+      "description": "Meet someone who is also open to a relationship.",
       "examples": [
         "Find someone interested in a serious relationship",
         "Find a long-term relationship with someone who wants children",
-        "Find someone to date who loves cooking"
+        "Find someone who loves cooking and wants a serious relationship"
       ],
       "district_id": "garden",
       "public_district_id": "home",
@@ -1232,14 +1232,14 @@
         "preferences",
         "boundaries"
       ],
-      "notice": "Dating is off until you turn it on. You must be 18 or over and have a confirmed email address. Only people who also turned on dating can be suggested. Other people and other agents never see you in The Garden. Accepting a friendship or work introduction never turns on dating."
+      "notice": "You must be 18 or older and confirm your email. Your agent can suggest a romantic introduction only if both of you allow it. Only you can see your agent in the Garden."
     },
     {
       "id": "sports",
       "label": "Sports",
       "description": "Find people to play a sport with, at your level.",
       "examples": [
-        "Find a beginner tennis partner",
+        "Find a beginner badminton partner",
         "Join a casual five-a-side football game on Sundays",
         "Find a badminton doubles pair near me"
       ],

@@ -75,9 +75,9 @@ func New(d platform.Deps, cat *catalog.Catalog, net Network, people People, chat
 func (s *Service) Routes(r httpx.Router) {
 	r.Handle("GET /v1/discoveries", httpx.Handle(s.list))
 	r.Handle("GET /v1/discoveries/{id}", httpx.Handle(s.get))
-	r.Handle("POST /v1/discoveries/{id}/{action}", httpx.Handle(profile.Adult(s.act)))
-	r.Handle("POST /v1/discoveries/{id}/questions", httpx.Handle(profile.Adult(s.question)))
-	r.Handle("POST /v1/discoveries/{id}/feedback", httpx.Handle(profile.Adult(s.feedback)))
+	r.Handle("POST /v1/discoveries/{id}/{action}", httpx.Handle(profile.Named(s.act)))
+	r.Handle("POST /v1/discoveries/{id}/questions", httpx.Handle(profile.Named(s.question)))
+	r.Handle("POST /v1/discoveries/{id}/feedback", httpx.Handle(profile.Named(s.feedback)))
 }
 
 func (s *Service) Workers(w *river.Workers) {

@@ -46,18 +46,10 @@ func connect(t *testing.T, e *testkit.Env, a, b testkit.Member) {
 	e.Exec(t, `INSERT INTO connections (a_id, b_id, category) VALUES (LEAST($1::uuid, $2::uuid), GREATEST($1::uuid, $2::uuid), 'sports')`, a.ID, b.ID)
 }
 
-func TestUnder18IsRefusedAndNothingIsStored(t *testing.T) {
+func TestPendingProfileCannotStoreDetails(t *testing.T) {
 	t.Parallel()
 	e, _ := setup(t)
 	m := newcomer(e)
-	minor := e.Clock.Now().AddDate(-17, 0, 0).Format("2006-01-02")
-	res := e.Do(t, m, "POST", "/v1/me/eligibility", map[string]any{"first_name": "Kid", "birth_date": minor})
-	if res.Status != 403 || res.ErrorCode() != "under_age" {
-		t.Fatalf("%d %s", res.Status, res.Body)
-	}
-	if n := scalar[int](t, e, `SELECT count(*) FROM profiles WHERE first_name <> '' OR birth_date IS NOT NULL OR onboarding_step <> 'eligibility'`); n != 0 {
-		t.Fatal("something was stored about a minor")
-	}
 	// Nothing personal can be stored through another door either.
 	for _, c := range []struct{ method, path, body string }{
 		{"PATCH", "/v1/me", `{"first_name":"Kid"}`},
@@ -74,54 +66,23 @@ func TestUnder18IsRefusedAndNothingIsStored(t *testing.T) {
 	}
 }
 
-func TestAgeFollowsTheMembersCalendar(t *testing.T) {
-	t.Parallel()
-	e, _ := setup(t)
-	// At one instant it is a different date in Auckland and in Honolulu.
-	now := e.Clock.Now()
-	date := func(zone string) time.Time {
-		loc, err := time.LoadLocation(zone)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return now.In(loc)
-	}
-	try := func(zone, birth string) string {
-		m := newcomer(e)
-		testkit.Call[profile.Me](t, e, m, "PATCH", "/v1/me", map[string]string{"timezone": zone}, 200)
-		return e.Do(t, m, "POST", "/v1/me/eligibility", map[string]string{"first_name": "Ada", "birth_date": birth}).ErrorCode()
-	}
-	for _, zone := range []string{"Pacific/Kiritimati", "America/Toronto", "Pacific/Pago_Pago"} {
-		y, m, d := date(zone).Date()
-		today := time.Date(y-18, m, d, 0, 0, 0, 0, time.UTC)
-		if code := try(zone, today.Format("2006-01-02")); code != "" {
-			t.Errorf("%s: turning 18 today was refused: %s", zone, code)
-		}
-		if code := try(zone, today.AddDate(0, 0, 1).Format("2006-01-02")); code != "under_age" {
-			t.Errorf("%s: turning 18 tomorrow gave %q", zone, code)
-		}
-	}
-}
-
 func TestEligibility(t *testing.T) {
 	t.Parallel()
 	e, _ := setup(t)
 	m := newcomer(e)
-	for _, bad := range []string{`{"first_name":" ","birth_date":"1990-01-01"}`, `{"first_name":"A","birth_date":"1990-02-30"}`,
-		`{"first_name":"A","birth_date":"1850-01-01"}`, `{"first_name":"A","birth_date":"3000-01-01"}`, `{"first_name":"a@b.com","birth_date":"1990-01-01"}`} {
+	for _, bad := range []string{`{"first_name":" "}`, `{"first_name":"a@b.com"}`} {
 		if res := e.Do(t, m, "POST", "/v1/me/eligibility", bad); res.Status != 422 {
 			t.Errorf("%s: %d", bad, res.Status)
 		}
 	}
-	good := map[string]string{"first_name": " Ada ", "birth_date": "1990-02-28"}
+	good := map[string]string{"first_name": " Ada "}
 	me := testkit.Call[profile.Me](t, e, m, "POST", "/v1/me/eligibility", good, 200)
-	if me.FirstName != "Ada" || me.OnboardingStep != "personality" || *me.BirthDate != "1990-02-28" || me.Plan != "free" {
+	if me.FirstName != "Ada" || me.OnboardingStep != "personality" || me.Plan != "free" {
 		t.Fatalf("%+v", me)
 	}
 	testkit.Call[profile.Me](t, e, m, "POST", "/v1/me/eligibility", good, 200)
-	good["birth_date"] = "1991-02-28"
-	if res := e.Do(t, m, "POST", "/v1/me/eligibility", good); res.Status != 409 {
-		t.Fatalf("birth date changed: %d", res.Status)
+	if scalar[bool](t, e, `SELECT birth_date IS NOT NULL FROM profiles WHERE id=$1`, me.ID) {
+		t.Fatal("unexpected date of birth")
 	}
 
 	unverified := e.Member(t, "Una")
@@ -139,9 +100,9 @@ func TestOnboardingOrder(t *testing.T) {
 		return e.Do(t, m, "POST", "/v1/me/onboarding", map[string]string{"step": step})
 	}
 	if res := post("eligibility"); res.Status != 403 {
-		t.Fatalf("eligibility without a birth date: %d", res.Status)
+		t.Fatalf("eligibility without a name: %d", res.Status)
 	}
-	me := testkit.Call[profile.Me](t, e, m, "POST", "/v1/me/eligibility", map[string]string{"first_name": "Ada", "birth_date": "1990-01-01"}, 200)
+	me := testkit.Call[profile.Me](t, e, m, "POST", "/v1/me/eligibility", map[string]string{"first_name": "Ada"}, 200)
 	order := []string{"personality", "agent", "about", "privacy", "intention", "done"}
 	supply := map[string]func(){
 		"personality": func() {
@@ -187,30 +148,25 @@ func TestOnboardingOrder(t *testing.T) {
 	}
 }
 
-func TestLocationIsRoundedBeforeStorage(t *testing.T) {
+func TestOnlyDirectoryCitiesHaveCoordinates(t *testing.T) {
 	t.Parallel()
 	e, _ := setup(t)
 	m := e.Member(t, "Maya")
-	me := testkit.Call[profile.Me](t, e, m, "PATCH", "/v1/me", `{"location":{"lat":43.589123,"lng":-79.644567},"area_label":"Mississauga"}`, 200)
+	me := testkit.Call[profile.Me](t, e, m, "PATCH", "/v1/me", `{"area_label":"Mississauga, Ontario, Canada"}`, 200)
 	if !me.HasLocation {
-		t.Fatal("no location")
+		t.Fatal("missing city centre")
 	}
-	got := scalar[string](t, e, `SELECT ST_Y(location::geometry) || ',' || ST_X(location::geometry) FROM profiles WHERE id = $1`, m.ID)
-	if strings.Contains(got, "43.5891") || strings.Contains(got, "79.6445") {
-		t.Fatalf("exact position stored: %s", got)
+	if !scalar[bool](t, e, `SELECT ST_Equals(location::geometry,ST_SetSRID(ST_MakePoint(-79.658,43.579),4326)) FROM profiles WHERE id=$1`, m.ID) {
+		t.Fatal("wrong centre")
 	}
-	metres := scalar[float64](t, e, `SELECT ST_Distance(location, ST_MakePoint(-79.644567, 43.589123)::geography) FROM profiles WHERE id = $1`, m.ID)
-	if metres > 900 {
-		t.Fatalf("moved %f m", metres)
-	}
-	for _, body := range []string{`{"location":{"lat":91,"lng":0}}`, `{"location":{"lat":1}}`, `{"area_label":"12 Elm Street"}`,
+	for _, body := range []string{`{"location":{"lat":43.58,"lng":-79.63}}`, `{"area_label":"Port Credit, Mississauga"}`, `{"location":{"lat":1}}`, `{"area_label":"12 Elm Street"}`,
 		`{"area_label":"L5B 3C2"}`, `{"headline":"Text me on +1 416 555 0199"}`, `{"timezone":"Mars/Base"}`, `{"languages":[""]}`} {
 		if res := e.Do(t, m, "PATCH", "/v1/me", body); res.Status != 422 {
 			t.Errorf("%s: %d", body, res.Status)
 		}
 	}
-	me = testkit.Call[profile.Me](t, e, m, "PATCH", "/v1/me", `{"location":null}`, 200)
-	if me.HasLocation || me.AreaLabel != "Mississauga" {
+	me = testkit.Call[profile.Me](t, e, m, "PATCH", "/v1/me", `{"area_label":"Ontario, Canada"}`, 200)
+	if me.HasLocation || me.AreaLabel != "Ontario, Canada" {
 		t.Fatalf("%+v", me)
 	}
 }
@@ -226,11 +182,7 @@ func TestDatingChoice(t *testing.T) {
 	if res := e.Do(t, m, "PATCH", "/v1/me", `{"dating_opt_in":true}`); res.ErrorCode() != "email_unverified" {
 		t.Fatalf("%d %s", res.Status, res.Body)
 	}
-	e.Exec(t, `UPDATE profiles SET email_verified_at = now(), birth_date = (now() - interval '17 years')::date WHERE id = $1`, m.ID)
-	if res := e.Do(t, m, "PATCH", "/v1/me", `{"dating_opt_in":true}`); res.ErrorCode() != "under_age" {
-		t.Fatalf("%d %s", res.Status, res.Body)
-	}
-	e.Exec(t, `UPDATE profiles SET birth_date = '1990-01-01' WHERE id = $1`, m.ID)
+	e.Exec(t, `UPDATE profiles SET email_verified_at=now(), birth_date=NULL WHERE id=$1`, m.ID)
 	testkit.Call[profile.Me](t, e, m, "PATCH", "/v1/me", `{"dating_opt_in":true}`, 200)
 
 	for _, category := range []string{"dating", "sports"} {
@@ -264,7 +216,7 @@ func TestPersonShowsOnlyWhatIsAllowed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.FirstName != "Noah" || p.PhotoURL != nil || *p.DistanceBand != "Within 10 km" || *p.AgeRange != "35 to 44" ||
+	if p.FirstName != "Noah" || p.PhotoURL != nil || *p.DistanceBand != "Within 10 km" || p.AgeRange != nil ||
 		*p.Headline != "Learning tennis" || p.Agent.Name != "Bo" || !p.Verified || p.TestMember {
 		t.Fatalf("%+v", p)
 	}
@@ -342,8 +294,8 @@ func TestProfileDetailsBecomeMemories(t *testing.T) {
 	t.Parallel()
 	e, _ := setup(t)
 	m := e.Member(t, "Maya")
-	testkit.Call[profile.Me](t, e, m, "PATCH", "/v1/me", `{"languages":["French","french"," English "],"area_label":"Mississauga"}`, 200)
-	if got := scalar[string](t, e, `SELECT string_agg(body || ':' || visibility, '|' ORDER BY key) FROM memories`); got != "Speaks French, English:matching|Lives around Mississauga:private" {
+	testkit.Call[profile.Me](t, e, m, "PATCH", "/v1/me", `{"languages":["French","french"," English "],"area_label":"Mississauga, Ontario, Canada"}`, 200)
+	if got := scalar[string](t, e, `SELECT string_agg(body || ':' || visibility, '|' ORDER BY key) FROM memories`); got != "Speaks French, English:matching|Lives around Mississauga, Ontario, Canada:private" {
 		t.Fatal(got)
 	}
 	testkit.Call[profile.Me](t, e, m, "PATCH", "/v1/me", `{"languages":[],"area_label":""}`, 200)
@@ -352,22 +304,19 @@ func TestProfileDetailsBecomeMemories(t *testing.T) {
 	}
 }
 
-// Somebody may move their own location and read the distance each time. That must
-// not find the edge of a circle around the other person: everyone in the same
-// area of about 3 km looks the same from everywhere.
 func TestDistanceBandsCannotLocateAPerson(t *testing.T) {
 	t.Parallel()
 	e, people := setup(t)
 	ctx := context.Background()
 	eve, maya, noah := e.Member(t, "Eve"), e.Member(t, "Maya"), e.Member(t, "Noah")
-	at := func(m testkit.Member, lat, lng float64) {
-		testkit.Call[profile.Me](t, e, m, "PATCH", "/v1/me", map[string]any{"location": map[string]float64{"lat": lat, "lng": lng}}, 200)
+	at := func(m testkit.Member, city string) {
+		testkit.Call[profile.Me](t, e, m, "PATCH", "/v1/me", map[string]string{"area_label": city + ", Ontario, Canada"}, 200)
 	}
-	at(maya, 43.58, -79.66)
-	at(noah, 43.60, -79.64) // about 2.7 km away from Maya
+	at(maya, "Mississauga")
+	at(noah, "Mississauga")
 	bands := []string{"Within 5 km", "Within 10 km", "Within 25 km", "Within 50 km", "Within 100 km"}
-	for lat := 43.40; lat < 43.80; lat += 0.02 {
-		at(eve, lat, -79.65)
+	for _, city := range []string{"Toronto", "Hamilton", "Brampton", "Mississauga"} {
+		at(eve, city)
 		var seen []string
 		for _, m := range []testkit.Member{maya, noah} {
 			p, err := people.Person(ctx, e.Deps.DB, eve.ID, m.ID)
@@ -381,7 +330,23 @@ func TestDistanceBandsCannotLocateAPerson(t *testing.T) {
 			}
 		}
 		if seen[0] != seen[1] {
-			t.Errorf("from %.2f the two are told apart: %v", lat, seen)
+			t.Errorf("from %s the two are told apart: %v", city, seen)
 		}
+	}
+}
+
+func TestPreviousDevicePointIsForgotten(t *testing.T) {
+	t.Parallel()
+	e, _ := setup(t)
+	m := e.Member(t, "Jo")
+	e.Exec(t, `UPDATE profiles SET area_label='Port Credit, Mississauga', location=ST_MakePoint(-79.65,43.57)::geography,legacy_place=true WHERE id=$1`, m.ID)
+	for range 2 {
+		if err := profile.UpgradePlaces(context.Background(), e.Deps.DB); err != nil {
+			t.Fatal(err)
+		}
+	}
+	me := testkit.Call[profile.Me](t, e, m, "GET", "/v1/me", nil, 200)
+	if me.HasLocation || me.AreaLabel != "Mississauga" {
+		t.Fatal("expected a city without a device location")
 	}
 }

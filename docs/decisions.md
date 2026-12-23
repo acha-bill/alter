@@ -10,14 +10,15 @@ The following decisions require further design, technical or commercial explorat
 |---|---|
 | Product name | Undecided |
 | Brand identity | Undecided |
-| Character options | 12 avatars and 12 personalities, chosen independently. Users name their own agent. |
+| Character options | 12 avatars and 12 personalities, chosen independently. Start with Pip or choose another personality, appearance and name. |
 | Character generation | Higgsfield, soft 3D illustrated style. Sprite sheets instead of video to control cost |
 | World visual direction | High-resolution isometric 2D artwork, no pixel art |
 | Final district names | Working concepts established |
 | Geographic representation | Personalized shared environment |
 | Agent discovery visibility | Permission-controlled |
-| Minimum user age | 18, by self-declared birth date |
-| Verification requirements | Verified email and birth date. Phone checks can be added later through a paid provider |
+| Location | Optional city, province or country from the directory. Device coordinates stay local. Distance uses public city centres |
+| Minimum user age | 18 under the terms. No birth date or age verification in onboarding |
+| Verification requirements | Verified email. No age verification or age ranges on profiles |
 | Free conversation limits | 100 messages to the agent per month, adjustable by configuration |
 | Free investigation limits | 10 follow-up questions per month, adjustable by configuration |
 | Premium fair usage limits | 3,000 agent messages and 300 follow-ups per month, adjustable by configuration |

@@ -29,9 +29,6 @@ type area struct {
 // Points are the middle of a town, never an address.
 var areas = map[string]area{
 	"toronto":       {"Toronto", "America/Toronto", -79.38, 43.65},
-	"etobicoke":     {"Etobicoke", "America/Toronto", -79.55, 43.65},
-	"north_york":    {"North York", "America/Toronto", -79.41, 43.77},
-	"scarborough":   {"Scarborough", "America/Toronto", -79.26, 43.77},
 	"mississauga":   {"Mississauga", "America/Toronto", -79.64, 43.59},
 	"brampton":      {"Brampton", "America/Toronto", -79.76, 43.73},
 	"markham":       {"Markham", "America/Toronto", -79.34, 43.86},
@@ -59,10 +56,10 @@ var people = []person{
 	{name: "Marcus", agent: "Bounce", avatar: "orbit", personality: "playful_sidekick", headline: "Pickup basketball and bad puns", area: "toronto",
 		want:  want{category: "sports", objective: "Find people for pickup basketball", topics: []string{"basketball"}, when: evenings},
 		share: []string{"interest.basketball: Plays pickup basketball", "interest.video_games: Plays video games"}},
-	{name: "Hana", agent: "Pebble", avatar: "cairn", personality: "calm_agent", headline: "Climber who is patient with beginners", area: "north_york",
+	{name: "Hana", agent: "Pebble", avatar: "cairn", personality: "calm_agent", headline: "Climber who is patient with beginners", area: "toronto",
 		want:  want{category: "sports", objective: "Find a climbing partner", topics: []string{"climbing"}},
 		share: []string{"interest.climbing: Climbs indoors twice a week", "experience.first_aid: Has a first aid certificate"}},
-	{name: "Diego", agent: "Gol", avatar: "coil", personality: "gracious_host", headline: "Sunday football organiser", area: "etobicoke", langs: []string{"en", "es"},
+	{name: "Diego", agent: "Gol", avatar: "coil", personality: "gracious_host", headline: "Sunday football organiser", area: "toronto", langs: []string{"en", "es"},
 		want:  want{category: "sports", objective: "Find players for Sunday football", topics: []string{"football"}, when: []string{"sun_morning", "sun_afternoon"}, group: 8},
 		share: []string{"interest.football: Organises a friendly football game", "background.spanish: Speaks Spanish"}},
 
@@ -81,7 +78,7 @@ var people = []person{
 	{name: "Noah", agent: "Biscuit", avatar: "moss", personality: "warm_encourager", headline: "New in town and learning the streetcars", area: "toronto",
 		want:  want{category: "friendship", objective: "Make friends in a new city", topics: []string{"moving_to_a_new_city", "coffee"}},
 		share: []string{"interest.coffee: Likes trying coffee shops", "experience.moving_to_a_new_city: Moved to Toronto this year"}},
-	{name: "Grace", agent: "Juniper", avatar: "skein", personality: "storyteller", headline: "Knits, reads, talks to dogs", area: "scarborough",
+	{name: "Grace", agent: "Juniper", avatar: "skein", personality: "storyteller", headline: "Knits, reads, talks to dogs", area: "toronto",
 		want:  want{category: "friendship", objective: "Find a friend to knit and read with", topics: []string{"knitting", "reading"}},
 		share: []string{"interest.knitting: Knits jumpers", "interest.reading: Reads mystery novels"}},
 	{name: "Owen", agent: "Biff", avatar: "dusk", personality: "dry_wit", headline: "Board games and strong opinions about soup", area: "markham",
@@ -92,10 +89,10 @@ var people = []person{
 	{name: "Sofia", agent: "Clementine", avatar: "sprig", personality: "gracious_host", headline: "Hiker and pastry enthusiast", area: "toronto",
 		want:  want{category: "dating", objective: "Meet someone for a serious relationship", topics: []string{"hiking", "baking"}},
 		share: []string{"interest.hiking: Hikes on weekends", "interest.baking: Bakes bread"}, ask: []string{"objective.children: Would like children one day"}},
-	{name: "Daniel", agent: "Atlas", avatar: "fold", personality: "curious_explorer", headline: "Cinema, live music, long walks", area: "etobicoke",
+	{name: "Daniel", agent: "Atlas", avatar: "fold", personality: "curious_explorer", headline: "Cinema, live music, long walks", area: "toronto",
 		want:  want{category: "dating", objective: "Meet someone to date who enjoys films", topics: []string{"cinema", "live_music"}},
 		share: []string{"interest.cinema: Watches a film every week", "interest.live_music: Goes to small concerts"}},
-	{name: "Robin", agent: "Lark", avatar: "reed", personality: "playful_sidekick", headline: "Pottery, puns and pancakes", area: "north_york",
+	{name: "Robin", agent: "Lark", avatar: "reed", personality: "playful_sidekick", headline: "Pottery, puns and pancakes", area: "toronto",
 		want:  want{category: "dating", objective: "Meet someone kind to go on dates with", topics: []string{"pottery", "cooking"}},
 		share: []string{"interest.pottery: Makes pottery", "interest.cooking: Cooks for friends"}},
 
@@ -117,7 +114,7 @@ var people = []person{
 	{name: "Viktor", agent: "Packet", avatar: "cairn", personality: "dry_wit", headline: "Cloud engineer, recovering night owl", area: "vaughan",
 		want:  want{category: "professional_networking", objective: "Meet people who work in cloud computing", topics: []string{"cloud_computing", "cybersecurity"}, remote: true},
 		share: []string{"background.cloud_computing: Works in cloud computing", "background.cybersecurity: Works in cybersecurity"}},
-	{name: "Renée", agent: "Marlow", avatar: "skein", personality: "gracious_host", headline: "Nurse, union rep, choir alto", area: "scarborough", langs: []string{"en", "fr"},
+	{name: "Renée", agent: "Marlow", avatar: "skein", personality: "gracious_host", headline: "Nurse, union rep, choir alto", area: "toronto", langs: []string{"en", "fr"},
 		want:  want{category: "professional_networking", objective: "Meet other nurses and health workers", topics: []string{"nursing", "medicine"}},
 		share: []string{"background.nursing: Works as a nurse", "interest.singing: Sings in a choir"}},
 
@@ -125,7 +122,7 @@ var people = []person{
 	{name: "Helen", agent: "Sage", avatar: "dusk", personality: "straight_shooter", headline: "Retired product director who still has opinions", area: "oakville",
 		want:  want{category: "mentorship", objective: "Mentor someone in product management", topics: []string{"product_management"}, remote: true},
 		share: []string{"background.product_management: Twenty years in product management", "experience.mentoring: Mentored twelve people"}},
-	{name: "Samir", agent: "Lantern", avatar: "fold", personality: "warm_encourager", headline: "Engineering manager who likes teaching", area: "north_york",
+	{name: "Samir", agent: "Lantern", avatar: "fold", personality: "warm_encourager", headline: "Engineering manager who likes teaching", area: "toronto",
 		want:  want{category: "mentorship", objective: "Mentor a junior software engineer", topics: []string{"software_engineering", "python"}, remote: true},
 		share: []string{"background.software_engineering: Fifteen years as a software engineer", "background.python: Teaches Python"}},
 	{name: "Jade", agent: "Finch", avatar: "sprig", personality: "curious_explorer", headline: "Junior designer with a hundred questions", area: "toronto",
@@ -147,15 +144,15 @@ var people = []person{
 	{name: "Theo", agent: "Popcorn", avatar: "orbit", personality: "playful_sidekick", headline: "Never leaves before the credits", area: "toronto",
 		want:  want{category: "entertainment", objective: "Find someone to go to the cinema with", topics: []string{"cinema", "comedy"}, when: evenings},
 		share: []string{"interest.cinema: Goes to the cinema every week", "interest.comedy: Likes stand-up comedy"}},
-	{name: "Yuki", agent: "Encore", avatar: "quill", personality: "quiet_observer", headline: "Small venues, big headphones", area: "north_york", langs: []string{"en", "ja"},
+	{name: "Yuki", agent: "Encore", avatar: "quill", personality: "quiet_observer", headline: "Small venues, big headphones", area: "toronto", langs: []string{"en", "ja"},
 		want:  want{category: "entertainment", objective: "Find a concert buddy", topics: []string{"live_music", "jazz"}},
 		share: []string{"interest.live_music: Goes to jazz concerts", "background.japanese: Speaks Japanese"}},
 
 	// Community
-	{name: "Estelle", agent: "Ndolé", avatar: "umber", personality: "warm_encourager", headline: "Cooks for twenty, invites thirty", area: "north_york", langs: []string{"en", "fr"},
+	{name: "Estelle", agent: "Ndolé", avatar: "umber", personality: "warm_encourager", headline: "Cooks for twenty, invites thirty", area: "toronto", langs: []string{"en", "fr"},
 		want:  want{category: "community", objective: "Meet other Cameroonians nearby", topics: []string{"cameroonian"}},
 		share: []string{"background.cameroonian: Grew up in Cameroon", "interest.cooking: Cooks Cameroonian food"}},
-	{name: "Arjun", agent: "Harbor", avatar: "reed", personality: "practical_planner", headline: "Helping newcomers find their feet", area: "scarborough", langs: []string{"en", "hi", "ta"},
+	{name: "Arjun", agent: "Harbor", avatar: "reed", personality: "practical_planner", headline: "Helping newcomers find their feet", area: "toronto", langs: []string{"en", "hi", "ta"},
 		want:  want{category: "community", objective: "Meet newcomers to Canada", topics: []string{"newcomers", "indian"}},
 		share: []string{"experience.newcomers: Moved to Canada six years ago", "background.tamil: Speaks Tamil"}},
 
@@ -182,12 +179,12 @@ var people = []person{
 	{name: "Imani", agent: "Shutter", avatar: "quill", personality: "bold_starter", headline: "Portrait photographer building a portfolio", area: "toronto",
 		want:  want{category: "creative_collaboration", objective: "Find a model for portrait photography", topics: []string{"photography"}},
 		share: []string{"background.photography: Portrait photographer", "interest.fashion: Follows fashion"}},
-	{name: "Luca", agent: "Riff", avatar: "fold", personality: "playful_sidekick", headline: "Songwriter with half-finished choruses", area: "etobicoke", langs: []string{"en", "it"},
+	{name: "Luca", agent: "Riff", avatar: "fold", personality: "playful_sidekick", headline: "Songwriter with half-finished choruses", area: "toronto", langs: []string{"en", "it"},
 		want:  want{category: "creative_collaboration", objective: "Find someone to write songs with", topics: []string{"songwriting", "music_production"}, remote: true},
 		share: []string{"interest.songwriting: Writes songs", "interest.piano: Plays the piano"}},
 
 	// Volunteering
-	{name: "Beatrice", agent: "Clover", avatar: "sprig", personality: "warm_encourager", headline: "Food bank regular", area: "scarborough",
+	{name: "Beatrice", agent: "Clover", avatar: "sprig", personality: "warm_encourager", headline: "Food bank regular", area: "toronto",
 		want:  want{category: "volunteering", objective: "Find people to volunteer at a food bank", topics: []string{"food_banks"}, when: weekend},
 		share: []string{"experience.food_banks: Volunteers at a food bank", "interest.gardening: Grows tomatoes"}},
 	{name: "Jonah", agent: "Tide", avatar: "coil", personality: "curious_explorer", headline: "Shoreline clean-ups and birdwatching", area: "pickering",
@@ -206,7 +203,7 @@ var people = []person{
 		share: []string{"interest.eating_out: Tries a new restaurant every week", "background.vietnamese: Speaks Vietnamese"}},
 
 	// General
-	{name: "Pat", agent: "Fathom", avatar: "dusk", personality: "dry_wit", headline: "Restoring a 1978 van, slowly", area: "etobicoke",
+	{name: "Pat", agent: "Fathom", avatar: "dusk", personality: "dry_wit", headline: "Restoring a 1978 van, slowly", area: "toronto",
 		want:  want{category: "general", objective: "Find someone who knows about old cars", topics: []string{"cars"}},
 		share: []string{"interest.cars: Restores an old van", "interest.home_improvement: Fixes most things"}},
 	{name: "Ada", agent: "Vellum", avatar: "fold", personality: "careful_researcher", headline: "Traces family trees for fun", area: "london",

@@ -47,11 +47,10 @@ func (s *Service) Person(ctx context.Context, q db.Querier, viewer, other uuid.U
 	p := Person{ID: other}
 	var photo *string
 	var metres *float64
-	var age *int
+
 	err := q.QueryRow(ctx, `
 		SELECT p.first_name, NULLIF(p.headline, ''), NULLIF(p.area_label, ''),
 		       p.email_verified_at IS NOT NULL, p.synthetic,
-		       date_part('year', age(($3::timestamptz AT TIME ZONE p.timezone)::date, p.birth_date))::int,
 		       (SELECT ST_Distance(ST_SetSRID(ST_MakePoint(round(ST_X(p.location::geometry) / s.x) * s.x, y.lat), 4326)::geography, v.location) + 2500
 		          FROM (SELECT round(ST_Y(p.location::geometry) / 0.03) * 0.03 AS lat) y,
 		               LATERAL (SELECT 0.03 / GREATEST(cos(radians(y.lat)), 0.03) AS x) s),
@@ -62,8 +61,8 @@ func (s *Service) Person(ctx context.Context, q db.Querier, viewer, other uuid.U
 		       COALESCE(a.accent, 'default'), COALESCE(a.accessory, 'none')
 		FROM profiles p JOIN profiles v ON v.id = $1 LEFT JOIN agents a ON a.profile_id = p.id
 		WHERE p.id = $2 AND p.deleted_at IS NULL AND p.suspended_at IS NULL AND NOT is_blocked($1, $2)`,
-		viewer, other, s.Clock()).
-		Scan(&p.FirstName, &p.Headline, &p.AreaLabel, &p.Verified, &p.TestMember, &age, &metres, &photo,
+		viewer, other).
+		Scan(&p.FirstName, &p.Headline, &p.AreaLabel, &p.Verified, &p.TestMember, &metres, &photo,
 			&p.Agent.Name, &p.Agent.AvatarID, &p.Agent.Accent, &p.Agent.Accessory)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Person{}, ErrNoPerson
@@ -71,7 +70,7 @@ func (s *Service) Person(ctx context.Context, q db.Querier, viewer, other uuid.U
 	if err != nil {
 		return Person{}, err
 	}
-	p.AgeRange, p.DistanceBand = ageRange(age), distanceBand(metres)
+	p.DistanceBand = distanceBand(metres)
 	if photo != nil {
 		link, err := s.Files.URL(ctx, *photo)
 		if err != nil {
@@ -80,22 +79,6 @@ func (s *Service) Person(ctx context.Context, q db.Querier, viewer, other uuid.U
 		p.PhotoURL = &link
 	}
 	return p, nil
-}
-
-func ageRange(age *int) *string {
-	if age == nil {
-		return nil
-	}
-	for _, b := range []struct {
-		below int
-		label string
-	}{{25, "18 to 24"}, {35, "25 to 34"}, {45, "35 to 44"}, {55, "45 to 54"}, {65, "55 to 64"}} {
-		if *age < b.below {
-			return &b.label
-		}
-	}
-	oldest := "65 or over"
-	return &oldest
 }
 
 // distanceBand words a distance that is already rounded up, so it is never untrue.

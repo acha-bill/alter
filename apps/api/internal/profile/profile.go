@@ -34,12 +34,13 @@ type Service struct {
 func New(d platform.Deps) *Service { return &Service{Deps: d} }
 
 func (s *Service) Routes(r httpx.Router) {
+	r.Public("GET /v1/places", http.HandlerFunc(placeDirectory))
 	r.Handle("GET /v1/me", httpx.Handle(s.me))
 	r.Handle("PATCH /v1/me", httpx.Handle(s.update))
 	r.Handle("POST /v1/me/eligibility", httpx.Handle(s.confirmEligibility))
 	r.Handle("POST /v1/me/onboarding", httpx.Handle(s.completeStep))
-	r.Handle("POST /v1/me/photo", httpx.Limit(httpx.Rate{Count: 20, Per: time.Hour}, httpx.Handle(Adult(s.newPhoto))))
-	r.Handle("PUT /v1/me/photo", httpx.Limit(httpx.Rate{Count: 20, Per: time.Hour}, httpx.Handle(Adult(s.confirmPhoto))))
+	r.Handle("POST /v1/me/photo", httpx.Limit(httpx.Rate{Count: 20, Per: time.Hour}, httpx.Handle(Named(s.newPhoto))))
+	r.Handle("PUT /v1/me/photo", httpx.Limit(httpx.Rate{Count: 20, Per: time.Hour}, httpx.Handle(Named(s.confirmPhoto))))
 	r.Handle("DELETE /v1/me/photo", httpx.Handle(s.deletePhoto))
 }
 
@@ -51,15 +52,14 @@ func (s *Service) Schedules() []*river.PeriodicJob {
 	return []*river.PeriodicJob{jobs.Every(24*time.Hour, cleanFilesArgs{})}
 }
 
-var errAgeFirst = httpx.Error{Status: http.StatusForbidden, Code: "eligibility_required",
-	Message: "Confirm your name and birth date first."}
+var errNameFirst = httpx.Error{Status: http.StatusForbidden, Code: "eligibility_required",
+	Message: "Enter your first name to continue."}
 
-// Adult wraps a handler that stores something about the member. Nothing is
-// stored about anyone who has not confirmed that they are 18 or over.
-func Adult(fn httpx.Func) httpx.Func {
+// Named requires the initial verified-email and first-name step.
+func Named(fn httpx.Func) httpx.Func {
 	return func(ctx context.Context, r *http.Request) (any, error) {
 		if auth.Profile(ctx).OnboardingStep == "eligibility" {
-			return nil, errAgeFirst
+			return nil, errNameFirst
 		}
 		return fn(ctx, r)
 	}

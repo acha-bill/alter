@@ -116,7 +116,7 @@ The agent's ability to accurately understand and remember its human is central t
 
 | Category | Examples |
 |---|---|
-| Identity | Name, age range, location |
+| Identity | Name and chosen city, province or country |
 | Background | Education, profession, languages |
 | Interests | Tennis, entrepreneurship, technology |
 | Personality | Communication preferences, social tendencies |

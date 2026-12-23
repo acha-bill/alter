@@ -15,8 +15,7 @@ import (
 // the caller ($1) without what others keep private: another person appears by
 // first name only, as the member already sees them.
 var sections = []struct{ name, sql string }{
-	{"profile", `SELECT id, email, first_name, birth_date, headline, area_label, ST_Y(location::geometry) AS approximate_lat,
-		ST_X(location::geometry) AS approximate_lng, timezone, languages, onboarding_step, email_verified_at, phone_verified_at,
+	{"profile", `SELECT id, email, first_name, headline, area_label, timezone, languages, onboarding_step, email_verified_at, phone_verified_at,
 		discoverable, dating_opt_in_at, role, synthetic AS test_member, last_seen_at, created_at, updated_at
 		FROM profiles WHERE id = $1`},
 	{"personality", `SELECT bank_version, answers, dimensions, archetype_id, summary, edited_summary, updated_at

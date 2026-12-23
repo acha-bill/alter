@@ -18,9 +18,6 @@ func (s *Service) setDating(ctx context.Context, tx pgx.Tx, me Me, on bool) erro
 		if !me.EmailVerified {
 			return errEmailFirst
 		}
-		if !s.isAdult(me) {
-			return errUnderAge
-		}
 		_, err := tx.Exec(ctx, `UPDATE profiles SET dating_opt_in_at = $2 WHERE id = $1`, me.ID, s.Clock())
 		return err
 	}
@@ -28,7 +25,7 @@ func (s *Service) setDating(ctx context.Context, tx pgx.Tx, me Me, on bool) erro
 		return err
 	}
 	rows, err := tx.Query(ctx, `UPDATE intentions SET status = 'paused', next_explore_at = NULL, updated_at = $2,
-			status_reason = 'Paused because you turned dating off.'
+			status_reason = 'Paused because you stopped romantic introductions.'
 		WHERE profile_id = $1 AND category = 'dating' AND status IN ('active', 'needs_input') RETURNING id`, me.ID, s.Clock())
 	if err != nil {
 		return err
@@ -91,9 +88,5 @@ func (s *Service) closeDating(ctx context.Context, tx pgx.Tx, id uuid.UUID) erro
 	return nil
 }
 
-var (
-	errUnderAge = httpx.Error{Status: http.StatusForbidden, Code: "under_age",
-		Message: "Alter is only for people aged 18 or over. We have not saved your birth date."}
-	errEmailFirst = httpx.Error{Status: http.StatusForbidden, Code: "email_unverified",
-		Message: "Confirm your email address first. Open the link we sent you, then try again."}
-)
+var errEmailFirst = httpx.Error{Status: http.StatusForbidden, Code: "email_unverified",
+	Message: "Confirm your email address first. Open the link we sent you, then try again."}

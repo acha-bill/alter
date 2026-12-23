@@ -35,7 +35,7 @@ type Service struct {
 func New(d platform.Deps, people *profile.Service) *Service { return &Service{Deps: d, people: people} }
 
 func (s *Service) Routes(r httpx.Router) {
-	adult := func(fn httpx.Func) http.Handler { return httpx.Handle(profile.Adult(fn)) }
+	adult := func(fn httpx.Func) http.Handler { return httpx.Handle(profile.Named(fn)) }
 	r.Handle("GET /v1/memories", httpx.Handle(s.list))
 	r.Handle("POST /v1/memories", adult(s.add))
 	r.Handle("PATCH /v1/memories/{id}", adult(s.update))

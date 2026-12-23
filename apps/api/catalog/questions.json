@@ -78,7 +78,7 @@
       "id": "dinner_guests",
       "kind": "scored",
       "dimension": "social_energy",
-      "text": "You're cooking on Friday and can invite anyone. How many places do you set?",
+      "text": "Friday dinner at yours. Who’s coming?",
       "choices": [
         {
           "id": "two",
@@ -122,7 +122,7 @@
       "id": "after_long_week",
       "kind": "scored",
       "dimension": "social_energy",
-      "text": "It's six o'clock at the end of a demanding week. Which evening sounds best?",
+      "text": "It’s been a long week. What would feel good tonight?",
       "choices": [
         {
           "id": "alone",
@@ -164,7 +164,7 @@
       "id": "know_only_host",
       "kind": "scored",
       "dimension": "social_energy",
-      "text": "You arrive at a gathering and only know the host. Where are you half an hour later?",
+      "text": "You only know the host. Where would I find you once the party gets going?",
       "choices": [
         {
           "id": "corner",
@@ -199,7 +199,7 @@
       "id": "no_date_set",
       "kind": "scored",
       "dimension": "initiative",
-      "text": "Your friends keep saying you should all go for a hike. Nobody has picked a day. What do you do?",
+      "text": "Everyone’s up for a hike, but the group chat’s gone quiet. Your move?",
       "choices": [
         {
           "id": "pick",
@@ -241,7 +241,7 @@
       "id": "new_neighbour",
       "kind": "scored",
       "dimension": "initiative",
-      "text": "A new neighbour is moving in next door and you're both outside. What happens next?",
+      "text": "Someone’s moving in next door. You catch their eye. What happens?",
       "choices": [
         {
           "id": "introduce",
@@ -275,7 +275,7 @@
       "id": "after_class",
       "kind": "scored",
       "dimension": "initiative",
-      "text": "You've enjoyed talking to someone at a weekly class. How do you get to know them better?",
+      "text": "There’s someone you always end up chatting with after class. What’s next?",
       "choices": [
         {
           "id": "coffee",
@@ -318,7 +318,7 @@
       "id": "free_evening",
       "kind": "scored",
       "dimension": "novelty",
-      "text": "You have a free evening and feel like eating out. Where do you go?",
+      "text": "You’re hungry and the evening’s yours. Where are you headed?",
       "choices": [
         {
           "id": "usual",
@@ -359,7 +359,7 @@
       "id": "week_away",
       "kind": "scored",
       "dimension": "novelty",
-      "text": "Someone offers you a week away, all paid for. Which trip do you take?",
+      "text": "You’ve got a week off and the trip’s paid for. Where to?",
       "choices": [
         {
           "id": "return",
@@ -392,7 +392,7 @@
       "id": "free_course",
       "kind": "scored",
       "dimension": "novelty",
-      "text": "You win a place on a free six-week course. What do you choose?",
+      "text": "You can take a class for free. What sounds fun?",
       "choices": [
         {
           "id": "improve",
@@ -426,7 +426,7 @@
       "id": "new_interest",
       "kind": "scored",
       "dimension": "breadth",
-      "text": "A month ago you got hooked on a new subject. Where are you now?",
+      "text": "Remember that thing you got really into last month? Still into it?",
       "choices": [
         {
           "id": "deeper",
@@ -468,7 +468,7 @@
       "id": "late_conversation",
       "kind": "scored",
       "dimension": "breadth",
-      "text": "Which conversation would keep you up past midnight?",
+      "text": "It’s way past bedtime. What are we still talking about?",
       "choices": [
         {
           "id": "one_question",
@@ -510,7 +510,7 @@
       "id": "big_museum",
       "kind": "scored",
       "dimension": "breadth",
-      "text": "You have two hours in an enormous museum. How do you spend them?",
+      "text": "We’ve got two hours in a huge museum. Where do we start?",
       "choices": [
         {
           "id": "one_room",
@@ -552,7 +552,7 @@
       "id": "saturday",
       "kind": "scored",
       "dimension": "planning",
-      "text": "It's Thursday evening. What do you know about your Saturday?",
+      "text": "It’s Thursday. How much of Saturday have you figured out?",
       "choices": [
         {
           "id": "times",
@@ -592,7 +592,7 @@
       "id": "day_trip",
       "kind": "scored",
       "dimension": "planning",
-      "text": "You and a friend are taking a train to another town for the day. What's sorted before you leave?",
+      "text": "We’re taking the train out of town tomorrow. What have we planned?",
       "choices": [
         {
           "id": "everything",
@@ -625,7 +625,7 @@
       "id": "swap_plan",
       "kind": "scored",
       "dimension": "planning",
-      "text": "An hour before you meet, a friend suggests doing something completely different. What do you say?",
+      "text": "An hour before you meet, a friend wants to change the whole plan. What do you say?",
       "choices": [
         {
           "id": "keep",
@@ -658,7 +658,7 @@
       "id": "friends_plan",
       "kind": "scored",
       "dimension": "directness",
-      "text": "A friend shows you a plan they're excited about. You can see a problem. What do you do first?",
+      "text": "Your friend’s excited about an idea. You spot a snag. How do you bring it up?",
       "choices": [
         {
           "id": "say",
@@ -699,7 +699,7 @@
       "id": "group_restaurant",
       "kind": "scored",
       "dimension": "directness",
-      "text": "Your group is about to book a restaurant you don't like. What do you do?",
+      "text": "Everyone wants to eat somewhere you don’t like. Do you say anything?",
       "choices": [
         {
           "id": "suggest",
@@ -733,7 +733,7 @@
       "id": "not_for_me",
       "kind": "scored",
       "dimension": "directness",
-      "text": "You're invited to something you don't want to go to. What do you reply?",
+      "text": "You just got an invite you’d love to turn down. What do you text back?",
       "choices": [
         {
           "id": "plain_no",
@@ -773,7 +773,7 @@
     {
       "id": "more_of",
       "kind": "open",
-      "text": "What would you like more of over the next few months?",
+      "text": "What’s missing from your week lately?",
       "choices": [
         {
           "id": "people",
@@ -804,7 +804,7 @@
     {
       "id": "take_off_hands",
       "kind": "open",
-      "text": "What would you most like an agent to take off your hands?",
+      "text": "If I could take one thing off your plate, what would you pick?",
       "choices": [
         {
           "id": "first_step",

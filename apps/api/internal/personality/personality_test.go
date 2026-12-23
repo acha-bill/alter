@@ -239,3 +239,17 @@ func TestInvalidAnswers(t *testing.T) {
 		}
 	}
 }
+
+func TestConversationReflectsOnlyTheLastAnswer(t *testing.T) {
+	e := engine(t)
+	picked := "two"
+	answers := []Answer{{Question: "dinner_guests", Choice: &picked}}
+	next, err := e.NextQuestion(answers)
+	if err != nil || next.Reflection == "" {
+		t.Fatalf("missing reflection: %v", err)
+	}
+	next, err = e.NextQuestion(append(answers, Answer{Question: next.Question.ID}))
+	if err != nil || next.Reflection != "" {
+		t.Fatalf("reflected a skipped choice: %v", err)
+	}
+}

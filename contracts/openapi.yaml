@@ -27,6 +27,14 @@ paths:
   /healthz: {get: {tags: [system], operationId: healthz, security: [], responses: {'200': {description: Process is up}}}}
   /readyz: {get: {tags: [system], operationId: readyz, security: [], responses: {'200': {description: Dependencies are up}}}}
   /v1/config: {get: {tags: [system], operationId: getConfig, security: [], responses: {'200': {$ref: '#/components/responses/Config'}}}}
+  /v1/places:
+    get:
+      tags: [system]
+      operationId: listPlaces
+      security: []
+      description: GeoNames city centres as latitude and longitude pairs. Provinces and countries have empty arrays. Device coordinates stay on the device.
+      responses:
+        '200': {description: Place names, content: {application/json: {schema: {type: object, additionalProperties: {type: array, items: {type: number}}}}}}
   /v1/catalog: {get: {tags: [system], operationId: getCatalog, security: [], description: 'Personalities, avatars, categories, districts and archetype names. Never scoring weights.', responses: {'200': {$ref: '#/components/responses/Catalog'}}}}
   /v1/realtime: {get: {tags: [system], operationId: realtime, security: [], description: 'WebSocket. First client message {"type":"auth","token":"..."}. Server sends {"type","payload"}: see RealtimeEvent.', responses: {'101': {description: Switching protocols}}}}
 
@@ -47,8 +55,8 @@ paths:
     post:
       tags: [profile]
       operationId: confirmEligibility
-      description: Adults only. Requires a verified email. Under 18 returns 403 `under_age` and stores no birth date.
-      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [first_name, birth_date], properties: {first_name: {type: string, minLength: 1, maxLength: 40}, birth_date: {type: string, format: date}}}}}}
+      description: Save a first name after email confirmation. No date of birth is collected.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [first_name], properties: {first_name: {type: string, minLength: 1, maxLength: 40}}}}}}
       responses: {'200': {$ref: '#/components/responses/Me'}}
   /v1/me/onboarding:
     post:
@@ -76,7 +84,7 @@ paths:
       tags: [agent]
       operationId: nextQuestion
       requestBody: {required: true, content: {application/json: {schema: {type: object, required: [answers], properties: {answers: {$ref: '#/components/schemas/Answers'}}}}}}
-      responses: {'200': {description: 'The next question, or null when the run is complete', content: {application/json: {schema: {type: object, required: [question, answered, expected_total], properties: {question: {oneOf: [{$ref: '#/components/schemas/Question'}, {type: 'null'}]}, answered: {type: integer}, expected_total: {type: integer}}}}}}}
+      responses: {'200': {description: 'The next question, or null when the run is complete', content: {application/json: {schema: {type: object, required: [question, answered, expected_total], properties: {question: {oneOf: [{$ref: '#/components/schemas/Question'}, {type: 'null'}]}, answered: {type: integer}, expected_total: {type: integer}, reflection: {type: string, description: Acknowledgement of the previous answer when given}}}}}}}
   /v1/personality:
     get: {tags: [agent], operationId: getPersonality, responses: {'200': {$ref: '#/components/responses/Personality'}}}
     put:
@@ -371,7 +379,6 @@ components:
         email: {type: string}
         email_verified: {type: boolean}
         first_name: {type: string}
-        birth_date: {type: [string, 'null'], format: date}
         headline: {type: string}
         area_label: {type: string}
         has_location: {type: boolean}
@@ -390,8 +397,7 @@ components:
       properties:
         first_name: {type: string, minLength: 1, maxLength: 40}
         headline: {type: string, maxLength: 120}
-        area_label: {type: string, maxLength: 80}
-        location: {type: [object, 'null'], description: Rounded to about 1 km before it is stored, required: [lat, lng], properties: {lat: {type: number}, lng: {type: number}}}
+        area_label: {type: string, maxLength: 120, description: Exact label from listPlaces or an empty string to forget the place}
         timezone: {type: string}
         languages: {$ref: '#/components/schemas/Lines'}
         discoverable: {type: boolean}

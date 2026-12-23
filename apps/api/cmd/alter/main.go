@@ -17,6 +17,7 @@ import (
 	"alter/internal/ops"
 	"alter/internal/platform/config"
 	"alter/internal/platform/db"
+	"alter/internal/profile"
 )
 
 const usage = `usage: alter <command>
@@ -102,6 +103,9 @@ func run(ctx context.Context, command string, args []string) error {
 			return err
 		}
 		err = db.Migrate(ctx, pool, log)
+		if err == nil {
+			err = profile.UpgradePlaces(ctx, pool)
+		}
 		pool.Close()
 		if err != nil || !cfg.SeedMembers {
 			return err

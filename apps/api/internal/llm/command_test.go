@@ -149,7 +149,7 @@ func TestPlacesAskWhatToLookFor(t *testing.T) {
 		"district": {"Entrepreneurship", "Professional networking"},
 		"library":  {"Mentorship", "Learning"},
 		"pavilion": {"Volunteering", "Community"},
-		"garden":   {"Dating", "Something else"},
+		"garden":   {"Relationships", "Something else"},
 		"studio":   {"Photography"},
 		"plaza":    {"Friendship", "Something else"},
 	}
