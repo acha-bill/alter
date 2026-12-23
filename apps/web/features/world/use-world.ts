@@ -1,7 +1,8 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, call } from '@/lib/api/client'
+import { api, call, type Schemas } from '@/lib/api/client'
+import { isApiError } from '@/lib/api/errors'
 import { keys } from '@/lib/api/keys'
 import { addEvents, emptyTimeline, type Timeline, type World } from '@/world'
 import { historyStart } from './visits'
@@ -19,15 +20,29 @@ export const useWorldState = () =>
     refetchInterval: (query) => query.state.data?.activity.encounter_id ? 4_000 : 25_000,
   })
 
-// The transcript is only needed while reading Agent chats.
-export const useWorldConversations = (agentId: string) =>
+// Discoveries uses this same query to point to a pending private decision.
+export const useWorldConversations = (agentId?: string) =>
   useQuery({
     queryKey: [...keys.world, 'conversations', agentId],
+    enabled: !!agentId,
     queryFn: ({ signal }) => call(api.GET('/v1/world/conversations', { signal })),
     gcTime: 0,
     refetchInterval: (query) => query.state.data?.items.some((item) => item.spontaneous && item.status === 'talking') ? 4_000 : 20_000,
     staleTime: 0,
   })
+
+export function useWalkDecision(id: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (decision: NonNullable<Schemas['WorldConversation']['owner_answer']>) =>
+      call(api.POST('/v1/world/conversations/{id}/decision', { params: { path: { id } }, body: { decision } })),
+    onSuccess: () => Promise.all([keys.world, keys.discoveries, keys.notifications, keys.me].map((queryKey) => client.invalidateQueries({ queryKey }))),
+    onError: (error) => {
+      // Another device could have answered, or the meeting may no longer be visible.
+      if (isApiError(error) && [403, 404, 409].includes(error.status)) void client.invalidateQueries({ queryKey: keys.world })
+    },
+  })
+}
 
 /** Every event of the last week or so, extended with only what is new on each refetch. */
 export function useWorldEvents(agentId: string) {

@@ -27,11 +27,11 @@ export function activityTitle(world: World): string {
   switch (activity.state) {
     case 'investigating':
       if (partner && activity.encounter_id) {
-        if (activity.phase === 'goodbye') return `${agent.name} is saying goodbye to ${partner}`
-        if (activity.phase === 'greeting') return `${agent.name} is saying hello to ${partner}${(activity.meetings ?? 0) > 1 ? ' again' : ''}`
+        if (activity.phase === 'goodbye') return `${agent.name} and ${partner} are wrapping up`
+        if (activity.phase === 'greeting') return `${agent.name} just met ${partner}${(activity.meetings ?? 0) > 1 ? ' again' : ''}`
         return `${agent.name} is chatting with ${partner}`
       }
-      return partner ? `${agent.name} is talking to ${partner}` : `${agent.name} is checking a possible match`
+      return partner ? `${agent.name} is checking a possible introduction with ${partner}` : `${agent.name} is checking a possible match`
     case 'waiting':
       return partner ? `${agent.name} is waiting to hear from ${partner}` : `${agent.name} is waiting for an answer`
     case 'exploring':

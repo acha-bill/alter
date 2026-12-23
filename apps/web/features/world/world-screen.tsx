@@ -117,7 +117,7 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
       />
     )
   } else {
-    card = <StatusCard world={world} nothingToDo={nothingToDo} onDetails={details} />
+    card = <StatusCard world={world} nothingToDo={nothingToDo} onDetails={details} stale={unavailable} />
   }
 
   const count = world.totals.online_now
@@ -226,7 +226,7 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
   )
 }
 
-function StatusCard({ world, nothingToDo, onDetails }: { world: World; nothingToDo: boolean; onDetails: () => void }) {
+function StatusCard({ world, nothingToDo, onDetails, stale }: { world: World; nothingToDo: boolean; onDetails: () => void; stale: boolean }) {
   const { agent, activity } = world
   const { name } = agent
   const pause = usePause()
@@ -243,6 +243,7 @@ function StatusCard({ world, nothingToDo, onDetails }: { world: World; nothingTo
           {companions(activity).some((look) => look.test_member) && <TestMemberBadge />}
           {place && out && activity.state !== 'returning' && <p className="text-sm font-bold text-moss-700">{place.name}</p>}
           <p className="font-bold">{title}</p>
+          {!stale && activity.encounter_id && activity.line && activity.phase !== 'goodbye' && <p className="text-[0.9375rem] text-bark">Waiting for a reply</p>}
         </div>
       </div>
       {resume.isError && <p role="alert" className="mt-2 font-bold text-clay-600">{errorMessage(resume.error)}</p>}

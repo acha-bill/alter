@@ -345,7 +345,7 @@ function Unknowns({ discovery }: { discovery: Discovery }) {
 
 const SHOWN = 4
 
-/** What the two agents really said, word for word. */
+/** Automated introduction checks and the answers to follow-up questions. */
 function Conversation({ discovery, agent }: Props) {
   const { exchange, person, status } = discovery
   const [all, setAll] = useState(false)
@@ -355,8 +355,8 @@ function Conversation({ discovery, agent }: Props) {
   const lines = all ? exchange : exchange.slice(-SHOWN)
   const now = new Date()
   return (
-    <Section title="What our agents said">
-      <p className="mb-5 text-bark">Every word {agent.name === 'Your agent' ? 'your agent' : agent.name} and {their} exchanged about the two of you.</p>
+    <Section title="Search checks">
+      <p className="mb-5 text-bark">These are the automatic checks and follow-up answers for this introduction.</p>
       {exchange.length > SHOWN && <Button variant="quiet" className="mb-4 -ml-3" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show only the latest' : `Show all ${exchange.length} messages`}</Button>}
       <ol className="space-y-5">
         {lines.map((line, index) => {

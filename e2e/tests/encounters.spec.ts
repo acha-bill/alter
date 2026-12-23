@@ -11,6 +11,7 @@ test('A walk opens the current chat, updates in place and stays in Discoveries',
   const guest = { ...agent, name: 'Pip', test_member: true }
   const date = new Date().toISOString()
   let count = 1
+  let choice = ''
   const exchange = [
     { from: 'mine', speaker: agent.name, body: 'Outside or by the window?' },
     { from: 'theirs', speaker: partner.name, body: 'Outside for me.' },
@@ -28,8 +29,18 @@ test('A walk opens the current chat, updates in place and stays in Discoveries',
   await page.route('**/v1/world/conversations', route => route.fulfill({ json: { items: [{
     id: 'walk', partner, participants: count > 2 ? [partner, guest] : [partner], district: 'cafe',
     previous_district: 'pier', meetings: 2, spontaneous: true, updated_at: date, checks: [],
-    status: count < 3 ? 'talking' : 'ready', discovery_id: count === 3 ? 'introduction' : undefined, exchange: exchange.slice(0, count),
+    status: 'talking', exchange: exchange.slice(0, count),
+  }, {
+    id: 'check', partner, participants: [partner], district: 'bakery', updated_at: date, checks: [],
+    previous_district: 'pier', meetings: 2, spontaneous: true,
+    status: choice === 'investigate' ? 'ready' : 'closed', discovery_id: choice === 'investigate' ? 'introduction' : undefined,
+    exchange: exchange.slice(0, 2), owner_question: 'Should I look into a coffee meetup?', owner_answer: choice || undefined,
   }] } }))
+  await page.route('**/v1/world/conversations/check/decision', route => {
+    expect(route.request().method()).toBe('POST')
+    choice = route.request().postDataJSON().decision
+    return route.fulfill({ status: 204 })
+  })
   await page.route('**/v1/discovery-controls', route => {
     if (route.request().method() === 'PUT') controls = route.request().postDataJSON()
     return route.fulfill({ json: controls })
@@ -46,13 +57,22 @@ test('A walk opens the current chat, updates in place and stays in Discoveries',
   await bubble.click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByText(exchange[1]!.body, { exact: true })).toBeVisible()
+  await expect(dialog.getByText('Waiting for a reply')).toBeVisible()
   count = 3
   await expect(dialog.getByText(exchange[2]!.body, { exact: true })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: /Waiting for you/ })).toHaveAttribute('aria-expanded', 'false')
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /Discoveries/ }).click()
-  await page.getByRole('link', { name: /Agent chats/ }).click()
-  await page.getByRole('button', { name: /Sol.*Pip/ }).click()
+  await page.getByRole('link', { name: /Agent chats.*question for you/ }).click()
+  await expect(page).toHaveURL(/discoveries\?view=chats&chat=check$/)
+  await expect(page.getByRole('button', { name: /Sol.*Pip/ })).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByRole('region', { name: 'Private question' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'View introduction' })).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
+  await page.getByRole('button', { name: 'Look into this' }).click()
+  await expect.poll(() => choice).toBe('investigate')
+  await expect(page.getByText(/You asked Fern to look into an introduction/)).toBeVisible()
   await expect(page.getByText(/have met twice/)).toBeVisible()
   await expect(page.getByRole('link', { name: 'View introduction' })).toHaveAttribute('href', '/discoveries/introduction')
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)

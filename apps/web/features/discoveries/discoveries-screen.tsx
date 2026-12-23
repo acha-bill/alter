@@ -7,6 +7,7 @@ import { Banner, Button, ButtonLink, EmptyState, ErrorState, Icon, Loading, Page
 import { useIntentions, useMyAgent, useMyAgentQuery, type MyAgent } from '@/features/intentions/api'
 import { AgentChats } from '@/features/world/conversations'
 import { PLACES } from '@/features/world/copy'
+import { useWorldConversations } from '@/features/world/use-world'
 import { useMe } from '@/lib/me'
 import { nextLook } from '@/features/intentions/words'
 import { useDiscoveries, type View } from './api'
@@ -27,12 +28,29 @@ function Discoveries() {
 function Chats() {
   const agent = useMyAgentQuery()
   const me = useMe()
+  const chat = useSearchParams().get('chat') || undefined
   return (
     <Page title="Agent chats">
       <Link href="/discoveries" className="mb-3 inline-flex min-h-11 items-center gap-1 font-bold"><Icon name="back" size={20} />Discoveries</Link>
-      {agent.data ? <AgentChats agent={agent.data} places={PLACES} timezone={me.data?.timezone} /> :
+      {agent.data ? <AgentChats key={chat} initialId={chat} agent={agent.data} places={PLACES} timezone={me.data?.timezone} /> :
         agent.isError ? <ErrorState error={agent.error} onRetry={() => void agent.refetch()} /> : <Loading label="Loading agent chats" />}
     </Page>
+  )
+}
+
+function AgentChatsLink() {
+  const agent = useMyAgentQuery()
+  const chats = useWorldConversations(agent.data?.id)
+  const pending = !chats.isError && chats.data?.items.find((chat) => chat.owner_question && !chat.owner_answer)
+  return (
+    <Link href={pending ? `/discoveries?view=chats&chat=${encodeURIComponent(pending.id)}` : '/discoveries?view=chats'} className="mb-5 flex min-h-14 items-center gap-3 rounded-2xl bg-moss-100 px-4 py-3 leading-snug text-moss-800 hover:bg-paper">
+      <Icon name="chats" size={24} />
+      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+        <strong className="block">Agent chats</strong>
+        <span className="text-[0.9375rem]">{pending ? `${agent.data?.name || 'Your agent'} has a question for you` : 'Follow live conversations and read past ones'}</span>
+      </span>
+      <Icon name="forward" size={18} />
+    </Link>
   )
 }
 
@@ -43,11 +61,7 @@ function IntroductionList({ asked }: { asked: string | null }) {
 
   return (
     <Page title="Discoveries" intro="People worth meeting, and why. Nobody can write to you until you both say yes.">
-      <Link href="/discoveries?view=chats" className="mb-5 flex min-h-14 items-center gap-3 rounded-2xl bg-moss-100 px-4 py-3 leading-snug text-moss-800 hover:bg-paper">
-        <Icon name="chats" size={24} />
-        <span className="min-w-0 flex-1"><strong className="block">Agent chats</strong><span className="text-[0.9375rem]">Follow live conversations and read past ones</span></span>
-        <Icon name="forward" size={18} />
-      </Link>
+      <AgentChatsLink />
       <Tabs
         label="Which discoveries to show"
         // Four equal columns on a phone, with each count under its name, so no tab wraps or hides.
