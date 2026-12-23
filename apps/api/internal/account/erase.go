@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 
+	"alter/internal/platform/auth"
 	"alter/internal/platform/db"
 	"alter/internal/platform/realtime"
 )
@@ -73,7 +74,8 @@ func (s *Service) eraseData(ctx context.Context, id uuid.UUID) error {
 		return fmt.Errorf("delete files: %w", err)
 	}
 	return db.Tx(ctx, s.DB, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, `SELECT id FROM profiles WHERE id = $1 AND deleted_at IS NOT NULL FOR UPDATE`, id).Scan(&id)
+		var email string
+		err := tx.QueryRow(ctx, `SELECT email FROM profiles WHERE id = $1 AND deleted_at IS NOT NULL FOR UPDATE`, id).Scan(&email)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -86,6 +88,9 @@ func (s *Service) eraseData(ctx context.Context, id uuid.UUID) error {
 			}
 		}
 		if err := s.tellOthers(ctx, tx, id); err != nil {
+			return err
+		}
+		if err := auth.KeepBlocks(ctx, tx, s.Config.Auth, id, email, s.Clock()); err != nil {
 			return err
 		}
 		for _, q := range []string{
@@ -158,8 +163,7 @@ func (s *Service) eraseSignIn(ctx context.Context, subject string) error {
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Authorization", "Bearer "+cfg.ServiceRoleKey)
-	req.Header.Set("apikey", cfg.ServiceRoleKey)
+	cfg.SignAdmin(req)
 	res, err := s.http.Do(req)
 	if err != nil {
 		return errors.New("delete sign-in: the auth service did not answer") // the cause would name the member's id
@@ -172,10 +176,14 @@ func (s *Service) eraseSignIn(ctx context.Context, subject string) error {
 	return fmt.Errorf("delete sign-in: the auth service answered %d", res.StatusCode)
 }
 
-// sweep restarts erasures whose job was lost or gave up, and forgets finished ones.
+// sweep restarts erasures whose job was lost or gave up, and forgets finished ones
+// and former blocks once their time is over.
 func (s *Service) sweep(ctx context.Context) error {
 	return db.Tx(ctx, s.DB, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `DELETE FROM account_deletions WHERE completed_at < $1`, s.Clock().Add(-recordsKept)); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM former_blocks WHERE delete_after <= $1`, s.Clock()); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT COALESCE(p.id, '00000000-0000-0000-0000-000000000000'), d.auth_subject

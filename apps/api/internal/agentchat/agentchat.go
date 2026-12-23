@@ -389,12 +389,21 @@ func (s *Service) context(ctx context.Context, me uuid.UUID, in request, keep bo
 		out.Intentions = append(out.Intentions, llm.IntentionSummary{ID: i.ID.String(), Category: i.Category, Objective: i.Objective, Status: i.Status,
 			Considered: i.Progress.Considered, Investigating: i.Progress.Investigating, Discoveries: i.Progress.Discoveries, Note: i.Progress.Note})
 	}
-	// Otherwise the draft the agent just asked about, if it is still open.
-	if i := slices.IndexFunc(window, func(m Message) bool { return m.Role == "agent" }); draft == nil && i >= 0 && window[i].CreatedAt.After(s.Clock().Add(-draftLife)) {
-		last := window[i]
+	// Otherwise the draft the agent last asked about, if it is still open. Any number
+	// of notes or reminders in between does not close it.
+	if draft == nil {
+		rows, err := s.DB.Query(ctx, columns+`WHERE profile_id = $1 AND remember AND role = 'agent' AND created_at > $2
+			AND (card ? 'draft' OR card->>'type' = 'intention_draft') ORDER BY created_at DESC, id DESC LIMIT 1`, me, s.Clock().Add(-draftLife))
+		if err != nil {
+			return fail(err)
+		}
+		last, err := pgx.CollectExactlyOneRow(rows, scan)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return fail(err)
+		}
 		if last.draft != nil {
 			out.OpenDraft, draft = last.draft, &openDraft{}
-		} else if last.Card != nil && last.Card.Type == "intention_draft" {
+		} else if last.Card != nil {
 			for _, x := range wants {
 				if x.ID == last.Card.ID && x.Status == "draft" {
 					open(x)

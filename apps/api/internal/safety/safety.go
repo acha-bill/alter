@@ -104,7 +104,7 @@ func (s *Service) resolve(ctx context.Context, q db.Querier, me uuid.UUID, sub S
 		sql = `SELECT p.id FROM profiles p WHERE p.id = $2 AND p.id <> $1 AND (
 			EXISTS (SELECT 1 FROM discoveries WHERE profile_id = $1 AND other_id = p.id)
 			OR EXISTS (SELECT 1 FROM connections WHERE a_id = LEAST($1, p.id) AND b_id = GREATEST($1, p.id))
-			OR EXISTS (SELECT 1 FROM blocks WHERE blocker_id = $1 AND blocked_id = p.id)
+			OR EXISTS (SELECT 1 FROM blocks WHERE blocker_id = $1 AND blocked_id = p.id AND former_id IS NULL)
 			OR EXISTS (SELECT 1 FROM disclosure_requests WHERE owner_id = $1 AND recipient_id = p.id)
 			OR EXISTS (SELECT 1 FROM group_members m JOIN group_members o ON o.group_id = m.group_id
 				WHERE m.profile_id = $1 AND o.profile_id = p.id AND o.state IN ('joined', 'left', 'removed')))`
@@ -172,36 +172,73 @@ func (s *Service) Block(ctx context.Context, tx pgx.Tx, me, other uuid.UUID) err
 }
 
 func (s *Service) blocked(ctx context.Context, _ *http.Request) (any, error) {
-	rows, err := s.DB.Query(ctx, `SELECT blocked_id FROM blocks WHERE blocker_id = $1 ORDER BY created_at DESC, blocked_id`, auth.Profile(ctx).ID)
+	rows, err := s.DB.Query(ctx, `
+		SELECT COALESCE(former_id, blocked_id), former_id IS NOT NULL, created_at FROM blocks WHERE blocker_id = $1
+		UNION ALL SELECT id, true, created_at FROM former_blocks WHERE blocker_id = $1
+		ORDER BY 3 DESC, 1 LIMIT $2`, auth.Profile(ctx).ID, maxBlocks)
 	if err != nil {
 		return nil, err
 	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	type row struct {
+		ID   uuid.UUID
+		Gone bool
+		At   time.Time
+	}
+	found, err := pgx.CollectRows(rows, pgx.RowToStructByPos[row])
 	if err != nil {
 		return nil, err
 	}
-	items := make([]profile.Person, 0, len(ids))
-	for _, id := range ids {
-		p, err := chat.Card(ctx, s.DB, id)
-		if err != nil {
-			return nil, err
+	items := make([]Blocked, 0, len(found))
+	for _, b := range found {
+		p := profile.Person{ID: b.ID, FirstName: deletedAccount,
+			Agent: profile.Look{Name: "Agent", AvatarID: "moss", Accent: "default", Accessory: "none"}}
+		if !b.Gone {
+			p, err = chat.Card(ctx, s.DB, b.ID)
+			if errors.Is(err, pgx.ErrNoRows) { // erased a moment ago: the next read shows it as a deleted account
+				continue
+			}
+			if err != nil {
+				return nil, err
+			}
 		}
-		items = append(items, p)
+		items = append(items, Blocked{p, b.Gone})
 	}
 	return map[string]any{"items": items}, nil
 }
 
-// unblock allows new introductions. What was closed stays closed.
+const (
+	maxBlocks      = 500 // most that one read returns, newest first
+	deletedAccount = "A deleted account"
+)
+
+// Blocked is one row of the blocks list. When the person deleted their account, the
+// id names the block and the rest says nothing about them. It stays that way when
+// they return, so the blocker does not learn of it.
+type Blocked struct {
+	profile.Person
+	DeletedAccount bool `json:"deleted_account"`
+}
+
+// unblock allows new introductions. What was closed stays closed. The id is the one
+// in the list, so a profile id never reveals that a person returned.
 func (s *Service) unblock(ctx context.Context, r *http.Request) (any, error) {
 	id, err := httpx.PathID(r, "id")
 	if err != nil {
 		return nil, err
 	}
-	tag, err := s.DB.Exec(ctx, `DELETE FROM blocks WHERE blocker_id = $1 AND blocked_id = $2`, auth.Profile(ctx).ID, id)
-	if err == nil && tag.RowsAffected() == 0 {
-		err = httpx.NotFound("You have not blocked that person.")
+	var found bool
+	// The person may be leaving or returning at this moment, which moves the block
+	// from one table to the other.
+	for range 2 {
+		err = s.DB.QueryRow(ctx, `
+			WITH a AS (DELETE FROM blocks WHERE blocker_id = $1 AND COALESCE(former_id, blocked_id) = $2 RETURNING 1),
+			     b AS (DELETE FROM former_blocks WHERE blocker_id = $1 AND id = $2 RETURNING 1)
+			SELECT EXISTS (SELECT 1 FROM a) OR EXISTS (SELECT 1 FROM b)`, auth.Profile(ctx).ID, id).Scan(&found)
+		if err != nil || found {
+			return nil, err
+		}
 	}
-	return nil, err
+	return nil, httpx.NotFound("You have not blocked that person.")
 }
 
 var reasons = map[string]bool{"harassment": true, "fake_profile": true, "unsafe_meeting": true, "inappropriate": true,

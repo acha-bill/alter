@@ -10,11 +10,13 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/riverqueue/river"
 
 	"alter/internal/platform"
 	"alter/internal/platform/auth"
 	"alter/internal/platform/db"
 	"alter/internal/platform/httpx"
+	"alter/internal/platform/jobs"
 )
 
 // Service serves /v1/me. The app sets the functions that other packages provide.
@@ -39,6 +41,14 @@ func (s *Service) Routes(r httpx.Router) {
 	r.Handle("POST /v1/me/photo", httpx.Limit(httpx.Rate{Count: 20, Per: time.Hour}, httpx.Handle(Adult(s.newPhoto))))
 	r.Handle("PUT /v1/me/photo", httpx.Limit(httpx.Rate{Count: 20, Per: time.Hour}, httpx.Handle(Adult(s.confirmPhoto))))
 	r.Handle("DELETE /v1/me/photo", httpx.Handle(s.deletePhoto))
+}
+
+func (s *Service) Workers(w *river.Workers) {
+	river.AddWorker(w, river.WorkFunc(func(ctx context.Context, _ *river.Job[cleanFilesArgs]) error { return s.cleanFiles(ctx) }))
+}
+
+func (s *Service) Schedules() []*river.PeriodicJob {
+	return []*river.PeriodicJob{jobs.Every(24*time.Hour, cleanFilesArgs{})}
 }
 
 var errAgeFirst = httpx.Error{Status: http.StatusForbidden, Code: "eligibility_required",

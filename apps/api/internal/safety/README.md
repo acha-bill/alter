@@ -26,6 +26,8 @@ Any transaction that brings two people together must call `chat.LockContact` fir
 
 Unblocking allows new introductions. Old ones stay closed.
 
+A block survives the blocked person's account. The erasure moves it to `former_blocks` with a keyed hash of the email (`HASH_KEY`). When that address signs up again, the block is back before the new profile can do anything. The blocker sees "A deleted account" both before and after, under the same id. The hash goes when the blocker unblocks or leaves, when the person returns, or after 12 months.
+
 ## Reports
 
 Reports and their moderation history are erased 12 months after filing by the daily `safety.purge` job. A report never shows a moderator who filed it. A moderator cannot act on a report about themselves.

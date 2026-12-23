@@ -10,6 +10,7 @@ func env(m map[string]string) func(string) string { return func(k string) string
 func production() map[string]string {
 	return map[string]string{
 		"APP_ENV": "production", "PUBLIC_URL": "https://alter.example", "DATABASE_URL": "postgres://u:p@db/alter",
+		"HASH_KEY":            "a-made-up-hash-key-with-enough-characters",
 		"SUPABASE_JWKS_URL":   "https://x.supabase.co/auth/v1/.well-known/jwks.json",
 		"SUPABASE_JWT_ISSUER": "https://x.supabase.co/auth/v1", "SUPABASE_ADMIN_URL": "https://x.supabase.co/auth/v1",
 		"SUPABASE_SERVICE_ROLE_KEY": "key", "S3_ENDPOINT": "https://bucket.example", "S3_BUCKET": "b",
@@ -49,6 +50,16 @@ func TestRefusals(t *testing.T) {
 		"plain http":         {"PUBLIC_URL", "http://alter.example", "must use https"},
 		"no email provider":  {"RESEND_API_KEY", "", "RESEND_API_KEY is required"},
 		"half of Stripe":     {"STRIPE_PRICE_ID", "price_1", "together"},
+		"test Stripe":        {"STRIPE_SECRET_KEY", "sk_test_1", "STRIPE_ALLOW_TEST"},
+		"no hash key":        {"HASH_KEY", "", "HASH_KEY is required"},
+		"dev hash key":       {"HASH_KEY", DevHashKey, "development-only"},
+		"short hash key":     {"HASH_KEY", "short-hash-key", "at least 32"},
+		"bucket style":       {"S3_URL_STYLE", "host-style", "S3_URL_STYLE must be"},
+		"open database":      {"DATABASE_URL", "postgres://u:p@db.example.com/alter", "sslmode=require"},
+		"database prefers":   {"DATABASE_URL", "postgres://u:p@db.example.com/alter?sslmode=prefer", "sslmode=require"},
+		"open public IP":     {"DATABASE_URL", "postgres://u:p@203.0.113.7/alter?sslmode=disable", "sslmode=require"},
+		"one open host":      {"DATABASE_URL", "postgres://u:p@db,db.example.com/alter?sslmode=disable", "sslmode=require"},
+		"broken database":    {"DATABASE_URL", "postgres://u:p@db.example.com:port/alter", "not a valid"},
 		"live Stripe":        {"STRIPE_SECRET_KEY", "sk_live_1", "STRIPE_LIVE_ENABLED"},
 		"model missing":      {"OPENAI_API_KEY", "sk", "OPENAI_MODEL"},
 	} {
@@ -63,5 +74,30 @@ func TestRefusals(t *testing.T) {
 				t.Fatal("the error repeats a configured value")
 			}
 		})
+	}
+}
+
+func TestProductionAcceptsSafeVariants(t *testing.T) {
+	for _, change := range []map[string]string{
+		{"DATABASE_URL": "postgres://u:p@db.example.com/alter?sslmode=require"},
+		{"DATABASE_URL": "postgres://u:p@db.example.com/alter?sslmode=verify-full"},
+		{"DATABASE_URL": "postgres://u:p@postgres.railway.internal:5432/alter"},
+		{"DATABASE_URL": "postgres://u:p@10.1.2.3/alter?sslmode=disable"},
+		{"DATABASE_URL": "postgres://u:p@[fd12::1]:5432/alter?sslmode=disable"},
+		{"DATABASE_URL": "host=/var/run/postgresql dbname=alter"},
+		{"S3_URL_STYLE": "virtual"}, {"S3_URL_STYLE": "path"},
+		{"STRIPE_SECRET_KEY": "sk_test_1", "STRIPE_WEBHOOK_SECRET": "w", "STRIPE_PRICE_ID": "p", "STRIPE_ALLOW_TEST": "true"},
+	} {
+		m := production()
+		for k, v := range change {
+			m[k] = v
+		}
+		c, err := From(env(m))
+		if err != nil {
+			t.Errorf("%v: %v", change, err)
+		}
+		if c.S3.Virtual != (change["S3_URL_STYLE"] == "virtual") {
+			t.Errorf("%v: virtual is %v", change, c.S3.Virtual)
+		}
 	}
 }

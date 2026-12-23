@@ -1394,6 +1394,10 @@ export interface components {
             /** @enum {unknown} */
             state: "met" | "unmet" | "unknown";
         };
+        /** @description When deleted_account is true, id names the block and not a profile, first_name is "A deleted account" and the agent is a placeholder. It stays so if the person signs up again, and the blocker is not told */
+        BlockedPerson: components["schemas"]["Person"] & {
+            deleted_account: boolean;
+        };
         Person: {
             /** Format: uuid */
             id: string;
@@ -3339,14 +3343,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Blocked people */
+            /** @description Blocked people, newest first */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        items: components["schemas"]["Person"][];
+                        items: components["schemas"]["BlockedPerson"][];
                     };
                 };
             };

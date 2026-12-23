@@ -31,6 +31,7 @@ api_env=(
   -e "DATABASE_URL=postgres://railway:$password@$id-db:5432/railway?sslmode=disable"
   -e "SUPABASE_JWT_SECRET=$secret" -e "SUPABASE_JWT_ISSUER=$issuer"
   -e "SUPABASE_ADMIN_URL=$issuer" -e SUPABASE_SERVICE_ROLE_KEY=placeholder-service-key
+  -e "HASH_KEY=$(openssl rand -hex 32)"
   -e S3_ENDPOINT=https://storage.example -e S3_BUCKET=placeholder -e S3_ACCESS_KEY_ID=placeholder-id -e S3_SECRET_ACCESS_KEY=placeholder-secret
   -e RESEND_API_KEY=placeholder-resend -e 'EMAIL_FROM=Alter <hello@alter.example>'
 )

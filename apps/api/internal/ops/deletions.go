@@ -112,8 +112,7 @@ func signInExists(ctx context.Context, cfg config.Auth, client *http.Client, sub
 	if err != nil {
 		return false, err
 	}
-	req.Header.Set("Authorization", "Bearer "+cfg.ServiceRoleKey)
-	req.Header.Set("apikey", cfg.ServiceRoleKey)
+	cfg.SignAdmin(req)
 	res, err := client.Do(req)
 	if err != nil {
 		return false, errors.New("the auth service did not answer")

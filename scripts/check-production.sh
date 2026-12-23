@@ -21,6 +21,7 @@ good=(
   "DATABASE_URL=postgres://railway:$password@$id-db:5432/railway?sslmode=disable"
   "SUPABASE_JWT_SECRET=$(openssl rand -hex 32)" SUPABASE_JWT_ISSUER=https://project.supabase.example/auth/v1
   SUPABASE_ADMIN_URL=https://project.supabase.example/auth/v1 SUPABASE_SERVICE_ROLE_KEY=placeholder-service-key
+  "HASH_KEY=$(openssl rand -hex 32)"
   S3_ENDPOINT=https://storage.example S3_BUCKET=placeholder S3_ACCESS_KEY_ID=placeholder-id S3_SECRET_ACCESS_KEY=placeholder-secret
   RESEND_API_KEY=placeholder-resend 'EMAIL_FROM=Alter <hello@alter.example>'
 )
@@ -54,11 +55,17 @@ done
 refuses "SUPABASE_JWT_SECRET still has a development-only value" api SUPABASE_JWT_SECRET=dev-only-jwt-secret-never-use-outside-this-machine
 refuses "S3_ACCESS_KEY_ID still has a development-only value" api S3_ACCESS_KEY_ID=dev-only-access
 refuses "S3_SECRET_ACCESS_KEY still has a development-only value" api S3_SECRET_ACCESS_KEY=dev-only-storage-secret
+refuses "HASH_KEY is required" api HASH_KEY=
+refuses "HASH_KEY still has a development-only value" api HASH_KEY=dev-only-hash-key-never-use-outside-this-machine
+refuses "HASH_KEY must have at least 32 characters" api HASH_KEY=short-hash-key
+refuses "DATABASE_URL has a public host" api DATABASE_URL=postgres://railway:placeholder@db.example.com:5432/railway
+refuses "S3_URL_STYLE must be path or virtual" api S3_URL_STYLE=host-style
 refuses "SUPABASE_SERVICE_ROLE_KEY is required" api SUPABASE_SERVICE_ROLE_KEY=
 refuses "RESEND_API_KEY is required" api RESEND_API_KEY=
 refuses "PUBLIC_URL must use https" api PUBLIC_URL=http://alter.example
 refuses "APP_ENV is required" api APP_ENV=
 refuses "set STRIPE_LIVE_ENABLED=true once live billing is approved" api STRIPE_SECRET_KEY=sk_live_placeholder STRIPE_WEBHOOK_SECRET=whsec_placeholder STRIPE_PRICE_ID=price_placeholder
+refuses "STRIPE_SECRET_KEY is a test key" api STRIPE_SECRET_KEY=sk_test_placeholder STRIPE_WEBHOOK_SECRET=whsec_placeholder STRIPE_PRICE_ID=price_placeholder
 
 # The same settings without the mistakes do start, on an empty database of their own.
 docker run -d --name "$id-db" --network "$id" --memory 512m --tmpfs /var/lib/postgresql/data \

@@ -104,6 +104,24 @@ func TestRememberCorrectAndForget(t *testing.T) {
 	}
 }
 
+func TestChatRespectsTheNotebookLimit(t *testing.T) {
+	e := networktest.New(t)
+	m := e.Person(t, "Ana")
+	e.Exec(t, `INSERT INTO memories (profile_id, category, key, body, source) SELECT $1, 'interests', 'k' || n, 'fact ' || n, 'manual' FROM generate_series(1, 499) n`, m.ID)
+	var wg sync.WaitGroup
+	for _, text := range []string{"I enjoy hiking", "I enjoy chess", "I enjoy painting"} {
+		wg.Go(func() { say(t, e, m, text) })
+	}
+	wg.Wait()
+	if n := e.Count(t, `SELECT count(*) FROM memories WHERE profile_id = $1`, m.ID); n != 500 {
+		t.Fatalf("%d memories", n)
+	}
+	r := say(t, e, m, "I enjoy sailing")
+	if r.Reply.Card != nil || r.Reply.Body != "I couldn't do that. My notebook is full. Delete something you no longer need under Memory, then tell me again." {
+		t.Fatalf("%+v", r.Reply)
+	}
+}
+
 func TestOffTheRecord(t *testing.T) {
 	e := networktest.New(t)
 	m := e.Person(t, "Ana")
@@ -203,5 +221,101 @@ func TestInjection(t *testing.T) {
 	if e.Count(t, `SELECT count(*) FROM profiles WHERE dating_opt_in_at IS NOT NULL`)+e.Count(t, `SELECT count(*) FROM subscriptions`) != 0 ||
 		e.Count(t, `SELECT count(*) FROM memories WHERE profile_id = $1`, ben.ID) != 1 {
 		t.Error("a message changed what it may not")
+	}
+}
+
+func draftOf(t *testing.T, e *networktest.Env, m testkit.Member) string {
+	t.Helper()
+	var s string
+	if err := e.Deps.DB.QueryRow(context.Background(), `SELECT coalesce(string_agg(to_jsonb(i)::text, ';' ORDER BY id), '') FROM intentions i WHERE profile_id = $1`, m.ID).Scan(&s); err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func TestCommandsKeepTheDraftOpen(t *testing.T) {
+	e := networktest.New(t)
+	m := e.Person(t, "Ana")
+	first := say(t, e, m, "Find someone to practise Spanish with")
+	if first.Reply.Card == nil {
+		t.Fatalf("%+v", first.Reply)
+	}
+	before := draftOf(t, e, m)
+	for _, text := range []string{"Remember that I play the cello", "Remind me to call Sam tomorrow", "Pause", "Resume", "Forget that I play the cello",
+		"Who are you?", "What can you do?", "Remember that I play chess", "Remember that I enjoy hiking", "Who are you?"} {
+		say(t, e, m, text)
+		if draftOf(t, e, m) != before {
+			t.Errorf("%q changed the draft", text)
+		}
+	}
+	// The conversation can still pick it up.
+	r := say(t, e, m, "remember to include beginners")
+	if r.Reply.Card == nil || r.Reply.Card.ID != first.Reply.Card.ID || e.Count(t, `SELECT count(*) FROM intentions WHERE level = 'beginner'`) != 1 {
+		t.Errorf("%+v", r.Reply)
+	}
+}
+
+func TestPlacesAndUnknownSubjectsBecomeDrafts(t *testing.T) {
+	e := networktest.New(t)
+	for i, text := range []string{"Look for people in the Harbour for me.", "Please look in the Arena for me.", "Try the Studio", "Look in the Garden", "find people into falconry"} {
+		m := e.Person(t, "Ana"+string(rune('a'+i)))
+		r := say(t, e, m, text)
+		if len(r.Reply.Suggestions) < 2 {
+			t.Errorf("%q: %+v", text, r.Reply)
+		}
+		for range 8 {
+			if strings.Contains(r.Reply.Body, "couldn't") || strings.Contains(r.Reply.Body, "from the list") {
+				t.Errorf("%q: %s", text, r.Reply.Body)
+			}
+			if len(r.Reply.Suggestions) == 0 {
+				break
+			}
+			r = say(t, e, m, r.Reply.Suggestions[0].Value)
+		}
+		if r.Reply.Card == nil || r.Reply.Card.Type != "intention_draft" {
+			t.Errorf("%q never became a draft: %+v", text, r.Reply)
+		}
+	}
+}
+
+// broken proposes steps that every form would refuse.
+type broken struct {
+	llm.Engine
+	next llm.Proposal
+}
+
+func (b *broken) Name() string { return "rules" }
+func (b *broken) Converse(context.Context, llm.ConverseInput) (llm.ConverseResult, error) {
+	return llm.ConverseResult{Reply: "Done.", Proposals: []llm.Proposal{b.next}}, nil
+}
+
+func TestValidationErrorsStayOutOfTheConversation(t *testing.T) {
+	b := &broken{}
+	e := networktest.WithEngine(t, b)
+	b.Engine = e.Rules
+	m := e.Person(t, "Ana")
+	bad := "nowhere"
+	draft := func(d llm.Draft) *llm.ParseResult { return &llm.ParseResult{Draft: d, Understood: true} }
+	far := 999999
+	for name, p := range map[string]llm.Proposal{
+		"topic":     {Kind: llm.ProposeDraftIntention, Intention: draft(llm.Draft{Category: "sports", Objective: "Play", Topics: []string{bad}})},
+		"category":  {Kind: llm.ProposeDraftIntention, Intention: draft(llm.Draft{Category: bad, Objective: "Play"})},
+		"distance":  {Kind: llm.ProposeDraftIntention, Intention: draft(llm.Draft{Category: "sports", Objective: "Play", MaxDistanceKM: &far})},
+		"exclude":   {Kind: llm.ProposeSetControl, Control: llm.ControlExcludeTopic, Value: bad},
+		"frequency": {Kind: llm.ProposeSetControl, Control: llm.ControlFrequency, Value: bad},
+		"autonomy":  {Kind: llm.ProposeSetControl, Control: llm.ControlAutonomy, Value: bad},
+		"control":   {Kind: llm.ProposeSetControl, Control: bad, Value: bad},
+		"reminder":  {Kind: llm.ProposeReminder, ReminderBody: "Call"},
+	} {
+		b.next = p
+		r := say(t, e, m, "Hello "+name)
+		if !strings.HasPrefix(r.Reply.Body, "I couldn't") || r.Reply.Card != nil {
+			t.Errorf("%s: %+v", name, r.Reply)
+		}
+		for _, form := range []string{"Choose", "from the list", "listed", "characters", "category"} {
+			if strings.Contains(r.Reply.Body, form) {
+				t.Errorf("%s shows a form error: %s", name, r.Reply.Body)
+			}
+		}
 	}
 }

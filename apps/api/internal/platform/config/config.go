@@ -5,6 +5,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/http"
 	"net/netip"
 	"net/url"
 	"os"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 const (
@@ -28,6 +30,7 @@ const (
 	DevJWTSecret   = "dev-only-jwt-secret-never-use-outside-this-machine"
 	DevS3AccessKey = "dev-only-access"
 	DevS3SecretKey = "dev-only-storage-secret"
+	DevHashKey     = "dev-only-hash-key-never-use-outside-this-machine"
 	devMarker      = "dev-only"
 )
 
@@ -60,6 +63,16 @@ type Auth struct {
 	Audience       string
 	AdminURL       string // server-to-server base for /admin/users
 	ServiceRoleKey string // never send to a browser
+	HashKey        string // keys the hash that recognises a blocked person's address
+}
+
+// SignAdmin authorizes a request to the admin API. A new secret key is not a token,
+// so it belongs in apikey only. A legacy service_role key goes in both headers.
+func (a Auth) SignAdmin(r *http.Request) {
+	r.Header.Set("apikey", a.ServiceRoleKey)
+	if !strings.HasPrefix(a.ServiceRoleKey, "sb_secret_") {
+		r.Header.Set("Authorization", "Bearer "+a.ServiceRoleKey)
+	}
 }
 
 type S3 struct {
@@ -69,6 +82,7 @@ type S3 struct {
 	Bucket    string
 	AccessKey string
 	SecretKey string
+	Virtual   bool // the bucket is part of the host name instead of the path
 }
 
 type OpenAI struct {
@@ -165,6 +179,7 @@ func From(getenv func(string) string) (Config, error) {
 			Audience:       optional("SUPABASE_JWT_AUDIENCE", "authenticated"),
 			AdminURL:       strings.TrimRight(required("SUPABASE_ADMIN_URL", "http://localhost:8088/auth/v1"), "/"),
 			ServiceRoleKey: get("SUPABASE_SERVICE_ROLE_KEY"),
+			HashKey:        required("HASH_KEY", DevHashKey),
 		},
 		S3: S3{
 			Endpoint:  strings.TrimRight(required("S3_ENDPOINT", "http://localhost:8088/files"), "/"),
@@ -188,6 +203,14 @@ func From(getenv func(string) string) (Config, error) {
 		SeedAutopilot: flag("SEED_AUTOPILOT"),
 	}
 	c.S3.PublicURL = strings.TrimRight(optional("S3_PUBLIC_URL", c.S3.Endpoint), "/")
+
+	switch get("S3_URL_STYLE") {
+	case "", "path":
+	case "virtual":
+		c.S3.Virtual = true
+	default:
+		fail("S3_URL_STYLE must be path or virtual")
+	}
 
 	port, err := strconv.Atoi(optional("PORT", "8080"))
 	if err != nil || port < 1 || port > 65535 {
@@ -245,6 +268,16 @@ func From(getenv func(string) string) (Config, error) {
 			fail("RESEND_API_KEY is required in %s", env)
 		}
 	}
+	if s := c.Auth.HashKey; s != "" && len(s) < 32 {
+		fail("HASH_KEY must have at least 32 characters")
+	}
+	if env == Production && c.DatabaseURL != "" {
+		if secure, err := databaseIsSecure(c.DatabaseURL); err != nil {
+			fail("DATABASE_URL is not a valid PostgreSQL address")
+		} else if !secure {
+			fail("DATABASE_URL has a public host: add sslmode=require, or use the private address")
+		}
+	}
 	if s := c.Auth.JWTSecret; s != "" && len(s) < 32 {
 		fail("SUPABASE_JWT_SECRET must have at least 32 characters")
 	}
@@ -269,7 +302,46 @@ func From(getenv func(string) string) (Config, error) {
 			fail("STRIPE_SECRET_KEY is a live key: set STRIPE_LIVE_ENABLED=true once live billing is approved")
 		}
 	}
+	if allowed := flag("STRIPE_ALLOW_TEST"); !allowed && env == Production &&
+		(strings.HasPrefix(s.SecretKey, "sk_test_") || strings.HasPrefix(s.SecretKey, "rk_test_")) {
+		fail("STRIPE_SECRET_KEY is a test key: use a live key, or set STRIPE_ALLOW_TEST=true to take test payments only")
+	}
 	return c, errors.Join(errs...)
+}
+
+// databaseIsSecure reports whether every connection is encrypted or stays on a
+// private network. "prefer" is not enough: it falls back to an open connection.
+func databaseIsSecure(address string) (bool, error) {
+	cfg, err := pgconn.ParseConfig(address)
+	if err != nil {
+		return false, err
+	}
+	if cfg.TLSConfig == nil && !internalHost(cfg.Host) {
+		return false, nil
+	}
+	for _, f := range cfg.Fallbacks {
+		if f.TLSConfig == nil && !internalHost(f.Host) {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
+var sharedNetwork = netip.MustParsePrefix("100.64.0.0/10")
+
+// internalHost accepts a socket, a private address and a name that no public DNS
+// serves, such as db or postgres.railway.internal.
+func internalHost(host string) bool {
+	if strings.HasPrefix(host, "/") {
+		return true
+	}
+	if ip, err := netip.ParseAddr(host); err == nil {
+		ip = ip.Unmap()
+		return ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() || sharedNetwork.Contains(ip)
+	}
+	host = strings.ToLower(strings.TrimSuffix(host, "."))
+	return !strings.Contains(host, ".") || strings.HasSuffix(host, ".internal") ||
+		strings.HasSuffix(host, ".local") || strings.HasSuffix(host, ".localhost")
 }
 
 // devServiceRoleKey signs the admin token that a local auth server accepts.

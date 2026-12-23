@@ -10,17 +10,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/minio/minio-go/v7"
-	"github.com/minio/minio-go/v7/pkg/credentials"
 
 	"alter/internal/platform/config"
+	"alter/internal/platform/storage"
 )
 
 // The layout of a backup: every object under objects/, described by one line each in
@@ -43,9 +41,8 @@ type Bucket struct {
 	c            *minio.Client
 }
 
-// OpenBucket makes no request. virtual puts the bucket in the host name instead of the
-// path, which some services require.
-func OpenBucket(cfg config.S3, virtual bool) (*Bucket, error) {
+// OpenBucket makes no request.
+func OpenBucket(cfg config.S3) (*Bucket, error) {
 	u, err := url.Parse(cfg.Endpoint)
 	if err != nil || u.Host == "" {
 		return nil, errors.New("S3_ENDPOINT must be an http or https URL")
@@ -53,37 +50,15 @@ func OpenBucket(cfg config.S3, virtual bool) (*Bucket, error) {
 	if cfg.Bucket == "" {
 		return nil, errors.New("S3_BUCKET is required")
 	}
-	style := minio.BucketLookupPath
-	if virtual {
-		style = minio.BucketLookupDNS
-	}
-	opt := &minio.Options{Creds: credentials.NewStaticV4(cfg.AccessKey, cfg.SecretKey, ""),
-		Secure: u.Scheme == "https", Region: cfg.Region, BucketLookup: style}
-	if prefix := strings.TrimRight(u.Path, "/"); prefix != "" {
-		opt.Transport = behind(prefix)
-	}
-	c, err := minio.New(u.Host, opt)
+	c, _, err := storage.Client(cfg, cfg.Endpoint, nil)
 	if err != nil {
 		return nil, errors.New("S3_ENDPOINT is not usable")
 	}
 	return &Bucket{name: cfg.Bucket, region: cfg.Region, c: c}, nil
 }
 
-// behind adds the path of a gateway that strips it again, as /files does locally. The
-// signature covers the path without it.
-type behind string
-
-func (p behind) RoundTrip(r *http.Request) (*http.Response, error) {
-	r = r.Clone(r.Context())
-	r.URL.Path = string(p) + r.URL.Path
-	if r.URL.RawPath != "" {
-		r.URL.RawPath = string(p) + r.URL.RawPath
-	}
-	return http.DefaultTransport.RoundTrip(r)
-}
-
 func reachable(ctx context.Context, cfg config.S3) error {
-	b, err := OpenBucket(cfg, os.Getenv("S3_URL_STYLE") == "virtual")
+	b, err := OpenBucket(cfg)
 	if err != nil {
 		return err
 	}

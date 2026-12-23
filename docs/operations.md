@@ -15,12 +15,12 @@ Supabase handles sign-in only. Railway runs everything else. Nothing in this gui
 - Approve live payments.
 - Keep the backup copies somewhere private and encrypted.
 
-## Fix these before the first deployment
+## Try these on staging first
 
-These are known gaps in the product. The guide cannot work around them.
+The code supports both. They were tested against a local stand-in, never against the real service.
 
-2. **The API can only use path-style bucket addresses.** New Railway buckets use the other style, with the bucket name in front of the host. The bucket's Credentials tab says which style it needs. If it says virtual-hosted, photos will probably fail until `apps/api/internal/platform/storage` supports it.
-3. **Erasing a sign-in has not been tried with a new Supabase secret key.** The API sends the key in both the `apikey` and `Authorization` headers. Supabase says that new `sb_secret_` keys belong in `apikey` only. Test an account deletion on a staging project. If it fails, use the legacy `service_role` key until the code changes.
+1. **Bucket addresses.** New Railway buckets put the bucket name in front of the host. When the bucket's Credentials tab says virtual-hosted, set `S3_URL_STYLE=virtual`. Then upload a photo and open it.
+2. **New Supabase secret keys.** The API sends an `sb_secret_` key in the `apikey` header only, as Supabase asks. Delete an account and check that its sign-in is gone in Supabase. If that fails, use the legacy `service_role` key.
 
 ## Services on Railway
 
@@ -79,7 +79,8 @@ It is built from [infra/gateway](../infra/gateway): `Dockerfile` and `Caddyfile.
 |---|---|
 | `APP_ENV` | You type `production`, or `staging`. |
 | `PUBLIC_URL` | The address members open. `https`, no path. |
-| `DATABASE_URL` | Railway Postgres, as a reference to its `DATABASE_URL`. |
+| `DATABASE_URL` | Railway Postgres, as a reference to its `DATABASE_URL`, which is private. With a public address, production refuses to start unless it has `sslmode=require`, `verify-ca` or `verify-full`. |
+| `HASH_KEY` | You make it: `openssl rand -hex 32`. At least 32 characters. Keep it in the password manager and do not change it. See [Changing secrets](#changing-secrets). |
 | `SUPABASE_JWKS_URL` | `https://PROJECT.supabase.co/auth/v1/.well-known/jwks.json` |
 | `SUPABASE_JWT_ISSUER` | `https://PROJECT.supabase.co/auth/v1` |
 | `SUPABASE_ADMIN_URL` | `https://PROJECT.supabase.co/auth/v1` |
@@ -99,12 +100,14 @@ It is built from [infra/gateway](../infra/gateway): `Dockerfile` and `Caddyfile.
 | `SUPABASE_JWT_SECRET` | Only for an old Supabase project without signing keys. At least 32 characters. Leave it empty when you use `SUPABASE_JWKS_URL`. |
 | `SUPABASE_JWT_AUDIENCE` | `authenticated`. Do not change it. |
 | `S3_PUBLIC_URL` | The address in photo links. Defaults to `S3_ENDPOINT`. |
+| `S3_URL_STYLE` | `path`. Set `virtual` when the bucket's Credentials tab says virtual-hosted. Leave the bucket name out of `S3_ENDPOINT` in both cases. |
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | Set both or neither. Without them the built-in rules answer. |
 | `LLM_MEMBER_DAILY_USD` | `0.05`. Most that one member can cost in a day. |
 | `LLM_MONTHLY_USD` | `50`. Most that everyone together can cost in a month. |
 | `OPENAI_INPUT_USD_PER_MTOK`, `OPENAI_OUTPUT_USD_PER_MTOK` | The model's price for a million tokens. Set both when the model is not listed in `apps/api/internal/llm/openai.go`, or when its price changed. An unlisted model is counted at a high price on purpose. |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID` | Set all three or none. None turns payments off. |
 | `STRIPE_LIVE_ENABLED` | `false`. A live key is refused until this is `true`, and only in production. |
+| `STRIPE_ALLOW_TEST` | `false`. Production refuses a test key until this is `true`. A test key takes no real money, so Premium would be free. |
 | `FREE_*` and `PREMIUM_*` | Plan limits. The names and defaults are in `.env.example`. |
 | `LOG_LEVEL` | `info`. Do not use `warn` or `error`: the metrics lines would stop. |
 | `TRUSTED_PROXIES` | Private networks, including Railway's. Leave it alone. |
@@ -272,7 +275,9 @@ The image has no shell. On Railway, run `/alter status` as a scheduled service w
 | Database and stored photos | `scripts/backup.sh` |
 | Database disk | Railway volume backups, as a second copy |
 | Sign-ins | Supabase. Check what your Supabase plan includes. |
-| Variables and secrets | You. Keep them in a password manager. |
+| Variables and secrets | You. Keep them in a password manager. A restored database needs the same `HASH_KEY`. |
+
+A daily job, `profile.clean_files`, deletes stored photos that no profile has used for 24 hours. It deletes nothing and fails when most files belong to nobody in its database, because then `DATABASE_URL` and `S3_BUCKET` do not belong together. `alter status` shows the failure.
 
 Railway does not back up buckets. Only the script copies the photos.
 
@@ -288,9 +293,9 @@ scripts/backup.sh
 
 For production, put the values in your shell from a password manager. Do not type them into the command, where the shell history keeps them.
 
-- `DATABASE_URL`: the database's public address, `DATABASE_PUBLIC_URL` in Railway. Turn public access on for the backup and off again after it.
+- `DATABASE_URL`: the database's public address, `DATABASE_PUBLIC_URL` in Railway, with `?sslmode=require` at the end. Turn public access on for the backup and off again after it.
 - `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`: the bucket's read-only key is enough.
-- `S3_URL_STYLE=virtual` when the bucket's Credentials tab says virtual-hosted. Only the backup tools read this variable. This style has not been tested.
+- `S3_URL_STYLE=virtual` when the bucket's Credentials tab says virtual-hosted. The API and worker need the same value.
 
 ```sh
 scripts/backup.sh --keep-days 28
@@ -361,6 +366,7 @@ Change a secret at once when it may have leaked. Otherwise once a year is reason
 |---|---|---|
 | Supabase signing key | Rotate in Supabase. Wait 1 hour 15 minutes before you revoke the old one. | Members stay signed in. No change in Railway. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Create a new secret key, set it, deploy, then delete the old one. | Account deletions wait and retry while the key is wrong. |
+| `HASH_KEY` | Change it only if it leaked. | Blocks against accounts deleted before the change no longer apply when the person signs up again. All other blocks stay. |
 | `DATABASE_URL` | Change the password in Railway. Deploy api and worker. | A short interruption. |
 | Bucket keys | Regenerate in the bucket's Credentials tab. Deploy api and worker. | The old key stops at once. Photo links made with it stop too. They last 10 minutes anyway. |
 | `RESEND_API_KEY` | Create a new key, set it, deploy, then delete the old one. The Supabase one is separate. | Emails wait and retry. |
@@ -383,7 +389,7 @@ Look up the current price of each one. This guide gives none.
 
 **Settings**
 
-- [ ] The known gaps at the top are fixed and tested on staging.
+- [ ] The two checks at the top passed on staging.
 - [ ] `APP_ENV=production` on api, worker and web.
 - [ ] `PUBLIC_URL/v1/config` says `"env":"production"` and `"test_members":false`.
 - [ ] `scripts/check-production.sh` passes with the image you deploy.

@@ -70,8 +70,10 @@ var sections = []struct{ name, sql string }{
 	{"activity_responses", `SELECT r.activity_id, a.title, r.response, r.feedback FROM activity_responses r
 		JOIN activities a ON a.id = r.activity_id WHERE r.profile_id = $1 ORDER BY a.created_at, a.id`},
 	{"reminders", `SELECT id, connection_id, body, due_at, sent_at, created_at FROM reminders WHERE profile_id = $1 ORDER BY created_at, id`},
-	{"people_you_blocked", `SELECT p.first_name AS person, b.created_at FROM blocks b JOIN profiles p ON p.id = b.blocked_id
-		WHERE b.blocker_id = $1 ORDER BY b.created_at`},
+	// As on the screen: a person who returned after a block is still a deleted account.
+	{"people_you_blocked", `SELECT CASE WHEN b.former_id IS NULL THEN p.first_name ELSE 'A deleted account' END AS person, b.created_at
+		FROM blocks b JOIN profiles p ON p.id = b.blocked_id WHERE b.blocker_id = $1
+		UNION ALL SELECT 'A deleted account', created_at FROM former_blocks WHERE blocker_id = $1 ORDER BY created_at`},
 	{"reports_you_made", `SELECT id, subject_kind, reason, details, state, created_at, delete_after FROM reports
 		WHERE reporter_id = $1 ORDER BY created_at, id`},
 	{"moderation_actions_you_took", `SELECT id, report_id, action, note, created_at FROM moderation_actions

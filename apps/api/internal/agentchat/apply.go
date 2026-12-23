@@ -60,8 +60,29 @@ func (a *apply) perform(ctx context.Context, p llm.Proposal) error {
 	if !errors.As(err, &plain) {
 		return err
 	}
-	a.reply, a.chips, a.card = "I couldn't do that. "+plain.Message, nil, stored{}
+	a.reply, a.chips, a.card = notDone(p.Kind, plain), nil, stored{}
 	return nil
+}
+
+// notDone explains a refused step. A validation error is written for a form, so
+// its words never reach the conversation.
+func notDone(kind llm.ProposalKind, e httpx.Error) string {
+	if e.Code != httpx.Invalid("").Code {
+		return "I couldn't do that. " + e.Message
+	}
+	switch kind {
+	case llm.ProposeDraftIntention:
+		return "I couldn't turn that into a draft, so nothing has changed. Tell me in one sentence who you'd like to meet or what you'd like to do together."
+	case llm.ProposeRemember, llm.ProposeCorrectMemory:
+		return "I couldn't write that down, so my notebook hasn't changed. Tell me again in one short sentence, without addresses, links or contact details."
+	case llm.ProposeReminder:
+		return "I couldn't set that reminder. Tell me what it's about and a time within the next two years, such as “Remind me to call Sam tomorrow at 5pm”."
+	case llm.ProposeDiscoveryInquiry:
+		return "I couldn't ask that. Try one short question, without addresses, links or contact details."
+	case llm.ProposeSetControl:
+		return "I couldn't change that from here, so your settings are the same as before. You can change it yourself in Settings."
+	}
+	return "I couldn't do that, so nothing has changed. Try saying it another way."
 }
 
 var notYours = httpx.NotFound("I can't find what you mean. Open it and ask me from there.")
@@ -163,6 +184,9 @@ func (a *apply) remember(ctx context.Context, category, key string, p llm.Propos
 		f.Visibility = memory.Private
 	}
 	id, err := a.mem.Remember(ctx, a.tx, a.me, f)
+	if err == memory.ErrFull {
+		return httpx.Conflict("too_many_memories", "My notebook is full. Delete something you no longer need under Memory, then tell me again.")
+	}
 	if err != nil {
 		return err
 	}

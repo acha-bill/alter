@@ -287,7 +287,7 @@ paths:
     post: {tags: [groups], operationId: actOnGroup, description: Leaving removes access to live messages and history., responses: {'200': {$ref: '#/components/responses/Group'}, '409': {$ref: '#/components/responses/Conflict'}}}
 
   /v1/blocks:
-    get: {tags: [safety], operationId: listBlocks, responses: {'200': {description: Blocked people, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Person'}}}}}}}}}
+    get: {tags: [safety], operationId: listBlocks, responses: {'200': {description: 'Blocked people, newest first', content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, maxItems: 500, items: {$ref: '#/components/schemas/BlockedPerson'}}}}}}}}}
     post:
       tags: [safety]
       operationId: blockPerson
@@ -480,6 +480,11 @@ components:
         totals: {type: object, required: [exploring_now], properties: {exploring_now: {type: [integer, 'null'], description: Agents that went out in the last 24 hours. null when too few to report without identifying anyone}}}
         last_seq: {type: integer, format: int64}
     Check: {type: object, required: [key, label, state], properties: {key: {type: string}, label: {type: string}, state: {enum: [met, unmet, unknown]}}}
+    BlockedPerson:
+      description: 'When deleted_account is true, id names the block and not a profile, first_name is "A deleted account" and the agent is a placeholder. It stays so if the person signs up again, and the blocker is not told'
+      allOf:
+        - {$ref: '#/components/schemas/Person'}
+        - {type: object, required: [deleted_account], properties: {deleted_account: {type: boolean}}}
     Person: {type: object, required: [id, first_name, agent, test_member], properties: {id: {type: string, format: uuid}, first_name: {type: string}, age_range: {type: [string, 'null']}, headline: {type: [string, 'null']}, area_label: {type: [string, 'null']}, distance_band: {type: [string, 'null'], description: 'e.g. "Within 10 km". Never exact'}, photo_url: {type: [string, 'null'], description: Only after both accept}, verified: {type: boolean}, test_member: {type: boolean}, agent: {$ref: '#/components/schemas/AgentLook'}}}
     DiscoverySummary: {type: object, required: [id, kind, direction, category, status, headline, person, created_at], properties: {id: {type: string, format: uuid}, kind: {enum: [intentional, serendipitous]}, direction: {enum: [outgoing, incoming]}, category: {type: string}, status: {enum: [new, seen, saved, investigating, accepted, passed, connected, closed]}, headline: {type: string}, person: {$ref: '#/components/schemas/Person'}, intention_id: {type: [string, 'null']}, created_at: {type: string, format: date-time}}}
     Discovery:

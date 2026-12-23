@@ -49,7 +49,7 @@ func (s *services) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case s.authDown:
 			w.WriteHeader(503)
-		case r.Method != "DELETE" || r.Header.Get("Authorization") == "" || r.Header.Get("Authorization") == "Bearer ":
+		case r.Method != "DELETE" || r.Header.Get("apikey") == "" || strings.HasPrefix(r.Header.Get("apikey"), "sb_secret_") != (r.Header.Get("Authorization") == ""):
 			w.WriteHeader(401)
 		case !s.users[subject]:
 			w.WriteHeader(404)
@@ -302,6 +302,25 @@ func TestDeletionErasesEverything(t *testing.T) {
 	if res := e.Do(t, noah, "GET", "/v1/me", nil); res.Status != 200 {
 		t.Fatal(res.Status)
 	}
+}
+
+// A new secret key goes in the apikey header only, which the stand-in checks.
+func TestDeletionWithANewSecretKey(t *testing.T) {
+	t.Parallel()
+	e, s := setup(t)
+	e.Deps.Config.Auth.ServiceRoleKey = "sb_secret_made-up"
+	fresh := testkit.New(t)
+	fresh.Deps.Config, fresh.Deps.Files = e.Deps.Config, e.Deps.Files
+	fresh.Use(account.New(fresh.Deps))
+	maya := fresh.Member(t, "Maya")
+	s.with(func() { s.users[maya.Subject] = true })
+	testkit.Call[any](t, fresh, maya, "DELETE", "/v1/me", `{"confirm":"DELETE"}`, 202)
+	fresh.WorkJobs(t)
+	s.with(func() {
+		if len(s.users) != 0 {
+			t.Error("the sign-in was not erased")
+		}
+	})
 }
 
 func TestDeletionFinishesAfterOutages(t *testing.T) {

@@ -147,13 +147,8 @@ func (s *Service) Authenticate(ctx context.Context, token string) (Caller, time.
 	}
 	caller, err := s.load(ctx, c)
 	if errors.Is(err, pgx.ErrNoRows) {
-		// Deleting an account leaves its tokens valid until they expire. The
-		// deletion record stops one of them from creating the profile again.
-		if _, err = s.pool.Exec(ctx, `
-			INSERT INTO profiles (auth_subject, email, email_verified_at, last_seen_at)
-			SELECT $1, $2, $3, $3
-			WHERE NOT EXISTS (SELECT 1 FROM account_deletions WHERE auth_subject = $1)
-			ON CONFLICT (auth_subject) DO NOTHING`, c.Subject, c.Email, s.now()); err != nil {
+		err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error { return s.create(ctx, tx, c) })
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) { // no rows: deleted, or another request was first
 			return Caller{}, time.Time{}, err
 		}
 		caller, err = s.load(ctx, c)

@@ -184,6 +184,24 @@ func TestWithoutSignIn(t *testing.T) {
 	}
 }
 
+// A new secret key is refused in the Authorization header. A legacy one needs it.
+func TestSecretKeyHeaders(t *testing.T) {
+	t.Parallel()
+	for key, authorization := range map[string]string{"sb_secret_made-up": "", "legacy.jwt": "Bearer legacy.jwt"} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Header.Get("apikey") != key || r.Header.Get("Authorization") != authorization {
+				t.Errorf("%.6s: apikey sent %v, Authorization sent %v", key, r.Header.Get("apikey") != "", r.Header.Get("Authorization") != "")
+			}
+			json.NewEncoder(w).Encode(map[string]string{"id": "someone"})
+		}))
+		found, err := signInExists(context.Background(), config.Auth{AdminURL: srv.URL, ServiceRoleKey: key}, srv.Client(), "someone")
+		srv.Close()
+		if err != nil || !found {
+			t.Error(found, err)
+		}
+	}
+}
+
 func TestDamagedAndUnsafeBackups(t *testing.T) {
 	t.Parallel()
 	for _, key := range []string{"../x", "/etc/x", "a/../../x"} {

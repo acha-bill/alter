@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"alter/internal/catalog"
+	"alter/internal/platform/httpx"
 	"alter/internal/platform/realtime"
 )
 
@@ -102,6 +103,14 @@ func (s *Service) Remember(ctx context.Context, tx pgx.Tx, profile uuid.UUID, f 
 		f.Visibility = AskFirst
 	}
 
+	// What a member says in chat counts towards the limit, as in the notebook. The
+	// few facts that forms and feedback write are kept, so that those never fail.
+	limited := f.Source == FromChat
+	if limited {
+		if err := lockNotebook(ctx, tx, profile); err != nil {
+			return uuid.Nil, err
+		}
+	}
 	if err := lockWaiting(ctx, tx, profile, uuid.Nil, f.Key); err != nil {
 		return uuid.Nil, err
 	}
@@ -118,6 +127,11 @@ func (s *Service) Remember(ctx context.Context, tx pgx.Tx, profile uuid.UUID, f 
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return uuid.Nil, err
 	}
+	if limited {
+		if err := hasRoom(ctx, tx, profile); err != nil {
+			return uuid.Nil, err
+		}
+	}
 	err = tx.QueryRow(ctx, `
 		INSERT INTO memories AS m (profile_id, category, key, body, visibility, certainty, source, source_ref, review_after, created_at, updated_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
@@ -129,6 +143,26 @@ func (s *Service) Remember(ctx context.Context, tx pgx.Tx, profile uuid.UUID, f 
 		err = tx.QueryRow(ctx, `SELECT id FROM memories WHERE profile_id = $1 AND key = $2`, profile, f.Key).Scan(&id)
 	}
 	return id, err
+}
+
+// ErrFull means the member has to delete a memory before adding one.
+var ErrFull = httpx.Conflict("too_many_memories", "Your agent's notebook is full. Delete a memory you no longer need, then add this one.")
+
+// lockNotebook makes the count of hasRoom exact when several memories are added at
+// once. The count is a second statement, because one statement sees only what was
+// there before it waited.
+func lockNotebook(ctx context.Context, tx pgx.Tx, profile uuid.UUID) error {
+	_, err := tx.Exec(ctx, `SELECT 1 FROM profiles WHERE id = $1 FOR NO KEY UPDATE`, profile)
+	return err
+}
+
+func hasRoom(ctx context.Context, tx pgx.Tx, profile uuid.UUID) error {
+	var n int
+	err := tx.QueryRow(ctx, `SELECT count(*) FROM memories WHERE profile_id = $1`, profile).Scan(&n)
+	if err == nil && n >= maxMemories {
+		err = ErrFull
+	}
+	return err
 }
 
 func (s *Service) rewrite(ctx context.Context, tx pgx.Tx, id uuid.UUID, f NewFact, k kind, changed bool) error {

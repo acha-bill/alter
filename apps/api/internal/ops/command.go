@@ -50,8 +50,12 @@ func Files(ctx context.Context, args []string, w io.Writer) error {
 	if region == "" {
 		region = "us-east-1"
 	}
+	style := os.Getenv("S3_URL_STYLE")
+	if style != "" && style != "path" && style != "virtual" {
+		return errors.New("S3_URL_STYLE must be path or virtual")
+	}
 	b, err := OpenBucket(config.S3{Endpoint: os.Getenv("S3_ENDPOINT"), Region: region, Bucket: os.Getenv("S3_BUCKET"),
-		AccessKey: os.Getenv("S3_ACCESS_KEY_ID"), SecretKey: os.Getenv("S3_SECRET_ACCESS_KEY")}, os.Getenv("S3_URL_STYLE") == "virtual")
+		AccessKey: os.Getenv("S3_ACCESS_KEY_ID"), SecretKey: os.Getenv("S3_SECRET_ACCESS_KEY"), Virtual: style == "virtual"})
 	if err != nil {
 		return err
 	}
