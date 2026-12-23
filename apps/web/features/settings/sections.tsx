@@ -8,7 +8,8 @@ import { Glyph, type GlyphName } from '@/features/connections/glyph'
 /** Everything under /settings, in the order it is listed. */
 export const sections = [
   { slug: 'profile', title: 'Name and photo', icon: 'agent' },
-  { slug: 'area', title: 'Area, languages and time zone', glyph: 'place' },
+  { slug: 'area', title: 'My location', glyph: 'place' },
+  { slug: 'sharing', title: 'What I share', icon: 'lock' },
   { slug: 'discoverability', title: 'Being found', icon: 'eye' },
   { slug: 'dating', title: 'Relationships', glyph: 'heart' },
   { slug: 'notifications', title: 'Notifications and emails', icon: 'bell' },

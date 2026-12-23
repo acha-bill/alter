@@ -120,7 +120,7 @@ function Quiet({ me, now }: { me: Me; now: Preferences }) {
             {dirty && <Button type="submit" variant="secondary">Save times</Button>}
           </div>
           <FieldError>{error}</FieldError>
-          <p className="text-[0.9375rem] text-bark">In your time zone, {zoneName(me.timezone)}. <Link href="/settings/area" className="link">Change time zone</Link></p>
+          <p className="text-[0.9375rem] text-bark">Quiet hours follow {zoneName(me.timezone)} time.</p>
         </form>
       )}
       <Saved save={save}>{on ? `Saved. No emails from ${now.quiet_start} until ${now.quiet_end}.` : 'Saved. Quiet hours are off.'}</Saved>

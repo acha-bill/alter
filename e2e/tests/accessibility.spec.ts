@@ -24,7 +24,7 @@ const routes = {
   discovery: ['/discoveries', `/discoveries/${uid(61)}`, '/intentions', '/intentions/new', `/intentions/${uid(1)}`, `/intentions/${uid(1)}/edit`],
   people: ['/chats', `/chats/${uid(1)}`, '/groups/new', `/groups/${uid(400)}`],
   account: ['/notifications', '/notifications/reminders', '/billing', '/moderation', '/settings'],
-  profile: ['/settings/profile', '/settings/area', '/settings/discoverability', '/settings/dating', '/settings/notifications'],
+  profile: ['/settings/sharing', '/settings/profile', '/settings/area', '/settings/discoverability', '/settings/dating', '/settings/notifications'],
   privacy: ['/settings/blocked', '/settings/data', '/settings/devices', '/settings/delete', '/settings/nonsense'],
 }
 
@@ -72,7 +72,7 @@ test('keyboard users can skip navigation and open the sharing and conduct links'
   await page.getByRole('link', { name: 'Community guidelines' }).press('Enter')
   await expect(page).toHaveURL(/\/terms#community-guidelines$/)
   await expect(page.getByRole('heading', { name: 'How to treat people' })).toBeInViewport()
-  for (const path of ['/settings', `/intentions/${uid(2)}`]) {
+  for (const path of ['/settings/sharing', `/intentions/${uid(2)}`]) {
     await page.goto(path)
     await page.getByRole('link', { name: /What your agent may share|Change what I may share/ }).press('Enter')
     await expect(page.getByRole('tab', { name: 'Memories', selected: true })).toBeVisible()

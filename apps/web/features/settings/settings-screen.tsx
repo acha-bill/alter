@@ -5,7 +5,6 @@ import type { ReactNode } from 'react'
 import { ErrorState, Icon, Loading, Page, Skeleton } from '@/components'
 import { SignOutButton } from '@/features/auth/sign-out'
 import { Glyph } from '@/features/connections/glyph'
-import { languageNames, zoneName } from '@/features/onboarding/places'
 import { useMe, type Me } from '@/lib/me'
 import { SectionIcon, sections, type Section } from './sections'
 import { useBlocks, usePreferences, type Preferences } from './use-settings'
@@ -14,7 +13,8 @@ import { useBlocks, usePreferences, type Preferences } from './use-settings'
 function current(slug: Section, me: Me, preferences?: Preferences, blocked?: number): string {
   switch (slug) {
     case 'profile': return `${me.first_name}. ${me.photo_url ? 'People you are connected to see your photo.' : 'No photo.'}`
-    case 'area': return [me.area_label || 'No area', languageNames(me.languages).join(', ') || 'no languages', zoneName(me.timezone)].join('. ')
+    case 'area': return me.area_label || 'Choose a city, province or country'
+    case 'sharing': return 'Choose what your agent can tell other agents about you'
     case 'discoverability': return me.discoverable ? 'On. Other agents can find you.' : 'Off. Other agents cannot find you.'
     case 'dating': return me.dating_opt_in ? 'On' : 'Off'
     case 'notifications': return !preferences ? 'What you hear about, and when' : preferences.email_enabled ? `Emails on, ${preferences.email_mode === 'immediate' ? 'as things happen' : 'once a day'}` : 'Emails off. Everything is in your inbox here.'
@@ -43,10 +43,9 @@ export function SettingsScreen() {
   return (
     <Page title="Settings" intro={`Signed in as ${data.email}`}>
       <div className="space-y-9">
-        <Group title="You">{rows(['profile', 'area'])}</Group>
+        <Group title="You">{rows(['profile', 'area', 'sharing'])}</Group>
         <Group title="Who can reach you">
           {rows(['discoverability', 'dating', 'blocked'])}
-          <Row href="/agent?tab=memories" title="What your agent may share" icon={<Icon name="lock" />}>Review memories and choose who can hear each one</Row>
         </Group>
         <Group title="What you hear about">{rows(['notifications'])}</Group>
         <Group title="Your account">

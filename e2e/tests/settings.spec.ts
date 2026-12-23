@@ -3,12 +3,14 @@ import { chat, check, enter, expect, people, sent, uid } from '../support/relate
 
 test('every settings page says what is set now', async ({ page }) => {
   await enter(page, { blocks: [people.priya] })
+  await page.route('**/v1/memories', route => route.fulfill({ json: { items: [] } }))
+  await page.route('**/v1/places', route => route.fulfill({ json: {} }))
   await page.goto('/settings')
   await expect(page.getByText('On. Other agents can find you.')).toBeVisible()
   await expect(page.getByText('1 person', { exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: /^Reports/ })).toHaveCount(0)
   await check(page, 'settings')
-  for (const section of ['profile', 'area', 'dating', 'data', 'devices']) {
+  for (const section of ['profile', 'area', 'sharing', 'dating', 'data', 'devices']) {
     await page.goto(`/settings/${section}`)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await check(page, `settings-${section}`)
@@ -33,10 +35,6 @@ test('changes save visibly, and a failed one says so', async ({ page }) => {
   await page.getByLabel(/One line about you/).fill('Learning to climb')
   await page.getByRole('button', { name: 'Save name and line' }).click()
   await expect(page.getByText('Saved. People see the change from now on.')).toBeVisible()
-  await page.goto('/settings/area')
-  await page.getByLabel(/Look for another city/).fill('Lisbon')
-  await page.getByRole('radio', { name: /Lisbon/ }).click()
-  await expect(page.getByText('Saved. Your time zone is Lisbon, Europe.')).toBeVisible()
 })
 
 test('dating says what stops before it is turned off', async ({ page }) => {
@@ -151,14 +149,59 @@ test('unsubscribe asks for one click and explains a broken link', async ({ page 
   await expect(page.getByRole('heading', { name: 'This link does not work' })).toBeVisible()
 })
 
-test('languages are shown by name even when a code is stored', async ({ page }) => {
-  const world = await enter(page, { me: { languages: ['en', 'fr-CA'] } })
+test('location is chosen by name with no language or time zone questions', async ({ page }) => {
+  const world = await enter(page, { me: { area_label: '', languages: ['en', 'fr-CA'] } })
+  const place = 'Victoria, British Columbia, Canada'
+  await page.route('**/v1/places', route => route.fulfill({ json: { [place]: [48.428, -123.365] } }))
   await page.goto('/settings')
-  await expect(page.getByRole('link', { name: /Area, languages and time zone/ })).toContainText('English, French')
-  await page.goto('/settings/area')
-  for (const name of ['English', 'French']) await expect(page.getByRole('checkbox', { name, exact: true })).toBeChecked()
-  await expect(page.getByRole('checkbox', { name: 'en', exact: true })).toHaveCount(0)
-  await page.getByRole('checkbox', { name: 'Spanish', exact: true }).click()
-  await expect(page.getByText('Saved: English, French, Spanish.')).toBeVisible()
-  expect(sent(world, 'PATCH', '/me')).toEqual([{ languages: ['English', 'French', 'Spanish'] }])
+  await page.getByRole('link', { name: /^My location/ }).click()
+  await expect(page.getByRole('main')).not.toContainText(/language|time zone|suggest my city/i)
+  await page.getByRole('searchbox').fill('Vict')
+  await page.getByRole('button', { name: place, exact: true }).click()
+  await page.getByRole('button', { name: 'Save location' }).click()
+  await expect(page.getByText('Location saved.')).toBeVisible()
+  expect(sent(world, 'PATCH', '/me')).toEqual([{ area_label: place }])
+})
+
+test('sharing settings change one detail at a time and recover from errors', async ({ page }) => {
+  await enter(page)
+  const items = [
+    { id: uid(10), category: 'identity', key: 'identity.area', body: 'Lives around Mississauga', visibility: 'shareable' },
+    { id: uid(11), category: 'interests', key: 'interest.music', body: 'Enjoys music', visibility: 'shareable' },
+    { id: uid(12), category: 'interests', key: 'interest.art', body: 'Enjoys art', visibility: 'ask' },
+    { id: uid(13), category: 'availability', key: 'availability.sat', body: 'Free on Saturday mornings', visibility: 'matching' },
+    { id: uid(14), category: 'personality', key: 'personality.summary', body: 'Enjoys small groups', visibility: 'private' },
+  ].map(item => ({ ...item, source: 'onboarding' }))
+  await page.route('**/v1/memories', route => route.fulfill({ json: { items } }))
+  let fail = false
+  await page.route('**/v1/memories/*', route => {
+    if (fail) return route.fulfill({ status: 422, json: { error: { code: 'invalid', message: 'Please try again.' } } })
+    const item = items.find(row => route.request().url().endsWith(row.id))!
+    item.visibility = route.request().postDataJSON().visibility
+    return route.fulfill({ json: item })
+  })
+  await page.goto('/settings')
+  await page.getByRole('link', { name: /^What I share/ }).click()
+  const place = page.getByRole('switch', { name: 'Share my location' })
+  const music = page.getByRole('switch', { name: 'Share Music' })
+  await expect(place).toBeChecked()
+  await expect(music).toBeChecked()
+  await expect(page.getByRole('switch', { name: 'Share Art' })).toHaveAccessibleDescription(/asks you each time/)
+  await expect(page.getByRole('switch', { name: /Saturday mornings/ })).toHaveAccessibleDescription(/choose people/)
+  await expect(page.getByRole('switch', { name: 'Share my description' })).toHaveAccessibleDescription(/between you and your agent/)
+  await place.click()
+  await expect.poll(() => items[0]!.visibility).toBe('restricted')
+  await expect(music).toBeChecked()
+  await page.reload()
+  await expect(place).not.toBeChecked()
+  fail = true
+  await music.click()
+  await expect(page.getByText('This was not saved')).toBeVisible()
+  await expect(music).toBeChecked()
+  fail = false
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect.poll(() => items[1]!.visibility).toBe('restricted')
+  await place.click()
+  await expect.poll(() => items[0]!.visibility).toBe('shareable')
+  expect(items.slice(2).map(item => item.visibility)).toEqual(['ask', 'matching', 'private'])
 })
