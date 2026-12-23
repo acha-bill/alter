@@ -228,3 +228,27 @@ func TestJWKS(t *testing.T) {
 		}
 	}
 }
+
+// After a member moves to a new address, a session that is still open on another
+// device carries the old one for up to an hour. It must not bring it back.
+func TestOlderTokenDoesNotRestoreAnOldAddress(t *testing.T) {
+	t.Parallel()
+	e := testkit.New(t)
+	whoami(e)
+	m := e.Member(t, "Maya")
+	old := m
+	e.Clock.Advance(time.Minute)
+	m.Token = e.Token(m.Subject, "new@example.test", nil)
+	testkit.Call[who](t, e, m, "GET", "/v1/whoami", nil, 200)
+	e.Clock.Advance(time.Minute)
+	if got := testkit.Call[who](t, e, old, "GET", "/v1/whoami", nil, 200); got.Email != "new@example.test" {
+		t.Errorf("the caller is known as %q", got.Email)
+	}
+	var email string
+	if err := e.Deps.DB.QueryRow(context.Background(), `SELECT email FROM profiles WHERE id = $1`, m.ID).Scan(&email); err != nil {
+		t.Fatal(err)
+	}
+	if email != "new@example.test" {
+		t.Fatalf("mail goes to %q again", email)
+	}
+}

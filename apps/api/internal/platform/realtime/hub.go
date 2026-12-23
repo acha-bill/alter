@@ -13,6 +13,7 @@ import (
 	"github.com/coder/websocket"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"golang.org/x/time/rate"
 
 	"alter/internal/platform/auth"
 	"alter/internal/platform/httpx"
@@ -247,8 +248,14 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	renewed := make(chan time.Time)
 	readFailed := make(chan error, 1)
+	// A client renews about once an hour. Each message reads the database.
+	renewals := rate.NewLimiter(rate.Every(10*time.Second), 10)
 	go func() {
 		for {
+			if !renewals.Allow() {
+				c.close(CloseTooMany, "too many messages")
+				return
+			}
 			again, until, err := h.readAuth(ctx, conn)
 			if err == nil && again.ID != caller.ID {
 				err = auth.ErrUnauthenticated

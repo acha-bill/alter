@@ -491,3 +491,39 @@ func TestEveryTableIsConsideredForExport(t *testing.T) {
 		}
 	}
 }
+
+// The export must not say what the screens keep quiet about.
+func TestExportKeepsOthersSecrets(t *testing.T) {
+	t.Parallel()
+	e, _ := setup(t)
+	maya, noah := e.MemberWithAgent(t, "Maya", "Pip"), e.MemberWithAgent(t, "Noah", "Bo")
+	type export struct {
+		Groups         []struct{ Name string }
+		Investigations []struct{ Category string }
+		Introductions  []map[string]any
+	}
+	// An invitation that a block silently stopped is stored as declined, undecided.
+	e.Exec(t, `INSERT INTO groups (owner_id, name, purpose, category, target_size) VALUES ($1, 'quiet', 'p', 'sports', 4), ($1, 'refused', 'p', 'sports', 4)`, noah.ID)
+	e.Exec(t, `INSERT INTO group_members (group_id, profile_id, state, decided_at) SELECT id, $1, 'declined', CASE WHEN name = 'refused' THEN now() END FROM groups`, maya.ID)
+	// Noah's agent looked at Maya and dropped the idea. Nobody told her.
+	e.Exec(t, `INSERT INTO investigations (category, seeker_id, candidate_id, pair_key, state) VALUES ('family', $1, $2, 'a', 'rejected'), ('sports', $1, $2, 'b', 'ready')`, noah.ID, maya.ID)
+	e.Exec(t, `INSERT INTO discoveries (profile_id, other_id, investigation_id, direction, headline, message) SELECT $1, $2, id, 'incoming', 'h', 'm' FROM investigations WHERE state = 'ready'`, maya.ID, noah.ID)
+	e.Exec(t, `INSERT INTO introductions (investigation_id, a_id, b_id) SELECT id, LEAST($1::uuid, $2::uuid), GREATEST($1::uuid, $2::uuid) FROM investigations WHERE state = 'ready'`, maya.ID, noah.ID)
+
+	x := testkit.Call[export](t, e, maya, "GET", "/v1/me/export", nil, 200)
+	if len(x.Groups) != 1 || x.Groups[0].Name != "refused" {
+		t.Errorf("a hidden invitation shows: %+v", x.Groups)
+	}
+	if len(x.Investigations) != 1 || x.Investigations[0].Category != "sports" {
+		t.Errorf("she learns that somebody considered her: %+v", x.Investigations)
+	}
+	if len(x.Introductions) != 1 {
+		t.Fatalf("%+v", x.Introductions)
+	}
+	if _, ok := x.Introductions[0]["updated_at"]; ok { // moves when the other person decides
+		t.Error("the time of the other person's decision shows")
+	}
+	if n := len(testkit.Call[export](t, e, noah, "GET", "/v1/me/export", nil, 200).Investigations); n != 2 {
+		t.Errorf("Noah's own searches: %d", n)
+	}
+}

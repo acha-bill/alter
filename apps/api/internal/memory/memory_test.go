@@ -648,3 +648,45 @@ func TestChangesWaitForADisclosureInProgress(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// Sharing was chosen for the old words. New ones about faith, or ones the agent
+// was told to keep private, do not inherit it.
+func TestNewWordsDoNotInheritSharing(t *testing.T) {
+	t.Parallel()
+	w := setup(t)
+	for i, c := range []struct {
+		body, visibility, want string
+	}{
+		{"Plays tennis with a group from the mosque, as a practising muslim", "", memory.AskFirst},
+		{"Plays tennis since the divorce", memory.Private, memory.Private},
+		{"Plays tennis on Sundays", "", memory.Shareable},
+	} {
+		m := w.add(t, "interests", fmt.Sprint("Plays tennis ", i), "shareable")
+		if err := db.Tx(ctx, w.Deps.DB, func(tx pgx.Tx) error {
+			_, err := w.mem.Remember(ctx, tx, w.maya.ID, memory.NewFact{Category: "interests", Key: scalar[string](t, w, `SELECT key FROM memories WHERE id = $1`, m.ID),
+				Body: c.body, Visibility: c.visibility, Source: memory.FromChat})
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if got := scalar[string](t, w, `SELECT visibility::text FROM memories WHERE id = $1`, m.ID); got != c.want {
+			t.Errorf("%q is %s, want %s", c.body, got, c.want)
+		}
+	}
+}
+
+func TestNotebookLimitHoldsInParallel(t *testing.T) {
+	t.Parallel()
+	w := setup(t)
+	w.Exec(t, `INSERT INTO memories (profile_id, category, key, body, source) SELECT $1, 'interests', 'k' || n, 'x', 'manual' FROM generate_series(1, 499) n`, w.maya.ID)
+	var wg sync.WaitGroup
+	for i := range 12 {
+		wg.Go(func() {
+			w.Do(t, w.maya, "POST", "/v1/memories", map[string]string{"category": "interests", "body": fmt.Sprint("Extra ", i)})
+		})
+	}
+	wg.Wait()
+	if n := scalar[int](t, w, `SELECT count(*) FROM memories WHERE profile_id = $1`, w.maya.ID); n != 500 {
+		t.Fatalf("%d memories", n)
+	}
+}

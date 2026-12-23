@@ -35,13 +35,16 @@ func (s *Service) confirmPhoto(ctx context.Context, r *http.Request) (any, error
 		return nil, err
 	}
 	me := auth.Profile(ctx).ID
-	if err := s.Files.Confirm(ctx, me, storage.Photo, in.Key); err != nil {
-		return nil, err
-	}
-	old, out, err := s.swapPhoto(ctx, &in.Key)
+	kept, err := s.Files.Confirm(ctx, me, storage.Photo, in.Key)
 	if err != nil {
 		return nil, err
 	}
+	old, out, err := s.swapPhoto(ctx, &kept)
+	if err != nil {
+		s.discard(ctx, me, kept)
+		return nil, err
+	}
+	s.discard(ctx, me, in.Key)
 	if old != nil && *old != in.Key {
 		s.discard(ctx, me, *old)
 	}

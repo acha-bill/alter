@@ -143,9 +143,13 @@ func (s *Service) add(ctx context.Context, r *http.Request) (any, error) {
 	var out Memory
 	err = db.Tx(ctx, s.DB, func(tx pgx.Tx) error {
 		// The lock makes the count exact when several are added at once.
+		// The count is a second statement, because one statement sees only what was
+		// there before it waited.
+		if _, err := tx.Exec(ctx, `SELECT 1 FROM profiles WHERE id = $1 FOR NO KEY UPDATE`, me.ID); err != nil {
+			return err
+		}
 		var n int
-		if err := tx.QueryRow(ctx, `SELECT (SELECT count(*) FROM memories WHERE profile_id = p.id)
-			FROM profiles p WHERE id = $1 FOR NO KEY UPDATE`, me.ID).Scan(&n); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM memories WHERE profile_id = $1`, me.ID).Scan(&n); err != nil {
 			return err
 		}
 		if n >= maxMemories {

@@ -3,6 +3,7 @@ package plan_test
 import (
 	"context"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -231,5 +232,22 @@ func TestSuggestionsUseSharedFactsOnly(t *testing.T) {
 	in := e.Engine.Last
 	if len(in.Facts) != 1 || in.Facts[0].Text != "Plays tennis" || len(in.Topics) != 1 || in.Topics[0] != "tennis" {
 		t.Fatalf("facts %+v topics %v", in.Facts, in.Topics)
+	}
+}
+
+func TestReminderLimitHoldsInParallel(t *testing.T) {
+	t.Parallel()
+	e := peopletest.New(t)
+	maya := e.Member(t, "Maya")
+	e.Exec(t, `INSERT INTO reminders (profile_id, body, due_at) SELECT $1, 'x', now() + interval '1 day' FROM generate_series(1, 99)`, maya.ID)
+	var wg sync.WaitGroup
+	for range 12 {
+		wg.Go(func() {
+			e.Do(t, maya, "POST", "/v1/reminders", map[string]any{"body": "x", "due_at": e.Clock.Now().Add(time.Hour)})
+		})
+	}
+	wg.Wait()
+	if n := e.Count(t, `SELECT count(*) FROM reminders`); n != 100 {
+		t.Fatalf("%d reminders", n)
 	}
 }

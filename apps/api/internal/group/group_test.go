@@ -298,3 +298,55 @@ func TestBlockRacesWithJoin(t *testing.T) {
 		}
 	}
 }
+
+// Alter sends a group's name and purpose by email, so they may not carry links.
+func TestGroupTextCannotCarryLinks(t *testing.T) {
+	t.Parallel()
+	e := peopletest.New(t)
+	maya := e.Member(t, "Maya")
+	for _, in := range [][2]string{{"Win at https://evil.example", "Read"}, {"Readers", "Confirm your account at www.evil.example/login"}, {"Readers\nYour account is closed", "Read"}} {
+		body := map[string]any{"name": in[0], "purpose": in[1], "category": "entertainment", "cadence": "once", "target_size": 4}
+		res := e.Do(t, maya, "POST", "/v1/groups", body)
+		if res.Status == 201 {
+			var g group.Group
+			json.Unmarshal(res.Body, &g)
+			if !strings.Contains(g.Name, "\n") && in[1] == "Read" && !strings.Contains(g.Name, "evil") {
+				continue // the line break became a space
+			}
+		}
+		if res.Status != 422 {
+			t.Errorf("%q: %d", in, res.Status)
+		}
+	}
+}
+
+// Somebody whose invitation a block ended never declined. Their row carries no
+// date, which keeps it out of their data export: it would hint at the block.
+func TestInvitationEndedByABlockIsNotADecline(t *testing.T) {
+	t.Parallel()
+	e := peopletest.New(t)
+	maya, noah, ines, lea := e.Member(t, "Maya"), e.Member(t, "Noah"), e.Member(t, "Ines"), e.Member(t, "Lea")
+	undecided := func(m testkit.Member) int {
+		return e.Count(t, `SELECT count(*) FROM group_members WHERE profile_id = $1 AND state = 'declined' AND decided_at IS NULL`, m.ID)
+	}
+	e.Exec(t, `INSERT INTO blocks (blocker_id, blocked_id) VALUES ($1, $2)`, noah.ID, ines.ID)
+	g := start(t, e, maya, 5, noah, ines, lea)
+	act(t, e, noah, g, "join", 200)
+	if undecided(ines) != 1 {
+		t.Error("Ines was dropped when Noah joined, and looks as if she declined")
+	}
+	_, chat := e.Introduce(t, noah, lea, "sports")
+	if res := e.Do(t, noah, "POST", "/v1/blocks", map[string]any{"kind": "conversation", "id": chat}); res.Status != 204 {
+		t.Fatalf("%d %s", res.Status, res.Body)
+	}
+	if undecided(lea) != 1 {
+		t.Error("Lea was dropped by a block, and looks as if she declined")
+	}
+	e.Exec(t, `DELETE FROM blocks`)
+	e.Exec(t, `UPDATE group_members SET state = 'invited', decided_at = NULL WHERE profile_id = $1`, lea.ID)
+	act(t, e, lea, g, "decline", 200)
+	c := e.Count(t, `SELECT count(*) FROM group_members WHERE profile_id = $1 AND decided_at IS NOT NULL`, lea.ID)
+	if c != 1 {
+		t.Error("a real decline lost its date")
+	}
+}

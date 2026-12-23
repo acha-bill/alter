@@ -37,7 +37,7 @@ func (s *Service) Routes(r httpx.Router) {
 	r.Handle("POST /v1/me/eligibility", httpx.Handle(s.confirmEligibility))
 	r.Handle("POST /v1/me/onboarding", httpx.Handle(s.completeStep))
 	r.Handle("POST /v1/me/photo", httpx.Limit(httpx.Rate{Count: 20, Per: time.Hour}, httpx.Handle(Adult(s.newPhoto))))
-	r.Handle("PUT /v1/me/photo", httpx.Handle(Adult(s.confirmPhoto)))
+	r.Handle("PUT /v1/me/photo", httpx.Limit(httpx.Rate{Count: 20, Per: time.Hour}, httpx.Handle(Adult(s.confirmPhoto))))
 	r.Handle("DELETE /v1/me/photo", httpx.Handle(s.deletePhoto))
 }
 

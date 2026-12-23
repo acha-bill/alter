@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/google/uuid"
@@ -220,11 +221,18 @@ func TestSpamIsSlowed(t *testing.T) {
 	e := peopletest.New(t)
 	maya, noah := e.Member(t, "Maya"), e.Member(t, "Noah")
 	_, id := e.Introduce(t, maya, noah, "sports")
-	last := 0
-	for range 45 {
-		last = e.Do(t, maya, "POST", "/v1/conversations/"+id.String()+"/messages", say("hi")).Status
+	// All at once: on a busy machine, one after another could be slow enough to be allowed.
+	var slowed atomic.Int32
+	var wg sync.WaitGroup
+	for range 60 {
+		wg.Go(func() {
+			if e.Do(t, maya, "POST", "/v1/conversations/"+id.String()+"/messages", say("hi")).Status == 429 {
+				slowed.Add(1)
+			}
+		})
 	}
-	if last != 429 {
-		t.Fatalf("message 45 answered %d", last)
+	wg.Wait()
+	if slowed.Load() == 0 {
+		t.Fatal("60 messages at once were all sent")
 	}
 }

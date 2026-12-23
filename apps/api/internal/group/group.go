@@ -162,7 +162,7 @@ func (s *Service) create(ctx context.Context, r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	in.Name, in.Purpose = strings.TrimSpace(in.Name), strings.TrimSpace(in.Purpose)
+	in.Name, in.Purpose = strings.Join(strings.Fields(in.Name), " "), strings.TrimSpace(in.Purpose)
 	if in.Cadence == "" {
 		in.Cadence = "once"
 	}
@@ -172,6 +172,9 @@ func (s *Service) create(ctx context.Context, r *http.Request) (any, error) {
 		return nil, httpx.Invalid("Give the group a name of up to 60 characters.")
 	case in.Purpose == "" || utf8.RuneCountInString(in.Purpose) > 300 || strings.ContainsRune(in.Purpose, 0):
 		return nil, httpx.Invalid("Say what the group is for in up to 300 characters.")
+	case profile.TooPrecise(in.Name) || profile.TooPrecise(in.Purpose):
+		// Alter puts both in emails to the people invited.
+		return nil, httpx.Invalid("Leave addresses, links and contact details out of the name and purpose. You can share them in the group chat.")
 	case !known:
 		return nil, httpx.Invalid("Choose one of the listed categories.")
 	case category.Sensitive:
@@ -371,7 +374,7 @@ func (s *Service) place(ctx context.Context, tx pgx.Tx, g *held, who uuid.UUID, 
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO group_members (group_id, profile_id, state, reason, invited_at) VALUES ($1, $2, $3, $4, $5)
 		ON CONFLICT (group_id, profile_id) DO UPDATE SET state = EXCLUDED.state, reason = EXCLUDED.reason,
-			invited_at = EXCLUDED.invited_at, decided_at = NULL`, g.id, who, state, reason, now); err != nil {
+			invited_at = EXCLUDED.invited_at, decided_at = CASE WHEN group_members.state = 'declined' THEN group_members.decided_at END`, g.id, who, state, reason, now); err != nil {
 		return false, err
 	}
 	g.members[who] = member{state, now, nil}
@@ -529,11 +532,11 @@ func (s *Service) join(ctx context.Context, tx pgx.Tx, g *held, me uuid.UUID, mi
 	}
 	for _, b := range blocked {
 		if b.State == "joined" {
-			return errGone, s.set(ctx, tx, g, me, "declined")
+			return errGone, s.drop(ctx, tx, g, me)
 		}
 	}
 	for _, b := range blocked { // they can no longer be placed together
-		if err := s.set(ctx, tx, g, b.ID, "declined"); err != nil {
+		if err := s.drop(ctx, tx, g, b.ID); err != nil {
 			return nil, err
 		}
 	}
@@ -612,6 +615,16 @@ func (s *Service) decline(ctx context.Context, tx pgx.Tx, g *held, me uuid.UUID,
 	}
 	// Only their own screens change. An event to the others would give it away.
 	return s.Realtime.Publish(ctx, tx, me, realtime.GroupUpdated, realtime.Payload{"id": g.id})
+}
+
+// drop ends an invitation because of a block. Without a date it is not the
+// member's own decision, and their data export leaves it out.
+func (s *Service) drop(ctx context.Context, tx pgx.Tx, g *held, who uuid.UUID) error {
+	if err := s.set(ctx, tx, g, who, "declined"); err != nil {
+		return err
+	}
+	_, err := tx.Exec(ctx, `UPDATE group_members SET decided_at = NULL WHERE group_id = $1 AND profile_id = $2`, g.id, who)
+	return err
 }
 
 func (s *Service) set(ctx context.Context, tx pgx.Tx, g *held, who uuid.UUID, state string) error {
@@ -721,7 +734,7 @@ func (s *Service) Separate(ctx context.Context, tx pgx.Tx, blocker, blocked uuid
 		}
 		a, b := g.members[blocker].state, g.members[blocked].state
 		drop := func(who uuid.UUID) error {
-			if err := s.set(ctx, tx, g, who, "declined"); err != nil {
+			if err := s.drop(ctx, tx, g, who); err != nil {
 				return err
 			}
 			return s.Realtime.Publish(ctx, tx, who, realtime.GroupUpdated, realtime.Payload{"id": g.id})

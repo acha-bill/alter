@@ -166,3 +166,23 @@ func TestListenerRecovers(t *testing.T) {
 		t.Fatalf("got %+v", ev)
 	}
 }
+
+// Every auth message reads the database, so one connection may not repeat it freely.
+func TestAuthMessagesAreLimited(t *testing.T) {
+	t.Parallel()
+	e := testkit.New(t)
+	m := e.Member(t, "Maya")
+	s := e.Connect(t, m)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	go func() {
+		for range 50 {
+			if s.Write(ctx, websocket.MessageText, []byte(`{"type":"auth","token":"`+m.Token+`"}`)) != nil {
+				return
+			}
+		}
+	}()
+	if _, _, err := s.Read(ctx); websocket.CloseStatus(err) != realtime.CloseTooMany {
+		t.Fatalf("50 auth messages were served: %v", err)
+	}
+}

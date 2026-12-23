@@ -247,6 +247,10 @@ func (s *Service) insert(ctx context.Context, tx pgx.Tx, me uuid.UUID, i Intenti
 	if err := s.check(ctx, &i); err != nil {
 		return i, err
 	}
+	// The lock makes the count exact when several are created at once.
+	if _, err := tx.Exec(ctx, `SELECT 1 FROM profiles WHERE id = $1 FOR NO KEY UPDATE`, me); err != nil {
+		return i, err
+	}
 	var open int
 	if err := tx.QueryRow(ctx, `SELECT count(*) FROM intentions WHERE profile_id = $1 AND status NOT IN ('completed', 'cancelled', 'expired')`, me).Scan(&open); err != nil {
 		return i, err

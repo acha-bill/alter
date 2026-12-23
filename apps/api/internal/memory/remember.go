@@ -140,6 +140,18 @@ func (s *Service) rewrite(ctx context.Context, tx pgx.Tx, id uuid.UUID, f NewFac
 	if !changed {
 		return nil
 	}
+	// Sharing was chosen for the old words. New ones from anywhere but the member's
+	// own notebook start no more open than they would as a new memory.
+	if f.Source != FromManual && (f.Visibility == Private || sensitive(f.Body)) {
+		to := AskFirst
+		if f.Visibility == Private {
+			to = Private
+		}
+		if _, err := tx.Exec(ctx, `UPDATE memories SET visibility = $2::text::visibility
+			WHERE id = $1 AND (visibility = 'shareable' OR visibility = 'ask' AND $2::text = 'private')`, id, to); err != nil {
+			return err
+		}
+	}
 	return s.withdraw(ctx, tx, id, "approved")
 }
 

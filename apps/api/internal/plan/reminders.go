@@ -71,6 +71,10 @@ func (s *Service) Remind(ctx context.Context, tx pgx.Tx, profile uuid.UUID, conn
 	case due.After(now.AddDate(2, 0, 0)):
 		return Reminder{}, httpx.Invalid("Choose a time within the next two years.")
 	}
+	// The lock makes the count exact when several are added at once.
+	if _, err := tx.Exec(ctx, `SELECT 1 FROM profiles WHERE id = $1 FOR NO KEY UPDATE`, profile); err != nil {
+		return Reminder{}, err
+	}
 	var waiting int
 	var mine bool
 	if err := tx.QueryRow(ctx, `SELECT (SELECT count(*) FROM reminders WHERE profile_id = $1 AND sent_at IS NULL),

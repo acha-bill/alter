@@ -35,24 +35,33 @@ var sections = []struct{ name, sql string }{
 	{"intentions", `SELECT to_jsonb(i) - 'profile_id' AS intention FROM intentions i WHERE profile_id = $1 ORDER BY created_at, id`},
 	{"agent_messages", `SELECT id, role, body, remember, intention_id, suggestions, card, created_at FROM agent_messages
 		WHERE profile_id = $1 ORDER BY created_at, id`},
+	// Nobody is told that another agent considered them and moved on, so those are
+	// left out unless the member's own agent said something or they saw the result.
 	{"investigations", `SELECT id, kind, category, state, created_at, updated_at,
 		CASE WHEN seeker_id = $1 THEN seeker_intention_id ELSE candidate_intention_id END AS intention_id
-		FROM investigations WHERE seeker_id = $1 OR candidate_id = $1 ORDER BY created_at, id`},
+		FROM investigations v WHERE seeker_id = $1 OR candidate_id = $1
+		  AND (EXISTS (SELECT 1 FROM discoveries d WHERE d.investigation_id = v.id AND d.profile_id = $1)
+		    OR EXISTS (SELECT 1 FROM investigation_messages m WHERE m.investigation_id = v.id AND m.sender_id = $1)
+		    OR EXISTS (SELECT 1 FROM disclosure_requests r WHERE r.investigation_id = v.id AND r.owner_id = $1))
+		ORDER BY created_at, id`},
 	{"shared_by_your_agent", `SELECT investigation_id, kind, certainty, body, memory_ids, created_at FROM investigation_messages
 		WHERE sender_id = $1 ORDER BY created_at, id`},
 	{"discoveries", `SELECT d.id, d.investigation_id, d.intention_id, d.direction, d.headline, d.message, d.reasons, d.open_questions,
 		d.mismatches, d.status, d.created_at, d.updated_at, p.first_name AS person
 		FROM discoveries d JOIN profiles p ON p.id = d.other_id WHERE d.profile_id = $1 ORDER BY d.created_at, d.id`},
-	// The other person's undecided or negative answer is theirs, so only the caller's is here.
+	// The other person's undecided or negative answer is theirs, so only the caller's
+	// is here. updated_at would tell when the other one decided.
 	{"introductions", `SELECT id, investigation_id, CASE WHEN a_id = $1 THEN a_decision ELSE b_decision END AS your_decision,
-		connection_id, created_at, updated_at FROM introductions WHERE a_id = $1 OR b_id = $1 ORDER BY created_at, id`},
+		connection_id, created_at FROM introductions WHERE a_id = $1 OR b_id = $1 ORDER BY created_at, id`},
 	{"connections", `SELECT c.id, c.category, c.summary, c.created_at, c.ended_at, p.first_name AS person
 		FROM connections c JOIN profiles p ON p.id = CASE WHEN c.a_id = $1 THEN c.b_id ELSE c.a_id END
 		WHERE c.a_id = $1 OR c.b_id = $1 ORDER BY c.created_at, c.id`},
+	// A declined row without a date is an invitation that a block stopped. The member
+	// was never told about it.
 	{"groups", `SELECT g.id, g.name, g.purpose, g.category, g.cadence, g.state AS group_state, g.owner_id = $1 AS is_owner,
 		COALESCE(m.state, 'joined') AS your_state, m.reason, m.invited_at, m.decided_at, g.created_at
 		FROM groups g LEFT JOIN group_members m ON m.group_id = g.id AND m.profile_id = $1
-		WHERE g.owner_id = $1 OR m.profile_id = $1 ORDER BY g.created_at, g.id`},
+		WHERE g.owner_id = $1 OR m.profile_id = $1 AND NOT (m.state = 'declined' AND m.decided_at IS NULL) ORDER BY g.created_at, g.id`},
 	{"conversations", `SELECT c.id, c.kind, c.context, m.joined_at, m.left_at, m.last_read_seq, m.agent_access
 		FROM conversation_members m JOIN conversations c ON c.id = m.conversation_id WHERE m.profile_id = $1 ORDER BY m.joined_at, c.id`},
 	{"messages_you_sent", `SELECT id, conversation_id, body, created_at FROM messages WHERE sender_id = $1 ORDER BY seq`},

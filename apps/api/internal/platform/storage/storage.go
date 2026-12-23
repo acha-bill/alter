@@ -3,8 +3,10 @@
 package storage
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -39,7 +41,7 @@ var errNoFile = httpx.NotFound("We could not find that file. Upload it again.")
 
 type Files struct {
 	bucket string
-	server *minio.Client // reads and deletes
+	server *minio.Client // reads, keeps and deletes
 	signer *minio.Client // signs URLs for the public address; makes no requests
 	prefix string        // public path in front of the bucket
 }
@@ -123,24 +125,39 @@ func (f *Files) NewUpload(ctx context.Context, owner uuid.UUID, kind Kind, conte
 	return Upload{URL: f.public(u), Key: key, Headers: map[string]string{"Content-Type": contentType}}, nil
 }
 
-// Confirm checks that owner uploaded key and that the stored file respects kind.
-// Call it before saving a key that came from a client. Another member's key gets
-// the same 404 as a missing file.
-func (f *Files) Confirm(ctx context.Context, owner uuid.UUID, kind Kind, key string) error {
+// Confirm checks that owner uploaded key and that the stored file respects kind,
+// and returns the key to save. Call it before saving a key that came from a
+// client. Another member's key gets the same 404 as a missing file.
+//
+// The bytes are read, because the upload only declared what they are. What is kept
+// is a copy without hidden details, such as where a photo was taken, under a key
+// that the upload link cannot change. The caller deletes the uploaded file.
+func (f *Files) Confirm(ctx context.Context, owner uuid.UUID, kind Kind, key string) (string, error) {
 	if !strings.HasPrefix(key, ownerPrefix(owner)+kind.Name+"/") || strings.Contains(key, "..") {
-		return errNoFile
+		return "", errNoFile
 	}
-	info, err := f.server.StatObject(ctx, f.bucket, key, minio.StatObjectOptions{})
+	o, err := f.server.GetObject(ctx, f.bucket, key, minio.GetObjectOptions{})
+	if err != nil {
+		return "", fmt.Errorf("storage: read file: %w", err)
+	}
+	defer o.Close()
+	raw, err := io.ReadAll(io.LimitReader(o, kind.MaxSize+1))
 	if minio.ToErrorResponse(err).StatusCode == http.StatusNotFound {
-		return errNoFile
+		return "", errNoFile
 	}
 	if err != nil {
-		return fmt.Errorf("storage: check file: %w", err)
+		return "", fmt.Errorf("storage: read file: %w", err)
 	}
-	if _, ok := kind.Types[info.ContentType]; !ok || info.Size > kind.MaxSize {
-		return httpx.Invalid("That file cannot be used. Choose another one.")
+	picture, contentType := clean(raw)
+	ext, ok := kind.Types[contentType]
+	if !ok || int64(len(raw)) > kind.MaxSize {
+		return "", httpx.Invalid("That file cannot be used. Choose another one.")
 	}
-	return nil
+	kept := ownerPrefix(owner) + kind.Name + "/" + uuid.NewString() + "." + ext
+	if _, err := f.server.PutObject(ctx, f.bucket, kept, bytes.NewReader(picture), int64(len(picture)), minio.PutObjectOptions{ContentType: contentType}); err != nil {
+		return "", fmt.Errorf("storage: keep file: %w", err)
+	}
+	return kept, nil
 }
 
 // URL signs a short-lived download. It does not check permissions: the caller

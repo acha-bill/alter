@@ -236,3 +236,17 @@ func TestParse(t *testing.T) {
 	}
 	draft(t, e, m, r.Draft)
 }
+
+func TestOpenIntentionLimitHoldsInParallel(t *testing.T) {
+	e := networktest.New(t)
+	m := e.Person(t, "Ana")
+	e.Exec(t, `INSERT INTO intentions (profile_id, category, objective) SELECT $1, 'sports', 'x' FROM generate_series(1, 49)`, m.ID)
+	var wg sync.WaitGroup
+	for range 12 {
+		wg.Go(func() { e.Do(t, m, "POST", "/v1/intentions", tennis) })
+	}
+	wg.Wait()
+	if n := e.Count(t, `SELECT count(*) FROM intentions`); n != 50 {
+		t.Fatalf("%d unfinished intentions", n)
+	}
+}

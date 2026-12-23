@@ -145,7 +145,7 @@ func (s *Service) Authenticate(ctx context.Context, token string) (Caller, time.
 	if err != nil {
 		return Caller{}, time.Time{}, err
 	}
-	caller, err := s.load(ctx, c.Subject, c.Email)
+	caller, err := s.load(ctx, c)
 	if errors.Is(err, pgx.ErrNoRows) {
 		// Deleting an account leaves its tokens valid until they expire. The
 		// deletion record stops one of them from creating the profile again.
@@ -156,7 +156,7 @@ func (s *Service) Authenticate(ctx context.Context, token string) (Caller, time.
 			ON CONFLICT (auth_subject) DO NOTHING`, c.Subject, c.Email, s.now()); err != nil {
 			return Caller{}, time.Time{}, err
 		}
-		caller, err = s.load(ctx, c.Subject, c.Email)
+		caller, err = s.load(ctx, c)
 		if errors.Is(err, pgx.ErrNoRows) {
 			err = ErrDeleted
 		}
@@ -164,16 +164,15 @@ func (s *Service) Authenticate(ctx context.Context, token string) (Caller, time.
 	return caller, c.ExpiresAt.Time, err
 }
 
-func (s *Service) load(ctx context.Context, subject, email string) (Caller, error) {
-	c := Caller{Subject: subject, Email: email}
-	var stored string
+func (s *Service) load(ctx context.Context, token claims) (Caller, error) {
+	c := Caller{Subject: token.Subject}
 	var suspended, deleted bool
-	var seen *time.Time
+	var seen, verified *time.Time
 	err := s.pool.QueryRow(ctx, `
 		SELECT id, email, first_name, role, onboarding_step, timezone, synthetic,
-		       suspended_at IS NOT NULL, deleted_at IS NOT NULL, last_seen_at
-		FROM profiles WHERE auth_subject = $1`, subject).
-		Scan(&c.ID, &stored, &c.FirstName, &c.Role, &c.OnboardingStep, &c.Timezone, &c.Synthetic, &suspended, &deleted, &seen)
+		       suspended_at IS NOT NULL, deleted_at IS NOT NULL, last_seen_at, email_verified_at
+		FROM profiles WHERE auth_subject = $1`, token.Subject).
+		Scan(&c.ID, &c.Email, &c.FirstName, &c.Role, &c.OnboardingStep, &c.Timezone, &c.Synthetic, &suspended, &deleted, &seen, &verified)
 	switch {
 	case err != nil:
 		return Caller{}, err
@@ -183,10 +182,14 @@ func (s *Service) load(ctx context.Context, subject, email string) (Caller, erro
 		return Caller{}, ErrSuspended
 	}
 	now := s.now()
-	if stored != email {
-		if _, err := s.pool.Exec(ctx, `UPDATE profiles SET email = $2, email_verified_at = $3, updated_at = $3 WHERE id = $1`, c.ID, email, now); err != nil {
+	// Another device may still hold a token from before the address changed. Only
+	// a token issued since then may change it again. Tokens count whole seconds.
+	newer := verified == nil || token.IssuedAt != nil && !token.IssuedAt.Time.Before(verified.Truncate(time.Second))
+	if c.Email != token.Email && newer {
+		if _, err := s.pool.Exec(ctx, `UPDATE profiles SET email = $2, email_verified_at = $3, updated_at = $3 WHERE id = $1`, c.ID, token.Email, now); err != nil {
 			return Caller{}, err
 		}
+		c.Email = token.Email
 	}
 	if seen == nil || now.Sub(*seen) > 5*time.Minute {
 		if _, err := s.pool.Exec(ctx, `UPDATE profiles SET last_seen_at = $2 WHERE id = $1`, c.ID, now); err != nil {

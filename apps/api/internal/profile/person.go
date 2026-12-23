@@ -39,6 +39,10 @@ type Person struct {
 
 // Person returns what viewer may see of other, or ErrNoPerson. It does not check
 // that the two have a reason to meet: the caller does.
+//
+// Distance is measured to the middle of the other person's area, about 3 km wide,
+// plus the 2.5 km they may be from it. Otherwise a viewer who keeps moving their own
+// location could find where the bands change and work out the exact place.
 func (s *Service) Person(ctx context.Context, q db.Querier, viewer, other uuid.UUID) (Person, error) {
 	p := Person{ID: other}
 	var photo *string
@@ -48,7 +52,9 @@ func (s *Service) Person(ctx context.Context, q db.Querier, viewer, other uuid.U
 		SELECT p.first_name, NULLIF(p.headline, ''), NULLIF(p.area_label, ''),
 		       p.email_verified_at IS NOT NULL, p.synthetic,
 		       date_part('year', age(($3::timestamptz AT TIME ZONE p.timezone)::date, p.birth_date))::int,
-		       ST_Distance(p.location, v.location),
+		       (SELECT ST_Distance(ST_SetSRID(ST_MakePoint(round(ST_X(p.location::geometry) / s.x) * s.x, y.lat), 4326)::geography, v.location) + 2500
+		          FROM (SELECT round(ST_Y(p.location::geometry) / 0.03) * 0.03 AS lat) y,
+		               LATERAL (SELECT 0.03 / GREATEST(cos(radians(y.lat)), 0.03) AS x) s),
 		       CASE WHEN p.id = v.id OR EXISTS (SELECT 1 FROM connections c WHERE c.ended_at IS NULL
 		              AND c.a_id = LEAST(p.id, v.id) AND c.b_id = GREATEST(p.id, v.id))
 		            THEN p.photo_key END,
@@ -92,7 +98,7 @@ func ageRange(age *int) *string {
 	return &oldest
 }
 
-// distanceBand starts at 5 km, well above the 1 km the stored points are rounded to.
+// distanceBand words a distance that is already rounded up, so it is never untrue.
 func distanceBand(metres *float64) *string {
 	if metres == nil {
 		return nil

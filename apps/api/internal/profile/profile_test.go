@@ -2,6 +2,7 @@ package profile_test
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -348,5 +349,39 @@ func TestProfileDetailsBecomeMemories(t *testing.T) {
 	testkit.Call[profile.Me](t, e, m, "PATCH", "/v1/me", `{"languages":[],"area_label":""}`, 200)
 	if n := scalar[int](t, e, `SELECT count(*) FROM memories`); n != 0 {
 		t.Fatal(n)
+	}
+}
+
+// Somebody may move their own location and read the distance each time. That must
+// not find the edge of a circle around the other person: everyone in the same
+// area of about 3 km looks the same from everywhere.
+func TestDistanceBandsCannotLocateAPerson(t *testing.T) {
+	t.Parallel()
+	e, people := setup(t)
+	ctx := context.Background()
+	eve, maya, noah := e.Member(t, "Eve"), e.Member(t, "Maya"), e.Member(t, "Noah")
+	at := func(m testkit.Member, lat, lng float64) {
+		testkit.Call[profile.Me](t, e, m, "PATCH", "/v1/me", map[string]any{"location": map[string]float64{"lat": lat, "lng": lng}}, 200)
+	}
+	at(maya, 43.58, -79.66)
+	at(noah, 43.60, -79.64) // about 2.7 km away from Maya
+	bands := []string{"Within 5 km", "Within 10 km", "Within 25 km", "Within 50 km", "Within 100 km"}
+	for lat := 43.40; lat < 43.80; lat += 0.02 {
+		at(eve, lat, -79.65)
+		var seen []string
+		for _, m := range []testkit.Member{maya, noah} {
+			p, err := people.Person(ctx, e.Deps.DB, eve.ID, m.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			seen = append(seen, *p.DistanceBand)
+			km := scalar[float64](t, e, `SELECT ST_Distance(a.location, b.location) / 1000 FROM profiles a, profiles b WHERE a.id = $1 AND b.id = $2`, eve.ID, m.ID)
+			if i := slices.Index(bands, *p.DistanceBand); i >= 0 && km > []float64{5, 10, 25, 50, 100}[i] {
+				t.Errorf("%q is untrue at %.1f km", *p.DistanceBand, km)
+			}
+		}
+		if seen[0] != seen[1] {
+			t.Errorf("from %.2f the two are told apart: %v", lat, seen)
+		}
 	}
 }

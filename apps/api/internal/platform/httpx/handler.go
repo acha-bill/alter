@@ -105,8 +105,12 @@ func envelope(e Error) any {
 func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	var e Error
 	var tooLarge *http.MaxBytesError
+	var stored *pgconn.PgError
 	switch {
 	case errors.As(err, &e):
+	case errors.As(err, &stored) && (stored.Code == "22021" || stored.Code == "22P05"):
+		// JSON may hold a zero character and PostgreSQL text may not.
+		e = Invalid("Your text has a character that cannot be saved. Type it again and send it.")
 	case errors.As(err, &tooLarge):
 		e = Error{Status: http.StatusRequestEntityTooLarge, Code: "too_large", Message: "That is too large to send. Shorten it and try again."}
 	default:
