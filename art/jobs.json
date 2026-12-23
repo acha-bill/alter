@@ -1,0 +1,641 @@
+{
+ "jobs": [
+  {
+   "file": "moss-master",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "fccea29e-dd5e-452e-8d4e-cbd3ce8fa649",
+   "credits": 2,
+   "size": "2048x2048",
+   "quality": "high",
+   "background": "transparent",
+   "references": [],
+   "result": "hf_20261223_103533_fccea29e-dd5e-452e-8d4e-cbd3ce8fa649.png",
+   "prompt": "Original mascot character for a premium social app for adults. A small, composed woodland companion: rounded pear-shaped body in deep moss green with a cream belly, two long soft leaf-shaped ears, calm intelligent dark eyes, a small warm smile, short arms and sturdy little feet. Wears a slim terracotta crossbody satchel. Style: soft 3D illustrated, matte clay-like surfaces with subtle texture, gentle warm key light from the upper left, soft ambient shading, clean smooth silhouette, refined and charming rather than childish. Three-quarter front view, facing slightly right, standing relaxed in a neutral idle pose, arms separate from the body, both feet fully visible on the same baseline. Entire character centred with generous empty margin on every side. Fully transparent background, no ground, no cast shadow, no text, no logo, no frame."
+  },
+  {
+   "file": "moss-sheet-a",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "2d85c652-98a9-40da-bdca-892a56ce9680",
+   "credits": 2,
+   "size": "2336x1744",
+   "quality": "high",
+   "background": "transparent",
+   "references": [
+    "moss-master"
+   ],
+   "result": "hf_20261223_103954_2d85c652-98a9-40da-bdca-892a56ce9680.png",
+   "prompt": "Animation key-pose sprite sheet of the exact character in the reference image: same face, proportions, colours, markings, materials and satchel in every cell. Strict invisible grid of 4 columns by 3 rows, 12 equal cells, exactly one full-body figure centred in each cell, all figures drawn at the identical scale (same head size), feet on the same baseline within each row, wide empty gap around every figure so nothing touches or crosses a cell edge. Row 1, three-quarter front view facing slightly right: (1) relaxed neutral idle, eyes open; (2) the identical idle pose with eyes gently closed in a blink; (3) talking, mouth open, one hand raised in a small explaining gesture; (4) talking, mouth half open, both hands low and open. Row 2, side view walking to the right, a four-frame walk cycle: (5) contact pose, near leg extended forward with heel down, far leg back on its toe, arms swinging opposite; (6) passing pose, body slightly higher, near leg straight under the body, far knee lifted passing by; (7) opposite contact pose, far leg extended forward, near leg back on its toe, arms swapped; (8) opposite passing pose, far leg straight under the body, near knee lifted. Row 3, three-quarter front view: (9) greeting, one arm raised high in a friendly open-hand wave, bright smile; (10) the same wave with the raised hand tilted to the other side; (11) celebrating, both arms raised high, joyful open smile, standing on both feet; (12) resting, sitting on the ground, legs forward, hands in lap, eyes closed, peaceful. Style: soft 3D illustrated, matte clay-like surfaces with subtle texture, gentle warm key light from the upper left, soft ambient shading, clean smooth silhouette, refined and charming rather than childish. Correct anatomy, two arms and two legs. Fully transparent background, no glow, no ground, no cast shadow, no text, no numbers, no grid lines, no frame."
+  },
+  {
+   "file": "world-a",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "5d4f7848-18b3-48fa-a9a2-7ed7039cab3e",
+   "credits": 3.25,
+   "size": "3312x2480",
+   "quality": "high",
+   "background": null,
+   "references": [
+    "moss-master"
+   ],
+   "result": "hf_20261223_103954_5d4f7848-18b3-48fa-a9a2-7ed7039cab3e.png",
+   "prompt": "A premium illustrated game-world map: ONE continuous miniature island seen from a high isometric angle (true isometric, no perspective vanishing), surrounded on all sides by calm turquoise-to-teal water with a soft foam shoreline. Use the reference image only for material and light: soft 3D illustrated, matte clay-like surfaces with subtle texture, gentle warm key light from the upper left, soft ambient shading, warm considered palette of moss green, cream, terracotta, honey and muted teal. Sophisticated and charming, for adults. Clear daylight. The island fills most of the frame with a band of water visible at every edge. Ten distinct landmarks, each clearly separated by greenery and each with a clear paved forecourt, laid out like this. Centre: a round paved plaza with a large tiered stone fountain, the hub of all paths. Upper left: a library with a green dome, columns and a reading terrace. Top centre: a cluster of modern mid-rise glass and timber office buildings with roof gardens. Upper right: a creative studio workshop with a saw-tooth glass roof, big north windows, paint pots and sculpture yard. Left: a sports area with an orange-red clay tennis court, a blue basketball court and a small running track. Right: a harbour with a wooden pier, a small lighthouse and moored sailing boats on the water. Lower left: a cosy cottage home with a round door, terracotta roof, chimney and small front garden. Bottom centre: a cafe with striped awnings and an outdoor terrace of tables with parasols. Lower right: a romantic garden with a pond, two arched bridges, rose arches, blossom trees and lanterns. Between the plaza and the harbour, slightly above: an open-air pavilion amphitheatre with curved stepped seating and a white canopy stage. Wide, pale cream sandy footpaths of constant width connect the central plaza to every landmark's front door, plus a ring path linking neighbouring landmarks; paths are continuous, unobstructed by trees, and easy to follow. Rolling meadows, rounded trees, small hills, rocks and flowers between. High detail, crisp edges. No people, no animals, no characters, no text, no letters, no signs, no logos, no border, no user interface."
+  },
+  {
+   "file": "ember-master",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "72fdf2b2-7086-4b2a-ac0f-1b5b1e17f96a",
+   "credits": 2,
+   "size": "2048x2048",
+   "quality": "high",
+   "background": "transparent",
+   "references": [
+    "moss-master"
+   ],
+   "result": "hf_20261223_104245_72fdf2b2-7086-4b2a-ac0f-1b5b1e17f96a.png",
+   "prompt": "A new original character from the same cast as the reference image. Use the reference ONLY for rendering style, material finish, light and level of detail; do not copy its body, ears, sprout or satchel. Character: a walking paper lantern. An upright barrel-shaped lantern body with ribbed sides in warm amber handmade paper (#E9A24C) with visible fibres and fine bamboo ribs, flat dark walnut caps (#4A3730) at top and bottom, a tall thin wire carrying loop overhead, two tiny dark feet on short legs under the bottom cap, two slim short dark wire arms with small rounded hands. The face sits on the paper front: calm intelligent dark eyes and a small warm smile, with the paper softly brighter and creamier (#FFF1D2) around the face as if lit from inside. The inner light stays within the paper; no light halo outside the silhouette. Style: soft 3D illustrated, matte clay-like surfaces with subtle texture, gentle warm key light from the upper left, soft ambient shading, clean smooth silhouette, refined and charming rather than childish. Three-quarter front view, facing slightly right, standing relaxed in a neutral idle pose, arms separate from the body, both feet fully visible on the same baseline. Entire character centred with generous empty margin on every side. Fully transparent background, no glow around the character, no ground, no cast shadow, no text, no logo, no frame."
+  },
+  {
+   "file": "sprig-master",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "b30528c3-e7d8-4b6c-a5e0-949d71f9dbea",
+   "credits": 2,
+   "size": "2048x2048",
+   "quality": "high",
+   "background": "transparent",
+   "references": [
+    "moss-master"
+   ],
+   "result": "hf_20261223_104243_b30528c3-e7d8-4b6c-a5e0-949d71f9dbea.png",
+   "prompt": "A new original character from the same cast as the reference image. Use the reference ONLY for rendering style, material finish, light and level of detail; do not copy its body, ears, sprout or satchel. Character: a lively potted plant. A low, straight-sided hand-thrown terracotta-coral pot (#C96F4F) with a slightly uneven glaze and a pale rim (#D9E4C8), on two stubby feet, with two short stubby arms, topped by a very wide symmetrical fan of exactly seven long waxy green leaves (#4F8A6B) with lighter undersides, much wider than the pot, dark crumbly soil at the rim. The face is on the front of the pot: calm intelligent dark eyes and a small warm smile. Style: soft 3D illustrated, matte clay-like surfaces with subtle texture, gentle warm key light from the upper left, soft ambient shading, clean smooth silhouette, refined and charming rather than childish. Three-quarter front view, facing slightly right, standing relaxed in a neutral idle pose, arms separate from the body, both feet fully visible on the same baseline. Entire character centred with generous empty margin on every side. Fully transparent background, no glow, no ground, no cast shadow, no text, no logo, no frame."
+  },
+  {
+   "file": "skein-master",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "1c2bf5dc-1a74-44b3-9784-5843f4a777f4",
+   "credits": 2,
+   "size": "2048x2048",
+   "quality": "high",
+   "background": "transparent",
+   "references": [
+    "moss-master"
+   ],
+   "result": "hf_20261223_104241_1c2bf5dc-1a74-44b3-9784-5843f4a777f4.png",
+   "prompt": "A new original character from the same cast as the reference image. Use the reference ONLY for rendering style, light and level of detail; do not copy its body, ears, sprout or satchel. Character: a soft ball of hand-dyed yarn. An almost perfect circle wrapped in thick diagonal wool strands in madder rose (#B65C6B) with subtle hand-dyed variation and a few pale blush strands (#F2D9D3), two thin short dark teal thread legs with small knotted feet, two thin thread arms with small knotted hands, and one long loose strand curling out to the left in a single elegant spiral ending in a knot. Stitched face: calm eyes in dark thread and a small stitched smile. One slate-teal (#4F6D7A) button on the lower right side. Clean strand edges, no stray fuzz. Style: soft 3D illustrated, tactile matte surfaces, gentle warm key light from the upper left, soft ambient shading, clean silhouette, refined and charming rather than childish. Three-quarter front view, facing slightly right, standing relaxed in a neutral idle pose, both feet fully visible on the same baseline. Entire character centred with generous empty margin on every side. Fully transparent background, no glow, no ground, no cast shadow, no text, no logo, no frame."
+  },
+  {
+   "file": "dusk-master",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "5cd7ddad-f677-442b-a4e4-3cf2ca0ae11d",
+   "credits": 2,
+   "size": "2048x2048",
+   "quality": "high",
+   "background": "transparent",
+   "references": [
+    "moss-master"
+   ],
+   "result": "hf_20261223_104246_5cd7ddad-f677-442b-a4e4-3cf2ca0ae11d.png",
+   "prompt": "A new original character from the same cast as the reference image. Use the reference ONLY for rendering style, material finish, light and level of detail; do not copy its body, ears, sprout or satchel. Character: a velvety moth. Very wide shallow triangle formed by two large open wings in dusty violet (#7B6A8E) with rounded eye markings in pale blush (#E9DCE0) and gold (#D6A15C), powder-soft surface and a slight sheen on the wing edges; a slim furry body at the centre with a thick pale fur collar, exactly two feathered antennae, calm intelligent dark eyes, small warm smile, two short arms and two short legs. Style: soft 3D illustrated, matte clay-like surfaces with subtle texture, gentle warm key light from the upper left, soft ambient shading, clean smooth silhouette, refined and charming rather than childish. Three-quarter front view, facing slightly right, standing upright in a neutral idle pose with wings open, both feet fully visible on the same baseline. Entire character, including full wing tips, centred with generous empty margin on every side. Fully transparent background, no glow, no ground, no cast shadow, no text, no logo, no frame."
+  },
+  {
+   "file": "reed-master",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "ad708b79-4664-4f4b-8e16-3b5d319df0f3",
+   "credits": 2,
+   "size": "2048x2048",
+   "quality": "high",
+   "background": "transparent",
+   "references": [
+    "moss-master"
+   ],
+   "result": "hf_20261223_104409_ad708b79-4664-4f4b-8e16-3b5d319df0f3.png",
+   "prompt": "A new original character from the same cast as the reference image. Use the reference ONLY for rendering style, material finish, light and level of detail; do not copy its body, ears, sprout or satchel. Character: a tall, unhurried wading bird. Tall and narrow: a long S-shaped neck rises from a small teardrop body on two very thin legs, with a long straight beak. Layered matte slate blue-grey feathers (#64798A) with soft edges, pale throat and chest (#EEF0EA) with fine charcoal flecks, warm ochre beak and legs (#D98E4A) with a satin finish, one loose plume behind the head, small folded wings that can gesture like arms, calm intelligent dark eyes, faint kind smile at the base of the beak. A slim ochre ribbon tied at the neck. Style: soft 3D illustrated, matte clay-like surfaces with subtle texture, gentle warm key light from the upper left, soft ambient shading, clean smooth silhouette, refined and charming rather than childish. Three-quarter front view, facing slightly right, standing relaxed in a neutral idle pose, both feet fully visible on the same baseline. Entire character centred with generous empty margin on every side. Fully transparent background, no glow, no ground, no cast shadow, no text, no logo, no frame."
+  },
+  {
+   "file": "cairn-master",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "b5fe08cd-e713-46ee-94e8-979d21cd078b",
+   "credits": 2,
+   "size": "2048x2048",
+   "quality": "high",
+   "background": "transparent",
+   "references": [
+    "moss-master"
+   ],
+   "result": "hf_20261223_104409_b5fe08cd-e713-46ee-94e8-979d21cd078b.png",
+   "prompt": "A new original character from the same cast as the reference image. Use the reference ONLY for rendering style, material finish, light and level of detail; do not copy its body, ears, sprout or satchel. Character: a being made of exactly three balanced river stones, stacked large at the bottom, medium in the middle and small on top, slightly off-centre, with clear deep notches between them. No legs, no feet, no arms. River-worn warm grey stone (#8E8C86) with a matte surface, thin pale quartz veins (#C9C3B6), soft green moss (#6F8456) in the joins, and a small fern sprig on top. The face is on the top stone: small polished dark slate eyes with a steady gentle gaze and a small calm smile. Flat-bottomed base stone resting on the baseline. Style: soft 3D illustrated, matte clay-like surfaces with subtle texture, gentle warm key light from the upper left, soft ambient shading, clean smooth silhouette, refined and charming rather than childish. Three-quarter front view, facing slightly right, neutral idle pose. Entire character centred with generous empty margin on every side. Fully transparent background, no glow, no ground, no cast shadow, no text, no logo, no frame."
+  },
+  {
+   "file": "quill-master",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "2af5dfcb-1367-4267-9425-56524a944c34",
+   "credits": 2,
+   "size": "2048x2048",
+   "quality": "high",
+   "background": "transparent",
+   "references": [
+    "moss-master"
+   ],
+   "result": "hf_20261223_104408_2af5dfcb-1367-4267-9425-56524a944c34.png",
+   "prompt": "A new original character from the same cast as the reference image. Use the reference ONLY for rendering style, material finish, light and level of detail; do not copy its body, ears, sprout or satchel. Character: a low, round hedgehog-like creature. A low half-dome much wider than tall, with a neat even sweep of thick rounded spines from forehead to back, spines banded in cream and dark chestnut brown (#5A4A42), a soft velvety cream face (#E8D3B5) with a small pointed snout and leathery dark nose at the right, tiny round ears, calm intelligent dark eyes, small warm smile, four small neat paws, and one caramel (#C9824A) berry-shaped pin on the chest. Standing on all four short legs. Style: soft 3D illustrated, matte clay-like surfaces with subtle texture, gentle warm key light from the upper left, soft ambient shading, clean smooth silhouette, refined and charming rather than childish. Three-quarter view, facing right, neutral idle pose, all feet fully visible on the same baseline. Entire character centred with generous empty margin on every side. Fully transparent background, no glow, no ground, no cast shadow, no text, no logo, no frame."
+  },
+  {
+   "file": "coil-master",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "b92be69f-f667-4aeb-9493-4c8647b348e2",
+   "credits": 2,
+   "size": "2048x2048",
+   "quality": "high",
+   "background": "transparent",
+   "references": [
+    "moss-master"
+   ],
+   "result": "hf_20261223_104446_b92be69f-f667-4aeb-9493-4c8647b348e2.png",
+   "prompt": "A new original character from the same cast as the reference image. Use the reference ONLY for rendering style, material finish, light and level of detail; do not copy its body, ears, sprout or satchel. Character: a graceful snail. A long flat foot along the ground, a very large circular spiral shell set behind, and a raised head at the right with exactly two thin eye stalks ending in rounded attentive dark eyes. Polished honey-sand shell (#D8B48A) with fine growth lines and a teal (#5E8C8A) band following the spiral, pearly inner edge, smooth softly translucent cream body (#F3E6D3), small warm smile. No arms, no legs. Style: soft 3D illustrated, matte clay-like surfaces with subtle texture, gentle warm key light from the upper left, soft ambient shading, clean smooth silhouette, refined and charming rather than childish. Three-quarter view, facing right, neutral idle pose, the flat foot resting on the baseline. Entire character centred with generous empty margin on every side. Fully transparent background, no glow, no ground, no cast shadow, no text, no logo, no frame."
+  },
+  {
+   "file": "fold-master",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "5bef522a-aadd-4b89-bc20-0776c7d4ce4d",
+   "credits": 2,
+   "size": "2048x2048",
+   "quality": "high",
+   "background": "transparent",
+   "references": [
+    "moss-master"
+   ],
+   "result": "hf_20261223_104556_5bef522a-aadd-4b89-bc20-0776c7d4ce4d.png",
+   "prompt": "A new original character from the same cast as the reference image. Use the reference ONLY for rendering style, light and level of detail; do not copy its body, ears, sprout or satchel. Character: a folded-paper origami fox made of crisp flat facets. Overall a sharp seated triangle: two large pointed ears, a faceted angular body, four neat folded paper legs, and a tall angular tail like a half-open paper fan rising on the left side. Heavy vermilion cotton paper (#D8734A) with crisp creases and slightly worn white edges, cream paper (#FAF3E6) muzzle, chest and tail tip, fine navy printed pattern (#34485C) visible on a few inner folds of the ears and tail, flat ink-drawn calm intelligent eyes, a small warm smile. Style: soft 3D illustrated paper craft with subtle paper texture, gentle warm key light from the upper left, soft ambient shading, clean crisp silhouette, refined and charming rather than childish. Three-quarter front view, facing slightly right, sitting upright in a neutral idle pose, front paws fully visible on the baseline. Entire character centred with generous empty margin on every side. Fully transparent background, no glow, no ground, no cast shadow, no text, no logo, no frame."
+  },
+  {
+   "file": "umber-master",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "2ff7bdcf-c87f-4ce6-991a-5c1d5f8ef01a",
+   "credits": 2,
+   "size": "2048x2048",
+   "quality": "high",
+   "background": "transparent",
+   "references": [
+    "moss-master"
+   ],
+   "result": "hf_20261223_104556_2ff7bdcf-c87f-4ce6-991a-5c1d5f8ef01a.png",
+   "prompt": "A new original character from the same cast as the reference image. Use the reference ONLY for rendering style, material finish, light and level of detail; do not copy its body, ears, sprout or satchel. Character: a sturdy mushroom with quiet good sense. A broad, shallow umbrella-shaped cap at least twice as wide as the thick column body, suede-like russet brown (#A65E3E) with pale freckles, fine gills visible under the cap, a smooth fibrous cream stem body (#F0E2CC) with the face on it: calm intelligent dark eyes, composed small smile; a small ruffled ring below the face, two short arms, two short rounded brown feet (#6B4C3B). Style: soft 3D illustrated, matte clay-like surfaces with subtle texture, gentle warm key light from the upper left, soft ambient shading, clean smooth silhouette, refined and charming rather than childish. Three-quarter front view, facing slightly right, standing relaxed in a neutral idle pose, arms separate from the body, both feet fully visible on the same baseline. Entire character centred with generous empty margin on every side. Fully transparent background, no glow, no ground, no cast shadow, no text, no logo, no frame."
+  },
+  {
+   "file": "orbit-master",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "8cc37af3-ac52-4934-a5ec-3853e98b891d",
+   "credits": 2,
+   "size": "2048x2048",
+   "quality": "high",
+   "background": "transparent",
+   "references": [
+    "moss-master"
+   ],
+   "result": "hf_20261223_104551_8cc37af3-ac52-4934-a5ec-3853e98b891d.png",
+   "prompt": "A new original character from the same cast as the reference image. Use the reference ONLY for rendering style, light and level of detail; do not copy its body, ears, sprout or satchel. Character: a floating abstract being. One large upright circular ring of brushed brass (#C09A55) with softened edges and fine engraved marks (no numbers, no letters), with a clear hollow open space inside; one thinner deep-blue enamel ring (#3C5A73) tilted diagonally across it; and a small warm frosted cream glass sphere (#F5EBD3) floating at the exact centre, carrying a face: calm intelligent dark eyes and a small warm smile. The empty space between the sphere and the rings must be fully transparent. No limbs. Style: soft 3D illustrated, satin surfaces with subtle texture, gentle warm key light from the upper left, soft ambient shading, clean smooth silhouette, refined and charming rather than childish. Three-quarter front view, facing slightly right, neutral idle pose. Entire character centred with generous empty margin on every side. Fully transparent background, no glow, no ground, no cast shadow, no text, no logo, no frame."
+  },
+  {
+   "file": "ember-sheet-a",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "df945a0c-05fd-4e33-aa5b-3f43e08b0d3c",
+   "credits": 2,
+   "size": "2336x1744",
+   "quality": "high",
+   "background": "transparent",
+   "references": [
+    "ember-master"
+   ],
+   "result": "hf_20261223_104701_df945a0c-05fd-4e33-aa5b-3f43e08b0d3c.png",
+   "prompt": "Animation key-pose sprite sheet of the exact character in the reference image (a walking paper lantern): same face, proportions, colours, ribs, caps, wire loop and materials in every cell. Strict invisible grid of 4 columns by 3 rows, 12 equal cells, exactly one full-body figure centred in each cell, all figures drawn at the identical scale (same body size), feet on the same baseline within each row, wide empty gap around every figure so nothing touches or crosses a cell edge. Row 1, three-quarter front view facing slightly right: (1) relaxed neutral idle, eyes open; (2) the identical idle pose with eyes gently closed in a blink; (3) talking, mouth open, one hand raised in a small explaining gesture; (4) talking, mouth half open, both hands low and open. Row 2, walking to the right, body turned well to the right with the face looking right, a four-frame walk cycle: (5) contact pose, near leg stretched forward with heel down, far leg stretched back on its toe, arms swinging opposite, wire loop tilted slightly back; (6) passing pose, near leg straight under the body, far foot lifted off the ground passing by; (7) opposite contact pose, far leg stretched forward, near leg back on its toe, arms swapped; (8) opposite passing pose, far leg straight under the body, near foot lifted. Row 3, three-quarter front view: (9) greeting, one arm raised high in a friendly open-hand wave, bright smile; (10) the same wave with the raised hand tilted to the other side; (11) celebrating, both arms raised high, joyful open smile, standing on both feet; (12) resting, sitting on the ground, legs forward, hands in lap, eyes closed, peaceful, the paper light dimmed. Style: soft 3D illustrated, matte clay-like surfaces with subtle texture, gentle warm key light from the upper left, soft ambient shading, clean smooth silhouette, refined and charming rather than childish. Correct anatomy, two arms and two legs. Inside of the wire loop is empty and transparent. Fully transparent background, no glow outside the silhouette, no ground, no cast shadow, no text, no numbers, no grid lines, no frame."
+  },
+  {
+   "file": "sprig-sheet-a",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "9c82edf3-a332-47fd-9e29-9951a5b931e2",
+   "credits": 2,
+   "size": "2336x1744",
+   "quality": "high",
+   "background": "transparent",
+   "references": [
+    "sprig-master"
+   ],
+   "result": "hf_20261223_104736_9c82edf3-a332-47fd-9e29-9951a5b931e2.png",
+   "prompt": "Animation key-pose sprite sheet of the exact character in the reference image (a potted plant being): same face, proportions, colours, glaze rim, seven leaves and materials in every cell. Strict invisible grid of 4 columns by 3 rows, 12 equal cells, exactly one full-body figure centred in each cell, all figures drawn at the identical scale (same pot size) and small enough that the whole leaf fan fits well inside its cell, feet on the same baseline within each row, wide empty gap around every figure so nothing touches or crosses a cell edge. Row 1, three-quarter front view facing slightly right: (1) relaxed neutral idle, eyes open; (2) the identical idle pose with eyes gently closed in a blink; (3) talking, mouth open, one hand raised in a small explaining gesture; (4) talking, mouth half open, both hands low and open. Row 2, walking to the right, pot turned well to the right with the face looking right, a four-frame walk cycle with clearly visible short legs: (5) contact pose, near leg stretched forward with heel down, far leg stretched back on its toe, arms swinging opposite, leaves swaying back; (6) passing pose, near leg straight under the pot, far foot lifted off the ground passing by; (7) opposite contact pose, far leg stretched forward, near leg back on its toe, arms swapped; (8) opposite passing pose, far leg straight under the pot, near foot lifted. Row 3, three-quarter front view: (9) greeting, one arm raised high in a friendly open-hand wave, bright smile; (10) the same wave with the raised hand tilted to the other side; (11) celebrating, both arms raised high, joyful open smile, leaves spread wide, standing on both feet; (12) resting, sitting on the ground, legs forward, hands in lap, eyes closed, peaceful, leaves folded in and drooping softly. Style: soft 3D illustrated, matte clay-like surfaces with subtle texture, gentle warm key light from the upper left, soft ambient shading, clean smooth silhouette, refined and charming rather than childish. Correct anatomy, two arms and two legs. Fully transparent background, no glow, no ground, no cast shadow, no text, no numbers, no grid lines, no frame."
+  },
+  {
+   "file": "skein-sheet-a",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "8abf8f09-8102-4ca3-adbc-fa6157ed01b9",
+   "credits": 2,
+   "size": "2336x1744",
+   "quality": "high",
+   "background": "transparent",
+   "references": [
+    "skein-master"
+   ],
+   "result": "hf_20261223_104736_8abf8f09-8102-4ca3-adbc-fa6157ed01b9.png",
+   "prompt": "Animation key-pose sprite sheet of the exact character in the reference image (a ball of yarn being): same stitched face, proportions, colours, strand wrapping, teal button, teal thread limbs and one curling loose strand on its left in every cell. Strict invisible grid of 4 columns by 3 rows, 12 equal cells, exactly one full-body figure centred in each cell, all figures drawn at the identical scale (same ball size), feet on the same baseline within each row, wide empty gap around every figure so nothing touches or crosses a cell edge. Row 1, three-quarter front view facing slightly right: (1) relaxed neutral idle, eyes open; (2) the identical idle pose with eyes gently closed in a blink; (3) talking, mouth open, one hand raised in a small explaining gesture; (4) talking, mouth half open, both hands low and open. Row 2, walking to the right, ball turned well to the right with the face looking right and the loose strand trailing behind on the left, a four-frame walk cycle: (5) contact pose, near leg stretched forward with heel down, far leg stretched back on its toe, arms swinging opposite; (6) passing pose, near leg straight under the ball, far foot lifted off the ground passing by; (7) opposite contact pose, far leg stretched forward, near leg back on its toe, arms swapped; (8) opposite passing pose, far leg straight under the ball, near foot lifted. Row 3, three-quarter front view: (9) greeting, one arm raised high in a friendly wave, bright smile; (10) the same wave with the raised arm tilted to the other side; (11) celebrating, both arms raised high, joyful open smile, standing on both feet; (12) resting, sitting on the ground, legs forward, hands in lap, eyes closed, peaceful. Style: soft 3D illustrated, tactile matte surfaces, gentle warm key light from the upper left, soft ambient shading, clean silhouette with no stray fuzz, refined and charming rather than childish. Exactly two arms and two legs. Fully transparent background, no glow, no ground, no cast shadow, no text, no numbers, no grid lines, no frame."
+  },
+  {
+   "file": "dusk-sheet-a",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "5d4a42bf-5e0e-4b55-83ef-7a6954dbf381",
+   "credits": 2,
+   "size": "2336x1744",
+   "quality": "high",
+   "background": "transparent",
+   "references": [
+    "dusk-master"
+   ],
+   "result": "hf_20261223_104736_5d4a42bf-5e0e-4b55-83ef-7a6954dbf381.png",
+   "prompt": "Animation key-pose sprite sheet of the exact character in the reference image (a velvety moth): same face, proportions, colours, wing pattern, fur collar, two antennae and materials in every cell. Strict invisible grid of 4 columns by 3 rows, 12 equal cells, exactly one full-body figure centred in each cell, all figures drawn at the identical scale (same head size) and small enough that full wing tips fit well inside each cell, same baseline within each row, wide empty gap around every figure so nothing touches or crosses a cell edge. Row 1, three-quarter front view facing slightly right, wings open: (1) relaxed neutral idle, eyes open; (2) the identical idle pose with eyes gently closed in a blink; (3) talking, mouth open, one hand raised in a small explaining gesture; (4) talking, mouth half open, both hands low and open. Row 2, flying low to the right, body in side view facing right and leaning slightly forward, legs trailing gently behind, a four-frame wingbeat cycle: (5) wings raised high above the back; (6) wings level, halfway down; (7) wings swept low below the body; (8) wings level, halfway up, slightly folded. Row 3, three-quarter front view: (9) greeting, standing, one arm raised high in a friendly open-hand wave, bright smile; (10) the same wave with the raised hand tilted to the other side; (11) celebrating, both arms raised high, joyful open smile, wings spread high; (12) resting, sitting on the ground, legs forward, hands in lap, eyes closed, peaceful, wings folded around the body like a cloak. Style: soft 3D illustrated, matte clay-like surfaces with subtle texture, gentle warm key light from the upper left, soft ambient shading, clean smooth silhouette, refined and charming rather than childish. Correct anatomy, one pair of wings, two arms and two legs. Fully transparent background, no glow, no ground, no cast shadow, no text, no numbers, no grid lines, no frame."
+  },
+  {
+   "file": "reed-sheet-a",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "87dd1295-6b9f-4096-bdfa-bf6ea887664d",
+   "credits": 2,
+   "size": "2336x1744",
+   "quality": "high",
+   "background": "transparent",
+   "references": [
+    "reed-master"
+   ],
+   "result": "hf_20261223_104926_87dd1295-6b9f-4096-bdfa-bf6ea887664d.png",
+   "prompt": "Animation key-pose sprite sheet of the exact character in the reference image (a tall slate-blue wading bird): same face, long beak, proportions, colours, ochre neck ribbon, single pale plume and materials in every cell. Strict invisible grid of 4 columns by 3 rows, 12 equal cells, exactly one full-body figure centred in each cell, all figures drawn at the identical scale (same head size), feet on the same baseline within each row, wide empty gap around every figure so nothing touches or crosses a cell edge. Row 1, three-quarter front view facing slightly right: (1) relaxed neutral idle, eyes open; (2) the identical idle pose with eyes gently closed in a blink; (3) talking, beak open, one wing raised in a small explaining gesture; (4) talking, beak half open, both wings slightly open and low. Row 2, side view walking to the right with long deliberate wading steps, a four-frame walk cycle: (5) contact pose, near leg stretched far forward, far leg stretched back; (6) passing pose, near leg straight under the body, far leg lifted with the knee sharply bent; (7) opposite contact pose, far leg stretched far forward, near leg stretched back; (8) opposite passing pose, far leg straight under the body, near leg lifted with the knee sharply bent. Row 3, three-quarter front view: (9) greeting, one wing raised high in a friendly wave, beak slightly open, bright eyes; (10) the same wave with the raised wing tilted to the other side; (11) celebrating, both wings raised high, beak open with joy, standing on both feet; (12) resting, sitting folded on the ground with legs tucked underneath, neck curved down in a relaxed S, eyes closed, peaceful. Style: soft 3D illustrated, matte clay-like surfaces with subtle texture, gentle warm key light from the upper left, soft ambient shading, clean smooth silhouette, refined and charming rather than childish. Correct anatomy, two wings and two legs. Fully transparent background, no glow, no ground, no cast shadow, no text, no numbers, no grid lines, no frame."
+  },
+  {
+   "file": "cairn-sheet-a",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "9309c4a1-2b11-4b0a-b7ae-c0f8bf9e3ad3",
+   "credits": 2,
+   "size": "2336x1744",
+   "quality": "high",
+   "background": "transparent",
+   "references": [
+    "cairn-master"
+   ],
+   "result": "hf_20261223_104925_9309c4a1-2b11-4b0a-b7ae-c0f8bf9e3ad3.png",
+   "prompt": "Animation key-pose sprite sheet of the exact character in the reference image (a being of three stacked river stones): same face on the top stone, same three stones, proportions, colours, quartz veins, moss in the joins and fern sprig in every cell. It has no arms and no legs; it acts only by leaning, turning, hopping and shifting its stones. Strict invisible grid of 4 columns by 3 rows, 12 equal cells, exactly one full figure centred in each cell, all figures drawn at the identical scale (same stone sizes), base stone on the same baseline within each row, wide empty gap around every figure so nothing touches or crosses a cell edge. Row 1, three-quarter front view facing slightly right: (1) relaxed neutral idle, eyes open; (2) the identical idle pose with eyes gently closed in a blink; (3) talking, mouth open, top stone tilted slightly to the right; (4) talking, mouth half open, top stone tilted slightly to the left. Row 2, gliding to the right, face turned to the right in near profile, a four-frame swaying cycle, stones always touching: (5) base stone tilted slightly up at the front, middle stone leaning back, top stone leaning forward; (6) stones nearly aligned and upright; (7) base stone tilted slightly up at the back, middle stone leaning forward, top stone leaning back; (8) stones nearly aligned and upright, slightly stretched taller. Row 3, three-quarter front view: (9) greeting, the top stone tipped politely to the right like a tipped hat, bright open smile; (10) the same greeting with the top stone tipped to the left; (11) celebrating, joyful open smile, the top stone hopping a little above the middle stone with a small gap, fern sprig bouncing; (12) resting, stones settled lower and closer together, eyes closed, peaceful. Style: soft 3D illustrated, matte stone surfaces with subtle texture, gentle warm key light from the upper left, soft ambient shading, clean smooth silhouette, refined and charming rather than childish. Exactly three stones per figure. Fully transparent background, no glow, no ground, no cast shadow, no text, no numbers, no grid lines, no frame."
+  },
+  {
+   "file": "quill-sheet-a",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "6ef31399-50a5-4ab4-b473-2d09263c6553",
+   "credits": 2,
+   "size": "2336x1744",
+   "quality": "high",
+   "background": "transparent",
+   "references": [
+    "quill-master"
+   ],
+   "result": "hf_20261223_104924_6ef31399-50a5-4ab4-b473-2d09263c6553.png",
+   "prompt": "Animation key-pose sprite sheet of the exact character in the reference image (a low round hedgehog-like creature): same face, proportions, colours, banded rounded spines, small berry pin on the chest and materials in every cell. Strict invisible grid of 4 columns by 3 rows, 12 equal cells, exactly one full-body figure centred in each cell, all figures drawn at the identical scale (same head size), feet on the same baseline within each row, wide empty gap around every figure so nothing touches or crosses a cell edge. Row 1, three-quarter view facing right, standing on all four short legs: (1) relaxed neutral idle, eyes open; (2) the identical idle pose with eyes gently closed in a blink; (3) talking, mouth open, one front paw raised in a small gesture; (4) talking, mouth half open, head tilted slightly. Row 2, side view trotting to the right on four short legs, a four-frame trot cycle with clearly visible legs: (5) near front leg and far back leg reaching forward, the other two pushing back; (6) legs gathered under the body, body slightly higher; (7) opposite reach, far front leg and near back leg reaching forward, the other two pushing back; (8) legs gathered under the body, body slightly higher. Row 3, three-quarter view: (9) greeting, sitting up on the hind legs with one front paw raised high in a friendly wave, bright open smile; (10) the same wave with the raised paw tilted to the other side; (11) celebrating, sitting up on the hind legs with both front paws raised high, joyful open smile; (12) resting, curled low on the ground, paws tucked in, eyes closed, peaceful. Style: soft 3D illustrated, matte clay-like surfaces with subtle texture, gentle warm key light from the upper left, soft ambient shading, clean smooth silhouette, refined and charming rather than childish. Correct anatomy, exactly four legs. Fully transparent background, no glow, no ground, no cast shadow, no text, no numbers, no grid lines, no frame."
+  },
+  {
+   "file": "coil-sheet-a",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "a08e243c-9456-4435-b7d1-7610d8d846e7",
+   "credits": 2,
+   "size": "2336x1744",
+   "quality": "high",
+   "background": "transparent",
+   "references": [
+    "coil-master"
+   ],
+   "result": "hf_20261223_104925_a08e243c-9456-4435-b7d1-7610d8d846e7.png",
+   "prompt": "Animation key-pose sprite sheet of the exact character in the reference image (a graceful snail): same face, two eye stalks, proportions, colours, spiral shell with teal band and materials in every cell. It has no arms and no legs; it acts with its neck, head, eye stalks and foot. Strict invisible grid of 4 columns by 3 rows, 12 equal cells, exactly one full-body figure centred in each cell, all figures facing right and drawn at the identical scale (same shell size), foot on the same baseline within each row, wide empty gap around every figure so nothing touches or crosses a cell edge. Row 1: (1) relaxed neutral idle, eyes open; (2) the identical idle pose with both eyelids gently closed in a blink; (3) talking, mouth open, neck stretched slightly forward, eye stalks spread; (4) talking, mouth half open, head tilted, eye stalks leaning together. Row 2, gliding to the right, a four-frame crawl cycle: (5) neck and front of the foot stretched far forward, foot long and flat; (6) front planted, middle of the foot rising in a gentle wave, shell pulled slightly forward; (7) body gathered short and tall, head higher, shell tilted slightly back; (8) front of the foot lifting and beginning to reach forward again. Row 3: (9) greeting, head raised high, neck arched back, eye stalks spread wide, bright open smile; (10) greeting, head bowing forward politely, eye stalks leaning forward, bright open smile; (11) celebrating, neck stretched as tall as possible, eye stalks straight up, joyful open smile; (12) resting, body half withdrawn into the shell, head low, eyes closed, eye stalks short and drooping, peaceful. Style: soft 3D illustrated, matte clay-like surfaces with subtle texture, gentle warm key light from the upper left, soft ambient shading, clean smooth silhouette, refined and charming rather than childish. Exactly two eye stalks. Fully transparent background, no glow, no ground, no cast shadow, no text, no numbers, no grid lines, no frame."
+  },
+  {
+   "file": "fold-sheet-a",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "21a1ecf2-3bd0-47e5-9ae5-abc450def860",
+   "credits": 2,
+   "size": "2336x1744",
+   "quality": "high",
+   "background": "transparent",
+   "references": [
+    "fold-master"
+   ],
+   "result": "hf_20261223_105109_21a1ecf2-3bd0-47e5-9ae5-abc450def860.png",
+   "prompt": "Animation key-pose sprite sheet of the exact character in the reference image (a folded-paper origami fox): same face, facets, proportions, colours, navy printed ear and tail pattern, single fan-like tail and paper material in every cell. Strict invisible grid of 4 columns by 3 rows, 12 equal cells, exactly one full-body figure centred in each cell, all figures drawn at the identical scale (same head size), feet on the same baseline within each row, wide empty gap around every figure so nothing touches or crosses a cell edge. Row 1, sitting upright, three-quarter front view facing slightly right: (1) relaxed neutral idle, eyes open; (2) the identical idle pose with eyes gently closed in a blink; (3) talking, mouth open, one front paw raised in a small gesture; (4) talking, mouth half open, head tilted slightly. Row 2, side view walking to the right on four legs, tail behind on the left, a four-frame walk cycle with clearly visible folded paper legs: (5) near front leg and far back leg reaching forward, the other two pushing back; (6) legs passing under the body, one front paw lifted; (7) opposite reach, far front leg and near back leg reaching forward, the other two pushing back; (8) legs passing under the body, the other front paw lifted. Row 3, sitting upright, three-quarter front view: (9) greeting, one front paw raised high in a friendly wave, bright open smile; (10) the same wave with the raised paw tilted to the other side; (11) celebrating, sitting up on the hind legs with both front paws raised high, joyful open smile, tail fanned wide; (12) resting, curled up lying on the ground, tail wrapped around the body, eyes closed, peaceful. Style: soft 3D illustrated paper craft with subtle paper texture, gentle warm key light from the upper left, soft ambient shading, clean crisp silhouette, refined and charming rather than childish. Correct anatomy, exactly four legs and one tail. Fully transparent background, no glow, no ground, no cast shadow, no text, no numbers, no grid lines, no frame."
+  },
+  {
+   "file": "umber-sheet-a",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "c2e835ae-e7f4-4eca-8fa6-6529c0755ee9",
+   "credits": 2,
+   "size": "2336x1744",
+   "quality": "high",
+   "background": "transparent",
+   "references": [
+    "umber-master"
+   ],
+   "result": "hf_20261223_105109_c2e835ae-e7f4-4eca-8fa6-6529c0755ee9.png",
+   "prompt": "Animation key-pose sprite sheet of the exact character in the reference image (a sturdy mushroom being): same face, wide freckled cap, gills, ruffled ring, proportions, colours and materials in every cell. Strict invisible grid of 4 columns by 3 rows, 12 equal cells, exactly one full-body figure centred in each cell, all figures drawn at the identical scale (same cap size) and small enough that the whole cap fits well inside its cell, feet on the same baseline within each row, wide empty gap around every figure so nothing touches or crosses a cell edge. Row 1, three-quarter front view facing slightly right: (1) relaxed neutral idle, eyes open; (2) the identical idle pose with eyes gently closed in a blink; (3) talking, mouth open, one hand raised in a small explaining gesture; (4) talking, mouth half open, both hands low and open. Row 2, side view walking to the right with the cap staying level, a four-frame walk cycle with clearly visible short legs and brown feet: (5) contact pose, near leg stretched forward with heel down, far leg stretched back on its toe, arms swinging opposite; (6) passing pose, near leg straight under the body, far foot lifted passing by; (7) opposite contact pose, far leg stretched forward, near leg back on its toe, arms swapped; (8) opposite passing pose, far leg straight under the body, near foot lifted. Row 3, three-quarter front view: (9) greeting, one arm raised in a friendly open-hand wave beside the cap, bright smile; (10) the same wave with the raised hand tilted to the other side; (11) celebrating, both arms raised, joyful open smile, standing on both feet; (12) resting, sitting on the ground, legs forward, hands in lap, eyes closed, peaceful. Style: soft 3D illustrated, matte clay-like surfaces with subtle texture, gentle warm key light from the upper left, soft ambient shading, clean smooth silhouette, refined and charming rather than childish. Correct anatomy, two arms and two legs. Fully transparent background, no glow, no ground, no cast shadow, no text, no numbers, no grid lines, no frame."
+  },
+  {
+   "file": "orbit-sheet-a",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "ba9aafc8-951a-4cc7-bfc5-63f5e76800d2",
+   "credits": 2,
+   "size": "2336x1744",
+   "quality": "high",
+   "background": "transparent",
+   "references": [
+    "orbit-master"
+   ],
+   "result": "hf_20261223_105110_ba9aafc8-951a-4cc7-bfc5-63f5e76800d2.png",
+   "prompt": "Animation key-pose sprite sheet of the exact character in the reference image (a floating being: one large engraved brass ring, one thinner blue enamel ring crossing it, and a small cream glass sphere with a face floating at the centre): same face, same two rings, proportions, colours and materials in every cell. It has no limbs; it acts by turning its rings and moving its face. Strict invisible grid of 4 columns by 3 rows, 12 equal cells, exactly one figure centred in each cell, all figures drawn at the identical scale (same brass ring diameter, same sphere size), wide empty gap around every figure so nothing touches or crosses a cell edge. Row 1, three-quarter front view facing slightly right: (1) relaxed neutral idle, eyes open; (2) the identical idle pose with eyes gently closed in a blink; (3) talking, mouth open, blue ring tilted a little steeper; (4) talking, mouth half open, blue ring tilted a little flatter. Row 2, gliding to the right, whole figure leaning slightly to the right, sphere face looking right, brass ring identical in all four, the blue ring at four successive steps of rotation: (5) blue ring steep rising to the right; (6) blue ring gently rising to the right; (7) blue ring nearly horizontal; (8) blue ring gently descending to the right. Row 3, three-quarter front view: (9) greeting, sphere tilted to the right, bright open smile, blue ring tipped up on the right like a tipped hat; (10) greeting, sphere tilted to the left, bright open smile, blue ring tipped up on the left; (11) celebrating, joyful open smile, blue ring standing nearly upright and crossing the brass ring; (12) resting, eyes closed, peaceful, both rings settled and aligned, sphere resting a little lower inside the ring. The space between sphere and rings is empty and fully transparent. Style: soft 3D illustrated, satin surfaces with subtle texture, gentle warm key light from the upper left, soft ambient shading, clean smooth silhouette, refined and charming rather than childish. Exactly two rings and one sphere per figure. Fully transparent background, no glow, no ground, no cast shadow, no text, no numbers, no letters, no grid lines, no frame."
+  },
+  {
+   "file": "scene-home",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "97396c15-cdde-4fa3-b1fd-c91ba409a4a6",
+   "credits": 2,
+   "size": "2336x1744",
+   "quality": "high",
+   "background": null,
+   "references": [
+    "world-a"
+   ],
+   "result": "hf_20261223_105109_97396c15-cdde-4fa3-b1fd-c91ba409a4a6.png",
+   "prompt": "Interior scene of the cosy round-door cottage home from the reference map (lower left cottage), same rendering style: soft 3D illustrated, matte clay-like surfaces with subtle texture, gentle warm key light from the upper left, soft ambient shading, warm considered palette of cream plaster, honey timber, terracotta, moss green and muted teal. An elegant single-room home for a small companion character, seen straight on like a stage set at a slightly raised camera: a large round window on the left with morning sun and a glimpse of green meadow and sea, a round green front door on the right, a stone fireplace with a gentle fire, a comfortable armchair with a folded blanket, a writing desk with an open blank notebook and a lamp, a shelf with books and small keepsakes, a pinboard with small blank cards and string, potted plants, a woven rug. The centre of the floor on the rug is a wide clear empty space where a character will stand. Uncluttered, sophisticated, charming, for adults. No people, no animals, no characters, no text, no letters, no logos, no frame."
+  },
+  {
+   "file": "scene-onboarding",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "9b001895-1d70-4967-924c-33686ce4f514",
+   "credits": 2,
+   "size": "1792x2240",
+   "quality": "high",
+   "background": null,
+   "references": [
+    "moss-master",
+    "ember-master",
+    "fold-master",
+    "reed-master",
+    "world-a"
+   ],
+   "result": "hf_20261223_105451_9b001895-1d70-4967-924c-33686ce4f514.png",
+   "prompt": "Onboarding hero illustration for a premium app for adults where you meet your personal companion. Four characters, exactly as designed in the first four reference images (leaf-eared green companion with terracotta satchel, walking amber paper lantern, origami fox, slate-blue wading bird with ochre ribbon), wait together on a pale cream stone path in front of the cosy cottage with the round green door and terracotta roof from the last reference (the island map), in soft early morning light with the calm teal sea behind. The green companion stands front and centre, looking out at the viewer with one hand raised in a small friendly wave; the lantern stands to its left, the origami fox sits to its right, the tall bird stands behind at the right. Each character appears once. Style identical to the references: soft 3D illustrated, matte clay-like surfaces with subtle texture, gentle warm key light from the upper left, soft ambient shading, warm considered palette. Sophisticated, welcoming, uncluttered; the top third is open pale sky for breathing room. Correct anatomy, no extra limbs. No people, no text, no letters, no logos, no frame."
+  },
+  {
+   "file": "scene-landing",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "324d63cf-8195-4cdd-af85-880890a14ce3",
+   "credits": 2,
+   "size": "2688x1520",
+   "quality": "high",
+   "background": null,
+   "references": [
+    "world-a",
+    "moss-master",
+    "dusk-master",
+    "umber-master",
+    "skein-master",
+    "cairn-master"
+   ],
+   "result": "hf_20261223_105500_324d63cf-8195-4cdd-af85-880890a14ce3.png",
+   "prompt": "Wide landing page hero illustration for a premium app for adults. The island from the first reference map seen from ground level at golden hour: the round paved plaza with the tiered stone fountain, pale cream paths leading to the green-domed library, the striped-awning cafe terrace and the lighthouse harbour with sailing boats, calm teal sea beyond. On the right half of the picture, characters exactly as designed in the other references meet on the path: the leaf-eared green companion with terracotta satchel and the violet moth greet each other in the foreground, both smiling; the freckled mushroom and the rose yarn ball chat at a cafe table a little behind; the three stacked river stones watch from beside the fountain. Each character appears exactly once. The left 45 percent of the picture is calm and simple, open sky, soft meadow and sea with no characters and no detailed objects, so a headline can sit there. Style identical to the references: soft 3D illustrated, matte clay-like surfaces with subtle texture, gentle warm key light from the upper left, soft ambient shading, warm considered palette of moss green, cream, terracotta, honey and muted teal. Sophisticated and quietly joyful. Correct anatomy, no extra limbs. No people, no text, no letters, no signs, no logos, no frame."
+  },
+  {
+   "file": "scene-home-portrait",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "392569a8-747e-447f-933c-6693bd927c7e",
+   "credits": 2,
+   "size": "1520x2688",
+   "quality": "high",
+   "background": null,
+   "references": [
+    "scene-home"
+   ],
+   "result": "hf_20261223_105500_392569a8-747e-447f-933c-6693bd927c7e.png",
+   "prompt": "The same cottage room as the reference image, recomposed as a tall portrait picture for a phone screen. Same room, same rendering style, same light, same materials and furniture: arched honey timber beams high above, round window with sea view at the upper left, stone fireplace with a gentle fire in the middle of the back wall, moss green armchair with folded blanket to its left, round green front door at the right, pinboard with small blank cards, shelf with books and brass keepsakes, potted plants, oval braided rug with a green band. The back wall and furniture occupy the middle of the picture; the lower 40 percent is the wide, completely empty rug and wooden floor where a character will stand; the top 20 percent is simple plaster and beams. Straight-on stage-set view, slightly raised camera. Uncluttered, sophisticated, charming. No people, no animals, no characters, no text, no letters, no logos, no frame."
+  },
+  {
+   "file": "icon",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "8641e0fe-4511-4160-9e5e-9a76d720bd40",
+   "credits": 1.25,
+   "size": "1024x1024",
+   "quality": "high",
+   "background": null,
+   "references": [
+    "moss-master"
+   ],
+   "result": "hf_20261223_105453_8641e0fe-4511-4160-9e5e-9a76d720bd40.png",
+   "prompt": "App icon artwork, full-bleed square. The face of the character in the reference image, simplified for very small sizes: a bold front three-quarter close-up of the moss green head with two large leaf ears, small two-leaf sprout on top, cream muzzle, dark calm eyes and a small warm smile, head and ears only, no body, no bag, centred and fitting entirely within the central 66 percent of the square. Background: one smooth warm terracotta-to-honey gradient filling the whole square to every edge and corner, square corners. Strong clear silhouette, high contrast. Style: soft 3D illustrated, matte clay-like surfaces, gentle warm key light from the upper left. No text, no letters, no border, no rounded corners, no extra objects."
+  },
+  {
+   "file": "spot-no-discoveries",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "b8667a4a-c10e-4289-9b43-e9eac538d08f",
+   "credits": 1.25,
+   "size": "1024x1024",
+   "quality": "high",
+   "background": "transparent",
+   "references": [
+    "moss-master"
+   ],
+   "result": "hf_20261223_105801_b8667a4a-c10e-4289-9b43-e9eac538d08f.png",
+   "prompt": "Small spot illustration for an app screen that has nothing to show yet. The exact character from the reference image stands on a small round grassy knoll with a few flowers, one hand shading its eyes, looking hopefully into the distance to the right; a brass telescope on a wooden tripod stands beside it. Compact composition, everything connected on the little knoll like a miniature diorama, floating alone. Same style as the reference: soft 3D illustrated, matte clay-like surfaces with subtle texture, gentle warm key light from the upper left. Correct anatomy, two arms and two legs. Generous empty margin on every side. Fully transparent background, no glow, no text, no letters, no frame."
+  },
+  {
+   "file": "spot-no-chats",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "89ca4c72-6a5a-40bd-a663-8c7c3d0ecc81",
+   "credits": 1.25,
+   "size": "1024x1024",
+   "quality": "high",
+   "background": "transparent",
+   "references": [
+    "ember-master"
+   ],
+   "result": "hf_20261223_105804_89ca4c72-6a5a-40bd-a663-8c7c3d0ecc81.png",
+   "prompt": "Small spot illustration for an app screen with no conversations yet. A small round cafe table with two rattan chairs and two cups on a little round patch of cream paving with a flower pot. The exact character from the reference image (walking paper lantern) sits on the left chair, looking calmly and warmly at the empty right chair, one hand resting beside its cup. Compact composition, everything connected on the little patch like a miniature diorama, floating alone. Same style as the reference: soft 3D illustrated, matte clay-like surfaces with subtle texture, gentle warm key light from the upper left. Correct anatomy, two arms and two legs. Generous empty margin on every side. Fully transparent background, no glow, no text, no letters, no frame."
+  },
+  {
+   "file": "spot-offline",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "be0ffeed-eee1-4d9f-801c-0ba4af54263e",
+   "credits": 1.25,
+   "size": "1024x1024",
+   "quality": "high",
+   "background": "transparent",
+   "references": [
+    "coil-master"
+   ],
+   "result": "hf_20261223_105802_be0ffeed-eee1-4d9f-801c-0ba4af54263e.png",
+   "prompt": "Small spot illustration for an app screen shown when there is no internet connection. A tiny rocky islet with sand, a little tuft of grass and a small ring of teal water around it; a small stone lighthouse whose lamp is switched off, with one loose rope hanging from it. The exact character from the reference image (graceful snail with a spiral shell) waits patiently beside the lighthouse, eyes looking up at the dark lamp, calm small smile. Compact composition like a miniature diorama, floating alone. Same style as the reference: soft 3D illustrated, matte clay-like surfaces with subtle texture, gentle warm key light from the upper left. Exactly two eye stalks. Generous empty margin on every side. Fully transparent background, no glow, no text, no letters, no symbols, no frame."
+  },
+  {
+   "file": "world-night-a",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "9470ea9e-bfc7-4426-841c-8b971f5be645",
+   "credits": 3.25,
+   "size": "3312x2480",
+   "quality": "high",
+   "background": null,
+   "references": [
+    "world-a"
+   ],
+   "result": "hf_20261223_105804_9470ea9e-bfc7-4426-841c-8b971f5be645.png",
+   "prompt": "Relight this exact picture as a clear, calm night. Keep every building, path, tree, rock, boat, flower, the shoreline, the framing and the camera exactly in the same place, same size and same shape, pixel aligned with the original; change only the light. Deep blue-teal moonlit night with soft cool moonlight from the upper left, darker teal sea with gentle moon glints, muted green meadows, pale paths still easy to read. Warm golden light glows from all windows, the library, the offices, the studio, the cafe, the cottage, all lanterns and street lamps, the pavilion stage, the sports floodlights and the lighthouse lamp, with small soft pools of warm light on the ground near them. Same soft 3D illustrated matte clay-like style. No people, no characters, no text, no letters, no new objects."
+  },
+  {
+   "file": "moss-walk-a",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "93fece6e-d62c-4cac-a079-4d930b101367",
+   "credits": 2,
+   "size": "2688x1520",
+   "quality": "high",
+   "background": "transparent",
+   "references": [
+    "moss-sheet-a"
+   ],
+   "result": "hf_20261223_110432_93fece6e-d62c-4cac-a079-4d930b101367.png",
+   "prompt": "Eight-frame walk cycle sprite sheet of the exact character in the reference sheet, matching the side-view walking figures in the reference's middle row: same face, proportions, colours, single visible leaf ear, satchel and materials. Strict invisible grid of 4 columns by 2 rows, 8 equal cells, exactly one full-body side-view figure walking to the right centred in each cell, all figures at the identical scale (same head size), feet on the same baseline within each row, wide empty gap around every figure so nothing touches or crosses a cell edge. Classic animator's walk cycle, in order: (1) contact: near leg extended forward heel down, far leg back on its toe, near arm swung back; (2) down: weight sinks onto the bent near leg, near foot flat, far foot lifting off behind, body slightly lower; (3) passing: near leg straight under the body, far knee swinging past, arms near the body; (4) up: body highest, pushing off the near toe, far leg swinging forward with the foot in the air; (5) contact: far leg extended forward heel down, near leg back on its toe, near arm swung forward; (6) down: weight sinks onto the bent far leg, far foot flat, near foot lifting off behind, body slightly lower; (7) passing: far leg straight under the body, near knee swinging past, arms near the body; (8) up: body highest, pushing off the far toe, near leg swinging forward with the foot in the air. The satchel stays on the near hip and sways only slightly. Style: soft 3D illustrated, matte clay-like surfaces with subtle texture, gentle warm key light from the upper left, soft ambient shading, clean smooth silhouette. Correct anatomy, two arms and two legs. Fully transparent background, no glow, no ground, no cast shadow, no text, no numbers, no grid lines, no frame."
+  },
+  {
+   "file": "reed-walk-a",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "74f115a0-af2b-402b-9417-841f7e488a55",
+   "credits": 2,
+   "size": "2688x1520",
+   "quality": "high",
+   "background": "transparent",
+   "references": [
+    "reed-sheet-a"
+   ],
+   "result": "hf_20261223_110613_74f115a0-af2b-402b-9417-841f7e488a55.png",
+   "prompt": "Eight-frame walk cycle sprite sheet of the exact character in the reference sheet (slate-blue wading bird), matching the side-view walking figures in the reference's middle row: same face, proportions, colours, ribbon, plume and materials. Strict invisible grid of 4 columns by 2 rows, 8 equal cells, exactly one full-body side-view figure walking to the right centred in each cell, all figures at the identical scale (same head size), feet on the same baseline within each row, wide empty gap around every figure so nothing touches or crosses a cell edge. Wings stay folded. Row 1, stepping with the near leg supporting: (1) contact: near leg stretched forward, far leg stretched back; (2) near foot flat and near knee slightly bent, far foot just leaving the ground behind; (3) near leg straight under the body, far leg folded high with the knee pointing forward; (4) near leg angled back pushing off its toes, far leg reaching forward with the foot in the air. Row 2, the mirror step with the far leg supporting: (5) contact: far leg stretched forward, near leg stretched back, the near leg drawn in front of the far leg; (6) far foot flat, near foot just leaving the ground behind; (7) far leg straight under the body, near leg folded high in front of it with the knee pointing forward; (8) far leg angled back pushing off, near leg reaching forward with the foot in the air. Style: soft 3D illustrated, matte clay-like surfaces with subtle texture, gentle warm key light from the upper left, clean smooth silhouette. Exactly two legs. Fully transparent background, no glow, no ground, no cast shadow, no text, no numbers, no grid lines, no frame."
+  },
+  {
+   "file": "ember-walk-a",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "52563ff1-016b-47e7-b1dc-81ac3dbabe9f",
+   "credits": 2,
+   "size": "2688x1520",
+   "quality": "high",
+   "background": "transparent",
+   "references": [
+    "ember-sheet-a"
+   ],
+   "result": "hf_20261223_110614_52563ff1-016b-47e7-b1dc-81ac3dbabe9f.png",
+   "prompt": "Eight-frame walk cycle sprite sheet of the exact character in the reference sheet (walking paper lantern), matching the walking figures in the reference's middle row: same turned body, face, proportions, colours, caps, wire loop and materials. Strict invisible grid of 4 columns by 2 rows, 8 equal cells, exactly one full-body figure walking to the right centred in each cell, all figures at the identical scale (same body size), feet on the same baseline within each row, wide empty gap around every figure so nothing touches or crosses a cell edge. Row 1, near leg supporting: (1) contact: near leg stretched forward heel down, far leg stretched back on its toe, near arm swung back; (2) near foot flat with bent knee, far foot just leaving the ground behind, near arm halfway; (3) near leg straight under the body, far foot lifted passing by, arms beside the body; (4) near leg pushing off its toe behind, far leg reaching forward with the foot in the air, near arm moving forward. Row 2, the mirror step, far leg supporting: (5) contact: far leg stretched forward heel down, near leg stretched back on its toe and drawn in front, near arm swung forward; (6) far foot flat with bent knee, near foot just leaving the ground behind, near arm halfway; (7) far leg straight under the body, near foot lifted passing by, arms beside the body; (8) far leg pushing off its toe behind, near leg reaching forward with the foot in the air, near arm moving back. Inside of the wire loop is empty and transparent. Style: soft 3D illustrated, matte clay-like surfaces with subtle texture, gentle warm key light from the upper left, clean smooth silhouette. Exactly two arms and two legs. Fully transparent background, no glow outside the silhouette, no ground, no cast shadow, no text, no numbers, no grid lines, no frame."
+  },
+  {
+   "file": "fold-walk-a",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "4b4c882b-7513-4b62-bf62-665271c76cd9",
+   "credits": 2,
+   "size": "2688x1520",
+   "quality": "high",
+   "background": "transparent",
+   "references": [
+    "fold-sheet-a"
+   ],
+   "result": "hf_20261223_110613_4b4c882b-7513-4b62-bf62-665271c76cd9.png",
+   "prompt": "Eight-frame walk cycle sprite sheet of the exact character in the reference sheet (folded-paper origami fox), matching the four-legged side-view walking figures in the reference's middle row: same face, facets, proportions, colours, fan tail with navy print and paper material. Strict invisible grid of 4 columns by 2 rows, 8 equal cells, exactly one full-body side-view fox walking to the right on four legs centred in each cell, all figures at the identical scale (same head size), feet on the same baseline within each row, wide empty gap around every figure so nothing touches or crosses a cell edge. Natural four-legged walk in eight even steps: (1) near front paw reaching forward and touching down, near back leg pushed back; (2) near front leg upright, far front paw leaving the ground, near back paw lifting; (3) near front leg supporting, far front paw lifted and passing, near back leg swinging under the body; (4) near front leg angled back, far front paw reaching forward in the air, near back paw reaching forward; (5) far front paw reaching forward and touching down, far back leg pushed back; (6) far front leg upright, near front paw leaving the ground, far back paw lifting; (7) far front leg supporting, near front paw lifted and passing, far back leg swinging under the body; (8) far front leg angled back, near front paw reaching forward in the air, far back paw reaching forward. Style: soft 3D illustrated paper craft with subtle paper texture, gentle warm key light from the upper left, clean crisp silhouette. Exactly four legs and one tail. Fully transparent background, no glow, no ground, no cast shadow, no text, no numbers, no grid lines, no frame."
+  },
+  {
+   "file": "umber-walk-a",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "aaf53d79-1713-4d52-bee6-0a2e414742c0",
+   "credits": 2,
+   "size": "2688x1520",
+   "quality": "high",
+   "background": "transparent",
+   "references": [
+    "umber-sheet-a"
+   ],
+   "result": "hf_20261223_110614_aaf53d79-1713-4d52-bee6-0a2e414742c0.png",
+   "prompt": "Eight-frame walk cycle sprite sheet of the exact character in the reference sheet (sturdy mushroom), matching the side-view walking figures in the reference's middle row: same face, wide freckled cap kept level, gills, ruffled ring, proportions, colours and materials. Strict invisible grid of 4 columns by 2 rows, 8 equal cells, exactly one full-body side-view figure walking to the right centred in each cell, all figures at the identical scale (same cap size), feet on the same baseline within each row, wide empty gap around every figure so nothing touches or crosses a cell edge. Row 1, near leg supporting: (1) contact: near leg stretched forward heel down, far leg stretched back on its toe, near arm swung back; (2) near foot flat with bent knee, far foot just leaving the ground behind, near arm halfway; (3) near leg straight under the body, far foot lifted passing by, arms beside the body; (4) near leg pushing off its toe behind, far leg reaching forward with the foot in the air, near arm moving forward. Row 2, the mirror step, far leg supporting: (5) contact: far leg stretched forward heel down, near leg stretched back on its toe and drawn in front, near arm swung forward; (6) far foot flat with bent knee, near foot just leaving the ground behind, near arm halfway; (7) far leg straight under the body, near foot lifted passing by, arms beside the body; (8) far leg pushing off its toe behind, near leg reaching forward with the foot in the air, near arm moving back. Style: soft 3D illustrated, matte clay-like surfaces with subtle texture, gentle warm key light from the upper left, clean smooth silhouette. Exactly two arms and two legs. Fully transparent background, no glow, no ground, no cast shadow, no text, no numbers, no grid lines, no frame."
+  },
+  {
+   "file": "sprig-walk-a",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "855a3907-eb58-42a7-9816-79dfedd302dc",
+   "credits": 2,
+   "size": "2688x1520",
+   "quality": "high",
+   "background": "transparent",
+   "references": [
+    "sprig-sheet-a"
+   ],
+   "result": "hf_20261223_110751_855a3907-eb58-42a7-9816-79dfedd302dc.png",
+   "prompt": "Eight-frame walk cycle sprite sheet of the exact character in the reference sheet (potted plant being), matching the walking figures in the reference's middle row: same turned pot, face, glaze rim, seven leaves, proportions, colours and materials. Strict invisible grid of 4 columns by 2 rows, 8 equal cells, exactly one full-body figure walking to the right centred in each cell, all figures at the identical scale (same pot size), feet on the same baseline within each row, wide empty gap around every figure so nothing touches or crosses a cell edge. Row 1, near leg supporting: (1) contact: near leg stretched forward heel down, far leg stretched back on its toe, near arm swung back; (2) near foot flat with bent knee, far foot just leaving the ground behind, near arm halfway; (3) near leg straight under the pot, far foot lifted passing by, arms beside the pot; (4) near leg pushing off its toe behind, far leg reaching forward with the foot in the air, near arm moving forward. Row 2, the mirror step, far leg supporting: (5) contact: far leg stretched forward heel down, near leg stretched back on its toe and drawn in front, near arm swung forward; (6) far foot flat with bent knee, near foot just leaving the ground behind, near arm halfway; (7) far leg straight under the pot, near foot lifted passing by, arms beside the pot; (8) far leg pushing off its toe behind, near leg reaching forward with the foot in the air, near arm moving back. Leaves keep the same shape and only sway very slightly. Style: soft 3D illustrated, matte clay-like surfaces with subtle texture, gentle warm key light from the upper left, clean smooth silhouette. Exactly two arms and two legs. Fully transparent background, no glow, no ground, no cast shadow, no text, no numbers, no grid lines, no frame."
+  },
+  {
+   "file": "skein-walk-a",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "56fa08f4-169e-46ef-bb79-797e772c5a87",
+   "credits": 2,
+   "size": "2688x1520",
+   "quality": "high",
+   "background": "transparent",
+   "references": [
+    "skein-sheet-a"
+   ],
+   "result": "hf_20261223_110750_56fa08f4-169e-46ef-bb79-797e772c5a87.png",
+   "prompt": "Eight-frame walk cycle sprite sheet of the exact character in the reference sheet (ball of yarn being), matching the walking figures in the reference's middle row: same turned ball, stitched face, strand wrapping, teal button, teal thread limbs, curling strand trailing behind on the left, proportions and colours. Strict invisible grid of 4 columns by 2 rows, 8 equal cells, exactly one full-body figure walking to the right centred in each cell, all figures at the identical scale (same ball size), feet on the same baseline within each row, wide empty gap around every figure so nothing touches or crosses a cell edge. Row 1, near leg supporting: (1) contact: near leg stretched forward heel down, far leg stretched back on its toe, near arm swung back; (2) near foot flat with bent knee, far foot just leaving the ground behind, near arm halfway; (3) near leg straight under the ball, far foot lifted passing by, arms beside the ball; (4) near leg pushing off its toe behind, far leg reaching forward with the foot in the air, near arm moving forward. Row 2, the mirror step, far leg supporting: (5) contact: far leg stretched forward heel down, near leg stretched back on its toe, near arm swung forward; (6) far foot flat with bent knee, near foot just leaving the ground behind, near arm halfway; (7) far leg straight under the ball, near foot lifted passing by, arms beside the ball; (8) far leg pushing off its toe behind, near leg reaching forward with the foot in the air, near arm moving back. Style: soft 3D illustrated, tactile matte surfaces, gentle warm key light from the upper left, clean silhouette with no stray fuzz. Exactly two arms and two legs. Fully transparent background, no glow, no ground, no cast shadow, no text, no numbers, no grid lines, no frame."
+  },
+  {
+   "file": "quill-walk-a",
+   "status": "used",
+   "model": "gpt_image_2_6",
+   "job_id": "a7bfb79d-2ccc-46c8-a2ba-c44352f99892",
+   "credits": 2,
+   "size": "2688x1520",
+   "quality": "high",
+   "background": "transparent",
+   "references": [
+    "quill-sheet-a"
+   ],
+   "result": "hf_20261223_110750_a7bfb79d-2ccc-46c8-a2ba-c44352f99892.png",
+   "prompt": "Eight-frame walk cycle sprite sheet of the exact character in the reference sheet (low round hedgehog-like creature), matching the four-legged side-view trotting figures in the reference's middle row: same face, banded rounded spines, berry pin, proportions, colours and materials. Strict invisible grid of 4 columns by 2 rows, 8 equal cells, exactly one full-body side-view figure trotting to the right on four short legs centred in each cell, all figures at the identical scale (same head size), feet on the same baseline within each row, wide empty gap around every figure so nothing touches or crosses a cell edge. Natural four-legged trot in eight even steps: (1) near front paw reaching forward and touching down, near back leg pushed back; (2) near front leg upright, far front paw leaving the ground, near back paw lifting; (3) near front leg supporting, far front paw lifted and passing, near back leg swinging under the body; (4) near front leg angled back, far front paw reaching forward in the air, near back paw reaching forward; (5) far front paw reaching forward and touching down, far back leg pushed back; (6) far front leg upright, near front paw leaving the ground, far back paw lifting; (7) far front leg supporting, near front paw lifted and passing, far back leg swinging under the body; (8) far front leg angled back, near front paw reaching forward in the air, far back paw reaching forward. Style: soft 3D illustrated, matte clay-like surfaces with subtle texture, gentle warm key light from the upper left, clean smooth silhouette. Exactly four legs. Fully transparent background, no glow, no ground, no cast shadow, no text, no numbers, no grid lines, no frame."
+  }
+ ]
+}

@@ -42,6 +42,7 @@ coverage/
 
 # Local asset processing and logs
 /.asset-cache/
+/art/source.local.json
 /tmp/
 *.log
 

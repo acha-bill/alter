@@ -1,0 +1,14 @@
+{
+  "moss": {"materials": {"primary": ["#7c713c", "#8d8143", "#605627", "#3f3812", "#a3924d", "#a8a83c"], "secondary": ["#dcc1a4", "#c9ac87", "#ad916c", "#f3e2ca"], "accent": ["#b46b45", "#9b5835", "#6a3c1b"], "keep": ["#261d0b", "#0c0806", "#4f2500", "#483018"]}},
+  "reed": {"materials": {"primary": ["#66696b", "#737779", "#828586", "#4f5151", "#685d4c", "#8b8275", "#e3be8c"], "secondary": ["#dbd0c3", "#c8bbab", "#b0a190"], "accent": ["#c18a52", "#996938", "#e0a868"], "keep": ["#1e1712", "#0c0806"]}},
+  "ember": {"materials": {"primary": ["#f09638", "#f9a643", "#fcb958", "#d17928", "#ba661e"], "secondary": ["#fcdb9f", "#fff1d2"], "accent": ["#563626", "#6b4533", "#8a5b41"], "keep": ["#1a0d06", "#b1804e"]}},
+  "cairn": {"materials": {"primary": ["#857566", "#97897a", "#706150", "#a59587", "#c5a377", "#4f4331", "#4d3c24", "#eabc7b", "#a88b4e"], "secondary": ["#d8cbbd", "#eee0d0"], "accent": ["#7f7c28", "#5a5420", "#9a9636", "#696426"], "keep": ["#2d2313", "#0c0806"]}},
+  "sprig": {"materials": {"primary": ["#617f59", "#557047", "#718c67", "#42592f", "#283b18"], "secondary": ["#bcaf7d", "#e2c9a7", "#979b5d"], "accent": ["#ba6946", "#d57c56", "#965131"], "keep": ["#3a2113", "#0c0806", "#fff6ea"]}},
+  "quill": {"materials": {"primary": ["#654738", "#7a5843", "#52392a"], "secondary": ["#ddb794", "#d2ac88", "#caa37e", "#e9c4a2", "#b48e6a", "#916a4d", "#f9dab9"], "accent": ["#c77a2c", "#e39a45"], "keep": ["#1e120b", "#0c0806", "#fff8ee"]}},
+  "coil": {"materials": {"primary": ["#c89565", "#d3a071", "#b78658", "#a9774a", "#f4bf87"], "secondary": ["#e2c6ad", "#d8b899", "#eacfb8"], "accent": ["#5a6e5f", "#7e7e6a", "#3f5a4d"], "keep": ["#1e120b", "#0c0806", "#b0503c", "#4a2c1a", "#33201a", "#5d3a22"]}},
+  "fold": {"materials": {"primary": ["#d25c2b", "#e46b36", "#ef7b41", "#be4d20", "#a43c15", "#852c0c"], "secondary": ["#ecc6a2", "#f9debd", "#deaf84", "#bf916c"], "accent": ["#4a5262", "#675d5b", "#2d3a50"], "keep": ["#1e120b", "#0c0806"]}},
+  "skein": {"materials": {"primary": ["#ae5c57", "#bf6964", "#ce7672", "#9c4f4a", "#87423c", "#6e342f", "#f3a089"], "secondary": ["#f1c0b3", "#daa599"], "accent": ["#596d6c", "#3f5152", "#7c9190"], "keep": ["#1e1512", "#0c0806"]}},
+  "umber": {"materials": {"primary": ["#b1623c", "#c07147", "#8f4d2c", "#d58853"], "secondary": ["#d6b28c", "#e3c09c", "#c8a279", "#af8259", "#f6cda8", "#8f6238", "#a87648"], "accent": ["#7f5641", "#6a4534", "#94674f", "#5e3d2c"], "keep": ["#31170a", "#0c0806"]}},
+  "dusk": {"materials": {"primary": ["#907182", "#9e7d8b", "#785b66", "#ae8a96", "#63474d"], "secondary": ["#e7cbbd", "#d9b9af", "#d8bcc4", "#cba794", "#b68d7b"], "accent": ["#d09a64", "#b98244"], "keep": ["#2a1712", "#0c0806"]}},
+  "orbit": {"materials": {"primary": ["#c7974e", "#d5a459", "#bb8b46", "#a87b3b", "#7d5a2a", "#e9b562"], "secondary": ["#e1be95", "#f7d5ae", "#d2af8b", "#e6bd85", "#efc893"], "accent": ["#446280", "#364b5c", "#6c8bab"], "keep": ["#291608", "#0c0806", "#532e15"]}}
+}

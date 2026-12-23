@@ -13,7 +13,7 @@ Goal: the complete product, running end to end with `docker compose up --build`.
 | [x] F01 | C01 | Docker stack, Go core, sign-in tokens, realtime, files, jobs, test kit and CI | Clean start, email sign-up through the gateway, forged and expired tokens rejected |
 | [x] F02 | — | Better personality check, 12 results, 12 companion personalities, 12 avatars, 15 categories and 10 districts | Every result reachable, skipping never invents a trait, no dating-like copy |
 | [x] F03 | C02 | Web design system, landing, sign-up, recovery, app shell, typed client and offline support | 320 to 1440 px, keyboard, accessibility scan, sign-up in a browser |
-| [ ] F04 | F02 | Higgsfield art: 12 animated characters, the World, scenes and icons | Every accepted image and loop inspected, spend within the credit limit |
+| [x] F04 | F02 | Higgsfield art: 12 animated characters, the World, scenes and icons | Every accepted image and loop inspected, spend within the credit limit |
 
 ## 2. Member and agent
 
@@ -100,6 +100,6 @@ Nothing here blocks local building. Each item is needed only before real people 
 | W02, W03 | In progress | Me agent |
 | W04 | In progress | Discover agent |
 | W05, W06 | In progress | Relate agent |
-| F04 | In progress | Art agent. Style anchor accepted, 2 of 130 credits |
+| F04 | Verified | 12 animated avatars in 5 palettes, day and night World, scenes and icons. 83.5 of 130 credits used. Not yet checked on a real phone |
 
 The earlier three-screen prototype and its evidence are preserved in commit `b0bf897`.

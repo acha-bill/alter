@@ -1,0 +1,18 @@
+{
+  "canvas": 640,
+  "baseline": 0.96,
+  "avatars": {
+    "moss":  {"sheet": "moss-sheet-a", "walk_sheet": "moss-walk-a", "height": 520, "portrait": [0.500, 0.300, 0.62]},
+    "reed":  {"sheet": "reed-sheet-a", "walk_sheet": "reed-walk-a", "height": 560, "portrait": [0.500, 0.165, 0.50]},
+    "ember": {"sheet": "ember-sheet-a", "walk_sheet": "ember-walk-a", "height": 520, "portrait": [0.495, 0.470, 0.64]},
+    "cairn": {"sheet": "cairn-sheet-a", "height": 500, "portrait": [0.505, 0.240, 0.50], "match": [0.66, 0.95], "fps": {"walk": 4, "greet": 3}},
+    "sprig": {"sheet": "sprig-sheet-a", "walk_sheet": "sprig-walk-a", "height": 490, "portrait": [0.500, 0.500, 0.96]},
+    "quill": {"sheet": "quill-sheet-a", "walk_sheet": "quill-walk-a", "height": 370, "portrait": [0.590, 0.500, 0.74]},
+    "coil":  {"sheet": "coil-sheet-a", "height": 400, "portrait": [0.640, 0.440, 0.74], "fps": {"walk": 4, "greet": 3}},
+    "fold":  {"sheet": "fold-sheet-a", "walk_sheet": "fold-walk-a", "height": 500, "portrait": [0.555, 0.290, 0.62]},
+    "skein": {"sheet": "skein-sheet-a", "walk_sheet": "skein-walk-a", "height": 430, "portrait": [0.500, 0.460, 0.92], "greet": [2, 8]},
+    "umber": {"sheet": "umber-sheet-a", "walk_sheet": "umber-walk-a", "walk_floor": 170, "height": 480, "portrait": [0.500, 0.380, 0.92]},
+    "dusk":  {"sheet": "dusk-sheet-a", "height": 480, "portrait": [0.500, 0.330, 0.62], "walk_lift": 40, "walk_align": "free"},
+    "orbit": {"sheet": "orbit-sheet-a", "height": 420, "portrait": [0.500, 0.480, 0.74], "fps": {"walk": 5, "greet": 3}, "walk_order": [1, 2, 3, 4, 3, 2], "lift": 60, "hover": 9, "align": "free", "walk_align": "free"}
+  }
+}

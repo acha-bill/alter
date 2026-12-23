@@ -1,0 +1,4366 @@
+{
+ "version": 1,
+ "avatars": {
+  "moss": {
+   "portrait": {
+    "src": "/art/avatars/moss/portrait.webp",
+    "width": 512,
+    "height": 512
+   },
+   "still": {
+    "src": "/art/avatars/moss/still.webp",
+    "width": 722,
+    "height": 1048
+   },
+   "atlas": {
+    "image": "/art/avatars/moss/atlas.webp",
+    "data": "/art/avatars/moss/atlas.json"
+   },
+   "atlasSmall": {
+    "image": "/art/avatars/moss/atlas-small.webp",
+    "data": "/art/avatars/moss/atlas-small.json"
+   },
+   "animations": {
+    "idle": {
+     "frames": [
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-blink",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-blink"
+     ],
+     "fps": 8,
+     "loop": true
+    },
+    "walk": {
+     "frames": [
+      "step-1",
+      "step-2",
+      "step-3",
+      "step-4",
+      "step-5",
+      "step-6",
+      "step-7",
+      "step-8"
+     ],
+     "fps": 10,
+     "loop": true
+    },
+    "talk": {
+     "frames": [
+      "talk-a",
+      "talk-b",
+      "talk-a",
+      "idle-open",
+      "talk-b",
+      "talk-a",
+      "talk-b",
+      "idle-open"
+     ],
+     "fps": 6,
+     "loop": true
+    },
+    "greet": {
+     "frames": [
+      "greet-a",
+      "greet-b",
+      "greet-a",
+      "greet-b",
+      "greet-a",
+      "greet-b"
+     ],
+     "fps": 4,
+     "loop": true
+    },
+    "celebrate": {
+     "frames": [
+      "celebrate",
+      "celebrate",
+      "celebrate@22",
+      "celebrate@40",
+      "celebrate@48",
+      "celebrate@40",
+      "celebrate@22",
+      "celebrate",
+      "celebrate"
+     ],
+     "fps": 14,
+     "loop": true
+    },
+    "rest": {
+     "frames": [
+      "rest"
+     ],
+     "fps": 1,
+     "loop": true
+    }
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.96
+   },
+   "accents": {
+    "moss-woodland": {
+     "portrait": {
+      "src": "/art/avatars/moss/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/moss/still.webp",
+      "width": 722,
+      "height": 1048
+     },
+     "atlas": {
+      "image": "/art/avatars/moss/atlas.webp",
+      "data": "/art/avatars/moss/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/moss/atlas-small.webp",
+      "data": "/art/avatars/moss/atlas-small.json"
+     }
+    },
+    "moss-lichen": {
+     "portrait": {
+      "src": "/art/avatars/moss/moss-lichen/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/moss/moss-lichen/still.webp",
+      "width": 722,
+      "height": 1048
+     },
+     "atlas": {
+      "image": "/art/avatars/moss/moss-lichen/atlas.webp",
+      "data": "/art/avatars/moss/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/moss/moss-lichen/atlas-small.webp",
+      "data": "/art/avatars/moss/atlas-small.json"
+     }
+    },
+    "moss-juniper": {
+     "portrait": {
+      "src": "/art/avatars/moss/moss-juniper/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/moss/moss-juniper/still.webp",
+      "width": 722,
+      "height": 1048
+     },
+     "atlas": {
+      "image": "/art/avatars/moss/moss-juniper/atlas.webp",
+      "data": "/art/avatars/moss/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/moss/moss-juniper/atlas-small.webp",
+      "data": "/art/avatars/moss/atlas-small.json"
+     }
+    },
+    "moss-heather": {
+     "portrait": {
+      "src": "/art/avatars/moss/moss-heather/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/moss/moss-heather/still.webp",
+      "width": 722,
+      "height": 1048
+     },
+     "atlas": {
+      "image": "/art/avatars/moss/moss-heather/atlas.webp",
+      "data": "/art/avatars/moss/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/moss/moss-heather/atlas-small.webp",
+      "data": "/art/avatars/moss/atlas-small.json"
+     }
+    },
+    "moss-autumn": {
+     "portrait": {
+      "src": "/art/avatars/moss/moss-autumn/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/moss/moss-autumn/still.webp",
+      "width": 722,
+      "height": 1048
+     },
+     "atlas": {
+      "image": "/art/avatars/moss/moss-autumn/atlas.webp",
+      "data": "/art/avatars/moss/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/moss/moss-autumn/atlas-small.webp",
+      "data": "/art/avatars/moss/atlas-small.json"
+     }
+    }
+   }
+  },
+  "reed": {
+   "portrait": {
+    "src": "/art/avatars/reed/portrait.webp",
+    "width": 512,
+    "height": 512
+   },
+   "still": {
+    "src": "/art/avatars/reed/still.webp",
+    "width": 507,
+    "height": 1048
+   },
+   "atlas": {
+    "image": "/art/avatars/reed/atlas.webp",
+    "data": "/art/avatars/reed/atlas.json"
+   },
+   "atlasSmall": {
+    "image": "/art/avatars/reed/atlas-small.webp",
+    "data": "/art/avatars/reed/atlas-small.json"
+   },
+   "animations": {
+    "idle": {
+     "frames": [
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-blink",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-blink"
+     ],
+     "fps": 8,
+     "loop": true
+    },
+    "walk": {
+     "frames": [
+      "step-1",
+      "step-2",
+      "step-3",
+      "step-4",
+      "step-5",
+      "step-6",
+      "step-7",
+      "step-8"
+     ],
+     "fps": 10,
+     "loop": true
+    },
+    "talk": {
+     "frames": [
+      "talk-a",
+      "talk-b",
+      "talk-a",
+      "idle-open",
+      "talk-b",
+      "talk-a",
+      "talk-b",
+      "idle-open"
+     ],
+     "fps": 6,
+     "loop": true
+    },
+    "greet": {
+     "frames": [
+      "greet-a",
+      "greet-b",
+      "greet-a",
+      "greet-b",
+      "greet-a",
+      "greet-b"
+     ],
+     "fps": 4,
+     "loop": true
+    },
+    "celebrate": {
+     "frames": [
+      "celebrate",
+      "celebrate",
+      "celebrate@22",
+      "celebrate@40",
+      "celebrate@48",
+      "celebrate@40",
+      "celebrate@22",
+      "celebrate",
+      "celebrate"
+     ],
+     "fps": 14,
+     "loop": true
+    },
+    "rest": {
+     "frames": [
+      "rest"
+     ],
+     "fps": 1,
+     "loop": true
+    }
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.96
+   },
+   "accents": {
+    "reed-estuary": {
+     "portrait": {
+      "src": "/art/avatars/reed/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/reed/still.webp",
+      "width": 507,
+      "height": 1048
+     },
+     "atlas": {
+      "image": "/art/avatars/reed/atlas.webp",
+      "data": "/art/avatars/reed/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/reed/atlas-small.webp",
+      "data": "/art/avatars/reed/atlas-small.json"
+     }
+    },
+    "reed-dawn": {
+     "portrait": {
+      "src": "/art/avatars/reed/reed-dawn/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/reed/reed-dawn/still.webp",
+      "width": 507,
+      "height": 1048
+     },
+     "atlas": {
+      "image": "/art/avatars/reed/reed-dawn/atlas.webp",
+      "data": "/art/avatars/reed/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/reed/reed-dawn/atlas-small.webp",
+      "data": "/art/avatars/reed/atlas-small.json"
+     }
+    },
+    "reed-ink": {
+     "portrait": {
+      "src": "/art/avatars/reed/reed-ink/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/reed/reed-ink/still.webp",
+      "width": 507,
+      "height": 1048
+     },
+     "atlas": {
+      "image": "/art/avatars/reed/reed-ink/atlas.webp",
+      "data": "/art/avatars/reed/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/reed/reed-ink/atlas-small.webp",
+      "data": "/art/avatars/reed/atlas-small.json"
+     }
+    },
+    "reed-saltmarsh": {
+     "portrait": {
+      "src": "/art/avatars/reed/reed-saltmarsh/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/reed/reed-saltmarsh/still.webp",
+      "width": 507,
+      "height": 1048
+     },
+     "atlas": {
+      "image": "/art/avatars/reed/reed-saltmarsh/atlas.webp",
+      "data": "/art/avatars/reed/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/reed/reed-saltmarsh/atlas-small.webp",
+      "data": "/art/avatars/reed/atlas-small.json"
+     }
+    },
+    "reed-pearl": {
+     "portrait": {
+      "src": "/art/avatars/reed/reed-pearl/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/reed/reed-pearl/still.webp",
+      "width": 507,
+      "height": 1048
+     },
+     "atlas": {
+      "image": "/art/avatars/reed/reed-pearl/atlas.webp",
+      "data": "/art/avatars/reed/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/reed/reed-pearl/atlas-small.webp",
+      "data": "/art/avatars/reed/atlas-small.json"
+     }
+    }
+   }
+  },
+  "ember": {
+   "portrait": {
+    "src": "/art/avatars/ember/portrait.webp",
+    "width": 512,
+    "height": 512
+   },
+   "still": {
+    "src": "/art/avatars/ember/still.webp",
+    "width": 602,
+    "height": 1048
+   },
+   "atlas": {
+    "image": "/art/avatars/ember/atlas.webp",
+    "data": "/art/avatars/ember/atlas.json"
+   },
+   "atlasSmall": {
+    "image": "/art/avatars/ember/atlas-small.webp",
+    "data": "/art/avatars/ember/atlas-small.json"
+   },
+   "animations": {
+    "idle": {
+     "frames": [
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-blink",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-blink"
+     ],
+     "fps": 8,
+     "loop": true
+    },
+    "walk": {
+     "frames": [
+      "step-1",
+      "step-2",
+      "step-3",
+      "step-4",
+      "step-5",
+      "step-6",
+      "step-7",
+      "step-8"
+     ],
+     "fps": 10,
+     "loop": true
+    },
+    "talk": {
+     "frames": [
+      "talk-a",
+      "talk-b",
+      "talk-a",
+      "idle-open",
+      "talk-b",
+      "talk-a",
+      "talk-b",
+      "idle-open"
+     ],
+     "fps": 6,
+     "loop": true
+    },
+    "greet": {
+     "frames": [
+      "greet-a",
+      "greet-b",
+      "greet-a",
+      "greet-b",
+      "greet-a",
+      "greet-b"
+     ],
+     "fps": 4,
+     "loop": true
+    },
+    "celebrate": {
+     "frames": [
+      "celebrate",
+      "celebrate",
+      "celebrate@22",
+      "celebrate@40",
+      "celebrate@48",
+      "celebrate@40",
+      "celebrate@22",
+      "celebrate",
+      "celebrate"
+     ],
+     "fps": 14,
+     "loop": true
+    },
+    "rest": {
+     "frames": [
+      "rest"
+     ],
+     "fps": 1,
+     "loop": true
+    }
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.96
+   },
+   "accents": {
+    "ember-candlelight": {
+     "portrait": {
+      "src": "/art/avatars/ember/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/ember/still.webp",
+      "width": 602,
+      "height": 1048
+     },
+     "atlas": {
+      "image": "/art/avatars/ember/atlas.webp",
+      "data": "/art/avatars/ember/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/ember/atlas-small.webp",
+      "data": "/art/avatars/ember/atlas-small.json"
+     }
+    },
+    "ember-persimmon": {
+     "portrait": {
+      "src": "/art/avatars/ember/ember-persimmon/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/ember/ember-persimmon/still.webp",
+      "width": 602,
+      "height": 1048
+     },
+     "atlas": {
+      "image": "/art/avatars/ember/ember-persimmon/atlas.webp",
+      "data": "/art/avatars/ember/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/ember/ember-persimmon/atlas-small.webp",
+      "data": "/art/avatars/ember/atlas-small.json"
+     }
+    },
+    "ember-moonlit": {
+     "portrait": {
+      "src": "/art/avatars/ember/ember-moonlit/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/ember/ember-moonlit/still.webp",
+      "width": 602,
+      "height": 1048
+     },
+     "atlas": {
+      "image": "/art/avatars/ember/ember-moonlit/atlas.webp",
+      "data": "/art/avatars/ember/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/ember/ember-moonlit/atlas-small.webp",
+      "data": "/art/avatars/ember/atlas-small.json"
+     }
+    },
+    "ember-jade-paper": {
+     "portrait": {
+      "src": "/art/avatars/ember/ember-jade-paper/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/ember/ember-jade-paper/still.webp",
+      "width": 602,
+      "height": 1048
+     },
+     "atlas": {
+      "image": "/art/avatars/ember/ember-jade-paper/atlas.webp",
+      "data": "/art/avatars/ember/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/ember/ember-jade-paper/atlas-small.webp",
+      "data": "/art/avatars/ember/atlas-small.json"
+     }
+    },
+    "ember-plum-paper": {
+     "portrait": {
+      "src": "/art/avatars/ember/ember-plum-paper/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/ember/ember-plum-paper/still.webp",
+      "width": 602,
+      "height": 1048
+     },
+     "atlas": {
+      "image": "/art/avatars/ember/ember-plum-paper/atlas.webp",
+      "data": "/art/avatars/ember/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/ember/ember-plum-paper/atlas-small.webp",
+      "data": "/art/avatars/ember/atlas-small.json"
+     }
+    }
+   }
+  },
+  "cairn": {
+   "portrait": {
+    "src": "/art/avatars/cairn/portrait.webp",
+    "width": 512,
+    "height": 512
+   },
+   "still": {
+    "src": "/art/avatars/cairn/still.webp",
+    "width": 643,
+    "height": 1048
+   },
+   "atlas": {
+    "image": "/art/avatars/cairn/atlas.webp",
+    "data": "/art/avatars/cairn/atlas.json"
+   },
+   "atlasSmall": {
+    "image": "/art/avatars/cairn/atlas-small.webp",
+    "data": "/art/avatars/cairn/atlas-small.json"
+   },
+   "animations": {
+    "idle": {
+     "frames": [
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-blink",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-blink"
+     ],
+     "fps": 8,
+     "loop": true
+    },
+    "walk": {
+     "frames": [
+      "walk-1",
+      "walk-2@7",
+      "walk-3",
+      "walk-4@7"
+     ],
+     "fps": 4,
+     "loop": true
+    },
+    "talk": {
+     "frames": [
+      "talk-a",
+      "talk-b",
+      "talk-a",
+      "idle-open",
+      "talk-b",
+      "talk-a",
+      "talk-b",
+      "idle-open"
+     ],
+     "fps": 6,
+     "loop": true
+    },
+    "greet": {
+     "frames": [
+      "greet-a",
+      "greet-b",
+      "greet-a",
+      "greet-b",
+      "greet-a",
+      "greet-b"
+     ],
+     "fps": 3,
+     "loop": true
+    },
+    "celebrate": {
+     "frames": [
+      "celebrate",
+      "celebrate",
+      "celebrate@22",
+      "celebrate@40",
+      "celebrate@48",
+      "celebrate@40",
+      "celebrate@22",
+      "celebrate",
+      "celebrate"
+     ],
+     "fps": 14,
+     "loop": true
+    },
+    "rest": {
+     "frames": [
+      "rest"
+     ],
+     "fps": 1,
+     "loop": true
+    }
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.96
+   },
+   "accents": {
+    "cairn-riverbed": {
+     "portrait": {
+      "src": "/art/avatars/cairn/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/cairn/still.webp",
+      "width": 643,
+      "height": 1048
+     },
+     "atlas": {
+      "image": "/art/avatars/cairn/atlas.webp",
+      "data": "/art/avatars/cairn/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/cairn/atlas-small.webp",
+      "data": "/art/avatars/cairn/atlas-small.json"
+     }
+    },
+    "cairn-sandstone": {
+     "portrait": {
+      "src": "/art/avatars/cairn/cairn-sandstone/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/cairn/cairn-sandstone/still.webp",
+      "width": 643,
+      "height": 1048
+     },
+     "atlas": {
+      "image": "/art/avatars/cairn/cairn-sandstone/atlas.webp",
+      "data": "/art/avatars/cairn/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/cairn/cairn-sandstone/atlas-small.webp",
+      "data": "/art/avatars/cairn/atlas-small.json"
+     }
+    },
+    "cairn-basalt": {
+     "portrait": {
+      "src": "/art/avatars/cairn/cairn-basalt/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/cairn/cairn-basalt/still.webp",
+      "width": 643,
+      "height": 1048
+     },
+     "atlas": {
+      "image": "/art/avatars/cairn/cairn-basalt/atlas.webp",
+      "data": "/art/avatars/cairn/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/cairn/cairn-basalt/atlas-small.webp",
+      "data": "/art/avatars/cairn/atlas-small.json"
+     }
+    },
+    "cairn-rose-quartz": {
+     "portrait": {
+      "src": "/art/avatars/cairn/cairn-rose-quartz/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/cairn/cairn-rose-quartz/still.webp",
+      "width": 643,
+      "height": 1048
+     },
+     "atlas": {
+      "image": "/art/avatars/cairn/cairn-rose-quartz/atlas.webp",
+      "data": "/art/avatars/cairn/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/cairn/cairn-rose-quartz/atlas-small.webp",
+      "data": "/art/avatars/cairn/atlas-small.json"
+     }
+    },
+    "cairn-blue-slate": {
+     "portrait": {
+      "src": "/art/avatars/cairn/cairn-blue-slate/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/cairn/cairn-blue-slate/still.webp",
+      "width": 643,
+      "height": 1048
+     },
+     "atlas": {
+      "image": "/art/avatars/cairn/cairn-blue-slate/atlas.webp",
+      "data": "/art/avatars/cairn/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/cairn/cairn-blue-slate/atlas-small.webp",
+      "data": "/art/avatars/cairn/atlas-small.json"
+     }
+    }
+   }
+  },
+  "sprig": {
+   "portrait": {
+    "src": "/art/avatars/sprig/portrait.webp",
+    "width": 512,
+    "height": 512
+   },
+   "still": {
+    "src": "/art/avatars/sprig/still.webp",
+    "width": 1048,
+    "height": 976
+   },
+   "atlas": {
+    "image": "/art/avatars/sprig/atlas.webp",
+    "data": "/art/avatars/sprig/atlas.json"
+   },
+   "atlasSmall": {
+    "image": "/art/avatars/sprig/atlas-small.webp",
+    "data": "/art/avatars/sprig/atlas-small.json"
+   },
+   "animations": {
+    "idle": {
+     "frames": [
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-blink",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-blink"
+     ],
+     "fps": 8,
+     "loop": true
+    },
+    "walk": {
+     "frames": [
+      "step-1",
+      "step-2",
+      "step-3",
+      "step-4",
+      "step-5",
+      "step-6",
+      "step-7",
+      "step-8"
+     ],
+     "fps": 10,
+     "loop": true
+    },
+    "talk": {
+     "frames": [
+      "talk-a",
+      "talk-b",
+      "talk-a",
+      "idle-open",
+      "talk-b",
+      "talk-a",
+      "talk-b",
+      "idle-open"
+     ],
+     "fps": 6,
+     "loop": true
+    },
+    "greet": {
+     "frames": [
+      "greet-a",
+      "greet-b",
+      "greet-a",
+      "greet-b",
+      "greet-a",
+      "greet-b"
+     ],
+     "fps": 4,
+     "loop": true
+    },
+    "celebrate": {
+     "frames": [
+      "celebrate",
+      "celebrate",
+      "celebrate@22",
+      "celebrate@40",
+      "celebrate@48",
+      "celebrate@40",
+      "celebrate@22",
+      "celebrate",
+      "celebrate"
+     ],
+     "fps": 14,
+     "loop": true
+    },
+    "rest": {
+     "frames": [
+      "rest"
+     ],
+     "fps": 1,
+     "loop": true
+    }
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.96
+   },
+   "accents": {
+    "sprig-conservatory": {
+     "portrait": {
+      "src": "/art/avatars/sprig/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/sprig/still.webp",
+      "width": 1048,
+      "height": 976
+     },
+     "atlas": {
+      "image": "/art/avatars/sprig/atlas.webp",
+      "data": "/art/avatars/sprig/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/sprig/atlas-small.webp",
+      "data": "/art/avatars/sprig/atlas-small.json"
+     }
+    },
+    "sprig-citrus": {
+     "portrait": {
+      "src": "/art/avatars/sprig/sprig-citrus/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/sprig/sprig-citrus/still.webp",
+      "width": 1048,
+      "height": 976
+     },
+     "atlas": {
+      "image": "/art/avatars/sprig/sprig-citrus/atlas.webp",
+      "data": "/art/avatars/sprig/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/sprig/sprig-citrus/atlas-small.webp",
+      "data": "/art/avatars/sprig/atlas-small.json"
+     }
+    },
+    "sprig-blue-glaze": {
+     "portrait": {
+      "src": "/art/avatars/sprig/sprig-blue-glaze/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/sprig/sprig-blue-glaze/still.webp",
+      "width": 1048,
+      "height": 976
+     },
+     "atlas": {
+      "image": "/art/avatars/sprig/sprig-blue-glaze/atlas.webp",
+      "data": "/art/avatars/sprig/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/sprig/sprig-blue-glaze/atlas-small.webp",
+      "data": "/art/avatars/sprig/atlas-small.json"
+     }
+    },
+    "sprig-burgundy-leaf": {
+     "portrait": {
+      "src": "/art/avatars/sprig/sprig-burgundy-leaf/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/sprig/sprig-burgundy-leaf/still.webp",
+      "width": 1048,
+      "height": 976
+     },
+     "atlas": {
+      "image": "/art/avatars/sprig/sprig-burgundy-leaf/atlas.webp",
+      "data": "/art/avatars/sprig/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/sprig/sprig-burgundy-leaf/atlas-small.webp",
+      "data": "/art/avatars/sprig/atlas-small.json"
+     }
+    },
+    "sprig-silver-leaf": {
+     "portrait": {
+      "src": "/art/avatars/sprig/sprig-silver-leaf/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/sprig/sprig-silver-leaf/still.webp",
+      "width": 1048,
+      "height": 976
+     },
+     "atlas": {
+      "image": "/art/avatars/sprig/sprig-silver-leaf/atlas.webp",
+      "data": "/art/avatars/sprig/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/sprig/sprig-silver-leaf/atlas-small.webp",
+      "data": "/art/avatars/sprig/atlas-small.json"
+     }
+    }
+   }
+  },
+  "quill": {
+   "portrait": {
+    "src": "/art/avatars/quill/portrait.webp",
+    "width": 512,
+    "height": 512
+   },
+   "still": {
+    "src": "/art/avatars/quill/still.webp",
+    "width": 1048,
+    "height": 815
+   },
+   "atlas": {
+    "image": "/art/avatars/quill/atlas.webp",
+    "data": "/art/avatars/quill/atlas.json"
+   },
+   "atlasSmall": {
+    "image": "/art/avatars/quill/atlas-small.webp",
+    "data": "/art/avatars/quill/atlas-small.json"
+   },
+   "animations": {
+    "idle": {
+     "frames": [
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-blink",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-blink"
+     ],
+     "fps": 8,
+     "loop": true
+    },
+    "walk": {
+     "frames": [
+      "step-1",
+      "step-2",
+      "step-3",
+      "step-4",
+      "step-5",
+      "step-6",
+      "step-7",
+      "step-8"
+     ],
+     "fps": 10,
+     "loop": true
+    },
+    "talk": {
+     "frames": [
+      "talk-a",
+      "talk-b",
+      "talk-a",
+      "idle-open",
+      "talk-b",
+      "talk-a",
+      "talk-b",
+      "idle-open"
+     ],
+     "fps": 6,
+     "loop": true
+    },
+    "greet": {
+     "frames": [
+      "greet-a",
+      "greet-b",
+      "greet-a",
+      "greet-b",
+      "greet-a",
+      "greet-b"
+     ],
+     "fps": 4,
+     "loop": true
+    },
+    "celebrate": {
+     "frames": [
+      "celebrate",
+      "celebrate",
+      "celebrate@22",
+      "celebrate@40",
+      "celebrate@48",
+      "celebrate@40",
+      "celebrate@22",
+      "celebrate",
+      "celebrate"
+     ],
+     "fps": 14,
+     "loop": true
+    },
+    "rest": {
+     "frames": [
+      "rest"
+     ],
+     "fps": 1,
+     "loop": true
+    }
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.96
+   },
+   "accents": {
+    "quill-chestnut": {
+     "portrait": {
+      "src": "/art/avatars/quill/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/quill/still.webp",
+      "width": 1048,
+      "height": 815
+     },
+     "atlas": {
+      "image": "/art/avatars/quill/atlas.webp",
+      "data": "/art/avatars/quill/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/quill/atlas-small.webp",
+      "data": "/art/avatars/quill/atlas-small.json"
+     }
+    },
+    "quill-frost": {
+     "portrait": {
+      "src": "/art/avatars/quill/quill-frost/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/quill/quill-frost/still.webp",
+      "width": 1048,
+      "height": 815
+     },
+     "atlas": {
+      "image": "/art/avatars/quill/quill-frost/atlas.webp",
+      "data": "/art/avatars/quill/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/quill/quill-frost/atlas-small.webp",
+      "data": "/art/avatars/quill/atlas-small.json"
+     }
+    },
+    "quill-saffron": {
+     "portrait": {
+      "src": "/art/avatars/quill/quill-saffron/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/quill/quill-saffron/still.webp",
+      "width": 1048,
+      "height": 815
+     },
+     "atlas": {
+      "image": "/art/avatars/quill/quill-saffron/atlas.webp",
+      "data": "/art/avatars/quill/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/quill/quill-saffron/atlas-small.webp",
+      "data": "/art/avatars/quill/atlas-small.json"
+     }
+    },
+    "quill-nightfall": {
+     "portrait": {
+      "src": "/art/avatars/quill/quill-nightfall/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/quill/quill-nightfall/still.webp",
+      "width": 1048,
+      "height": 815
+     },
+     "atlas": {
+      "image": "/art/avatars/quill/quill-nightfall/atlas.webp",
+      "data": "/art/avatars/quill/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/quill/quill-nightfall/atlas-small.webp",
+      "data": "/art/avatars/quill/atlas-small.json"
+     }
+    },
+    "quill-thistle": {
+     "portrait": {
+      "src": "/art/avatars/quill/quill-thistle/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/quill/quill-thistle/still.webp",
+      "width": 1048,
+      "height": 815
+     },
+     "atlas": {
+      "image": "/art/avatars/quill/quill-thistle/atlas.webp",
+      "data": "/art/avatars/quill/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/quill/quill-thistle/atlas-small.webp",
+      "data": "/art/avatars/quill/atlas-small.json"
+     }
+    }
+   }
+  },
+  "coil": {
+   "portrait": {
+    "src": "/art/avatars/coil/portrait.webp",
+    "width": 512,
+    "height": 512
+   },
+   "still": {
+    "src": "/art/avatars/coil/still.webp",
+    "width": 1048,
+    "height": 849
+   },
+   "atlas": {
+    "image": "/art/avatars/coil/atlas.webp",
+    "data": "/art/avatars/coil/atlas.json"
+   },
+   "atlasSmall": {
+    "image": "/art/avatars/coil/atlas-small.webp",
+    "data": "/art/avatars/coil/atlas-small.json"
+   },
+   "animations": {
+    "idle": {
+     "frames": [
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-blink",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-blink"
+     ],
+     "fps": 8,
+     "loop": true
+    },
+    "walk": {
+     "frames": [
+      "walk-1",
+      "walk-2@7",
+      "walk-3",
+      "walk-4@7"
+     ],
+     "fps": 4,
+     "loop": true
+    },
+    "talk": {
+     "frames": [
+      "talk-a",
+      "talk-b",
+      "talk-a",
+      "idle-open",
+      "talk-b",
+      "talk-a",
+      "talk-b",
+      "idle-open"
+     ],
+     "fps": 6,
+     "loop": true
+    },
+    "greet": {
+     "frames": [
+      "greet-a",
+      "greet-b",
+      "greet-a",
+      "greet-b",
+      "greet-a",
+      "greet-b"
+     ],
+     "fps": 3,
+     "loop": true
+    },
+    "celebrate": {
+     "frames": [
+      "celebrate",
+      "celebrate",
+      "celebrate@22",
+      "celebrate@40",
+      "celebrate@48",
+      "celebrate@40",
+      "celebrate@22",
+      "celebrate",
+      "celebrate"
+     ],
+     "fps": 14,
+     "loop": true
+    },
+    "rest": {
+     "frames": [
+      "rest"
+     ],
+     "fps": 1,
+     "loop": true
+    }
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.96
+   },
+   "accents": {
+    "coil-shoreline": {
+     "portrait": {
+      "src": "/art/avatars/coil/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/coil/still.webp",
+      "width": 1048,
+      "height": 849
+     },
+     "atlas": {
+      "image": "/art/avatars/coil/atlas.webp",
+      "data": "/art/avatars/coil/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/coil/atlas-small.webp",
+      "data": "/art/avatars/coil/atlas-small.json"
+     }
+    },
+    "coil-abalone": {
+     "portrait": {
+      "src": "/art/avatars/coil/coil-abalone/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/coil/coil-abalone/still.webp",
+      "width": 1048,
+      "height": 849
+     },
+     "atlas": {
+      "image": "/art/avatars/coil/coil-abalone/atlas.webp",
+      "data": "/art/avatars/coil/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/coil/coil-abalone/atlas-small.webp",
+      "data": "/art/avatars/coil/atlas-small.json"
+     }
+    },
+    "coil-terracotta": {
+     "portrait": {
+      "src": "/art/avatars/coil/coil-terracotta/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/coil/coil-terracotta/still.webp",
+      "width": 1048,
+      "height": 849
+     },
+     "atlas": {
+      "image": "/art/avatars/coil/coil-terracotta/atlas.webp",
+      "data": "/art/avatars/coil/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/coil/coil-terracotta/atlas-small.webp",
+      "data": "/art/avatars/coil/atlas-small.json"
+     }
+    },
+    "coil-ivory": {
+     "portrait": {
+      "src": "/art/avatars/coil/coil-ivory/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/coil/coil-ivory/still.webp",
+      "width": 1048,
+      "height": 849
+     },
+     "atlas": {
+      "image": "/art/avatars/coil/coil-ivory/atlas.webp",
+      "data": "/art/avatars/coil/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/coil/coil-ivory/atlas-small.webp",
+      "data": "/art/avatars/coil/atlas-small.json"
+     }
+    },
+    "coil-midnight": {
+     "portrait": {
+      "src": "/art/avatars/coil/coil-midnight/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/coil/coil-midnight/still.webp",
+      "width": 1048,
+      "height": 849
+     },
+     "atlas": {
+      "image": "/art/avatars/coil/coil-midnight/atlas.webp",
+      "data": "/art/avatars/coil/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/coil/coil-midnight/atlas-small.webp",
+      "data": "/art/avatars/coil/atlas-small.json"
+     }
+    }
+   }
+  },
+  "fold": {
+   "portrait": {
+    "src": "/art/avatars/fold/portrait.webp",
+    "width": 512,
+    "height": 512
+   },
+   "still": {
+    "src": "/art/avatars/fold/still.webp",
+    "width": 822,
+    "height": 1048
+   },
+   "atlas": {
+    "image": "/art/avatars/fold/atlas.webp",
+    "data": "/art/avatars/fold/atlas.json"
+   },
+   "atlasSmall": {
+    "image": "/art/avatars/fold/atlas-small.webp",
+    "data": "/art/avatars/fold/atlas-small.json"
+   },
+   "animations": {
+    "idle": {
+     "frames": [
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-blink",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-blink"
+     ],
+     "fps": 8,
+     "loop": true
+    },
+    "walk": {
+     "frames": [
+      "step-1",
+      "step-2",
+      "step-3",
+      "step-4",
+      "step-5",
+      "step-6",
+      "step-7",
+      "step-8"
+     ],
+     "fps": 10,
+     "loop": true
+    },
+    "talk": {
+     "frames": [
+      "talk-a",
+      "talk-b",
+      "talk-a",
+      "idle-open",
+      "talk-b",
+      "talk-a",
+      "talk-b",
+      "idle-open"
+     ],
+     "fps": 6,
+     "loop": true
+    },
+    "greet": {
+     "frames": [
+      "greet-a",
+      "greet-b",
+      "greet-a",
+      "greet-b",
+      "greet-a",
+      "greet-b"
+     ],
+     "fps": 4,
+     "loop": true
+    },
+    "celebrate": {
+     "frames": [
+      "celebrate",
+      "celebrate",
+      "celebrate@22",
+      "celebrate@40",
+      "celebrate@48",
+      "celebrate@40",
+      "celebrate@22",
+      "celebrate",
+      "celebrate"
+     ],
+     "fps": 14,
+     "loop": true
+    },
+    "rest": {
+     "frames": [
+      "rest"
+     ],
+     "fps": 1,
+     "loop": true
+    }
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.96
+   },
+   "accents": {
+    "fold-vermilion": {
+     "portrait": {
+      "src": "/art/avatars/fold/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/fold/still.webp",
+      "width": 822,
+      "height": 1048
+     },
+     "atlas": {
+      "image": "/art/avatars/fold/atlas.webp",
+      "data": "/art/avatars/fold/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/fold/atlas-small.webp",
+      "data": "/art/avatars/fold/atlas-small.json"
+     }
+    },
+    "fold-indigo-print": {
+     "portrait": {
+      "src": "/art/avatars/fold/fold-indigo-print/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/fold/fold-indigo-print/still.webp",
+      "width": 822,
+      "height": 1048
+     },
+     "atlas": {
+      "image": "/art/avatars/fold/fold-indigo-print/atlas.webp",
+      "data": "/art/avatars/fold/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/fold/fold-indigo-print/atlas-small.webp",
+      "data": "/art/avatars/fold/atlas-small.json"
+     }
+    },
+    "fold-sage-sheet": {
+     "portrait": {
+      "src": "/art/avatars/fold/fold-sage-sheet/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/fold/fold-sage-sheet/still.webp",
+      "width": 822,
+      "height": 1048
+     },
+     "atlas": {
+      "image": "/art/avatars/fold/fold-sage-sheet/atlas.webp",
+      "data": "/art/avatars/fold/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/fold/fold-sage-sheet/atlas-small.webp",
+      "data": "/art/avatars/fold/atlas-small.json"
+     }
+    },
+    "fold-newsprint": {
+     "portrait": {
+      "src": "/art/avatars/fold/fold-newsprint/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/fold/fold-newsprint/still.webp",
+      "width": 822,
+      "height": 1048
+     },
+     "atlas": {
+      "image": "/art/avatars/fold/fold-newsprint/atlas.webp",
+      "data": "/art/avatars/fold/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/fold/fold-newsprint/atlas-small.webp",
+      "data": "/art/avatars/fold/atlas-small.json"
+     }
+    },
+    "fold-marigold": {
+     "portrait": {
+      "src": "/art/avatars/fold/fold-marigold/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/fold/fold-marigold/still.webp",
+      "width": 822,
+      "height": 1048
+     },
+     "atlas": {
+      "image": "/art/avatars/fold/fold-marigold/atlas.webp",
+      "data": "/art/avatars/fold/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/fold/fold-marigold/atlas-small.webp",
+      "data": "/art/avatars/fold/atlas-small.json"
+     }
+    }
+   }
+  },
+  "skein": {
+   "portrait": {
+    "src": "/art/avatars/skein/portrait.webp",
+    "width": 512,
+    "height": 512
+   },
+   "still": {
+    "src": "/art/avatars/skein/still.webp",
+    "width": 1048,
+    "height": 931
+   },
+   "atlas": {
+    "image": "/art/avatars/skein/atlas.webp",
+    "data": "/art/avatars/skein/atlas.json"
+   },
+   "atlasSmall": {
+    "image": "/art/avatars/skein/atlas-small.webp",
+    "data": "/art/avatars/skein/atlas-small.json"
+   },
+   "animations": {
+    "idle": {
+     "frames": [
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-blink",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-blink"
+     ],
+     "fps": 8,
+     "loop": true
+    },
+    "walk": {
+     "frames": [
+      "step-1",
+      "step-2",
+      "step-3",
+      "step-4",
+      "step-5",
+      "step-6",
+      "step-7",
+      "step-8"
+     ],
+     "fps": 10,
+     "loop": true
+    },
+    "talk": {
+     "frames": [
+      "talk-a",
+      "talk-b",
+      "talk-a",
+      "idle-open",
+      "talk-b",
+      "talk-a",
+      "talk-b",
+      "idle-open"
+     ],
+     "fps": 6,
+     "loop": true
+    },
+    "greet": {
+     "frames": [
+      "talk-a",
+      "greet-a",
+      "talk-a",
+      "greet-a",
+      "talk-a",
+      "greet-a"
+     ],
+     "fps": 4,
+     "loop": true
+    },
+    "celebrate": {
+     "frames": [
+      "celebrate",
+      "celebrate",
+      "celebrate@22",
+      "celebrate@40",
+      "celebrate@48",
+      "celebrate@40",
+      "celebrate@22",
+      "celebrate",
+      "celebrate"
+     ],
+     "fps": 14,
+     "loop": true
+    },
+    "rest": {
+     "frames": [
+      "rest"
+     ],
+     "fps": 1,
+     "loop": true
+    }
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.96
+   },
+   "accents": {
+    "skein-madder": {
+     "portrait": {
+      "src": "/art/avatars/skein/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/skein/still.webp",
+      "width": 1048,
+      "height": 931
+     },
+     "atlas": {
+      "image": "/art/avatars/skein/atlas.webp",
+      "data": "/art/avatars/skein/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/skein/atlas-small.webp",
+      "data": "/art/avatars/skein/atlas-small.json"
+     }
+    },
+    "skein-oatmeal": {
+     "portrait": {
+      "src": "/art/avatars/skein/skein-oatmeal/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/skein/skein-oatmeal/still.webp",
+      "width": 1048,
+      "height": 931
+     },
+     "atlas": {
+      "image": "/art/avatars/skein/skein-oatmeal/atlas.webp",
+      "data": "/art/avatars/skein/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/skein/skein-oatmeal/atlas-small.webp",
+      "data": "/art/avatars/skein/atlas-small.json"
+     }
+    },
+    "skein-loch": {
+     "portrait": {
+      "src": "/art/avatars/skein/skein-loch/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/skein/skein-loch/still.webp",
+      "width": 1048,
+      "height": 931
+     },
+     "atlas": {
+      "image": "/art/avatars/skein/skein-loch/atlas.webp",
+      "data": "/art/avatars/skein/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/skein/skein-loch/atlas-small.webp",
+      "data": "/art/avatars/skein/atlas-small.json"
+     }
+    },
+    "skein-moor": {
+     "portrait": {
+      "src": "/art/avatars/skein/skein-moor/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/skein/skein-moor/still.webp",
+      "width": 1048,
+      "height": 931
+     },
+     "atlas": {
+      "image": "/art/avatars/skein/skein-moor/atlas.webp",
+      "data": "/art/avatars/skein/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/skein/skein-moor/atlas-small.webp",
+      "data": "/art/avatars/skein/atlas-small.json"
+     }
+    },
+    "skein-pine-wool": {
+     "portrait": {
+      "src": "/art/avatars/skein/skein-pine-wool/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/skein/skein-pine-wool/still.webp",
+      "width": 1048,
+      "height": 931
+     },
+     "atlas": {
+      "image": "/art/avatars/skein/skein-pine-wool/atlas.webp",
+      "data": "/art/avatars/skein/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/skein/skein-pine-wool/atlas-small.webp",
+      "data": "/art/avatars/skein/atlas-small.json"
+     }
+    }
+   }
+  },
+  "umber": {
+   "portrait": {
+    "src": "/art/avatars/umber/portrait.webp",
+    "width": 512,
+    "height": 512
+   },
+   "still": {
+    "src": "/art/avatars/umber/still.webp",
+    "width": 1048,
+    "height": 1008
+   },
+   "atlas": {
+    "image": "/art/avatars/umber/atlas.webp",
+    "data": "/art/avatars/umber/atlas.json"
+   },
+   "atlasSmall": {
+    "image": "/art/avatars/umber/atlas-small.webp",
+    "data": "/art/avatars/umber/atlas-small.json"
+   },
+   "animations": {
+    "idle": {
+     "frames": [
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-blink",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-blink"
+     ],
+     "fps": 8,
+     "loop": true
+    },
+    "walk": {
+     "frames": [
+      "step-1",
+      "step-2",
+      "step-3",
+      "step-4",
+      "step-5",
+      "step-6",
+      "step-7",
+      "step-8"
+     ],
+     "fps": 10,
+     "loop": true
+    },
+    "talk": {
+     "frames": [
+      "talk-a",
+      "talk-b",
+      "talk-a",
+      "idle-open",
+      "talk-b",
+      "talk-a",
+      "talk-b",
+      "idle-open"
+     ],
+     "fps": 6,
+     "loop": true
+    },
+    "greet": {
+     "frames": [
+      "greet-a",
+      "greet-b",
+      "greet-a",
+      "greet-b",
+      "greet-a",
+      "greet-b"
+     ],
+     "fps": 4,
+     "loop": true
+    },
+    "celebrate": {
+     "frames": [
+      "celebrate",
+      "celebrate",
+      "celebrate@22",
+      "celebrate@40",
+      "celebrate@48",
+      "celebrate@40",
+      "celebrate@22",
+      "celebrate",
+      "celebrate"
+     ],
+     "fps": 14,
+     "loop": true
+    },
+    "rest": {
+     "frames": [
+      "rest"
+     ],
+     "fps": 1,
+     "loop": true
+    }
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.96
+   },
+   "accents": {
+    "umber-forest-floor": {
+     "portrait": {
+      "src": "/art/avatars/umber/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/umber/still.webp",
+      "width": 1048,
+      "height": 1008
+     },
+     "atlas": {
+      "image": "/art/avatars/umber/atlas.webp",
+      "data": "/art/avatars/umber/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/umber/atlas-small.webp",
+      "data": "/art/avatars/umber/atlas-small.json"
+     }
+    },
+    "umber-chanterelle": {
+     "portrait": {
+      "src": "/art/avatars/umber/umber-chanterelle/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/umber/umber-chanterelle/still.webp",
+      "width": 1048,
+      "height": 1008
+     },
+     "atlas": {
+      "image": "/art/avatars/umber/umber-chanterelle/atlas.webp",
+      "data": "/art/avatars/umber/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/umber/umber-chanterelle/atlas-small.webp",
+      "data": "/art/avatars/umber/atlas-small.json"
+     }
+    },
+    "umber-inkcap": {
+     "portrait": {
+      "src": "/art/avatars/umber/umber-inkcap/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/umber/umber-inkcap/still.webp",
+      "width": 1048,
+      "height": 1008
+     },
+     "atlas": {
+      "image": "/art/avatars/umber/umber-inkcap/atlas.webp",
+      "data": "/art/avatars/umber/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/umber/umber-inkcap/atlas-small.webp",
+      "data": "/art/avatars/umber/atlas-small.json"
+     }
+    },
+    "umber-lilac-cap": {
+     "portrait": {
+      "src": "/art/avatars/umber/umber-lilac-cap/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/umber/umber-lilac-cap/still.webp",
+      "width": 1048,
+      "height": 1008
+     },
+     "atlas": {
+      "image": "/art/avatars/umber/umber-lilac-cap/atlas.webp",
+      "data": "/art/avatars/umber/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/umber/umber-lilac-cap/atlas-small.webp",
+      "data": "/art/avatars/umber/atlas-small.json"
+     }
+    },
+    "umber-verdigris": {
+     "portrait": {
+      "src": "/art/avatars/umber/umber-verdigris/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/umber/umber-verdigris/still.webp",
+      "width": 1048,
+      "height": 1008
+     },
+     "atlas": {
+      "image": "/art/avatars/umber/umber-verdigris/atlas.webp",
+      "data": "/art/avatars/umber/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/umber/umber-verdigris/atlas-small.webp",
+      "data": "/art/avatars/umber/atlas-small.json"
+     }
+    }
+   }
+  },
+  "dusk": {
+   "portrait": {
+    "src": "/art/avatars/dusk/portrait.webp",
+    "width": 512,
+    "height": 512
+   },
+   "still": {
+    "src": "/art/avatars/dusk/still.webp",
+    "width": 1048,
+    "height": 852
+   },
+   "atlas": {
+    "image": "/art/avatars/dusk/atlas.webp",
+    "data": "/art/avatars/dusk/atlas.json"
+   },
+   "atlasSmall": {
+    "image": "/art/avatars/dusk/atlas-small.webp",
+    "data": "/art/avatars/dusk/atlas-small.json"
+   },
+   "animations": {
+    "idle": {
+     "frames": [
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-blink",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-open",
+      "idle-blink"
+     ],
+     "fps": 8,
+     "loop": true
+    },
+    "walk": {
+     "frames": [
+      "walk-1",
+      "walk-2",
+      "walk-3",
+      "walk-4"
+     ],
+     "fps": 6,
+     "loop": true
+    },
+    "talk": {
+     "frames": [
+      "talk-a",
+      "talk-b",
+      "talk-a",
+      "idle-open",
+      "talk-b",
+      "talk-a",
+      "talk-b",
+      "idle-open"
+     ],
+     "fps": 6,
+     "loop": true
+    },
+    "greet": {
+     "frames": [
+      "greet-a",
+      "greet-b",
+      "greet-a",
+      "greet-b",
+      "greet-a",
+      "greet-b"
+     ],
+     "fps": 4,
+     "loop": true
+    },
+    "celebrate": {
+     "frames": [
+      "celebrate",
+      "celebrate",
+      "celebrate@22",
+      "celebrate@40",
+      "celebrate@48",
+      "celebrate@40",
+      "celebrate@22",
+      "celebrate",
+      "celebrate"
+     ],
+     "fps": 14,
+     "loop": true
+    },
+    "rest": {
+     "frames": [
+      "rest"
+     ],
+     "fps": 1,
+     "loop": true
+    }
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.96
+   },
+   "accents": {
+    "dusk-twilight": {
+     "portrait": {
+      "src": "/art/avatars/dusk/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/dusk/still.webp",
+      "width": 1048,
+      "height": 852
+     },
+     "atlas": {
+      "image": "/art/avatars/dusk/atlas.webp",
+      "data": "/art/avatars/dusk/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/dusk/atlas-small.webp",
+      "data": "/art/avatars/dusk/atlas-small.json"
+     }
+    },
+    "dusk-luna": {
+     "portrait": {
+      "src": "/art/avatars/dusk/dusk-luna/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/dusk/dusk-luna/still.webp",
+      "width": 1048,
+      "height": 852
+     },
+     "atlas": {
+      "image": "/art/avatars/dusk/dusk-luna/atlas.webp",
+      "data": "/art/avatars/dusk/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/dusk/dusk-luna/atlas-small.webp",
+      "data": "/art/avatars/dusk/atlas-small.json"
+     }
+    },
+    "dusk-tapestry": {
+     "portrait": {
+      "src": "/art/avatars/dusk/dusk-tapestry/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/dusk/dusk-tapestry/still.webp",
+      "width": 1048,
+      "height": 852
+     },
+     "atlas": {
+      "image": "/art/avatars/dusk/dusk-tapestry/atlas.webp",
+      "data": "/art/avatars/dusk/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/dusk/dusk-tapestry/atlas-small.webp",
+      "data": "/art/avatars/dusk/atlas-small.json"
+     }
+    },
+    "dusk-ash": {
+     "portrait": {
+      "src": "/art/avatars/dusk/dusk-ash/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/dusk/dusk-ash/still.webp",
+      "width": 1048,
+      "height": 852
+     },
+     "atlas": {
+      "image": "/art/avatars/dusk/dusk-ash/atlas.webp",
+      "data": "/art/avatars/dusk/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/dusk/dusk-ash/atlas-small.webp",
+      "data": "/art/avatars/dusk/atlas-small.json"
+     }
+    },
+    "dusk-deep-water": {
+     "portrait": {
+      "src": "/art/avatars/dusk/dusk-deep-water/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/dusk/dusk-deep-water/still.webp",
+      "width": 1048,
+      "height": 852
+     },
+     "atlas": {
+      "image": "/art/avatars/dusk/dusk-deep-water/atlas.webp",
+      "data": "/art/avatars/dusk/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/dusk/dusk-deep-water/atlas-small.webp",
+      "data": "/art/avatars/dusk/atlas-small.json"
+     }
+    }
+   }
+  },
+  "orbit": {
+   "portrait": {
+    "src": "/art/avatars/orbit/portrait.webp",
+    "width": 512,
+    "height": 512
+   },
+   "still": {
+    "src": "/art/avatars/orbit/still.webp",
+    "width": 1048,
+    "height": 1015
+   },
+   "atlas": {
+    "image": "/art/avatars/orbit/atlas.webp",
+    "data": "/art/avatars/orbit/atlas.json"
+   },
+   "atlasSmall": {
+    "image": "/art/avatars/orbit/atlas-small.webp",
+    "data": "/art/avatars/orbit/atlas-small.json"
+   },
+   "animations": {
+    "idle": {
+     "frames": [
+      "idle-open",
+      "idle-open@2",
+      "idle-open@4",
+      "idle-open@6",
+      "idle-open@8",
+      "idle-open@9",
+      "idle-open@9",
+      "idle-open@9",
+      "idle-open@8",
+      "idle-open@6",
+      "idle-open@4",
+      "idle-open@2",
+      "idle-open",
+      "idle-open@-2",
+      "idle-open@-4",
+      "idle-open@-6",
+      "idle-open@-8",
+      "idle-open@-9",
+      "idle-open@-9",
+      "idle-open@-9",
+      "idle-open@-8",
+      "idle-open@-6",
+      "idle-blink@-5",
+      "idle-open@-2"
+     ],
+     "fps": 8,
+     "loop": true
+    },
+    "walk": {
+     "frames": [
+      "walk-1",
+      "walk-2@8",
+      "walk-3@8",
+      "walk-4",
+      "walk-3@-8",
+      "walk-2@-8"
+     ],
+     "fps": 5,
+     "loop": true
+    },
+    "talk": {
+     "frames": [
+      "talk-a",
+      "talk-b",
+      "talk-a",
+      "idle-open",
+      "talk-b",
+      "talk-a",
+      "talk-b",
+      "idle-open"
+     ],
+     "fps": 6,
+     "loop": true
+    },
+    "greet": {
+     "frames": [
+      "greet-a",
+      "greet-b",
+      "greet-a",
+      "greet-b",
+      "greet-a",
+      "greet-b"
+     ],
+     "fps": 3,
+     "loop": true
+    },
+    "celebrate": {
+     "frames": [
+      "celebrate",
+      "celebrate",
+      "celebrate@22",
+      "celebrate@40",
+      "celebrate@48",
+      "celebrate@40",
+      "celebrate@22",
+      "celebrate",
+      "celebrate"
+     ],
+     "fps": 14,
+     "loop": true
+    },
+    "rest": {
+     "frames": [
+      "rest"
+     ],
+     "fps": 1,
+     "loop": true
+    }
+   },
+   "anchor": {
+    "x": 0.5,
+    "y": 0.96
+   },
+   "accents": {
+    "orbit-observatory": {
+     "portrait": {
+      "src": "/art/avatars/orbit/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/orbit/still.webp",
+      "width": 1048,
+      "height": 1015
+     },
+     "atlas": {
+      "image": "/art/avatars/orbit/atlas.webp",
+      "data": "/art/avatars/orbit/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/orbit/atlas-small.webp",
+      "data": "/art/avatars/orbit/atlas-small.json"
+     }
+    },
+    "orbit-copper": {
+     "portrait": {
+      "src": "/art/avatars/orbit/orbit-copper/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/orbit/orbit-copper/still.webp",
+      "width": 1048,
+      "height": 1015
+     },
+     "atlas": {
+      "image": "/art/avatars/orbit/orbit-copper/atlas.webp",
+      "data": "/art/avatars/orbit/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/orbit/orbit-copper/atlas-small.webp",
+      "data": "/art/avatars/orbit/atlas-small.json"
+     }
+    },
+    "orbit-silver": {
+     "portrait": {
+      "src": "/art/avatars/orbit/orbit-silver/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/orbit/orbit-silver/still.webp",
+      "width": 1048,
+      "height": 1015
+     },
+     "atlas": {
+      "image": "/art/avatars/orbit/orbit-silver/atlas.webp",
+      "data": "/art/avatars/orbit/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/orbit/orbit-silver/atlas-small.webp",
+      "data": "/art/avatars/orbit/atlas-small.json"
+     }
+    },
+    "orbit-black-steel": {
+     "portrait": {
+      "src": "/art/avatars/orbit/orbit-black-steel/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/orbit/orbit-black-steel/still.webp",
+      "width": 1048,
+      "height": 1015
+     },
+     "atlas": {
+      "image": "/art/avatars/orbit/orbit-black-steel/atlas.webp",
+      "data": "/art/avatars/orbit/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/orbit/orbit-black-steel/atlas-small.webp",
+      "data": "/art/avatars/orbit/atlas-small.json"
+     }
+    },
+    "orbit-enamel": {
+     "portrait": {
+      "src": "/art/avatars/orbit/orbit-enamel/portrait.webp",
+      "width": 512,
+      "height": 512
+     },
+     "still": {
+      "src": "/art/avatars/orbit/orbit-enamel/still.webp",
+      "width": 1048,
+      "height": 1015
+     },
+     "atlas": {
+      "image": "/art/avatars/orbit/orbit-enamel/atlas.webp",
+      "data": "/art/avatars/orbit/atlas.json"
+     },
+     "atlasSmall": {
+      "image": "/art/avatars/orbit/orbit-enamel/atlas-small.webp",
+      "data": "/art/avatars/orbit/atlas-small.json"
+     }
+    }
+   }
+  }
+ },
+ "world": {
+  "width": 3312,
+  "height": 2480,
+  "sizes": [
+   {
+    "src": "/art/world/world-828.webp",
+    "width": 828,
+    "height": 620
+   },
+   {
+    "src": "/art/world/world-1656.webp",
+    "width": 1656,
+    "height": 1240
+   },
+   {
+    "src": "/art/world/world-2484.webp",
+    "width": 2484,
+    "height": 1860
+   }
+  ],
+  "tiles": {
+   "size": 828,
+   "columns": 4,
+   "rows": 3,
+   "items": [
+    {
+     "src": "/art/world/tile-0-0.webp",
+     "column": 0,
+     "row": 0,
+     "x": 0,
+     "y": 0,
+     "width": 828,
+     "height": 828
+    },
+    {
+     "src": "/art/world/tile-1-0.webp",
+     "column": 1,
+     "row": 0,
+     "x": 828,
+     "y": 0,
+     "width": 828,
+     "height": 828
+    },
+    {
+     "src": "/art/world/tile-2-0.webp",
+     "column": 2,
+     "row": 0,
+     "x": 1656,
+     "y": 0,
+     "width": 828,
+     "height": 828
+    },
+    {
+     "src": "/art/world/tile-3-0.webp",
+     "column": 3,
+     "row": 0,
+     "x": 2484,
+     "y": 0,
+     "width": 828,
+     "height": 828
+    },
+    {
+     "src": "/art/world/tile-0-1.webp",
+     "column": 0,
+     "row": 1,
+     "x": 0,
+     "y": 828,
+     "width": 828,
+     "height": 828
+    },
+    {
+     "src": "/art/world/tile-1-1.webp",
+     "column": 1,
+     "row": 1,
+     "x": 828,
+     "y": 828,
+     "width": 828,
+     "height": 828
+    },
+    {
+     "src": "/art/world/tile-2-1.webp",
+     "column": 2,
+     "row": 1,
+     "x": 1656,
+     "y": 828,
+     "width": 828,
+     "height": 828
+    },
+    {
+     "src": "/art/world/tile-3-1.webp",
+     "column": 3,
+     "row": 1,
+     "x": 2484,
+     "y": 828,
+     "width": 828,
+     "height": 828
+    },
+    {
+     "src": "/art/world/tile-0-2.webp",
+     "column": 0,
+     "row": 2,
+     "x": 0,
+     "y": 1656,
+     "width": 828,
+     "height": 824
+    },
+    {
+     "src": "/art/world/tile-1-2.webp",
+     "column": 1,
+     "row": 2,
+     "x": 828,
+     "y": 1656,
+     "width": 828,
+     "height": 824
+    },
+    {
+     "src": "/art/world/tile-2-2.webp",
+     "column": 2,
+     "row": 2,
+     "x": 1656,
+     "y": 1656,
+     "width": 828,
+     "height": 824
+    },
+    {
+     "src": "/art/world/tile-3-2.webp",
+     "column": 3,
+     "row": 2,
+     "x": 2484,
+     "y": 1656,
+     "width": 828,
+     "height": 824
+    }
+   ]
+  },
+  "water": "#3db0a8",
+  "night": {
+   "sizes": [
+    {
+     "src": "/art/world/world-night-828.webp",
+     "width": 828,
+     "height": 620
+    },
+    {
+     "src": "/art/world/world-night-1656.webp",
+     "width": 1656,
+     "height": 1240
+    },
+    {
+     "src": "/art/world/world-night-2484.webp",
+     "width": 2484,
+     "height": 1860
+    }
+   ],
+   "tiles": {
+    "size": 828,
+    "columns": 4,
+    "rows": 3,
+    "items": [
+     {
+      "src": "/art/world/tile-night-0-0.webp",
+      "column": 0,
+      "row": 0,
+      "x": 0,
+      "y": 0,
+      "width": 828,
+      "height": 828
+     },
+     {
+      "src": "/art/world/tile-night-1-0.webp",
+      "column": 1,
+      "row": 0,
+      "x": 828,
+      "y": 0,
+      "width": 828,
+      "height": 828
+     },
+     {
+      "src": "/art/world/tile-night-2-0.webp",
+      "column": 2,
+      "row": 0,
+      "x": 1656,
+      "y": 0,
+      "width": 828,
+      "height": 828
+     },
+     {
+      "src": "/art/world/tile-night-3-0.webp",
+      "column": 3,
+      "row": 0,
+      "x": 2484,
+      "y": 0,
+      "width": 828,
+      "height": 828
+     },
+     {
+      "src": "/art/world/tile-night-0-1.webp",
+      "column": 0,
+      "row": 1,
+      "x": 0,
+      "y": 828,
+      "width": 828,
+      "height": 828
+     },
+     {
+      "src": "/art/world/tile-night-1-1.webp",
+      "column": 1,
+      "row": 1,
+      "x": 828,
+      "y": 828,
+      "width": 828,
+      "height": 828
+     },
+     {
+      "src": "/art/world/tile-night-2-1.webp",
+      "column": 2,
+      "row": 1,
+      "x": 1656,
+      "y": 828,
+      "width": 828,
+      "height": 828
+     },
+     {
+      "src": "/art/world/tile-night-3-1.webp",
+      "column": 3,
+      "row": 1,
+      "x": 2484,
+      "y": 828,
+      "width": 828,
+      "height": 828
+     },
+     {
+      "src": "/art/world/tile-night-0-2.webp",
+      "column": 0,
+      "row": 2,
+      "x": 0,
+      "y": 1656,
+      "width": 828,
+      "height": 824
+     },
+     {
+      "src": "/art/world/tile-night-1-2.webp",
+      "column": 1,
+      "row": 2,
+      "x": 828,
+      "y": 1656,
+      "width": 828,
+      "height": 824
+     },
+     {
+      "src": "/art/world/tile-night-2-2.webp",
+      "column": 2,
+      "row": 2,
+      "x": 1656,
+      "y": 1656,
+      "width": 828,
+      "height": 824
+     },
+     {
+      "src": "/art/world/tile-night-3-2.webp",
+      "column": 3,
+      "row": 2,
+      "x": 2484,
+      "y": 1656,
+      "width": 828,
+      "height": 824
+     }
+    ]
+   },
+   "water": "#012b38"
+  },
+  "districts": {
+   "home": {
+    "x": 0.21135,
+    "y": 0.66129,
+    "label": {
+     "x": 0.19324,
+     "y": 0.5625
+    },
+    "entry": "home_door",
+    "bounds": {
+     "x": 0.09964,
+     "y": 0.55242,
+     "width": 0.20531,
+     "height": 0.22581
+    }
+   },
+   "plaza": {
+    "x": 0.47252,
+    "y": 0.45161,
+    "label": {
+     "x": 0.47252,
+     "y": 0.35685
+    },
+    "entry": "plaza_s",
+    "bounds": {
+     "x": 0.38345,
+     "y": 0.3629,
+     "width": 0.17814,
+     "height": 0.17742
+    }
+   },
+   "cafe": {
+    "x": 0.45441,
+    "y": 0.72581,
+    "label": {
+     "x": 0.44988,
+     "y": 0.61694
+    },
+    "entry": "cafe_terrace",
+    "bounds": {
+     "x": 0.31703,
+     "y": 0.61895,
+     "width": 0.27476,
+     "height": 0.26008
+    }
+   },
+   "arena": {
+    "x": 0.16304,
+    "y": 0.41935,
+    "label": {
+     "x": 0.16757,
+     "y": 0.34274
+    },
+    "entry": "arena_gate",
+    "bounds": {
+     "x": 0.04831,
+     "y": 0.30645,
+     "width": 0.24758,
+     "height": 0.19355
+    }
+   },
+   "district": {
+    "x": 0.49517,
+    "y": 0.13306,
+    "label": {
+     "x": 0.52838,
+     "y": 0.01613
+    },
+    "entry": "offices_door",
+    "bounds": {
+     "x": 0.36987,
+     "y": 0.0121,
+     "width": 0.234,
+     "height": 0.19758
+    }
+   },
+   "garden": {
+    "x": 0.78502,
+    "y": 0.68548,
+    "label": {
+     "x": 0.7971,
+     "y": 0.56855
+    },
+    "entry": "garden_gate",
+    "bounds": {
+     "x": 0.63104,
+     "y": 0.55645,
+     "width": 0.31703,
+     "height": 0.25806
+    }
+   },
+   "library": {
+    "x": 0.25362,
+    "y": 0.15323,
+    "label": {
+     "x": 0.23551,
+     "y": 0.0504
+    },
+    "entry": "library_door",
+    "bounds": {
+     "x": 0.10417,
+     "y": 0.04839,
+     "width": 0.21588,
+     "height": 0.20968
+    }
+   },
+   "harbour": {
+    "x": 0.8756,
+    "y": 0.43952,
+    "label": {
+     "x": 0.90127,
+     "y": 0.28831
+    },
+    "entry": "harbour_quay",
+    "bounds": {
+     "x": 0.74577,
+     "y": 0.28629,
+     "width": 0.22947,
+     "height": 0.27823
+    }
+   },
+   "pavilion": {
+    "x": 0.62198,
+    "y": 0.32258,
+    "label": {
+     "x": 0.62802,
+     "y": 0.24597
+    },
+    "entry": "pavilion_floor",
+    "bounds": {
+     "x": 0.54046,
+     "y": 0.24395,
+     "width": 0.16606,
+     "height": 0.15524
+    }
+   },
+   "studio": {
+    "x": 0.75483,
+    "y": 0.16129,
+    "label": {
+     "x": 0.77295,
+     "y": 0.08266
+    },
+    "entry": "studio_door",
+    "bounds": {
+     "x": 0.66425,
+     "y": 0.08468,
+     "width": 0.19626,
+     "height": 0.16129
+    }
+   }
+  },
+  "nodes": {
+   "plaza_n": {
+    "x": 0.47252,
+    "y": 0.36492
+   },
+   "plaza_nw": {
+    "x": 0.38949,
+    "y": 0.41129
+   },
+   "plaza_w": {
+    "x": 0.36685,
+    "y": 0.46774
+   },
+   "plaza_sw": {
+    "x": 0.38949,
+    "y": 0.53145
+   },
+   "plaza_s": {
+    "x": 0.47252,
+    "y": 0.55161
+   },
+   "plaza_se": {
+    "x": 0.5622,
+    "y": 0.52419
+   },
+   "plaza_e": {
+    "x": 0.5788,
+    "y": 0.46573
+   },
+   "plaza_ne": {
+    "x": 0.55857,
+    "y": 0.40524
+   },
+   "library": {
+    "x": 0.2657,
+    "y": 0.2629
+   },
+   "library_door": {
+    "x": 0.2657,
+    "y": 0.24677
+   },
+   "offices": {
+    "x": 0.49064,
+    "y": 0.21573
+   },
+   "offices_door": {
+    "x": 0.49517,
+    "y": 0.19556
+   },
+   "studio": {
+    "x": 0.73068,
+    "y": 0.25806
+   },
+   "studio_door": {
+    "x": 0.73068,
+    "y": 0.24113
+   },
+   "pavilion": {
+    "x": 0.58726,
+    "y": 0.37298
+   },
+   "pavilion_floor": {
+    "x": 0.60688,
+    "y": 0.35887
+   },
+   "harbour_path": {
+    "x": 0.71618,
+    "y": 0.47581
+   },
+   "harbour_quay": {
+    "x": 0.75483,
+    "y": 0.43952
+   },
+   "garden": {
+    "x": 0.67935,
+    "y": 0.81653
+   },
+   "garden_gate": {
+    "x": 0.7035,
+    "y": 0.79839
+   },
+   "garden_north": {
+    "x": 0.80374,
+    "y": 0.60484
+   },
+   "cafe": {
+    "x": 0.45441,
+    "y": 0.89718
+   },
+   "cafe_terrace": {
+    "x": 0.45441,
+    "y": 0.83468
+   },
+   "home": {
+    "x": 0.24155,
+    "y": 0.77218
+   },
+   "home_door": {
+    "x": 0.21588,
+    "y": 0.73185
+   },
+   "arena": {
+    "x": 0.21739,
+    "y": 0.49919
+   },
+   "arena_gate": {
+    "x": 0.20079,
+    "y": 0.48871
+   },
+   "plaza_n--plaza_nw-1": {
+    "x": 0.4529,
+    "y": 0.37298
+   },
+   "plaza_n--plaza_nw-2": {
+    "x": 0.42572,
+    "y": 0.38629
+   },
+   "plaza_n--plaza_nw-3": {
+    "x": 0.40459,
+    "y": 0.39718
+   },
+   "plaza_nw--plaza_w-1": {
+    "x": 0.37289,
+    "y": 0.4375
+   },
+   "plaza_w--plaza_sw-1": {
+    "x": 0.37289,
+    "y": 0.50202
+   },
+   "plaza_sw--plaza_s-1": {
+    "x": 0.41365,
+    "y": 0.54516
+   },
+   "plaza_sw--plaza_s-2": {
+    "x": 0.44233,
+    "y": 0.55081
+   },
+   "plaza_s--plaza_se-1": {
+    "x": 0.50423,
+    "y": 0.55
+   },
+   "plaza_s--plaza_se-2": {
+    "x": 0.53593,
+    "y": 0.54234
+   },
+   "plaza_se--plaza_e-1": {
+    "x": 0.57518,
+    "y": 0.49798
+   },
+   "plaza_e--plaza_ne-1": {
+    "x": 0.57367,
+    "y": 0.43347
+   },
+   "plaza_ne--plaza_n-1": {
+    "x": 0.53744,
+    "y": 0.38911
+   },
+   "plaza_ne--plaza_n-2": {
+    "x": 0.51329,
+    "y": 0.37903
+   },
+   "plaza_ne--plaza_n-3": {
+    "x": 0.49215,
+    "y": 0.37177
+   },
+   "library--plaza_nw-1": {
+    "x": 0.28986,
+    "y": 0.27097
+   },
+   "library--plaza_nw-2": {
+    "x": 0.30646,
+    "y": 0.3004
+   },
+   "library--plaza_nw-3": {
+    "x": 0.33514,
+    "y": 0.32863
+   },
+   "library--plaza_nw-4": {
+    "x": 0.36232,
+    "y": 0.35685
+   },
+   "library--plaza_nw-5": {
+    "x": 0.38104,
+    "y": 0.3871
+   },
+   "library--offices-1": {
+    "x": 0.29891,
+    "y": 0.25806
+   },
+   "library--offices-2": {
+    "x": 0.32307,
+    "y": 0.24194
+   },
+   "library--offices-3": {
+    "x": 0.3593,
+    "y": 0.22661
+   },
+   "library--offices-4": {
+    "x": 0.39855,
+    "y": 0.21452
+   },
+   "library--offices-5": {
+    "x": 0.4378,
+    "y": 0.20968
+   },
+   "offices--plaza_n-1": {
+    "x": 0.48853,
+    "y": 0.24194
+   },
+   "offices--plaza_n-2": {
+    "x": 0.48068,
+    "y": 0.27419
+   },
+   "offices--plaza_n-3": {
+    "x": 0.47464,
+    "y": 0.31452
+   },
+   "offices--plaza_n-4": {
+    "x": 0.47222,
+    "y": 0.34677
+   },
+   "offices--studio-1": {
+    "x": 0.53442,
+    "y": 0.20968
+   },
+   "offices--studio-2": {
+    "x": 0.57367,
+    "y": 0.2121
+   },
+   "offices--studio-3": {
+    "x": 0.60688,
+    "y": 0.21976
+   },
+   "offices--studio-4": {
+    "x": 0.63708,
+    "y": 0.23306
+   },
+   "offices--studio-5": {
+    "x": 0.66425,
+    "y": 0.24677
+   },
+   "offices--studio-6": {
+    "x": 0.69444,
+    "y": 0.25806
+   },
+   "studio--harbour_path-1": {
+    "x": 0.782,
+    "y": 0.26129
+   },
+   "studio--harbour_path-2": {
+    "x": 0.80616,
+    "y": 0.27823
+   },
+   "studio--harbour_path-3": {
+    "x": 0.83333,
+    "y": 0.3004
+   },
+   "studio--harbour_path-4": {
+    "x": 0.85447,
+    "y": 0.32863
+   },
+   "studio--harbour_path-5": {
+    "x": 0.86413,
+    "y": 0.35484
+   },
+   "studio--harbour_path-6": {
+    "x": 0.84239,
+    "y": 0.37177
+   },
+   "studio--harbour_path-7": {
+    "x": 0.80012,
+    "y": 0.37581
+   },
+   "studio--harbour_path-8": {
+    "x": 0.76691,
+    "y": 0.39032
+   },
+   "studio--harbour_path-9": {
+    "x": 0.73671,
+    "y": 0.41734
+   },
+   "studio--harbour_path-10": {
+    "x": 0.72101,
+    "y": 0.44556
+   },
+   "harbour_path--harbour_quay-1": {
+    "x": 0.7343,
+    "y": 0.45565
+   },
+   "harbour_path--plaza_e-1": {
+    "x": 0.67633,
+    "y": 0.48871
+   },
+   "harbour_path--plaza_e-2": {
+    "x": 0.63708,
+    "y": 0.48306
+   },
+   "harbour_path--plaza_e-3": {
+    "x": 0.60386,
+    "y": 0.475
+   },
+   "harbour_path--garden_north-1": {
+    "x": 0.73068,
+    "y": 0.50887
+   },
+   "harbour_path--garden_north-2": {
+    "x": 0.75785,
+    "y": 0.53024
+   },
+   "harbour_path--garden_north-3": {
+    "x": 0.78351,
+    "y": 0.55645
+   },
+   "harbour_path--garden_north-4": {
+    "x": 0.79861,
+    "y": 0.58266
+   },
+   "plaza_ne--pavilion-1": {
+    "x": 0.57065,
+    "y": 0.39315
+   },
+   "plaza_se--garden-1": {
+    "x": 0.56401,
+    "y": 0.55444
+   },
+   "plaza_se--garden-2": {
+    "x": 0.58424,
+    "y": 0.58266
+   },
+   "plaza_se--garden-3": {
+    "x": 0.6099,
+    "y": 0.60887
+   },
+   "plaza_se--garden-4": {
+    "x": 0.62953,
+    "y": 0.6371
+   },
+   "plaza_se--garden-5": {
+    "x": 0.62349,
+    "y": 0.66935
+   },
+   "plaza_se--garden-6": {
+    "x": 0.61473,
+    "y": 0.70161
+   },
+   "plaza_se--garden-7": {
+    "x": 0.61745,
+    "y": 0.7379
+   },
+   "plaza_se--garden-8": {
+    "x": 0.63255,
+    "y": 0.77218
+   },
+   "plaza_se--garden-9": {
+    "x": 0.65368,
+    "y": 0.79839
+   },
+   "garden--cafe-1": {
+    "x": 0.65368,
+    "y": 0.83669
+   },
+   "garden--cafe-2": {
+    "x": 0.62198,
+    "y": 0.85887
+   },
+   "garden--cafe-3": {
+    "x": 0.58575,
+    "y": 0.87581
+   },
+   "garden--cafe-4": {
+    "x": 0.54046,
+    "y": 0.88911
+   },
+   "garden--cafe-5": {
+    "x": 0.49819,
+    "y": 0.89516
+   },
+   "cafe--home-1": {
+    "x": 0.40459,
+    "y": 0.89113
+   },
+   "cafe--home-2": {
+    "x": 0.3593,
+    "y": 0.87702
+   },
+   "cafe--home-3": {
+    "x": 0.31401,
+    "y": 0.85282
+   },
+   "cafe--home-4": {
+    "x": 0.2808,
+    "y": 0.82661
+   },
+   "cafe--home-5": {
+    "x": 0.25815,
+    "y": 0.8004
+   },
+   "home--plaza_sw-1": {
+    "x": 0.27174,
+    "y": 0.77419
+   },
+   "home--plaza_sw-2": {
+    "x": 0.2974,
+    "y": 0.75605
+   },
+   "home--plaza_sw-3": {
+    "x": 0.3125,
+    "y": 0.72581
+   },
+   "home--plaza_sw-4": {
+    "x": 0.31643,
+    "y": 0.69153
+   },
+   "home--plaza_sw-5": {
+    "x": 0.30737,
+    "y": 0.66129
+   },
+   "home--plaza_sw-6": {
+    "x": 0.32005,
+    "y": 0.62903
+   },
+   "home--plaza_sw-7": {
+    "x": 0.35024,
+    "y": 0.59274
+   },
+   "home--plaza_sw-8": {
+    "x": 0.37893,
+    "y": 0.5625
+   },
+   "arena--plaza_w-1": {
+    "x": 0.24155,
+    "y": 0.49516
+   },
+   "arena--plaza_w-2": {
+    "x": 0.27174,
+    "y": 0.48387
+   },
+   "arena--plaza_w-3": {
+    "x": 0.30495,
+    "y": 0.47581
+   },
+   "arena--plaza_w-4": {
+    "x": 0.33816,
+    "y": 0.47379
+   }
+  },
+  "paths": [
+   [
+    "plaza_n",
+    "plaza_n--plaza_nw-1"
+   ],
+   [
+    "plaza_n--plaza_nw-1",
+    "plaza_n--plaza_nw-2"
+   ],
+   [
+    "plaza_n--plaza_nw-2",
+    "plaza_n--plaza_nw-3"
+   ],
+   [
+    "plaza_n--plaza_nw-3",
+    "plaza_nw"
+   ],
+   [
+    "plaza_nw",
+    "plaza_nw--plaza_w-1"
+   ],
+   [
+    "plaza_nw--plaza_w-1",
+    "plaza_w"
+   ],
+   [
+    "plaza_w",
+    "plaza_w--plaza_sw-1"
+   ],
+   [
+    "plaza_w--plaza_sw-1",
+    "plaza_sw"
+   ],
+   [
+    "plaza_sw",
+    "plaza_sw--plaza_s-1"
+   ],
+   [
+    "plaza_sw--plaza_s-1",
+    "plaza_sw--plaza_s-2"
+   ],
+   [
+    "plaza_sw--plaza_s-2",
+    "plaza_s"
+   ],
+   [
+    "plaza_s",
+    "plaza_s--plaza_se-1"
+   ],
+   [
+    "plaza_s--plaza_se-1",
+    "plaza_s--plaza_se-2"
+   ],
+   [
+    "plaza_s--plaza_se-2",
+    "plaza_se"
+   ],
+   [
+    "plaza_se",
+    "plaza_se--plaza_e-1"
+   ],
+   [
+    "plaza_se--plaza_e-1",
+    "plaza_e"
+   ],
+   [
+    "plaza_e",
+    "plaza_e--plaza_ne-1"
+   ],
+   [
+    "plaza_e--plaza_ne-1",
+    "plaza_ne"
+   ],
+   [
+    "plaza_ne",
+    "plaza_ne--plaza_n-1"
+   ],
+   [
+    "plaza_ne--plaza_n-1",
+    "plaza_ne--plaza_n-2"
+   ],
+   [
+    "plaza_ne--plaza_n-2",
+    "plaza_ne--plaza_n-3"
+   ],
+   [
+    "plaza_ne--plaza_n-3",
+    "plaza_n"
+   ],
+   [
+    "library",
+    "library_door"
+   ],
+   [
+    "library",
+    "library--plaza_nw-1"
+   ],
+   [
+    "library--plaza_nw-1",
+    "library--plaza_nw-2"
+   ],
+   [
+    "library--plaza_nw-2",
+    "library--plaza_nw-3"
+   ],
+   [
+    "library--plaza_nw-3",
+    "library--plaza_nw-4"
+   ],
+   [
+    "library--plaza_nw-4",
+    "library--plaza_nw-5"
+   ],
+   [
+    "library--plaza_nw-5",
+    "plaza_nw"
+   ],
+   [
+    "library",
+    "library--offices-1"
+   ],
+   [
+    "library--offices-1",
+    "library--offices-2"
+   ],
+   [
+    "library--offices-2",
+    "library--offices-3"
+   ],
+   [
+    "library--offices-3",
+    "library--offices-4"
+   ],
+   [
+    "library--offices-4",
+    "library--offices-5"
+   ],
+   [
+    "library--offices-5",
+    "offices"
+   ],
+   [
+    "offices",
+    "offices_door"
+   ],
+   [
+    "offices",
+    "offices--plaza_n-1"
+   ],
+   [
+    "offices--plaza_n-1",
+    "offices--plaza_n-2"
+   ],
+   [
+    "offices--plaza_n-2",
+    "offices--plaza_n-3"
+   ],
+   [
+    "offices--plaza_n-3",
+    "offices--plaza_n-4"
+   ],
+   [
+    "offices--plaza_n-4",
+    "plaza_n"
+   ],
+   [
+    "offices",
+    "offices--studio-1"
+   ],
+   [
+    "offices--studio-1",
+    "offices--studio-2"
+   ],
+   [
+    "offices--studio-2",
+    "offices--studio-3"
+   ],
+   [
+    "offices--studio-3",
+    "offices--studio-4"
+   ],
+   [
+    "offices--studio-4",
+    "offices--studio-5"
+   ],
+   [
+    "offices--studio-5",
+    "offices--studio-6"
+   ],
+   [
+    "offices--studio-6",
+    "studio"
+   ],
+   [
+    "studio",
+    "studio_door"
+   ],
+   [
+    "studio",
+    "studio--harbour_path-1"
+   ],
+   [
+    "studio--harbour_path-1",
+    "studio--harbour_path-2"
+   ],
+   [
+    "studio--harbour_path-2",
+    "studio--harbour_path-3"
+   ],
+   [
+    "studio--harbour_path-3",
+    "studio--harbour_path-4"
+   ],
+   [
+    "studio--harbour_path-4",
+    "studio--harbour_path-5"
+   ],
+   [
+    "studio--harbour_path-5",
+    "studio--harbour_path-6"
+   ],
+   [
+    "studio--harbour_path-6",
+    "studio--harbour_path-7"
+   ],
+   [
+    "studio--harbour_path-7",
+    "studio--harbour_path-8"
+   ],
+   [
+    "studio--harbour_path-8",
+    "studio--harbour_path-9"
+   ],
+   [
+    "studio--harbour_path-9",
+    "studio--harbour_path-10"
+   ],
+   [
+    "studio--harbour_path-10",
+    "harbour_path"
+   ],
+   [
+    "harbour_path",
+    "harbour_path--harbour_quay-1"
+   ],
+   [
+    "harbour_path--harbour_quay-1",
+    "harbour_quay"
+   ],
+   [
+    "harbour_path",
+    "harbour_path--plaza_e-1"
+   ],
+   [
+    "harbour_path--plaza_e-1",
+    "harbour_path--plaza_e-2"
+   ],
+   [
+    "harbour_path--plaza_e-2",
+    "harbour_path--plaza_e-3"
+   ],
+   [
+    "harbour_path--plaza_e-3",
+    "plaza_e"
+   ],
+   [
+    "harbour_path",
+    "harbour_path--garden_north-1"
+   ],
+   [
+    "harbour_path--garden_north-1",
+    "harbour_path--garden_north-2"
+   ],
+   [
+    "harbour_path--garden_north-2",
+    "harbour_path--garden_north-3"
+   ],
+   [
+    "harbour_path--garden_north-3",
+    "harbour_path--garden_north-4"
+   ],
+   [
+    "harbour_path--garden_north-4",
+    "garden_north"
+   ],
+   [
+    "plaza_ne",
+    "plaza_ne--pavilion-1"
+   ],
+   [
+    "plaza_ne--pavilion-1",
+    "pavilion"
+   ],
+   [
+    "pavilion",
+    "pavilion_floor"
+   ],
+   [
+    "plaza_se",
+    "plaza_se--garden-1"
+   ],
+   [
+    "plaza_se--garden-1",
+    "plaza_se--garden-2"
+   ],
+   [
+    "plaza_se--garden-2",
+    "plaza_se--garden-3"
+   ],
+   [
+    "plaza_se--garden-3",
+    "plaza_se--garden-4"
+   ],
+   [
+    "plaza_se--garden-4",
+    "plaza_se--garden-5"
+   ],
+   [
+    "plaza_se--garden-5",
+    "plaza_se--garden-6"
+   ],
+   [
+    "plaza_se--garden-6",
+    "plaza_se--garden-7"
+   ],
+   [
+    "plaza_se--garden-7",
+    "plaza_se--garden-8"
+   ],
+   [
+    "plaza_se--garden-8",
+    "plaza_se--garden-9"
+   ],
+   [
+    "plaza_se--garden-9",
+    "garden"
+   ],
+   [
+    "garden",
+    "garden_gate"
+   ],
+   [
+    "garden",
+    "garden--cafe-1"
+   ],
+   [
+    "garden--cafe-1",
+    "garden--cafe-2"
+   ],
+   [
+    "garden--cafe-2",
+    "garden--cafe-3"
+   ],
+   [
+    "garden--cafe-3",
+    "garden--cafe-4"
+   ],
+   [
+    "garden--cafe-4",
+    "garden--cafe-5"
+   ],
+   [
+    "garden--cafe-5",
+    "cafe"
+   ],
+   [
+    "cafe",
+    "cafe_terrace"
+   ],
+   [
+    "cafe",
+    "cafe--home-1"
+   ],
+   [
+    "cafe--home-1",
+    "cafe--home-2"
+   ],
+   [
+    "cafe--home-2",
+    "cafe--home-3"
+   ],
+   [
+    "cafe--home-3",
+    "cafe--home-4"
+   ],
+   [
+    "cafe--home-4",
+    "cafe--home-5"
+   ],
+   [
+    "cafe--home-5",
+    "home"
+   ],
+   [
+    "home",
+    "home_door"
+   ],
+   [
+    "home",
+    "home--plaza_sw-1"
+   ],
+   [
+    "home--plaza_sw-1",
+    "home--plaza_sw-2"
+   ],
+   [
+    "home--plaza_sw-2",
+    "home--plaza_sw-3"
+   ],
+   [
+    "home--plaza_sw-3",
+    "home--plaza_sw-4"
+   ],
+   [
+    "home--plaza_sw-4",
+    "home--plaza_sw-5"
+   ],
+   [
+    "home--plaza_sw-5",
+    "home--plaza_sw-6"
+   ],
+   [
+    "home--plaza_sw-6",
+    "home--plaza_sw-7"
+   ],
+   [
+    "home--plaza_sw-7",
+    "home--plaza_sw-8"
+   ],
+   [
+    "home--plaza_sw-8",
+    "plaza_sw"
+   ],
+   [
+    "arena",
+    "arena_gate"
+   ],
+   [
+    "arena",
+    "arena--plaza_w-1"
+   ],
+   [
+    "arena--plaza_w-1",
+    "arena--plaza_w-2"
+   ],
+   [
+    "arena--plaza_w-2",
+    "arena--plaza_w-3"
+   ],
+   [
+    "arena--plaza_w-3",
+    "arena--plaza_w-4"
+   ],
+   [
+    "arena--plaza_w-4",
+    "plaza_w"
+   ]
+  ],
+  "characterHeight": 0.06774,
+  "occluders": [
+   {
+    "src": "/art/world/front-fountain.webp",
+    "night": "/art/world/front-night-fountain.webp",
+    "x": 0.37983,
+    "y": 0.35887,
+    "width": 0.18629,
+    "height": 0.18226,
+    "sortY": 0.52016
+   },
+   {
+    "src": "/art/world/front-harbour_bush.webp",
+    "night": "/art/world/front-night-harbour_bush.webp",
+    "x": 0.8442,
+    "y": 0.34153,
+    "width": 0.04197,
+    "height": 0.04919,
+    "sortY": 0.3871
+   },
+   {
+    "src": "/art/world/front-harbour_lamp.webp",
+    "night": "/art/world/front-night-harbour_lamp.webp",
+    "x": 0.81159,
+    "y": 0.35363,
+    "width": 0.01057,
+    "height": 0.05161,
+    "sortY": 0.40323
+   },
+   {
+    "src": "/art/world/front-quay_lamp.webp",
+    "night": "/art/world/front-night-quay_lamp.webp",
+    "x": 0.72283,
+    "y": 0.42137,
+    "width": 0.02687,
+    "height": 0.06653,
+    "sortY": 0.48589
+   },
+   {
+    "src": "/art/world/front-cafe_planter_left.webp",
+    "night": "/art/world/front-night-cafe_planter_left.webp",
+    "x": 0.38527,
+    "y": 0.8504,
+    "width": 0.02566,
+    "height": 0.03669,
+    "sortY": 0.88508
+   },
+   {
+    "src": "/art/world/front-cafe_planter_right.webp",
+    "night": "/art/world/front-night-cafe_planter_right.webp",
+    "x": 0.49336,
+    "y": 0.84073,
+    "width": 0.02506,
+    "height": 0.04637,
+    "sortY": 0.88508
+   },
+   {
+    "src": "/art/world/front-home_planter.webp",
+    "night": "/art/world/front-night-home_planter.webp",
+    "x": 0.25483,
+    "y": 0.71653,
+    "width": 0.032,
+    "height": 0.04758,
+    "sortY": 0.7621
+   },
+   {
+    "src": "/art/world/front-garden_arch.webp",
+    "night": "/art/world/front-night-garden_arch.webp",
+    "x": 0.66757,
+    "y": 0.68347,
+    "width": 0.08816,
+    "height": 0.12379,
+    "sortY": 0.80565
+   }
+  ],
+  "lights": [
+   {
+    "x": 0.25211,
+    "y": 0.18548,
+    "radius": 0.04529
+   },
+   {
+    "x": 0.17512,
+    "y": 0.19355,
+    "radius": 0.01812
+   },
+   {
+    "x": 0.50121,
+    "y": 0.17339,
+    "radius": 0.03925
+   },
+   {
+    "x": 0.51329,
+    "y": 0.09274,
+    "radius": 0.05133
+   },
+   {
+    "x": 0.69444,
+    "y": 0.18952,
+    "radius": 0.03925
+   },
+   {
+    "x": 0.76087,
+    "y": 0.18952,
+    "radius": 0.03925
+   },
+   {
+    "x": 0.13134,
+    "y": 0.67339,
+    "radius": 0.01812
+   },
+   {
+    "x": 0.17512,
+    "y": 0.67137,
+    "radius": 0.01812
+   },
+   {
+    "x": 0.24909,
+    "y": 0.66532,
+    "radius": 0.01812
+   },
+   {
+    "x": 0.38496,
+    "y": 0.77419,
+    "radius": 0.03321
+   },
+   {
+    "x": 0.42512,
+    "y": 0.75403,
+    "radius": 0.01812
+   },
+   {
+    "x": 0.45441,
+    "y": 0.7621,
+    "radius": 0.02717
+   },
+   {
+    "x": 0.48309,
+    "y": 0.75403,
+    "radius": 0.01812
+   },
+   {
+    "x": 0.51932,
+    "y": 0.77419,
+    "radius": 0.03321
+   },
+   {
+    "x": 0.73611,
+    "y": 0.43347,
+    "radius": 0.02114
+   },
+   {
+    "x": 0.81673,
+    "y": 0.36694,
+    "radius": 0.02114
+   },
+   {
+    "x": 0.90036,
+    "y": 0.31048,
+    "radius": 0.05133
+   },
+   {
+    "x": 0.64915,
+    "y": 0.72177,
+    "radius": 0.02114
+   },
+   {
+    "x": 0.76238,
+    "y": 0.75403,
+    "radius": 0.01812
+   },
+   {
+    "x": 0.76238,
+    "y": 0.76815,
+    "radius": 0.01812
+   },
+   {
+    "x": 0.62198,
+    "y": 0.30645,
+    "radius": 0.04529
+   },
+   {
+    "x": 0.08001,
+    "y": 0.34476,
+    "radius": 0.02114
+   },
+   {
+    "x": 0.17663,
+    "y": 0.31452,
+    "radius": 0.02114
+   },
+   {
+    "x": 0.27778,
+    "y": 0.35685,
+    "radius": 0.02114
+   }
+  ],
+  "phases": {
+   "day": {
+    "night": 0,
+    "tint": "#ffffff",
+    "character": "#ffffff"
+   },
+   "dawn": {
+    "night": 0.3,
+    "tint": "#ffe3d6",
+    "character": "#fff0e6"
+   },
+   "dusk": {
+    "night": 0.55,
+    "tint": "#ffd2b8",
+    "character": "#f3d9cf"
+   },
+   "night": {
+    "night": 1,
+    "tint": "#ffffff",
+    "character": "#a9b6d6"
+   }
+  }
+ },
+ "scenes": {
+  "home": {
+   "src": "/art/scenes/home-1600.webp",
+   "width": 1600,
+   "height": 1195,
+   "sizes": [
+    {
+     "src": "/art/scenes/home-800.webp",
+     "width": 800,
+     "height": 597
+    },
+    {
+     "src": "/art/scenes/home-1600.webp",
+     "width": 1600,
+     "height": 1195
+    },
+    {
+     "src": "/art/scenes/home-2336.webp",
+     "width": 2336,
+     "height": 1744
+    }
+   ],
+   "stage": {
+    "x": 0.52,
+    "y": 0.79
+   }
+  },
+  "homePortrait": {
+   "src": "/art/scenes/homePortrait-1080.webp",
+   "width": 1080,
+   "height": 1910,
+   "sizes": [
+    {
+     "src": "/art/scenes/homePortrait-560.webp",
+     "width": 560,
+     "height": 990
+    },
+    {
+     "src": "/art/scenes/homePortrait-1080.webp",
+     "width": 1080,
+     "height": 1910
+    },
+    {
+     "src": "/art/scenes/homePortrait-1520.webp",
+     "width": 1520,
+     "height": 2688
+    }
+   ],
+   "stage": {
+    "x": 0.5,
+    "y": 0.76
+   }
+  },
+  "onboarding": {
+   "src": "/art/scenes/onboarding-1200.webp",
+   "width": 1200,
+   "height": 1500,
+   "sizes": [
+    {
+     "src": "/art/scenes/onboarding-640.webp",
+     "width": 640,
+     "height": 800
+    },
+    {
+     "src": "/art/scenes/onboarding-1200.webp",
+     "width": 1200,
+     "height": 1500
+    },
+    {
+     "src": "/art/scenes/onboarding-1792.webp",
+     "width": 1792,
+     "height": 2240
+    }
+   ]
+  },
+  "landing": {
+   "src": "/art/scenes/landing-1800.webp",
+   "width": 1800,
+   "height": 1018,
+   "sizes": [
+    {
+     "src": "/art/scenes/landing-960.webp",
+     "width": 960,
+     "height": 543
+    },
+    {
+     "src": "/art/scenes/landing-1800.webp",
+     "width": 1800,
+     "height": 1018
+    },
+    {
+     "src": "/art/scenes/landing-2688.webp",
+     "width": 2688,
+     "height": 1520
+    }
+   ]
+  }
+ },
+ "spots": {
+  "no-discoveries": {
+   "src": "/art/spots/no-discoveries.webp",
+   "width": 755,
+   "height": 755
+  },
+  "no-chats": {
+   "src": "/art/spots/no-chats.webp",
+   "width": 872,
+   "height": 872
+  },
+  "offline": {
+   "src": "/art/spots/offline.webp",
+   "width": 833,
+   "height": 833
+  }
+ },
+ "icons": {
+  "192": "/art/icons/192.png",
+  "512": "/art/icons/512.png",
+  "maskable": "/art/icons/maskable.png",
+  "apple": "/art/icons/apple.png",
+  "favicon": "/art/icons/favicon.png"
+ }
+}

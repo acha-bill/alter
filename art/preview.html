@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Alter art preview</title>
+<style>
+body{margin:0;font:14px/1.4 system-ui;background:#f4eee3;color:#2b2a26}
+header{padding:16px 20px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;position:sticky;top:0;background:#f4eee3ee;z-index:2}
+button{font:inherit;padding:6px 12px;border:1px solid #b9ad98;border-radius:8px;background:#fff;cursor:pointer}
+button[aria-pressed=true]{background:#2b2a26;color:#fff}
+section{padding:0 20px 24px}.row{display:grid;grid-template-columns:repeat(6,1fr) 60px;margin-bottom:10px;border-radius:12px;overflow:hidden}
+.row div{position:relative;text-align:center;font-size:11px}canvas{display:block;margin:auto;max-width:100%}
+.light{background:#fbf7ef}.dark{background:#1c2130;color:#dfe3ee}.tiny{display:flex;flex-direction:column;justify-content:center;gap:6px}
+#world{width:100%;border-radius:12px}
+</style>
+<header><strong>Alter art</strong><span id="pal"></span><button id="anim" aria-pressed="true">Animation on</button></header>
+<section><h2>World</h2><p><span id="phase"></span> <button id="graph" aria-pressed="false">Show paths</button></p><canvas id="world"></canvas></section>
+<section id="list"></section>
+<script type="module">
+// Run  python art/build/serve.py  and open http://localhost:8099/art/preview.html
+const q=new URLSearchParams(location.search),ROOT='../apps/web/public',M=await(await fetch(ROOT+'/art/manifest.json')).json();
+const load=s=>new Promise((r,j)=>{const i=new Image;i.onload=()=>r(i);i.onerror=()=>j(Error(s));i.src=ROOT+s});
+// The simple test server drops a connection now and then, so try again.
+const img=s=>load(s).catch(()=>new Promise(r=>setTimeout(r,300)).then(()=>load(s)));
+let playing=true,pal=+(q.get('palette')||0),list=[],t0=performance.now();
+const btn=(host,label,on,fn)=>{const b=document.createElement('button');b.textContent=label;b.setAttribute('aria-pressed',on);b.onclick=()=>{for(const x of host.children)x.setAttribute('aria-pressed',x===b);fn()};host.append(b)};
+for(let i=0;i<5;i++)btn(document.getElementById('pal'),'Palette '+(i+1),i===pal,()=>{pal=i;avatars()});
+document.getElementById('anim').onclick=e=>{playing=!playing;e.target.textContent=playing?'Animation on':'Animation off';e.target.setAttribute('aria-pressed',playing)};
+function draw(c,im,d,name,size,flip,bob=0){const f=d.frames[name],k=size/f.sourceSize.w;c.save();if(flip){c.translate(size,0);c.scale(-1,1)}
+ c.imageSmoothingQuality='high';c.drawImage(im,f.frame.x,f.frame.y,f.frame.w,f.frame.h,f.spriteSourceSize.x*k,f.spriteSourceSize.y*k,f.frame.w*k,f.frame.h*k);c.restore()}
+async function avatars(){const next=[],host=document.createDocumentFragment();
+ for(const[id,a]of Object.entries(M.avatars)){if(q.get('only')&&!q.get('only').split(',').includes(id))continue;const acc=Object.values(a.accents)[pal]||a,[im,d]=await Promise.all([img(acc.atlas.image),fetch(ROOT+a.atlas.data).then(r=>r.json())]);
+  const h=document.createElement('h3');h.textContent=id;host.append(h);
+  for(const bg of['light','dark']){const row=document.createElement('div');row.className='row '+bg;
+   const tiny=document.createElement('div');tiny.className='tiny';
+   for(const[n,an]of Object.entries(a.animations)){const w=document.createElement('div'),c=document.createElement('canvas');c.width=c.height=360;c.style.width='180px';w.append(c,n);row.append(w);next.push({c:c.getContext('2d'),im,d,an,s:360,flip:false,rest:n==='rest'||n==='idle'});
+    if(n==='walk'||n==='idle'){const s=document.createElement('canvas');s.width=s.height=96;s.style.width='48px';tiny.append(s);next.push({c:s.getContext('2d'),im,d,an,s:96,flip:n==='walk'&&bg==='dark'})}}
+   row.append(tiny);host.append(row)}}
+ document.getElementById('list').replaceChildren(host);list=next}
+const W=M.world,cv=document.getElementById('world'),wc=cv.getContext('2d'),S=W.sizes[1];cv.width=S.width;cv.height=S.height;
+const[day,night]=await Promise.all([img(S.src),img(W.night.sizes[1].src)]);let phase=q.get('phase')||'day',graph=q.has('graph');
+const occ=await Promise.all(W.occluders.map(async o=>({...o,day:await img(o.src),dark:await img(o.night)})));
+for(const p of Object.keys(W.phases))btn(document.getElementById('phase'),p,p===phase,()=>phase=p);
+document.getElementById('graph').onclick=e=>{graph=!graph;e.target.setAttribute('aria-pressed',graph)};
+const adj={};for(const[a,b]of W.paths){(adj[a]??=[]).push(b);(adj[b]??=[]).push(a)}
+const walkers=await Promise.all(Object.entries(M.avatars).map(async([id,a],i)=>({im:await img(a.atlasSmall.image),d:await fetch(ROOT+a.atlasSmall.data).then(r=>r.json()),a,from:Object.values(W.districts)[i%10].entry,to:adj[Object.values(W.districts)[i%10].entry][0],p:0})));
+function world(dt,t){const P=W.phases[phase],X=cv.width,Y=cv.height;wc.globalAlpha=1;wc.drawImage(day,0,0);wc.globalAlpha=P.night;wc.drawImage(night,0,0);wc.globalAlpha=1;
+ if(graph){wc.strokeStyle='#ff005a';wc.lineWidth=4;for(const[a,b]of W.paths){wc.beginPath();wc.moveTo(W.nodes[a].x*X,W.nodes[a].y*Y);wc.lineTo(W.nodes[b].x*X,W.nodes[b].y*Y);wc.stroke()}}
+ const items=occ.map(o=>({y:o.sortY,f(){const r=[o.x*X,o.y*Y,o.width*X,o.height*Y];wc.drawImage(o.day,...r);wc.globalAlpha=P.night;wc.drawImage(o.dark,...r);wc.globalAlpha=1}}));
+ for(const w of walkers){const A=W.nodes[w.from],B=W.nodes[w.to],L=Math.hypot((B.x-A.x)*X,(B.y-A.y)*Y);w.p+=dt*46/L;if(w.p>=1){const prev=w.from;w.from=w.to;const o=adj[w.to].filter(n=>n!==prev);w.to=o.length?o[Math.random()*o.length|0]:prev;w.p=0;continue}
+  const x=(A.x+(B.x-A.x)*w.p)*X,y=(A.y+(B.y-A.y)*w.p)*Y,size=W.characterHeight*Y*1.25,an=w.a.animations.walk;
+  items.push({y:y/Y,f(){wc.fillStyle='rgba(40,30,20,.22)';wc.beginPath();wc.ellipse(x,y,size*.2,size*.06,0,0,7);wc.fill();wc.save();wc.translate(x-size/2,y-size*w.a.anchor.y);wc.globalAlpha=1;draw(wc,w.im,w.d,an.frames[Math.floor(t/1000*an.fps)%an.frames.length],size,B.x<A.x);wc.restore()}})}
+ items.sort((a,b)=>a.y-b.y).forEach(i=>i.f());
+ if(graph){wc.font='600 22px system-ui';wc.textAlign='center';for(const[id,d]of Object.entries(W.districts)){wc.strokeStyle='#fff';wc.lineWidth=5;wc.strokeText(id,d.label.x*X,d.label.y*Y);wc.fillStyle='#222';wc.fillText(id,d.label.x*X,d.label.y*Y)}}}
+await avatars();let last=t0;window.ready=true;
+(function tick(t){const dt=Math.min(.1,(t-last)/1000);last=t;if(playing){for(const x of list){const b=x.c.canvas.getBoundingClientRect();if(b.bottom<0||b.top>innerHeight)continue;x.c.clearRect(0,0,x.s,x.s);const i=Math.floor((t-t0)/1000*x.an.fps)%x.an.frames.length;x.c.save();if(x.rest){const b=1+Math.sin(t/700)*.012,o=x.s*.96;x.c.translate(x.s/2,o);x.c.scale(2-b,b);x.c.translate(-x.s/2,-o)}draw(x.c,x.im,x.d,x.an.frames[Math.max(0,i)],x.s,x.flip);x.c.restore()}if(cv.getBoundingClientRect().bottom>0)world(dt,t)}requestAnimationFrame(tick)})(t0);
+</script></html>

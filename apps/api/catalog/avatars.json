@@ -6,7 +6,7 @@
       "name": "Moss",
       "kind": "creature",
       "description": "A pear-shaped woodland agent with leaf-shaped ears and a well-used satchel.",
-      "silhouette": "Pear-shaped body, widest at the hips, with two upright leaf-shaped ears and short sturdy legs.",
+      "silhouette": "Pear-shaped body, widest at the hips, with two long, drooping leaf-shaped ears and short sturdy legs.",
       "read_at_48px": "Pear body with two leaf ears.",
       "colors": {
         "body": "#6F8A5B",
