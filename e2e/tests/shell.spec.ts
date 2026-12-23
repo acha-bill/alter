@@ -7,7 +7,7 @@ import { register, signUp } from '../support/member'
 /** Presents a new member as one who has finished onboarding, with some unread items. */
 async function finishOnboarding(page: Page) {
   await page.route('**/v1/me', (route) =>
-    route.fulfill({ json: { email: 'e2e@alter.test', first_name: 'Sam', onboarding_step: 'done', unread: { discoveries: 2, chats: 1, notifications: 12, approvals: 0 } } }),
+    route.fulfill({ json: { email: 'e2e@alter.test', first_name: 'Sam', languages: ['English'], timezone: 'America/Toronto', plan: 'free', role: 'member', onboarding_step: 'done', unread: { discoveries: 2, chats: 1, notifications: 12, approvals: 0 } } }),
   )
 }
 

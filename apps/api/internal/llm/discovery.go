@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // ComposeDiscovery implements Engine.
@@ -112,6 +113,14 @@ func discoveryHeadline(in DiscoveryInput) string {
 	}
 	if in.Serendipitous || in.Objective == "" {
 		return name + " came across someone unexpected"
+	}
+	// Something confirmed about this person tells one card from the next. Points about
+	// both people come first in the list and read alike on every card.
+	confirmed, _ := splitFacts(in)
+	for _, point := range slices.Backward(confirmed) {
+		if utf8.RuneCountInString(point) <= 80 {
+			return point
+		}
 	}
 	return name + " found someone interesting"
 }

@@ -1,9 +1,13 @@
+import type { Schemas } from './client'
+
 /** The one error type screens need to handle. `message` is always safe to show. */
 export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
     message: string,
+    /** Present when a plan limit was reached: what was used, and when it starts again. */
+    readonly allowance?: Schemas['Allowance'],
   ) {
     super(message)
     this.name = 'ApiError'
@@ -30,9 +34,9 @@ export function errorMessage(error: unknown): string {
 
 export async function errorFromResponse(response: Response): Promise<ApiError> {
   const body: unknown = await response.json().catch(() => null)
-  const detail = (body as { error?: { code?: unknown; message?: unknown } } | null)?.error
+  const detail = (body as { error?: { code?: unknown; message?: unknown; allowance?: Schemas['Allowance'] } } | null)?.error
   if (typeof detail?.code === 'string' && typeof detail.message === 'string') {
-    return new ApiError(response.status, detail.code, detail.message)
+    return new ApiError(response.status, detail.code, detail.message, detail.allowance)
   }
   if (response.status >= 500) {
     return new ApiError(response.status, 'unavailable', 'Alter is not responding properly. Please try again in a moment.')

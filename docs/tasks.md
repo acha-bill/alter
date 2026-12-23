@@ -99,7 +99,7 @@ Nothing here blocks local building. Each item is needed only before real people 
 | M03 | Verified | Race tests and 455,000 fuzz runs pass. Real OpenAI not called, which needs your key |
 | F03 | Verified | Lint, types, 74 unit and 52 browser tests pass, phone and desktop, including accessibility |
 | W02, W03 | In progress | Me agent |
-| W04 | In progress | Discover agent |
+| W04 | In progress | Screens work against the real API. More real-service browser tests are being added |
 | W05, W06 | In progress | Relate agent |
 | F04 | Verified | 12 animated avatars in 5 palettes, day and night World, scenes and icons. 83.5 of 130 credits used. Not yet checked on a real phone |
 
