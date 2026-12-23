@@ -11,7 +11,7 @@
     },
     {
       "id": "verified_person",
-      "label": "You confirmed that you are a real person"
+      "label": "You confirmed your email address"
     }
   ],
   "clarifiers": [
