@@ -73,7 +73,7 @@ func TestCatalogIsPublicAndHidesScoring(t *testing.T) {
 		}
 	}
 	got := testkit.Call[struct{ Personalities, Avatars, Categories, Districts []item }](t, f.Env, testkit.Member{}, "GET", "/v1/catalog", nil, 200)
-	if len(got.Personalities) != 12 || len(got.Avatars) != 12 || len(got.Categories) != 16 || len(got.Districts) != 60 {
+	if len(got.Personalities) != 12 || len(got.Avatars) != 12 || len(got.Categories) != 16 || len(got.Districts) != 45 {
 		t.Fatalf("%d %d %d %d", len(got.Personalities), len(got.Avatars), len(got.Categories), len(got.Districts))
 	}
 	for _, a := range got.Avatars {

@@ -644,7 +644,7 @@ func TestIslandContextOnlyForWorldQuestions(t *testing.T) {
 			says(reply("How about a walk?"))(w, r)
 		})
 		converseWith(t, s, talk(tc.text))
-		for _, name := range []string{"Town Centre", "Botanical Garden", "Tennis Courts", "Travel Centre"} {
+		for _, name := range []string{"Town Centre", "Botanical Garden", "Gym", "Travel Centre"} {
 			if strings.Contains(body, name) != tc.include {
 				t.Errorf("wrong map context for %q", tc.text)
 			}

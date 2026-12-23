@@ -93,6 +93,10 @@ func (s *Service) encounters(ctx context.Context, me uuid.UUID, live bool) ([]en
 		if err != nil {
 			return e, err
 		}
+		e.District = s.cat.DistrictID(e.District)
+		if e.PreviousDistrict != nil {
+			*e.PreviousDistrict = s.cat.DistrictID(*e.PreviousDistrict)
+		}
 		e.Spontaneous, e.Partner, e.Checks = true, e.Participants[0], []match.Check{}
 		return e, nil
 	})

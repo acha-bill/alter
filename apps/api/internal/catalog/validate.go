@@ -269,6 +269,10 @@ func (c *Catalog) validateCategories(k *checker) {
 		}
 		ownerOnly[d.ID] = d.OwnerOnly
 	}
+	for old, current := range c.districts.Redirects {
+		k.must(idRE.MatchString(old) && !districts[old], "invalid former district %q", old)
+		k.must(districts[current] && !ownerOnly[current] && current != HomeDistrict, "invalid district redirect %q to %q", old, current)
+	}
 	k.must(districts[HomeDistrict] && !ownerOnly[HomeDistrict], "districts: home must exist and be visible")
 
 	f := c.categories

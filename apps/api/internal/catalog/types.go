@@ -317,8 +317,9 @@ type Topic struct {
 }
 
 type districtFile struct {
-	Version   int        `json:"version"`
-	Districts []District `json:"districts"`
+	Redirects map[string]string `json:"redirects"`
+	Version   int               `json:"version"`
+	Districts []District        `json:"districts"`
 }
 
 // District is a place in the World. Only the companion's own member may be told

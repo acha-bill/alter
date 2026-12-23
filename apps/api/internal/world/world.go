@@ -56,7 +56,7 @@ type Entry struct {
 	CreatedAt time.Time         `json:"created_at"`
 }
 
-func entries(ctx context.Context, q db.Querier, where string, args ...any) ([]Entry, error) {
+func entries(ctx context.Context, q db.Querier, cat *catalog.Catalog, where string, args ...any) ([]Entry, error) {
 	rows, err := q.Query(ctx, `SELECT seq, id, kind, district, text, refs, created_at FROM world_events WHERE profile_id = $1 AND `+where, args...)
 	if err != nil {
 		return nil, err
@@ -65,6 +65,9 @@ func entries(ctx context.Context, q db.Querier, where string, args ...any) ([]En
 		var raw []byte
 		if err = row.Scan(&e.Seq, &e.ID, &e.Kind, &e.District, &e.Text, &raw, &e.CreatedAt); err != nil {
 			return e, err
+		}
+		if e.District != nil {
+			*e.District = cat.DistrictID(*e.District)
 		}
 		var refs Refs
 		if err = json.Unmarshal(raw, &refs); err != nil {
@@ -85,8 +88,8 @@ func entries(ctx context.Context, q db.Querier, where string, args ...any) ([]En
 }
 
 // ForIntention lists the latest events of one of the member's intentions, oldest first.
-func ForIntention(ctx context.Context, q db.Querier, me, intention uuid.UUID) ([]Entry, error) {
-	return entries(ctx, q, `seq IN (SELECT seq FROM world_events WHERE profile_id = $1 AND refs->>'intention' = $2 ORDER BY seq DESC LIMIT 200) ORDER BY seq`,
+func ForIntention(ctx context.Context, q db.Querier, cat *catalog.Catalog, me, intention uuid.UUID) ([]Entry, error) {
+	return entries(ctx, q, cat, `seq IN (SELECT seq FROM world_events WHERE profile_id = $1 AND refs->>'intention' = $2 ORDER BY seq DESC LIMIT 200) ORDER BY seq`,
 		me, intention.String())
 }
 
@@ -102,7 +105,7 @@ func (s *Service) events(ctx context.Context, r *http.Request) (any, error) {
 			return nil, httpx.Invalid("after must be a number from an earlier event.")
 		}
 	}
-	items, err := entries(ctx, s.DB, `seq > $2 ORDER BY seq LIMIT $3`, me, after, limit)
+	items, err := entries(ctx, s.DB, s.cat, `seq > $2 ORDER BY seq LIMIT $3`, me, after, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -218,9 +221,9 @@ func landmark(d catalog.District) string {
 	switch d.ID {
 	case "plaza", "park":
 		where = "in " + d.Name
-	case "district", "residential", "garden":
+	case "residential", "garden":
 		where = "in the " + d.Name
-	case "trail", "pier", "boardwalk", "beach", "track":
+	case "trail", "pier", "boardwalk", "beach":
 		where = "on the " + d.Name
 	}
 	return where

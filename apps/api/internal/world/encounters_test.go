@@ -33,8 +33,8 @@ func TestIslandChatPerspectives(t *testing.T) {
 	e.Exec(t, "UPDATE profiles SET synthetic = true WHERE id = $1", ben.ID)
 	e.Exec(t, `INSERT INTO island_encounters (live, id, district, category, state, started_at, updated_at, next_at, expires_at)
 		VALUES (true,$1,'market','community','closed',now() - interval '1 day',now(),now(),now()),
-		       (true,$3,'park','community','closed',now() - interval '2 days',now(),now(),now()),
-		       (true,$2,'pier','community','talking',now(),now(),now(),now() + interval '1 hour')`, previous, id, group)
+		       (true,$3,'picnic','community','closed',now() - interval '2 days',now(),now(),now()),
+		       (true,$2,'cinema','community','talking',now(),now(),now(),now() + interval '1 hour')`, previous, id, group)
 	e.Exec(t, `INSERT INTO island_seats (encounter_id,profile_id,seat,active)
 		VALUES ($6,$3,0,false), ($6,$4,1,false), ($6,$5,2,false),
 		       ($1,$3,0,false), ($1,$4,1,false), ($2,$3,0,true), ($2,$4,1,true), ($2,$5,2,true)`, previous, id, ana.ID, ben.ID, cy.ID, group)
@@ -59,7 +59,7 @@ func TestIslandChatPerspectives(t *testing.T) {
 			c, live := items[0], at(member).Activity
 			speaker := [][]int{{1, 0, 2}, {2, 2, 0}, {0, 1, 1}}[ordinal][i]
 			turn := c.Exchange[ordinal]
-			if live.EncounterID == nil || *live.EncounterID != id || live.State != "investigating" || live.District != "pier" ||
+			if live.EncounterID == nil || *live.EncounterID != id || live.State != "investigating" || live.District != "theatre" || c.District != "theatre" ||
 				c.Ending != (phase == "goodbye") || live.Phase != phase || live.Partner == nil || live.Partner.Name != c.Partner.Name || len(live.Companions) != 2 ||
 				live.Companions[0].Name != c.Partner.Name || live.Speaker == nil || *live.Speaker != speaker || live.Line == nil ||
 				turn.Body == nil || *live.Line != *turn.Body || (turn.From == "mine") != (speaker == 0) ||

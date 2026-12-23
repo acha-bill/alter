@@ -104,6 +104,14 @@ func (s *Service) contextForTurn(ctx context.Context, tx pgx.Tx, c chatState) (t
  WHERE a.profile_id=$1`, me, c.Place).Scan(&in.Personality, &in.RecentStops); err != nil {
 		return t, err
 	}
+	// Earlier walks can include several stops that now share one venue.
+	stops := in.RecentStops[:0]
+	for _, old := range in.RecentStops {
+		if stop := s.cat.DistrictID(old); stop != d.ID && !slices.Contains(stops, stop) {
+			stops = append(stops, stop)
+		}
+	}
+	in.RecentStops = stops
 	if topic, ok := s.cat.Topic(c.Topic); ok {
 		in.Topic = topic.Label
 	}
@@ -136,7 +144,7 @@ func (s *Service) contextForTurn(ctx context.Context, tx pgx.Tx, c chatState) (t
 		if in.Previous, err = read(t.Prior); err != nil {
 			return t, err
 		}
-		in.PreviousPlace = priorPlace
+		in.PreviousPlace = s.cat.DistrictID(priorPlace)
 	}
 	if len(c.Participants) == 2 {
 		// Active requests are private decision context for this speaker only.

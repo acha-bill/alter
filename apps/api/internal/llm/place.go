@@ -198,12 +198,8 @@ func (r *Rules) placeQuestion(d *catalog.District, here []string) *Question {
 
 // Keys refer to district and topic ids from the product catalog.
 var placeTopicsByVenue = map[string][]string{
-	"arena":      {"football", "american_football", "rugby"},
-	"basketball": {"basketball"},
-	"tennis":     {"tennis", "pickleball", "padel"},
-	"gym":        {"gym", "crossfit", "pilates"},
-	"studio":     {"songwriting", "singing", "music_production", "guitar"},
-	"trail":      {"hiking", "walking", "running", "cycling"},
-	"beach":      {"kayaking", "surfing", "swimming", "stargazing", "photography"},
-	"pier":       {"fishing", "photography"},
+	"studio": {"songwriting", "singing", "music_production", "guitar"},
+	"trail":  {"hiking", "walking", "running", "cycling"},
+	"beach":  {"kayaking", "surfing", "swimming", "stargazing", "photography"},
+	"pier":   {"fishing", "photography"},
 }

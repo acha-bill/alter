@@ -24,7 +24,7 @@ func TestCatalogSize(t *testing.T) {
 	c := load(t)
 	for name, n := range map[string][2]int{
 		"archetypes": {len(c.Archetypes()), 12}, "personalities": {len(c.Personalities()), 12}, "avatars": {len(c.Avatars()), 12},
-		"categories": {len(c.Categories()), 16}, "districts": {len(c.Districts()), 60}, "questions": {len(c.Questions()), 20},
+		"categories": {len(c.Categories()), 16}, "districts": {len(c.Districts()), 45}, "questions": {len(c.Questions()), 20},
 	} {
 		if n[0] != n[1] {
 			t.Errorf("%s: %d, want %d", name, n[0], n[1])
@@ -42,6 +42,9 @@ func TestValidationCatchesBrokenData(t *testing.T) {
 		{"personalities.json", `I'm {agent}`, `I'm {bot}`, "must use each of"},
 		{"categories.json", `"district_id": "cafe"`, `"district_id": "moon"`, "unknown district"},
 		{"categories.json", `"public_district_id": "home"`, `"public_district_id": "garden"`, "must not reveal"},
+		{"districts.json", `"arena": "gym"`, `"arena": "tennis"`, "invalid district redirect"},
+		{"districts.json", `"arena": "gym"`, `"arena": "garden"`, "invalid district redirect"},
+		{"districts.json", `"arena": "gym"`, `"gym": "theatre"`, "invalid former district"},
 		{"avatars.json", `"#6F8A5B"`, `"green"`, "colour"},
 		{"archetypes.json", `"version"`, `"vresion"`, "unknown field"},
 	} {
@@ -253,6 +256,26 @@ func TestCopy(t *testing.T) {
 	}
 }
 
+func TestFormerDestinations(t *testing.T) {
+	c := load(t)
+	for current, oldIDs := range map[string][]string{
+		"gym":       {"arena", "basketball", "tennis", "pool", "track", "yoga"},
+		"theatre":   {"cinema", "pavilion"},
+		"district":  {"coworking", "startup", "conference"},
+		"community": {"volunteer"}, "pub": {"rooftop"}, "museum": {"gallery"}, "park": {"picnic"},
+	} {
+		for _, old := range oldIDs {
+			d, ok := c.District(old)
+			if !ok || d.ID != current {
+				t.Errorf("old stop %s should resolve to %s", old, current)
+			}
+		}
+	}
+	if _, ok := c.District("unknown"); ok {
+		t.Fatal("an unknown destination resolved to a real stop")
+	}
+}
+
 func TestIslandDestinations(t *testing.T) {
 	c := load(t)
 	neighbourhoods := map[string]int{}
@@ -273,16 +296,21 @@ func TestIslandDestinations(t *testing.T) {
 	if len(neighbourhoods) != 10 {
 		t.Errorf("got %d neighbourhoods", len(neighbourhoods))
 	}
-	for name, n := range neighbourhoods {
-		if n != 6 {
-			t.Errorf("%s has %d places", name, n)
-		}
-	}
 	for _, tc := range []struct{ cat, text, id string }{
-		{"fitness", "Find someone to practise yoga with", "yoga"},
-		{"fitness", "Find a running partner", "track"},
+		{"fitness", "Find someone to practise yoga with", "gym"},
+		{"fitness", "Find a running partner", "gym"},
+		{"sports", "Join a game at the football field", "gym"},
+		{"sports", "A friend for doubles at the tennis courts", "gym"},
+		{"entertainment", "Find someone for a concert at the live music venue", "theatre"},
+		{"entertainment", "Movie night at the cinema", "theatre"},
+		{"creative_collaboration", "Record music in a studio", "studio"},
+		{"creative_collaboration", "Sketch at the art gallery", "museum"},
+		{"learning", "Attend a conference", "district"},
+		{"volunteering", "Meet at the volunteer centre", "community"},
+		{"friendship", "Picnic on Sunday", "park"},
+		{"friendship", "Meet friends at the rooftop lounge", "pub"},
 		{"fitness", "Find a trail running partner", "trail"},
-		{"sports", "I want to play basketball", "basketball"},
+		{"sports", "I want to play basketball", "gym"},
 		{"professional_networking", "Meet people running a business", "district"},
 		{"friendship", "Find someone who likes board games", "games"},
 		{"friendship", "A walk with a friend", "cafe"},

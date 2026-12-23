@@ -444,6 +444,8 @@ func TestLiveWalkRemembersOnlyObservedPublicStops(t *testing.T) {
 	if e.Count(t, `SELECT count(*) FROM island_walks WHERE stops=ARRAY['cafe','market']`) != 1 {
 		t.Fatal("unexpected private, stale, duplicate or inferred stop")
 	}
+	// Older walk records may include two locations now sharing a venue.
+	e.Exec(t, `UPDATE island_walks SET stops=ARRAY['basketball','tennis','market']`)
 	e.Person(t, "Ben")
 	e.Exec(t, `INSERT INTO discovery_controls(profile_id,social_mode) SELECT id,'outgoing' FROM profiles`)
 	e.Network.Island = fixedStop("pier")
@@ -456,7 +458,7 @@ func TestLiveWalkRemembersOnlyObservedPublicStops(t *testing.T) {
 	for _, call := range w.calls {
 		var want []string
 		if call.ProfileID == a.ID.String() {
-			want = []string{"cafe", "market"}
+			want = []string{"gym", "market"}
 		}
 		if !slices.Equal(call.RecentStops, want) {
 			t.Fatal("wrong walk history for speaker")

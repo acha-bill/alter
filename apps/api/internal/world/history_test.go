@@ -38,7 +38,7 @@ func TestWorldConversations(t *testing.T) {
 		t.Fatal("only the two participants should see the exchange")
 	}
 	a, b := mine[0], theirs[0]
-	if a.ID == uuid.Nil || a.ID != b.ID || a.Status != "ready" || a.District != "arena" ||
+	if a.ID == uuid.Nil || a.ID != b.ID || a.Status != "ready" || a.District != "gym" ||
 		a.Partner.Name != "Benbot" || !a.Partner.TestMember || b.Partner.Name != "Anabot" ||
 		a.DiscoveryID == nil || b.DiscoveryID == nil || *a.DiscoveryID == *b.DiscoveryID {
 		t.Fatal("missing or incorrect participant and discovery metadata")

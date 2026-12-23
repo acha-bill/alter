@@ -192,9 +192,18 @@ func (c *Catalog) Topic(id string) (Topic, bool) {
 // Districts returns every district of the World.
 func (c *Catalog) Districts() []District { return c.districts.Districts }
 
-// District returns one district.
+// DistrictID resolves a saved location without changing the original record.
+// Unknown IDs are left intact so District can reject them.
+func (c *Catalog) DistrictID(id string) string {
+	if current, ok := c.districts.Redirects[id]; ok {
+		return current
+	}
+	return id
+}
+
+// District accepts current and former island IDs.
 func (c *Catalog) District(id string) (District, bool) {
-	return find(c.districts.Districts, id, func(d *District) string { return d.ID })
+	return find(c.districts.Districts, c.DistrictID(id), func(d *District) string { return d.ID })
 }
 
 // PublicDistrict returns the district other members may see a companion in

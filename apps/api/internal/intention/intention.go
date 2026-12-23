@@ -230,7 +230,7 @@ func (s *Service) history(ctx context.Context, r *http.Request) (any, error) {
 	if _, err := s.One(ctx, s.DB, me, id); err != nil {
 		return nil, err
 	}
-	events, err := world.ForIntention(ctx, s.DB, me, id)
+	events, err := world.ForIntention(ctx, s.DB, s.cat, me, id)
 	if err != nil {
 		return nil, err
 	}

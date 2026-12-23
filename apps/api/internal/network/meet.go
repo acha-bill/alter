@@ -98,7 +98,7 @@ func (s *Service) Meet(ctx context.Context) error {
 	var walkers []uuid.UUID
 	var places, days []string
 	for _, w := range list {
-		stop := s.Island.WalkStop(w.Agent, w.Personality, w.Zone, now)
+		stop := s.cat.DistrictID(s.Island.WalkStop(w.Agent, w.Personality, w.Zone, now))
 		d, ok := s.cat.District(stop)
 		if !ok || d.OwnerOnly || stop == "worship" || stop == catalog.HomeDistrict {
 			continue

@@ -1243,8 +1243,8 @@
         "Join a casual five-a-side football game on Sundays",
         "Find a badminton doubles pair near me"
       ],
-      "district_id": "arena",
-      "public_district_id": "arena",
+      "district_id": "gym",
+      "public_district_id": "gym",
       "sensitive": false,
       "required_checks": [],
       "clarifier_ids": [
@@ -1460,8 +1460,8 @@
         "Find someone to see comedy shows with",
         "Start a small film night group"
       ],
-      "district_id": "pavilion",
-      "public_district_id": "pavilion",
+      "district_id": "theatre",
+      "public_district_id": "theatre",
       "sensitive": false,
       "required_checks": [],
       "clarifier_ids": [

@@ -32,6 +32,20 @@ type state struct {
 	Model   *string `json:"model"`
 }
 
+func TestOldStopsInReplay(t *testing.T) {
+	e := networktest.New(t)
+	member := e.Person(t, "Ana")
+	e.Exec(t, `INSERT INTO world_events(profile_id,kind,district,dedupe_key) VALUES($1,'search_started','tennis','earlier')`, member.ID)
+	type page struct{ Items []world.Entry }
+	events := testkit.Call[page](t, e.Env, member, "GET", "/v1/world/events", nil, 200)
+	if len(events.Items) != 1 || events.Items[0].District == nil || *events.Items[0].District != "gym" {
+		t.Fatal("old events must replay at their current venue")
+	}
+	if e.Count(t, "SELECT count(*) FROM world_events WHERE district='tennis' AND profile_id=$1", member.ID) != 1 {
+		t.Fatal("reading a replay changed the recorded destination")
+	}
+}
+
 func TestWorldFollowsRealActivity(t *testing.T) {
 	e := networktest.New(t)
 	ana, ben, cy := e.Person(t, "Ana"), e.Person(t, "Ben"), e.Person(t, "Cy")
@@ -41,7 +55,7 @@ func TestWorldFollowsRealActivity(t *testing.T) {
 	}
 	w := match.Want{Category: "sports", Topics: []string{"tennis"}, Requirements: []match.Term{{Label: "Owns a racket"}}}
 	id := e.Want(t, ana, w)
-	if s := at(ana); s.Activity.State != "exploring" || *s.Activity.District != "arena" {
+	if s := at(ana); s.Activity.State != "exploring" || *s.Activity.District != "gym" {
 		t.Errorf("%+v", s.Activity)
 	}
 	w.Requirements = nil
@@ -82,10 +96,10 @@ func TestIslandSearches(t *testing.T) {
 	for _, tc := range []struct{ category, topic, objective, district string }{
 		{"community", "newcomers", "Meet newcomers", "market"},
 		{"volunteering", "environment", "Help the environment", "greenhouse"},
-		{"fitness", "running", "Find a running partner", "track"},
+		{"fitness", "running", "Find a running partner", "gym"},
 		{"shared_activities", "kayaking", "Try kayaking", "beach"},
-		{"sports", "basketball", "Play basketball nearby", "basketball"},
-		{"entertainment", "films", "Meet friends for a trip to the cinema", "cinema"},
+		{"sports", "basketball", "Play basketball nearby", "gym"},
+		{"entertainment", "films", "Meet friends for a trip to the cinema", "theatre"},
 	} {
 		t.Run(tc.category, func(t *testing.T) {
 			a, b := e.Person(t, "Ana"), e.Person(t, "Ben")
@@ -141,13 +155,13 @@ func TestWalksYieldToWorkAndPause(t *testing.T) {
 	id := e.Want(t, m, w)
 	searching := func() bool {
 		s := at()
-		return s.Activity.District != nil && *s.Activity.District == "tennis" && s.Activity.IntentionID != nil && *s.Activity.IntentionID == id.String()
+		return s.Activity.District != nil && *s.Activity.District == "gym" && s.Activity.IntentionID != nil && *s.Activity.IntentionID == id.String()
 	}
 	if !searching() {
 		t.Fatal("a new request did not interrupt the walk")
 	}
 	e.Clock.Advance(2 * time.Minute)
-	if s := at(); s.Activity.District == nil || *s.Activity.District == "tennis" || s.Activity.IntentionID != nil {
+	if s := at(); s.Activity.District == nil || *s.Activity.District == "gym" || s.Activity.IntentionID != nil {
 		t.Fatal("a short break should be distinct from a search")
 	}
 	e.Clock.Advance(time.Minute)
@@ -168,22 +182,22 @@ func TestWalksYieldToWorkAndPause(t *testing.T) {
 func TestConversationPlaceUsesOnlyOwnObjective(t *testing.T) {
 	e := networktest.New(t)
 	a, b := e.Person(t, "Ana"), e.Person(t, "Ben")
-	w := match.Want{Category: "sports", Topics: []string{"basketball"}}
+	w := match.Want{Category: "fitness", Topics: []string{"running"}}
 	e.Want(t, b, w)
-	w.Objective = "Find a basketball partner"
-	w.Requirements = []match.Term{{Label: "Owns a ball"}}
+	w.Objective = "Find a running partner at the gym"
+	w.Requirements = []match.Term{{Label: "Owns running shoes"}}
 	e.Explore(t, e.Want(t, a, w))
 	e.Clock.Advance(2 * time.Minute)
 	s := testkit.Call[state](t, e.Env, a, "GET", "/v1/world", nil, 200)
-	if s.Activity.State != "waiting" || s.Activity.District == nil || *s.Activity.District != "basketball" {
+	if s.Activity.State != "waiting" || s.Activity.District == nil || *s.Activity.District != "gym" {
 		t.Fatal("an ongoing exchange should stay at its venue throughout a scheduled break")
 	}
-	if n := e.Count(t, `SELECT count(*) FROM world_events WHERE profile_id = $1 AND district = 'basketball'
+	if n := e.Count(t, `SELECT count(*) FROM world_events WHERE profile_id = $1 AND district = 'gym'
 		AND kind IN ('search_started', 'candidate_found', 'investigation_started', 'waiting')`, a.ID); n != 4 {
 		t.Fatal("replay should keep the same venue throughout a conversation")
 	}
 	mine, theirs := history(t, e, a), history(t, e, b)
-	if len(mine) != 1 || mine[0].District != "basketball" || len(theirs) != 1 || theirs[0].District != "arena" {
+	if len(mine) != 1 || mine[0].District != "gym" || len(theirs) != 1 || theirs[0].District != "trail" {
 		t.Fatal("a conversation must not reveal the other person's private objective through its venue")
 	}
 }

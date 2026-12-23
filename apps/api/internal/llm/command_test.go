@@ -144,11 +144,11 @@ func TestPlacesAskWhatToLookFor(t *testing.T) {
 	c := testCatalog(t)
 	places := map[string][]string{
 		"harbour":    {"Someone to travel with"},
-		"arena":      {"Football", "Rugby"},
+		"arena":      {"Fitness", "Sports"},
 		"cafe":       {"Friendship", "Parenthood"},
 		"district":   {"Entrepreneurship", "Professional networking"},
 		"library":    {"Mentorship", "Learning"},
-		"pavilion":   {"Saturday evenings"},
+		"pavilion":   {"Entertainment", "Creative collaboration"},
 		"market":     {"Weekday afternoons"},
 		"greenhouse": {"Saturday mornings"},
 		"trail":      {"Running", "Hiking"},
@@ -226,10 +226,14 @@ func TestPlacesAskWhatToLookFor(t *testing.T) {
 func TestPlacesWithARequest(t *testing.T) {
 	r := NewRules(testCatalog(t))
 	for text, want := range map[string]string{
+		"Find someone to play basketball at the Gym":                  "cat=sports topics=basketball ask=level",
+		"Find a football partner at the Gym":                          "cat=sports topics=football ask=level",
+		"Find someone for yoga at the Gym":                            "cat=fitness topics=yoga ask=level",
+		"Find a swimming partner at the Gym":                          "cat=fitness topics=swimming ask=level",
 		"Find me a tennis partner in the Arena":                       "cat=sports topics=tennis pref=",
 		"Look in the Harbour for someone to travel with to Japan":     "cat=travel topics=japan pref=",
 		"Look in the Library for someone to practise French with":     "cat=learning topics=french",
-		"Look for people in the Arena on Saturday mornings":           "cat=sports ask=topics slots=sat-m",
+		"Look for people in the Arena on Saturday mornings":           "ask=category slots=sat-m",
 		"Find a tennis partner near the harbour":                      "cat=sports topics=tennis",
 		"Look in the Market for people who recently moved to my city": "cat=community topics=newcomers",
 		"Find a group for kayaking at the beach this Saturday":        "cat=shared_activities topics=kayaking",
@@ -307,8 +311,8 @@ func TestIslandGuideLeavesSearchesAlone(t *testing.T) {
 	engines(t, func(t *testing.T, e Engine) {
 		questions := map[string]string{
 			"What is at the beach?":                         "Beach",
-			"Where can I play basketball?":                  "Basketball Court",
-			"Where can I go for a swim?":                    "Swimming Pool",
+			"Where can I play basketball?":                  "Gym",
+			"Where can I go for a swim?":                    "Gym",
 			"Where can I meet people who like board games?": "Board Game Café",
 			"What's in the garden?":                         "Botanical Garden",
 			"How do I get to the Harbour?":                  "Marina",

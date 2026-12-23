@@ -14,8 +14,8 @@ func TestItinerariesFollowTheIsland(t *testing.T) {
 		t.Fatal(err)
 	}
 	walks := newIsland(cat)
-	if len(walks) != len(cat.Districts())+1 || len(walks[""]) != 58 {
-		t.Fatal("map should cover 60 landmarks, with home and the place of worship left to explicit visits")
+	if len(walks) != len(cat.Districts())+1 || len(walks[""]) != len(cat.Districts())-2 {
+		t.Fatal("map should cover all destinations, with home and the place of worship left to explicit visits")
 	}
 	start := time.Date(2026, 6, 20, 9, 0, 0, 0, time.UTC)
 	visited := map[string]bool{}

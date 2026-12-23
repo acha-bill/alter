@@ -41,7 +41,8 @@ func newIsland(cat *catalog.Catalog) island {
 			walks[""] = append(walks[""], &cat.Districts()[i])
 		}
 	}
-	for id, position := range xy {
+	for _, place := range cat.Districts() {
+		id, position := place.ID, xy[place.ID]
 		distance := func(d *catalog.District) int {
 			p := xy[d.ID]
 			x, y := p[0]-position[0], p[1]-position[1]
@@ -58,18 +59,18 @@ func newIsland(cat *catalog.Catalog) island {
 // Favourites belong to the companion, not the member. They never affect
 // matching, disclosures, recommendation frequency or what we say about a person.
 var favourites = map[string][]string{
-	"warm_encourager":    {"volunteer", "community", "dogpark"},
-	"quiet_observer":     {"library", "gallery", "pier"},
+	"warm_encourager":    {"greenhouse", "community", "dogpark"},
+	"quiet_observer":     {"library", "museum", "pier"},
 	"playful_sidekick":   {"games", "arcade", "amusement"},
-	"straight_shooter":   {"gym", "track", "basketball"},
+	"straight_shooter":   {"gym", "trail", "bowling"},
 	"curious_explorer":   {"waterfall", "aquarium", "trail"},
-	"practical_planner":  {"market", "coworking", "station"},
+	"practical_planner":  {"market", "district", "station"},
 	"gracious_host":      {"restaurant", "bakery", "cafe"},
 	"careful_researcher": {"museum", "university", "bookshop"},
-	"bold_starter":       {"surf", "startup", "workshop"},
-	"dry_wit":            {"theatre", "cinema", "bowling"},
-	"calm_agent":         {"yoga", "park", "beach"},
-	"storyteller":        {"studio", "pavilion", "lighthouse"},
+	"bold_starter":       {"surf", "district", "workshop"},
+	"dry_wit":            {"theatre", "games", "bowling"},
+	"calm_agent":         {"spa", "park", "beach"},
+	"storyteller":        {"studio", "theatre", "lighthouse"},
 }
 
 func usualStops(hour int) []string {
@@ -77,11 +78,11 @@ func usualStops(hour int) []string {
 	case hour < 5:
 		return []string{"boardwalk", "lighthouse", "residential", "station", "harbour"}
 	case hour < 11:
-		return []string{"cafe", "bakery", "market", "track", "dogpark", "yoga"}
+		return []string{"cafe", "bakery", "market", "gym", "dogpark", "park"}
 	case hour < 17:
-		return []string{"park", "gallery", "campground", "picnic", "beach", "library", "trail"}
+		return []string{"park", "museum", "campground", "plaza", "beach", "library", "trail"}
 	default:
-		return []string{"theatre", "cinema", "restaurant", "pavilion", "pub", "rooftop", "nightclub"}
+		return []string{"theatre", "games", "restaurant", "studio", "pub", "arcade", "nightclub"}
 	}
 }
 

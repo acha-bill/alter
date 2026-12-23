@@ -178,7 +178,7 @@ func TestLiveIslandCheckIn(t *testing.T) {
 	}
 	e.Want(t, ana, match.Want{Category: "sports", Objective: "Find a basketball partner on Sunday"})
 	r := say(t, e, ana, "Hey, what are you up to? Don't remember this.")
-	if !strings.Contains(r.Reply.Body, "Basketball Court") || strings.Contains(r.Reply.Body, "Sunday") {
+	if !strings.Contains(r.Reply.Body, "Gym") || strings.Contains(r.Reply.Body, "Sunday") {
 		t.Fatal("expected the search venue without the private objective")
 	}
 	if s.last.Message != "" || e.Count(t, "SELECT count(*) FROM memories") != 0 || e.Count(t, "SELECT count(*) FROM world_events") != 0 {
@@ -198,7 +198,7 @@ func TestCheckInDoesNotIdentifyAnotherAgent(t *testing.T) {
 	w.Requirements = []match.Term{{Label: "Owns a ball"}}
 	e.Explore(t, e.Want(t, ana, w))
 	r := say(t, e, ana, "Where are you and what are you doing?")
-	if r.Reply.Body != "I'm at the Basketball Court, waiting for an answer from another agent." {
+	if r.Reply.Body != "I'm at the Gym, waiting for an answer from another agent." {
 		t.Fatal("the status should explain the wait without disclosing the partner, objective or checks")
 	}
 }
