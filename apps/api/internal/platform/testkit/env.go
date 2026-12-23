@@ -288,7 +288,7 @@ func (e *Env) Serve(t testing.TB) *httptest.Server {
 	if e.server != nil {
 		return e.server
 	}
-	hub := realtime.NewHub(e.databaseURL, e.Deps.Config.PublicURL, e.Auth, e.Deps.Log, e.Clock.Now)
+	hub := realtime.NewHub(e.databaseURL, e.Deps.Config.PublicURL, e.Deps.DB, e.Auth, e.Deps.Log, e.Clock.Now)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() { hub.Run(ctx); close(done) }()

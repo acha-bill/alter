@@ -15,6 +15,7 @@ import (
 	"alter/internal/match"
 	"alter/internal/platform"
 	"alter/internal/platform/auth"
+	"alter/internal/platform/config"
 	"alter/internal/platform/db"
 	"alter/internal/platform/httpx"
 	"alter/internal/profile"
@@ -39,6 +40,7 @@ func New(d platform.Deps, cat *catalog.Catalog, people People) *Service {
 func (s *Service) Routes(r httpx.Router) {
 	r.Handle("GET /v1/world", httpx.Handle(s.world))
 	r.Handle("GET /v1/world/events", httpx.Handle(s.events))
+	r.Handle("GET /v1/world/conversations", httpx.Handle(s.conversations))
 }
 
 // Entry is the contract's WorldEvent.
@@ -157,8 +159,14 @@ func (s *Service) world(ctx context.Context, _ *http.Request) (any, error) {
 		Neighbours []neighbour `json:"neighbours"`
 		Totals     struct {
 			ExploringNow *int `json:"exploring_now"`
+			OnlineNow    *int `json:"online_now"`
+			TestOnline   *int `json:"test_online,omitempty"`
 		} `json:"totals"`
-		LastSeq int64 `json:"last_seq"`
+		LastSeq int64   `json:"last_seq"`
+		Model   *string `json:"model"`
+	}
+	if s.Config.OpenAI.APIKey != "" {
+		out.Model = &s.Config.OpenAI.Model
 	}
 	a := &out.Agent
 	err := s.DB.QueryRow(ctx, `SELECT id, name, avatar_id, personality_id, accent, accessory, home_theme, autonomy::text, paused_at IS NOT NULL
@@ -184,6 +192,23 @@ func (s *Service) world(ctx context.Context, _ *http.Request) (any, error) {
 	}
 	if n >= tooFew {
 		out.Totals.ExploringNow = &n
+	}
+	// A profile can be connected on several devices. Count eligible agents
+	// across all servers, regardless of which neighbours the map can show.
+	var online, testOnline int
+	if err := s.DB.QueryRow(ctx, `SELECT count(DISTINCT r.profile_id) FILTER (WHERE NOT p.synthetic),
+			count(DISTINCT r.profile_id) FILTER (WHERE p.synthetic)
+		FROM realtime_presence r JOIN profiles p ON p.id = r.profile_id JOIN agents a ON a.profile_id = p.id
+		WHERE r.expires_at > $1 AND p.onboarding_step = 'done' AND p.discoverable
+		  AND p.suspended_at IS NULL AND p.deleted_at IS NULL AND a.paused_at IS NULL
+		  AND NOT is_blocked($2, p.id)`, s.Clock(), me).Scan(&online, &testOnline); err != nil {
+		return nil, err
+	}
+	if online >= tooFew || s.Config.Env == config.Development {
+		out.Totals.OnlineNow = &online
+	}
+	if s.Config.Env == config.Development {
+		out.Totals.TestOnline = &testOnline
 	}
 	err = s.DB.QueryRow(ctx, `SELECT COALESCE(max(seq), 0) FROM world_events WHERE profile_id = $1`, me).Scan(&out.LastSeq)
 	return out, err
@@ -262,26 +287,20 @@ func (s *Service) activity(ctx context.Context, me uuid.UUID, name string, pause
 }
 
 func (s *Service) neighbours(ctx context.Context, me uuid.UUID) ([]neighbour, error) {
-	rows, err := s.DB.Query(ctx, `SELECT id, CASE WHEN a_id = $1 THEN b_id ELSE a_id END FROM connections
-		WHERE $1 IN (a_id, b_id) AND ended_at IS NULL ORDER BY created_at DESC, id LIMIT 60`, me)
+	// Apply Person's visibility checks before limiting the map. Only the
+	// agent's public appearance is needed, never profile details or photos.
+	rows, err := s.DB.Query(ctx, `SELECT c.id, COALESCE(a.name, 'Agent'), COALESCE(a.avatar_id, 'moss'),
+			COALESCE(a.accent, 'default'), COALESCE(a.accessory, 'none'), p.synthetic
+		FROM connections c JOIN profiles p ON p.id = CASE WHEN c.a_id = $1 THEN c.b_id ELSE c.a_id END
+		LEFT JOIN agents a ON a.profile_id = p.id
+		WHERE $1 IN (c.a_id, c.b_id) AND c.ended_at IS NULL
+		  AND p.deleted_at IS NULL AND p.suspended_at IS NULL AND NOT is_blocked($1, p.id)
+		ORDER BY c.created_at DESC, c.id LIMIT 60`, me)
 	if err != nil {
 		return nil, err
 	}
-	type link struct{ ID, Other uuid.UUID }
-	links, err := pgx.CollectRows(rows, pgx.RowToStructByPos[link])
-	if err != nil {
-		return nil, err
-	}
-	out := []neighbour{}
-	for _, l := range links {
-		p, err := s.people.Person(ctx, s.DB, me, l.Other)
-		if errors.Is(err, profile.ErrNoPerson) {
-			continue
-		}
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, neighbour{l.ID, look{p.Agent, p.TestMember}})
-	}
-	return out, nil
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (n neighbour, err error) {
+		err = row.Scan(&n.ConnectionID, &n.Look.Name, &n.Look.AvatarID, &n.Look.Accent, &n.Look.Accessory, &n.Look.TestMember)
+		return n, err
+	})
 }

@@ -127,7 +127,7 @@ func (a *App) RunAPI(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	hub := realtime.NewHub(cfg.DatabaseURL, cfg.PublicURL, verifier, a.Deps.Log, a.Deps.Clock)
+	hub := realtime.NewHub(cfg.DatabaseURL, cfg.PublicURL, a.Deps.DB, verifier, a.Deps.Log, a.Deps.Clock)
 	hubDone := make(chan struct{})
 	go func() { hub.Run(ctx); close(hubDone) }()
 	err = a.serve(ctx, a.Handler(verifier, hub))

@@ -13,6 +13,7 @@ import (
 	"github.com/coder/websocket"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/time/rate"
 
 	"alter/internal/platform/auth"
@@ -35,6 +36,7 @@ const (
 // so an event reaches a member whichever process they are connected to.
 type Hub struct {
 	databaseURL string
+	pool        *pgxpool.Pool
 	auth        *auth.Service
 	log         *slog.Logger
 	origin      string
@@ -53,12 +55,12 @@ type client struct {
 	close func(websocket.StatusCode, string) // safe to call more than once
 }
 
-func NewHub(databaseURL, publicURL string, a *auth.Service, log *slog.Logger, now func() time.Time) *Hub {
+func NewHub(databaseURL, publicURL string, pool *pgxpool.Pool, a *auth.Service, log *slog.Logger, now func() time.Time) *Hub {
 	origin := publicURL
 	if u, err := url.Parse(publicURL); err == nil {
 		origin = u.Host
 	}
-	return &Hub{databaseURL: databaseURL, auth: a, log: log, origin: origin, now: now,
+	return &Hub{databaseURL: databaseURL, pool: pool, auth: a, log: log, origin: origin, now: now,
 		authTimeout: 10 * time.Second, pingEvery: 25 * time.Second, clients: map[uuid.UUID]map[*client]struct{}{}}
 }
 
@@ -96,7 +98,21 @@ func (h *Hub) listen(ctx context.Context) error {
 	}
 	h.setUp(true)
 	defer h.setUp(false)
+	// Disconnected sockets normally remove themselves. Sweep any left behind
+	// after crashes. World always checks expiry independently of this cleanup.
+	sweep := time.NewTicker(time.Minute)
+	defer sweep.Stop()
 	for {
+		select {
+		case <-sweep.C:
+			cleanup, cancel := context.WithTimeout(ctx, 2*time.Second)
+			_, err := h.pool.Exec(cleanup, "DELETE FROM realtime_presence WHERE expires_at <= $1", h.now())
+			cancel()
+			if err != nil && ctx.Err() == nil {
+				h.log.Warn("could not clean up expired realtime presence")
+			}
+		default:
+		}
 		// The timeout checks a connection that may have died silently.
 		wait, cancel := context.WithTimeout(ctx, time.Minute)
 		n, err := conn.WaitForNotification(wait)
@@ -277,6 +293,9 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		defer cancel()
 		return conn.Write(wctx, websocket.MessageText, b)
 	}
+	socket := uuid.New()
+	h.touchPresence(ctx, socket, caller.ID, expires)
+	defer h.dropPresence(context.WithoutCancel(ctx), socket)
 	if write(message(ready, Payload{"profile_id": caller.ID})) != nil {
 		return
 	}
@@ -291,7 +310,9 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		case until := <-renewed:
+			expires = until
 			expiry.Reset(until.Sub(h.now()))
+			h.touchPresence(ctx, socket, caller.ID, expires)
 		case <-expiry.C:
 			conn.Close(CloseUnauthorized, "token expired")
 			return
@@ -313,9 +334,34 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				return
 			}
+			h.touchPresence(ctx, socket, caller.ID, expires)
 		case <-ctx.Done():
 			return
 		}
+	}
+}
+
+// Each device holds its own lease, even when two tabs reach different servers.
+// A missed write is retried on the next successful ping. A crashed process can
+// leave a lease for at most three ping intervals, never past token expiry.
+func (h *Hub) touchPresence(ctx context.Context, socket, profile uuid.UUID, expires time.Time) {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	if limit := h.now().Add(3 * h.pingEvery); limit.Before(expires) {
+		expires = limit
+	}
+	_, err := h.pool.Exec(ctx, `INSERT INTO realtime_presence (socket_id, profile_id, expires_at)
+		VALUES ($1, $2, $3) ON CONFLICT (socket_id) DO UPDATE SET expires_at = EXCLUDED.expires_at`, socket, profile, expires)
+	if err != nil {
+		h.log.Warn("could not refresh realtime presence")
+	}
+}
+
+func (h *Hub) dropPresence(ctx context.Context, socket uuid.UUID) {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	if _, err := h.pool.Exec(ctx, "DELETE FROM realtime_presence WHERE socket_id = $1", socket); err != nil {
+		h.log.Warn("could not remove realtime presence")
 	}
 }
 

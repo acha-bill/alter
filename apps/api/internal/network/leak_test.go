@@ -116,7 +116,7 @@ func TestSecretsNeverLeave(t *testing.T) {
 	e.WorkJobs(t)
 
 	everything(t, e, ben.ID)
-	for _, path := range []string{mine, "/v1/discoveries?view=history", "/v1/world", "/v1/world/events", "/v1/intentions", "/v1/notifications", "/v1/conversations"} {
+	for _, path := range []string{mine, "/v1/discoveries?view=history", "/v1/world", "/v1/world/events", "/v1/world/conversations", "/v1/intentions", "/v1/notifications", "/v1/conversations"} {
 		r := e.Do(t, ana, "GET", path, nil)
 		if r.Status != 200 {
 			t.Errorf("%s: %d", path, r.Status)

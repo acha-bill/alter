@@ -201,6 +201,21 @@ paths:
 
   /v1/world:
     get: {tags: [world], operationId: getWorld, description: 'Current state for the caller only: agent, activity, visible connected agents and privacy-safe totals.', responses: {'200': {description: World, content: {application/json: {schema: {$ref: '#/components/schemas/World'}}}}}}
+  /v1/world/conversations:
+    get:
+      tags: [world]
+      operationId: listWorldConversations
+      description: The caller's 30 most recently updated agent conversations. Only permitted turns have visible text.
+      responses:
+        '200':
+          description: Agent conversations, newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/WorldConversation'}}
   /v1/world/events:
     get: {tags: [world], operationId: listWorldEvents, description: Oldest first after `after`. Used for catch-up and replay., parameters: [{name: after, in: query, schema: {type: integer, format: int64}}, {$ref: '#/components/parameters/Limit'}], responses: {'200': {description: Events, content: {application/json: {schema: {type: object, required: [items, last_seq], properties: {items: {type: array, items: {$ref: '#/components/schemas/WorldEvent'}}, last_seq: {type: integer, format: int64}}}}}}}}
 
@@ -476,14 +491,43 @@ components:
     ParsedIntention: {type: object, required: [draft, question, understood], properties: {draft: {$ref: '#/components/schemas/IntentionInput'}, understood: {type: boolean}, question: {type: [object, 'null'], required: [field, text, choices], properties: {field: {type: string}, text: {type: string}, choices: {type: array, items: {type: object, required: [label, value], properties: {label: {type: string}, value: {type: string}}}}}}}}
     DiscoveryControls: {type: object, required: [serendipity_enabled, serendipity_categories, excluded_categories, excluded_topics, max_distance_km, frequency], properties: {serendipity_enabled: {type: boolean}, serendipity_categories: {$ref: '#/components/schemas/Lines'}, excluded_categories: {$ref: '#/components/schemas/Lines'}, excluded_topics: {$ref: '#/components/schemas/Lines'}, max_distance_km: {type: integer}, frequency: {enum: [daily, weekly, monthly]}}}
     WorldEvent: {type: object, required: [seq, id, kind, text, refs, created_at], properties: {seq: {type: integer, format: int64}, id: {type: string, format: uuid}, kind: {enum: [intention_activated, search_started, candidate_found, investigation_started, waiting, discovery_ready, introduction_accepted, search_finished, paused, resumed, returned_home, group_forming]}, district: {type: [string, 'null']}, text: {type: string}, refs: {type: object, properties: {intention: {type: string}, investigation: {type: string}, discovery: {type: string}, group: {type: string}}}, created_at: {type: string, format: date-time}}}
+    WorldConversation:
+      type: object
+      required: [id, district, partner, status, discovery_id, updated_at, checks, exchange]
+      properties:
+        id: {type: string, format: uuid}
+        district: {type: string}
+        partner: {$ref: '#/components/schemas/AgentLook'}
+        status: {enum: [talking, waiting, ready, connected, closed]}
+        discovery_id: {type: [string, 'null'], format: uuid}
+        updated_at: {type: string, format: date-time}
+        checks: {type: array, items: {$ref: '#/components/schemas/Check'}}
+        exchange:
+          type: array
+          items:
+            type: object
+            required: [from, kind, body, certainty, created_at]
+            properties:
+              from: {enum: [mine, theirs]}
+              kind: {enum: [statement, question, answer, declined]}
+              body: {type: [string, 'null'], description: Null when only the action may be shown}
+              certainty: {enum: [confirmed, inferred, unknown]}
+              created_at: {type: string, format: date-time}
     World:
       type: object
       required: [agent, activity, neighbours, totals, last_seq]
       properties:
+        model: {type: [string, 'null'], description: Configured language model. Null for built-in rules only.}
         agent: {$ref: '#/components/schemas/Agent'}
         activity: {type: object, required: [state, text], properties: {state: {enum: [home, paused, exploring, investigating, waiting, returning]}, district: {type: [string, 'null']}, text: {type: string}, intention_id: {type: [string, 'null']}, partner: {oneOf: [{$ref: '#/components/schemas/AgentLook'}, {type: 'null'}]}, checks: {type: array, items: {$ref: '#/components/schemas/Check'}}}}
         neighbours: {type: array, description: Agents of connected people only, items: {type: object, required: [connection_id, look], properties: {connection_id: {type: string, format: uuid}, look: {$ref: '#/components/schemas/AgentLook'}}}}
-        totals: {type: object, required: [exploring_now], properties: {exploring_now: {type: [integer, 'null'], description: Agents that went out in the last 24 hours. null when too few to report without identifying anyone}}}
+        totals:
+          type: object
+          required: [exploring_now]
+          properties:
+            exploring_now: {type: [integer, 'null'], description: Agents that went out in the last 24 hours. Null when too few to report.}
+            online_now: {type: [integer, 'null'], description: Active agents with a connected owner. Null below the privacy threshold in production.}
+            test_online: {type: integer, description: Connected test members counted separately in development.}
         last_seq: {type: integer, format: int64}
     Check: {type: object, required: [key, label, state], properties: {key: {type: string}, label: {type: string}, state: {enum: [met, unmet, unknown]}}}
     BlockedPerson:

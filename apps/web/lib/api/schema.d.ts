@@ -523,6 +523,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/world/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The caller's 30 most recently updated agent conversations. Only permitted turns have visible text. */
+        get: operations["listWorldConversations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/world/events": {
         parameters: {
             query?: never;
@@ -1376,7 +1393,34 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
+        WorldConversation: {
+            /** Format: uuid */
+            id: string;
+            district: string;
+            partner: components["schemas"]["AgentLook"];
+            /** @enum {unknown} */
+            status: "talking" | "waiting" | "ready" | "connected" | "closed";
+            /** Format: uuid */
+            discovery_id: string | null;
+            /** Format: date-time */
+            updated_at: string;
+            checks: components["schemas"]["Check"][];
+            exchange: {
+                /** @enum {unknown} */
+                from: "mine" | "theirs";
+                /** @enum {unknown} */
+                kind: "statement" | "question" | "answer" | "declined";
+                /** @description Null when only the action may be shown */
+                body: string | null;
+                /** @enum {unknown} */
+                certainty: "confirmed" | "inferred" | "unknown";
+                /** Format: date-time */
+                created_at: string;
+            }[];
+        };
         World: {
+            /** @description Configured language model. Null for built-in rules only. */
+            model?: string | null;
             agent: components["schemas"]["Agent"];
             activity: {
                 /** @enum {unknown} */
@@ -1394,8 +1438,12 @@ export interface components {
                 look: components["schemas"]["AgentLook"];
             }[];
             totals: {
-                /** @description Agents that went out in the last 24 hours. null when too few to report without identifying anyone */
+                /** @description Agents that went out in the last 24 hours. Null when too few to report. */
                 exploring_now: number | null;
+                /** @description Active agents with a connected owner. Null below the privacy threshold in production. */
+                online_now?: number | null;
+                /** @description Connected test members counted separately in development. */
+                test_online?: number;
             };
             /** Format: int64 */
             last_seq: number;
@@ -2760,6 +2808,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["World"];
+                };
+            };
+        };
+    };
+    listWorldConversations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Agent conversations, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["WorldConversation"][];
+                    };
                 };
             };
         };

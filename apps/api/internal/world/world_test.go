@@ -3,10 +3,15 @@ package world_test
 import (
 	"fmt"
 	"testing"
+	"time"
 
+	"alter/internal/catalog"
 	"alter/internal/match"
 	"alter/internal/network/networktest"
+	"alter/internal/platform/config"
 	"alter/internal/platform/testkit"
+	"alter/internal/profile"
+	"alter/internal/world"
 )
 
 type state struct {
@@ -18,15 +23,18 @@ type state struct {
 	Neighbours []struct{ Look struct{ Name string } }
 	Totals     struct {
 		ExploringNow *int `json:"exploring_now"`
+		OnlineNow    *int `json:"online_now"`
+		TestOnline   *int `json:"test_online"`
 	}
-	LastSeq int64 `json:"last_seq"`
+	LastSeq int64   `json:"last_seq"`
+	Model   *string `json:"model"`
 }
 
 func TestWorldFollowsRealActivity(t *testing.T) {
 	e := networktest.New(t)
 	ana, ben, cy := e.Person(t, "Ana"), e.Person(t, "Ben"), e.Person(t, "Cy")
 	at := func(m testkit.Member) state { return testkit.Call[state](t, e.Env, m, "GET", "/v1/world", nil, 200) }
-	if s := at(ana); s.Activity.State != "home" || s.LastSeq != 0 || len(s.Neighbours) != 0 {
+	if s := at(ana); s.Model != nil || s.Activity.State != "home" || s.LastSeq != 0 || len(s.Neighbours) != 0 {
 		t.Errorf("%+v", s)
 	}
 	w := match.Want{Category: "sports", Topics: []string{"tennis"}, Requirements: []match.Term{{Label: "Owns a racket"}}}
@@ -110,6 +118,113 @@ func TestSimulatedMembersAreLabelled(t *testing.T) {
 			if look["name"] == nil || present != simulated || simulated && label != true {
 				t.Errorf("simulated %v, %s: %v", simulated, where, look)
 			}
+		}
+	}
+}
+
+func TestWorldWithTwoHundredAgents(t *testing.T) {
+	e := networktest.New(t)
+	me := e.Person(t, "Ana")
+	at := func() state { return testkit.Call[state](t, e.Env, me, "GET", "/v1/world", nil, 200) }
+	e.Exec(t, `INSERT INTO profiles (auth_subject, email, first_name, onboarding_step, email_verified_at)
+		SELECT 'member-' || i, i || '@example.test', 'Visitor ' || i, 'done', now() FROM generate_series(1, 200) i`)
+	e.Exec(t, `INSERT INTO agents (profile_id, name, avatar_id, personality_id)
+		SELECT id, first_name, 'moss', 'warm_encourager' FROM profiles WHERE id <> $1`, me.ID)
+	e.Exec(t, `INSERT INTO connections (a_id, b_id, category, created_at)
+		SELECT LEAST($1::uuid, id), GREATEST($1::uuid, id), 'sports', now() - substring(auth_subject from '[0-9]+$')::int * interval '1 minute'
+		FROM profiles WHERE id <> $1`, me.ID)
+	// Two open sockets per agent. The map limit must never cap the total.
+	e.Exec(t, `INSERT INTO realtime_presence (socket_id, profile_id, expires_at)
+		SELECT gen_random_uuid(), id, now() + interval '1 minute' FROM profiles CROSS JOIN generate_series(1, 2) WHERE id <> $1`, me.ID)
+	if s := at(); s.Totals.OnlineNow == nil || *s.Totals.OnlineNow != 200 || s.Totals.TestOnline != nil || len(s.Neighbours) != 60 {
+		t.Fatalf("expected 200 online, 60 neighbours and no test count, got %+v and %d neighbours", s.Totals, len(s.Neighbours))
+	}
+	e.Exec(t, `INSERT INTO blocks (blocker_id, blocked_id) SELECT $1, id FROM profiles WHERE auth_subject = 'member-1'`, me.ID)
+	e.Exec(t, `INSERT INTO blocks (blocker_id, blocked_id) SELECT id, $1 FROM profiles WHERE auth_subject = 'member-2'`, me.ID)
+	e.Exec(t, `UPDATE profiles SET deleted_at = now() WHERE auth_subject = 'member-3'`)
+	e.Exec(t, `UPDATE profiles SET suspended_at = now() WHERE auth_subject = 'member-4'`)
+	e.Exec(t, `UPDATE profiles SET synthetic = true WHERE auth_subject = 'member-5'`)
+	e.Exec(t, `UPDATE profiles SET discoverable = false WHERE auth_subject = 'member-6'`)
+	e.Exec(t, `UPDATE profiles SET onboarding_step = 'agent' WHERE auth_subject = 'member-7'`)
+	e.Exec(t, `UPDATE agents SET paused_at = now() WHERE name = 'Visitor 8'`)
+	s := at()
+	if n := s.Totals.OnlineNow; n == nil || *n != 192 {
+		t.Fatal("online count did not exclude all eight ineligible profiles")
+	}
+	if len(s.Neighbours) != 60 || s.Neighbours[0].Look.Name != "Visitor 5" || s.Neighbours[59].Look.Name != "Visitor 64" {
+		t.Fatal("visible neighbours should fill the map in recency order after filtering")
+	}
+	e.Exec(t, `DELETE FROM realtime_presence WHERE profile_id NOT IN (SELECT id FROM profiles WHERE auth_subject IN (SELECT 'member-' || i FROM generate_series(11, 20) i))`)
+	if n := at().Totals.OnlineNow; n == nil || *n != 10 {
+		t.Fatal("ten visible profiles should meet the privacy floor")
+	}
+	e.Exec(t, `UPDATE realtime_presence SET expires_at = now() WHERE profile_id = (SELECT id FROM profiles WHERE auth_subject = 'member-11')`)
+	if at().Totals.OnlineNow != nil {
+		t.Fatal("nine eligible profiles and one expired session should be hidden")
+	}
+}
+
+func TestWorldPresenceInDevelopment(t *testing.T) {
+	e := testkit.New(t)
+	e.Deps.Config.Env = config.Development
+	e.Deps.Config.OpenAI = config.OpenAI{APIKey: "unused-in-tests", Model: "test-model"}
+	cat, err := catalog.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.Use(world.New(e.Deps, cat, profile.New(e.Deps)))
+	me := e.MemberWithAgent(t, "Ana", "Pip")
+	sim := e.MemberWithAgent(t, "Ben", "Scout")
+	e.Exec(t, `UPDATE profiles SET synthetic = true WHERE id = $1`, sim.ID)
+	check := func(online, test int) {
+		t.Helper()
+		s := testkit.Call[state](t, e, me, "GET", "/v1/world", nil, 200)
+		if s.Model == nil || *s.Model != "test-model" {
+			t.Fatal("missing configured model")
+		}
+		n := s.Totals
+		if n.OnlineNow == nil || *n.OnlineNow != online || n.TestOnline == nil || *n.TestOnline != test {
+			t.Fatalf("expected %d online and %d connected test members", online, test)
+		}
+	}
+	check(0, 0)
+	e.Connect(t, me)
+	e.Connect(t, me)
+	e.Connect(t, sim)
+	e.Connect(t, e.Member(t, "NoAgent"))
+	check(1, 1)
+	e.Exec(t, `UPDATE agents SET paused_at = now()`)
+	check(0, 0)
+	e.Exec(t, `UPDATE agents SET paused_at = NULL`)
+	e.Clock.Advance(2 * time.Minute)
+	check(0, 0)
+}
+
+// Keep every socket connected until the count is read, including a second tab.
+// The database fixture above separately exercises visibility and expired leases.
+func TestWorldWithTwoHundredLiveSockets(t *testing.T) {
+	if testing.Short() {
+		t.Skip("opens 201 simultaneous WebSocket connections")
+	}
+	e := networktest.New(t)
+	viewer := e.MemberWithAgent(t, "Sam", "Pip")
+	sockets := []*testkit.Socket{e.Connect(t, viewer), e.Connect(t, viewer)}
+	for i := 1; i < 200; i++ {
+		sockets = append(sockets, e.Connect(t, e.MemberWithAgent(t, fmt.Sprintf("Member%d", i), "Fern")))
+	}
+	s := testkit.Call[state](t, e.Env, viewer, "GET", "/v1/world", nil, 200)
+	if n := s.Totals.OnlineNow; n == nil || *n != 200 {
+		t.Fatal("expected 200 unique agents with 201 live sockets")
+	}
+	if len(s.Neighbours) != 0 {
+		t.Fatal("being online alone does not put strangers on the map")
+	}
+	for _, socket := range sockets {
+		socket.CloseNow()
+	}
+	for deadline := time.Now().Add(10 * time.Second); e.Count(t, "SELECT count(*) FROM realtime_presence") != 0; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("presence remained after the clients disconnected")
 		}
 	}
 }

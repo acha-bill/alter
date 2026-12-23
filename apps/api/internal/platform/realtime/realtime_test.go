@@ -3,6 +3,7 @@ package realtime_test
 import (
 	"context"
 	"errors"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -185,4 +186,65 @@ func TestAuthMessagesAreLimited(t *testing.T) {
 	if _, _, err := s.Read(ctx); websocket.CloseStatus(err) != realtime.CloseTooMany {
 		t.Fatalf("50 auth messages were served: %v", err)
 	}
+}
+
+func TestPresenceAcrossHubs(t *testing.T) {
+	t.Parallel()
+	e := testkit.New(t)
+	m := e.MemberWithAgent(t, "Ana", "Pip")
+	fresh := m.Token
+	short := e.Clock.Now().Add(20 * time.Second).Truncate(time.Second)
+	m.Token = e.Token(m.Subject, m.Email, func(c jwt.MapClaims) { c["exp"] = short.Unix() })
+	phone := e.Connect(t, m)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	check := func(sockets, renewed int) {
+		t.Helper()
+		for deadline := time.Now().Add(2 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+			var n, long int
+			if err := e.Deps.DB.QueryRow(ctx, `SELECT count(*), count(*) FILTER (WHERE expires_at > $2)
+				FROM realtime_presence WHERE profile_id = $1`, m.ID, short).Scan(&n, &long); err != nil {
+				t.Fatal(err)
+			}
+			if n == sockets && long == renewed {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("got %d sockets, %d renewed, want %d and %d", n, long, sockets, renewed)
+			}
+		}
+	}
+	check(1, 0)
+
+	// Another process may serve this member's second device.
+	hub := realtime.NewHub(e.Deps.Config.DatabaseURL, e.Deps.Config.PublicURL, e.Deps.DB, e.Auth, e.Deps.Log, e.Clock.Now)
+	done := make(chan struct{})
+	go func() { hub.Run(ctx); close(done) }()
+	defer func() { cancel(); <-done }()
+	for !hub.Listening() {
+		if ctx.Err() != nil {
+			t.Fatal(ctx.Err())
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	server := httptest.NewServer(hub)
+	defer server.Close()
+	conn, _, err := websocket.Dial(ctx, server.URL, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.CloseNow()
+	laptop := &testkit.Socket{Conn: conn}
+	laptop.Send(t, map[string]string{"type": "auth", "token": m.Token})
+	if ev := laptop.Next(t); ev.Type != "ready" {
+		t.Fatal("second hub did not become ready")
+	}
+	check(2, 0)
+	phone.Send(t, map[string]string{"type": "auth", "token": fresh})
+	check(2, 1)
+	laptop.CloseNow()
+	check(1, 1)
+	phone.CloseNow()
+	check(0, 0)
 }
