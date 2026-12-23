@@ -71,6 +71,8 @@ Goal: the complete product, running end to end with `docker compose up --build`.
 | [x] V04 | V01 | Backup and restore, observability and production configuration guide | Restore into an empty database and compare counts |
 | [x] V06 | V01 | Mobile-first, agent-led onboarding and location privacy | Check the short and personalized paths, city-only location, mobile animation and sharing controls |
 | [x] V07 | V06 | Map-led introductions and sharing from Settings | Verify manual city search, optional answers, narrated plans, phone layout and hiding each shared detail |
+| [x] V08 | V07 | Explore a larger World and inspect agent conversations | Verify movement, 200-agent visibility, parallel introductions, online counts, permission changes, phone and desktop layouts, and memory controls |
+| [x] V09 | M03, V08 | Connect the local app to a low-cost language model | Verify the API and worker configuration and live synthetic requests for onboarding and private chat. Keep credentials out of Git |
 
 ## Needs from the user
 
@@ -79,7 +81,7 @@ Nothing here blocks local building. Each item is needed only before real people 
 | Item | Why |
 |---|---|
 | Production `HASH_KEY` | Generate once, store securely and share across API, worker and restores to preserve blocks |
-| OpenAI API key | Natural conversation. Without it the built-in rules engine is used |
+| Production OpenAI credentials, model and budget | Local OpenAI inference was verified separately. A fresh install uses built-in rules until configured. Disclosure checks apply in both modes |
 | Supabase project and Railway access for hosting | Public deployment |
 | Resend account and sending domain | Real email |
 | Stripe account | Payments. Test mode works without live activation |
@@ -114,5 +116,7 @@ Nothing here blocks local building. Each item is needed only before real people 
 | Combined checks | Passed | Go formatting, vet, normal and race tests, web lint, web and browser types, 148 unit tests, 7 smoke checks and real storage test. Playwright passed 196 cases with two intentional phone skips covered by desktop |
 | V06 | Verified locally | First idea to approved plan, optional questions, early finish, device suggestions and broad areas. Browser suite passed 202 cases on the first run. All four failed cases passed on focused reruns, plus two new animation checks at 320, 390, 768 and 1440 px. Two intentional phone skips ran on desktop. The final city directory passed the three phone onboarding paths and server checks for rejected districts. Go formatting, vet and all Go tests passed. Web lint and types, 149 unit tests, seven smoke checks, storage and restore passed. Physical devices remain untested |
 | V07 | Verified locally | Map and guide at 320, 390, 768 and 1440 px. Manual city selection, shared interests, opt-outs persisted across reloads, optional questions, spoken plans and the three-person approval journey passed. Final onboarding and journey run passed 15 tests with one duplicate phone run skipped. All 38 Settings and accessibility cases passed. Go tests and vet, web lint and types, 149 unit tests, browser types, seven smoke checks and file storage passed. Phone checks used browser emulation |
+| V08 | Verified locally | Expanded map, variable local movement, district replays, presence, model information and permission-aware conversation history. Verified 200 members on 201 live sockets and a separate 400-lease fixture. Go tests, vet, 156 web tests, lint, types, four browser tests including accessibility, seven smoke checks and storage passed. The three-member journey passed on rerun after an initial group-message timeout. Phone checks used Chrome emulation |
+| V09 | Verified locally | Both services use GPT-6 Luna. A synthetic intention and a private chat reply reached OpenAI through the local app. Two successful calls totalled 423 microdollars in the usage ledger. The World reports the configured model. No credential is stored in Git |
 
 The earlier three-screen prototype and its evidence are preserved in commit `b0bf897`.
