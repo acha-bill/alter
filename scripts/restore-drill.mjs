@@ -87,7 +87,10 @@ try {
   }
   ok('the member deleted their account after the backup')
 
-  const out = run('scripts/restore.sh', [folder])
+  // The destination's addressing style must override the source setting.
+  const out = run('scripts/restore.sh', [folder], {
+    env: { ...env, S3_URL_STYLE: 'virtual', TARGET_S3_URL_STYLE: 'path' },
+  })
   process.stdout.write(out)
   database = out.match(/^New database: (alter_restore_\d{14}) /m)[1]
   bucket = out.match(/^Bucket: (alter-restore-\d{14})$/m)[1]

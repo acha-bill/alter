@@ -311,7 +311,7 @@ scripts/restore.sh backups/alter-20260101T000000Z
 
 This creates a new database and a new bucket beside the current ones. It never changes the current ones. Then it compares the number of rows in every table and the checksum of every file, and stops when anything differs.
 
-To restore somewhere else, set `TARGET_DATABASE_URL` and `TARGET_S3_BUCKET`, and any `TARGET_S3_*` that differs. `DATABASE_URL` still names the old database.
+To restore somewhere else, set `TARGET_DATABASE_URL` and `TARGET_S3_BUCKET`, and any `TARGET_S3_*` that differs, including `TARGET_S3_URL_STYLE` (`path` or `virtual`). `DATABASE_URL` still names the old database.
 
 | Option | Use |
 |---|---|
