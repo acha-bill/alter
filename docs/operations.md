@@ -1,0 +1,439 @@
+# Running Alter in production
+
+[Product overview](PRODUCT.md) · [Architecture](architecture.md) · [Safety](safety.md) · [Tasks](tasks.md)
+
+Supabase handles sign-in only. Railway runs everything else. Nothing in this guide has been deployed yet. The scripts and commands were tested on the local stack. The steps on Railway, Supabase, Resend, Stripe and OpenAI come from their public documentation, read in December 2026, and from the code.
+
+## What only the owner can do
+
+- Open and pay for the Railway, Supabase, Resend, Stripe and OpenAI accounts. Turn on two-step sign-in for each one.
+- Buy the domain and change its DNS records.
+- Copy each secret from its service into Railway. Never put one in the repository, a chat or a screenshot.
+- Set spending limits on OpenAI and Railway.
+- Name the person who handles safety reports.
+- Get the terms, the privacy text and the retention periods reviewed by a lawyer.
+- Approve live payments.
+- Keep the backup copies somewhere private and encrypted.
+
+## Fix these before the first deployment
+
+These are known gaps in the product. The guide cannot work around them.
+
+1. **The gateway file is for the local stack only.** `infra/gateway/Caddyfile` uses fixed local names and ports, and it does not trust Railway's proxy. Production needs the version in [Gateway](#gateway).
+2. **The API can only use path-style bucket addresses.** New Railway buckets use the other style, with the bucket name in front of the host. The bucket's Credentials tab says which style it needs. If it says virtual-hosted, photos will probably fail until `apps/api/internal/platform/storage` supports it.
+3. **Erasing a sign-in has not been tried with a new Supabase secret key.** The API sends the key in both the `apikey` and `Authorization` headers. Supabase says that new `sb_secret_` keys belong in `apikey` only. Test an account deletion on a staging project. If it fails, use the legacy `service_role` key until the code changes.
+
+## Services on Railway
+
+| Service | Built from | Start command | Before each deployment | Health check |
+|---|---|---|---|---|
+| gateway | `caddy:2-alpine` with the file below | the image's own | — | `/healthz`, which web answers |
+| web | `apps/web` | the image's own | — | `/healthz` |
+| api | `apps/api` | `/alter api` | `/alter migrate` | `/readyz` |
+| worker | `apps/api` | `/alter worker` | `/alter migrate` | `/readyz` |
+| status, optional | `apps/api` | `/alter status`, on a schedule | — | — |
+| Postgres 17 | Railway PostgreSQL, whose image includes PostGIS | — | — | — |
+| bucket | Railway Bucket | — | — | — |
+
+- Only the gateway gets a public domain.
+- Write the full path `/alter`. A Railway start command replaces the image's own entry point, and the image has no shell.
+- Check the database version with `SELECT version();`. It must be 17, because the backup tools are version 17.
+- One worker is enough to start. More than one is safe.
+
+### Gateway
+
+The browser uses one address for the pages and for `/v1`. The API sends no CORS headers, so it cannot live on another domain. The gateway joins the two.
+
+This file passes `caddy validate`. It has not run on Railway.
+
+```caddyfile
+{
+	auto_https off
+	admin off
+	servers {
+		trusted_proxies static private_ranges 100.64.0.0/10
+		trusted_proxies_strict
+	}
+}
+
+:{$PORT:8088} {
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+	handle /v1/* {
+		reverse_proxy api.railway.internal:8080
+	}
+	handle {
+		reverse_proxy web.railway.internal:3000
+	}
+}
+```
+
+- Set `PORT=8080` on api and `PORT=3000` on web, so that the names above are right.
+- `trusted_proxies` matters. Without it every member seems to come from one address, and together they reach the limit of 1,200 requests a minute. Pages also lose their HTTPS-only headers.
+- After the first deployment, confirm that Railway's proxy reaches the gateway from one of those networks. Sign in from two connections and check that one busy connection does not slow the other.
+- If the gateway cannot reach web, set `HOSTNAME=::` on web. Some Railway networks use IPv6 only.
+
+## Order of setup
+
+1. Buy the domain. Decide the public address, such as `https://alter.example`.
+2. Create two Supabase projects, one for staging and one for production. Apply the [Supabase settings](#supabase).
+3. Verify the sending domain in [Resend](#resend).
+4. Create the Railway project with a staging and a production environment. Add Postgres and the bucket.
+5. Set the variables below on api and worker. They need the same values.
+6. Deploy api. Its first step creates every table. Then deploy worker, web and gateway.
+7. Add the domain to the gateway in Railway. Create the DNS record that Railway shows.
+8. Sign up with your own address. Confirm it, add a photo and delete the account. Check that the sign-in is gone in Supabase.
+9. Sign up again and make yourself the [first moderator](#first-moderator).
+10. Take a [backup](#backups) and restore it.
+11. Add OpenAI and test Stripe on staging.
+12. Go through the [launch checklist](#launch-checklist).
+
+## Variables
+
+`api and worker` means both need the same value. The API, worker and `migrate` refuse to start when a required value is missing, still contains `dev-only`, or uses `http` where `https` is needed. The message names the variable and never its value. `scripts/check-production.sh` proves this.
+
+### Required on api and worker
+
+| Variable | Where it comes from |
+|---|---|
+| `APP_ENV` | You type `production`, or `staging`. |
+| `PUBLIC_URL` | The address members open. `https`, no path. |
+| `DATABASE_URL` | Railway Postgres, as a reference to its `DATABASE_URL`. |
+| `SUPABASE_JWKS_URL` | `https://PROJECT.supabase.co/auth/v1/.well-known/jwks.json` |
+| `SUPABASE_JWT_ISSUER` | `https://PROJECT.supabase.co/auth/v1` |
+| `SUPABASE_ADMIN_URL` | `https://PROJECT.supabase.co/auth/v1` |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase, API Keys, secret key. It can delete any sign-in. |
+| `S3_ENDPOINT` | The bucket's `ENDPOINT`. |
+| `S3_REGION` | The bucket's `REGION`, usually `auto`. Without it the API assumes `us-east-1`. |
+| `S3_BUCKET` | The bucket's `BUCKET`. Not `RAILWAY_BUCKET_NAME`. |
+| `S3_ACCESS_KEY_ID` | The bucket's `ACCESS_KEY_ID`. |
+| `S3_SECRET_ACCESS_KEY` | The bucket's `SECRET_ACCESS_KEY`. |
+| `RESEND_API_KEY` | Resend, API Keys. Sending permission is enough. |
+| `EMAIL_FROM` | You choose it, such as `Alter <hello@alter.example>`. The domain must be verified in Resend. |
+
+### Optional on api and worker
+
+| Variable | Default and meaning |
+|---|---|
+| `SUPABASE_JWT_SECRET` | Only for an old Supabase project without signing keys. At least 32 characters. Leave it empty when you use `SUPABASE_JWKS_URL`. |
+| `SUPABASE_JWT_AUDIENCE` | `authenticated`. Do not change it. |
+| `S3_PUBLIC_URL` | The address in photo links. Defaults to `S3_ENDPOINT`. |
+| `OPENAI_API_KEY`, `OPENAI_MODEL` | Set both or neither. Without them the built-in rules answer. |
+| `LLM_MEMBER_DAILY_USD` | `0.05`. Most that one member can cost in a day. |
+| `LLM_MONTHLY_USD` | `50`. Most that everyone together can cost in a month. |
+| `OPENAI_INPUT_USD_PER_MTOK`, `OPENAI_OUTPUT_USD_PER_MTOK` | The model's price for a million tokens. Set both when the model is not listed in `apps/api/internal/llm/openai.go`, or when its price changed. An unlisted model is counted at a high price on purpose. |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID` | Set all three or none. None turns payments off. |
+| `STRIPE_LIVE_ENABLED` | `false`. A live key is refused until this is `true`, and only in production. |
+| `FREE_*` and `PREMIUM_*` | Plan limits. The names and defaults are in `.env.example`. |
+| `LOG_LEVEL` | `info`. Do not use `warn` or `error`: the metrics lines would stop. |
+| `TRUSTED_PROXIES` | Private networks, including Railway's. Leave it alone. |
+| `PORT` | `8080`. Set it on api, so the gateway finds it. |
+
+### On web
+
+These values are public. Never put a secret here.
+
+| Variable | Value |
+|---|---|
+| `APP_ENV` | The same as the API. |
+| `PUBLIC_AUTH_URL` | `https://PROJECT.supabase.co` |
+| `PUBLIC_AUTH_ANON_KEY` | Supabase, API Keys, publishable key. |
+| `PUBLIC_FILES_URL` | The start of a real photo link, from `https://` to the first `/`. The browser blocks photos when it is wrong. |
+| `BILLING_ENABLED` | `true` only when Stripe is set on the API. |
+| `PORT` | `3000` |
+
+### Never set in a hosted environment
+
+| Variable | What happens |
+|---|---|
+| `SEED_MEMBERS`, `SEED_AUTOPILOT` | The process refuses to start when either is `true`. |
+| `STRIPE_API_BASE` | The process refuses to start. |
+| `SMTP_ADDR`, `MESSAGE_NOTICE_DELAY`, `TEST_MEMBERS` | Ignored in production. They are for local work. |
+| `AUTH_DATABASE_URL` | Local sign-in server only. |
+
+## Migrations
+
+- `/alter migrate` runs before each deployment. When it fails, Railway keeps the old version running.
+- Each file in `apps/api/migrations/` runs once, in order, in its own transaction. Two deployments cannot run them at the same time.
+- An applied file must never change. The command stops when it finds a change. Add a new file instead.
+- There are no undo files. See [Rollback](#rollback).
+- The first migration creates the `postgis` and `pgcrypto` extensions. The database user needs permission for that.
+- Take a backup before a release that has a new migration.
+
+## Domains and CORS
+
+- **Pages and API** share one domain through the gateway. They need no CORS settings.
+- **Sign-in** goes from the browser to `PROJECT.supabase.co`. The web app adds that address to its content policy from `PUBLIC_AUTH_URL`.
+- **Photos** go from the browser straight to the bucket. The bucket must allow `PUT` and `GET` from `PUBLIC_URL`, with the header `Content-Type`. Set this with an S3 tool and the read-write key, for example `aws s3api put-bucket-cors`. Allow only your own address, never `*`.
+- WebSockets use `/v1/realtime` on the same domain. The API accepts them only from `PUBLIC_URL`.
+
+## Supabase
+
+Do this in both projects.
+
+1. **Email confirmation must stay on.** The API treats the address in a sign-in token as confirmed. If you turn this off, anyone can sign up with somebody else's address.
+2. Turn off phone sign-in and anonymous sign-in. Leave other sign-in providers off.
+3. Keep the confirmation of email changes from both the old and the new address.
+4. Set the shortest password to 10 characters.
+5. Site URL: your `PUBLIC_URL`.
+6. Redirect URLs: allow `PUBLIC_URL/auth/confirm**`. The app adds `?flow=signup` or `?flow=recovery`. Do not allow local addresses in production.
+7. Signing keys: use an ES256 key. Open the address in `SUPABASE_JWKS_URL`. It must list at least one key.
+8. Keep access tokens at one hour.
+9. Set up your own email sender. The built-in one sends about 2 messages an hour, and only to your team.
+
+| Custom SMTP field | Value |
+|---|---|
+| Host | `smtp.resend.com` |
+| Port | `465` |
+| User | `resend` |
+| Password | A second Resend API key, only for this |
+| Sender | An address on your verified domain |
+
+After that, Supabase allows 30 emails an hour. Raise the limit before you invite people.
+
+Alter's tables are not in Supabase. A Supabase backup holds only sign-ins.
+
+## Resend
+
+1. Add your domain in Resend. A subdomain such as `mail.alter.example` protects the reputation of the main one.
+2. Copy the DNS records that Resend shows. Wait until it says verified.
+3. Add a DMARC record.
+4. Turn off open and click tracking. Members were not told about it.
+5. Create two keys: one for the API and one for Supabase.
+6. Send yourself a sign-up email and a notification. Check that they do not land in spam. Test the unsubscribe link.
+
+## Stripe
+
+Work in test mode on staging first.
+
+1. Create one product with one price: **9.99 CAD each month**. Checkout refuses any other price.
+2. Copy the price id into `STRIPE_PRICE_ID`.
+3. Add a webhook to `PUBLIC_URL/v1/billing/webhook`. Copy its signing secret into `STRIPE_WEBHOOK_SECRET`.
+4. Select these events:
+   - `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`
+   - `customer.deleted`
+   - `customer.subscription.created`, `.updated`, `.deleted`, `.paused`, `.resumed`
+   - `invoice.paid`, `invoice.payment_failed`, `invoice.payment_action_required`
+   - `charge.refunded`
+5. Turn on the Customer Portal. Members must be able to cancel, change their card and see invoices. Do not allow a switch to another price.
+6. Set `BILLING_ENABLED=true` on web.
+7. Buy, cancel and buy again with a Stripe test card. Then use a card that fails.
+
+A test key and a live key have different webhooks and prices. Change all three values together. Set `STRIPE_LIVE_ENABLED=true` only after the owner approves live payments.
+
+The API trusts Stripe, not the webhook's contents. A lost webhook is repaired within about an hour. Premium lasts 7 more days when a renewal fails. A refund alone does not end Premium: cancel the subscription too.
+
+## OpenAI
+
+- Use a separate project and key for production.
+- Set a hard monthly limit in OpenAI, a little above `LLM_MONTHLY_USD`. Alter's own limit is an estimate from its price table. OpenAI's limit is the real protection.
+- When a limit is reached or OpenAI fails, the built-in rules answer. Members can keep using the product.
+- Alter asks OpenAI not to store its requests. Read OpenAI's own data policy too, and describe it in the privacy text.
+
+## First moderator
+
+There is no screen for this, on purpose. The person signs up first. Then run this in the database:
+
+```sql
+UPDATE profiles SET role = 'moderator', updated_at = now()
+WHERE email = 'person@example.com' AND deleted_at IS NULL
+RETURNING id, first_name, role;
+```
+
+It must return exactly one row. Set `role = 'member'` to take it back. Both work on the person's next request. Appoint two people, because nobody can act on a report about themselves.
+
+## Watching it
+
+Every process writes one JSON object per line. No line holds message text, memories, email addresses or tokens. Some lines hold a member's internal id.
+
+| Line | What it says |
+|---|---|
+| `"msg":"request"` | One request: route, status, time in ms and request id. |
+| `"msg":"metrics","kind":"http"` | Each minute with traffic, from the API: requests, 5xx errors, refusals, rate limits, `p50_ms` and `p95_ms`, and the route with most errors. |
+| `"msg":"metrics","kind":"queue"` | Each minute, from the worker: jobs waiting, age of the oldest, running, stuck, retrying and given up in 24 hours. A warning when something is wrong. |
+| `"msg":"metrics","kind":"llm"` | Each minute with model calls, from both: calls, fallbacks to the built-in rules with the reasons, and cost in millionths of a US dollar. |
+| `"msg":"llm call"` | One model call: purpose, model, outcome, tokens and cost. |
+
+`/healthz` says that the process runs. `/readyz` says that it also reaches the database.
+
+`alter status` prints a summary for people. It contains counts, times and amounts only. It exits with 1 when something needs attention.
+
+```sh
+docker compose exec api /alter status      # on the local stack
+```
+
+The image has no shell. On Railway, run `/alter status` as a scheduled service with the api's variables, for example each hour. A failed run is then the alarm. The number of failed model calls in this summary covers calls that were made. Calls that a spending limit stopped are in the `llm` metrics line.
+
+`alter report` prints success figures and hides groups smaller than five people.
+
+### Alerts worth having
+
+| Alert | When |
+|---|---|
+| The site is down | An outside monitor cannot open `PUBLIC_URL/healthz` or `PUBLIC_URL/v1/config` for 2 minutes. |
+| Errors | `errors_5xx` is above 1% of `requests` for 5 minutes. |
+| Slow | `p95_ms` is above 1000 for 10 minutes. |
+| Worker stopped | No `queue` line for 5 minutes, or `oldest_seconds` is above 300. |
+| Jobs gave up | `given_up_24h` is above 0. |
+| Model trouble | `fallbacks` is more than a quarter of `calls` for 15 minutes. |
+| Model spending | 80% of `LLM_MONTHLY_USD`. `alter status` checks it. |
+| Safety report waiting | Longer than 24 hours. `alter status` checks it. |
+| Account deletion unfinished | Longer than 24 hours. `alter status` checks it. |
+| Database disk | Above 80%. Set it in Railway. |
+| Backup missing | No new backup for 26 hours. |
+
+## Backups
+
+### What is copied
+
+| Data | Copied by |
+|---|---|
+| Database and stored photos | `scripts/backup.sh` |
+| Database disk | Railway volume backups, as a second copy |
+| Sign-ins | Supabase. Check what your Supabase plan includes. |
+| Variables and secrets | You. Keep them in a password manager. |
+
+Railway does not back up buckets. Only the script copies the photos.
+
+**Keep no backup for more than 28 days.** Members are promised that a deleted account is erased within 30 days, and a backup still contains them. Railway keeps monthly volume backups for 89 days, and may turn them on by itself. Turn the monthly schedule off. Daily backups are kept 6 days and weekly ones 27 days, which is fine.
+
+### Take a backup
+
+You need Docker and the two local images: `docker compose build db api`. For the local stack:
+
+```sh
+scripts/backup.sh
+```
+
+For production, put the values in your shell from a password manager. Do not type them into the command, where the shell history keeps them.
+
+- `DATABASE_URL`: the database's public address, `DATABASE_PUBLIC_URL` in Railway. Turn public access on for the backup and off again after it.
+- `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`: the bucket's read-only key is enough.
+- `S3_URL_STYLE=virtual` when the bucket's Credentials tab says virtual-hosted. Only the backup tools read this variable. This style has not been tested.
+
+```sh
+scripts/backup.sh --keep-days 28
+```
+
+The backup goes into `backups/`, which git ignores and only you can read. `--keep-days` also deletes older backups there. A backup is not encrypted. Keep it on an encrypted disk and copy it to a second private place. Do one each day.
+
+### Restore
+
+```sh
+scripts/restore.sh backups/alter-20260101T000000Z
+```
+
+This creates a new database and a new bucket beside the current ones. It never changes the current ones. Then it compares the number of rows in every table and the checksum of every file, and stops when anything differs.
+
+To restore somewhere else, set `TARGET_DATABASE_URL` and `TARGET_S3_BUCKET`, and any `TARGET_S3_*` that differs. `DATABASE_URL` still names the old database.
+
+| Option | Use |
+|---|---|
+| `--database-only` | The photos are fine and only the database is damaged. |
+| `--overwrite` | Replace everything in `TARGET_DATABASE_URL`. Without it a database that is not empty is refused. Stop api and worker first: the script refuses while they are connected. A bucket that holds files is always refused. |
+| `--no-old-database` | The old database is lost. See below. |
+| `--allow-old` | Accept a backup older than 29 days. See below. |
+
+### Members who left must stay gone
+
+A backup still contains members who deleted their account after it was made.
+
+- **The old database still answers.** The restore reads its `account_deletions` table and records each deletion again. Those members are hidden at once. When the worker starts, its `account.sweep` job queues the full erasure of their data, photos, billing and sign-in. The job also runs every hour.
+- **The old database is lost.** Add `--no-old-database`. Then run `alter deletions check-sign-ins` with production settings and the new `DATABASE_URL`, before you start api and worker. It finds members whose sign-in no longer exists in Supabase, because erasing an account removes the sign-in too. It prints the number and changes nothing. If the number looks right, run it again with `--apply`. If it is close to all members, stop: the Supabase settings are wrong.
+- **The backup is old.** Finished deletions are remembered for 30 days only. The restore refuses a backup older than 29 days for that reason.
+
+Deleting an account in the last moments before a crash may leave the sign-in in place. Those members can delete the account again.
+
+### Go live on a restored database
+
+1. Stop api and worker.
+2. Restore, and check deletions as above.
+3. Change `DATABASE_URL` and `S3_BUCKET` on api and worker.
+4. Deploy api. It adds any newer migration. Then deploy worker.
+5. Run `alter status`. Sign in and open a chat.
+6. Keep the old database private until you are sure. Then delete it, within 28 days.
+
+The restored queue may contain emails that were already sent. Resend drops a repeat only for a short time, so a few members can get a second copy.
+
+### Restore drill
+
+Run this every three months, and after a change to the scripts:
+
+```sh
+scripts/check.sh ops
+```
+
+It works on the local stack. It creates a member, takes a backup, deletes the member, restores, compares everything and lets a worker finish the erasure. It removes what it made. Once before launch, also restore a real staging backup into a new Railway database. Do not start a worker on a drill copy with production keys: it would send emails and delete sign-ins.
+
+## Rollback
+
+1. In Railway, open the last good deployment of the service and redeploy it. Do api and worker together.
+2. The database stays as it is. Migrations are not undone. Old code works with a newer schema only when the migration just added things. Write migrations that way.
+3. If a migration damaged data, stop api and worker and restore the backup from before the release. Everything members did since then is lost, so prefer a repair.
+4. Web can roll back alone when the API contract did not change.
+
+## Changing secrets
+
+Change a secret at once when it may have leaked. Otherwise once a year is reasonable. api and worker must get the new value together.
+
+| Secret | How | Effect |
+|---|---|---|
+| Supabase signing key | Rotate in Supabase. Wait 1 hour 15 minutes before you revoke the old one. | Members stay signed in. No change in Railway. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Create a new secret key, set it, deploy, then delete the old one. | Account deletions wait and retry while the key is wrong. |
+| `DATABASE_URL` | Change the password in Railway. Deploy api and worker. | A short interruption. |
+| Bucket keys | Regenerate in the bucket's Credentials tab. Deploy api and worker. | The old key stops at once. Photo links made with it stop too. They last 10 minutes anyway. |
+| `RESEND_API_KEY` | Create a new key, set it, deploy, then delete the old one. The Supabase one is separate. | Emails wait and retry. |
+| `OPENAI_API_KEY` | Create a new key, set it, deploy, then delete the old one. | The built-in rules answer while the key is wrong. |
+| `STRIPE_SECRET_KEY` | Roll it in Stripe with an overlap. Set it, then deploy. | None. |
+| `STRIPE_WEBHOOK_SECRET` | Roll it in Stripe with an overlap. Set it, then deploy. | A webhook that is refused is sent again by Stripe. The hourly check repairs the rest. |
+
+## Monthly costs to check
+
+Look up the current price of each one. This guide gives none.
+
+- Railway: plan, CPU and memory for each service, database disk, volume backups, bucket storage and outgoing traffic.
+- Supabase: plan and monthly active users.
+- OpenAI: tokens. Compare the bill with `alter status`.
+- Resend: plan and number of emails. Sign-in emails count too.
+- Stripe: a fee for each payment, refunds and disputes.
+- Domain name, outside monitoring and storage for backup copies.
+
+## Launch checklist
+
+**Settings**
+
+- [ ] The three gaps at the top are fixed and tested on staging.
+- [ ] `APP_ENV=production` on api, worker and web.
+- [ ] `PUBLIC_URL/v1/config` says `"env":"production"` and `"test_members":false`.
+- [ ] `scripts/check-production.sh` passes with the image you deploy.
+- [ ] Only the gateway has a public domain. Public access to the database is off.
+- [ ] Email confirmation is on in Supabase. An unconfirmed address cannot sign in.
+- [ ] Redirect URLs contain no local address.
+- [ ] Two-step sign-in is on for every service account.
+
+**It works**
+
+- [ ] Two real people signed up, met, chatted and made a plan.
+- [ ] A photo uploads and shows. A photo link stops working after 10 minutes.
+- [ ] Sign-up, recovery and notification emails arrive outside spam. Unsubscribe works.
+- [ ] A deleted account disappears from the product, the bucket and Supabase.
+- [ ] If payments are on: a purchase, a cancellation and a failed card behave as described.
+
+**Ready for trouble**
+
+- [ ] A backup runs each day. One was restored and compared.
+- [ ] Monthly Railway volume backups are off.
+- [ ] Alerts reach a person. You tested one.
+- [ ] Spending limits are set in OpenAI and Railway.
+- [ ] `alter status` says that nothing needs attention.
+- [ ] Two moderators are named and know how to use the queue.
+
+**The owner approved**
+
+- [ ] Terms, privacy text and retention periods, after legal review.
+- [ ] A contact address for support and privacy requests.
+- [ ] Live payments, if they are on.
+- [ ] The first invitations.

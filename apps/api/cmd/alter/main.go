@@ -4,13 +4,17 @@ package main
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
+	"slices"
+	"sync"
 	"syscall"
 	"time"
 
 	"alter/internal/app"
+	"alter/internal/ops"
 	"alter/internal/platform/config"
 	"alter/internal/platform/db"
 )
@@ -23,11 +27,14 @@ const usage = `usage: alter <command>
   seed         create test members (APP_ENV=development only)
   report       print success metrics: [--days 30] [--include-test-members]
   premium      switch a local member's plan: on|off EMAIL (never in production)
+  status       print a health summary without personal data; exit 1 when something needs attention
+  files        copy stored files for a backup: save|empty|load|check (see scripts/backup.sh)
+  deletions    keep erased members erased after a restore: reapply|check-sign-ins
   healthcheck  exit 0 when the process on PORT is ready
 `
 
 func main() {
-	takesArgs := len(os.Args) > 1 && (os.Args[1] == "report" || os.Args[1] == "premium")
+	takesArgs := len(os.Args) > 1 && slices.Contains([]string{"report", "premium", "files", "deletions"}, os.Args[1])
 	if len(os.Args) < 2 || (len(os.Args) > 2 && !takesArgs) {
 		fmt.Fprint(os.Stderr, usage)
 		os.Exit(2)
@@ -41,14 +48,20 @@ func main() {
 }
 
 func run(ctx context.Context, command string, args []string) error {
-	if command == "healthcheck" {
+	switch command {
+	case "healthcheck":
 		return healthcheck(ctx)
+	case "files":
+		return ops.Files(ctx, args, os.Stdout)
+	case "deletions":
+		return ops.Deletions(ctx, args, os.Stdin, os.Stdout)
 	}
 	cfg, err := config.Load()
 	if err != nil {
 		return err
 	}
-	log := app.NewLogger(cfg).With("process", command)
+	meter := ops.NewMeter(app.NewLogger(cfg).Handler())
+	log := slog.New(meter).With("process", command)
 
 	switch command {
 	case "api", "worker":
@@ -61,10 +74,18 @@ func run(ctx context.Context, command string, args []string) error {
 			return err
 		}
 		defer a.Close()
+		var summaries sync.WaitGroup
+		defer summaries.Wait() // the last summary, after the last request
+		summaryCtx, stop := context.WithCancel(context.WithoutCancel(ctx))
+		defer stop()
+		summaries.Go(func() { meter.Run(summaryCtx, log, ops.Interval) })
 		if command == "worker" {
+			summaries.Go(func() { ops.LogQueue(summaryCtx, a.Deps.DB, log, ops.Interval) })
 			return a.RunWorker(ctx)
 		}
 		return a.RunAPI(ctx)
+	case "status":
+		return ops.Status(ctx, cfg, os.Stdout)
 	case "report", "premium":
 		a, err := app.New(ctx, cfg, log, 0)
 		if err != nil {

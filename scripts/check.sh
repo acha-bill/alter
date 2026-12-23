@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runs the checks that CI runs. Usage: scripts/check.sh [go] [web] [stack] [e2e]
-# With no argument it runs go and web. stack and e2e need the complete product:
+# Runs the checks that CI runs. Usage: scripts/check.sh [go] [web] [stack] [e2e] [ops]
+# With no argument it runs go and web. stack, e2e and ops need the complete product:
 # docker compose up -d --build --wait
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -42,10 +42,16 @@ check_e2e() {
   (cd e2e && { [ -d node_modules ] || npm ci --no-audit --no-fund; } && npx playwright test)
 }
 
+# Production refuses development settings, and a backup restores. About two minutes.
+check_ops() {
+  scripts/check-production.sh
+  node scripts/restore-drill.mjs
+}
+
 [ $# -gt 0 ] || set -- go web
 for name in "$@"; do
   case $name in
-    go | web | stack | e2e) ;;
+    go | web | stack | e2e | ops) ;;
     *) echo "unknown check: $name" >&2; exit 2 ;;
   esac
   printf '\n== %s\n' "$name"
