@@ -5,7 +5,9 @@ import { cx } from '@/components'
 import type { ArtManifest } from '@/lib/art'
 import { parseWorldArt, type Rect, type WorldArt } from './core/art'
 import { noInsets, type Insets } from './core/camera'
+import { daylightAt, hourIn } from './core/daylight'
 import { agentLabel, type World, type WorldEvent } from './core/events'
+import { neighbourhoods } from './core/neighbourhoods'
 import type { Replay } from './core/replay'
 import type { Stage, StageStats, Target } from './render/stage'
 
@@ -102,6 +104,7 @@ function LiveWorld({ map, onFail, art, world, events, places, insets = noInsets,
     if (target.kind === 'agent') taps.onAgentTap()
     else if (target.kind === 'partner') taps.onPartnerTap()
     else if (target.kind === 'neighbour') taps.onNeighbourTap(target.id)
+    else if (target.kind === 'neighbourhood') stage?.showNeighbourhood(target.id)
     else taps.onDistrictTap(target.id)
   }
   const tapped = useEffectEvent(tap)
@@ -152,15 +155,13 @@ function LiveWorld({ map, onFail, art, world, events, places, insets = noInsets,
   const names = labels.map((label) => `${label.id}:${label.text}`).join('|')
   useEffect(() => {
     if (!stage) return
-    let left = false
-    const measure = () => {
-      if (!left) stage.setLabels(elements.current)
-    }
+    // Fonts, phone rotation and wrapping long names can all change the
+    // measured buttons after the first paint. Transforms don't resize them.
+    const measure = () => stage.setLabels(elements.current)
+    const observer = new ResizeObserver(measure)
+    for (const button of elements.current.values()) observer.observe(button)
     measure()
-    void document.fonts?.ready.then(measure)
-    return () => {
-      left = true
-    }
+    return () => observer.disconnect()
   }, [stage, names])
 
   useImperativeHandle(ref, () => ({
@@ -192,7 +193,7 @@ function LiveWorld({ map, onFail, art, world, events, places, insets = noInsets,
     <div
       ref={host}
       role="group"
-      aria-label="Map of the World. Arrow keys move it, plus and minus zoom, zero shows the whole island. Press Tab to visit each place."
+      aria-label="Map of the World. Arrow keys move it, plus and minus zoom, zero shows the whole island. Select a neighbourhood to zoom in. Press Tab to visit each place."
       tabIndex={0}
       onKeyDown={onKeyDown}
       className={cx('relative size-full cursor-grab touch-none overflow-clip bg-[#3db0a8] outline-none select-none active:cursor-grabbing', className)}
@@ -208,8 +209,7 @@ function LiveWorld({ map, onFail, art, world, events, places, insets = noInsets,
           onFocus={(event) => {
             if (!event.currentTarget.matches(':focus-visible')) return
             stage?.setFocus(label.id)
-            if (label.target.kind === 'district') stage?.lookAt(label.target.id)
-            else if (label.target.kind !== 'neighbour') stage?.follow()
+            if (label.target.kind === 'agent' || label.target.kind === 'partner') stage?.follow()
           }}
           onBlur={() => stage?.setFocus(null)}
         />
@@ -220,7 +220,7 @@ function LiveWorld({ map, onFail, art, world, events, places, insets = noInsets,
   )
 }
 
-type Label = { id: string; text: string; spoken: string; target: Target; look: 'agent' | 'partner' | 'neighbour' | 'here' | 'place' }
+type Label = { id: string; text: string; spoken: string; target: Target; look: 'agent' | 'partner' | 'neighbour' | 'here' | 'place' | 'neighbourhood' }
 
 function labelsFor(world: World, places: WorldCanvasProps['places'], map: WorldArt, neighbours: World['neighbours']): Label[] {
   const { agent, activity } = world
@@ -229,6 +229,9 @@ function labelsFor(world: World, places: WorldCanvasProps['places'], map: WorldA
   return [
     { id: 'agent', text: agent.name, spoken: `${agent.name}, your agent`, target: { kind: 'agent' }, look: 'agent' },
     ...(partner ? [{ id: 'partner', text: agentLabel(partner), spoken: `${agentLabel(partner)}, the agent ${agent.name} is ${activity.state === 'waiting' ? 'waiting to hear from' : 'talking to'}`, target: { kind: 'partner' }, look: 'partner' } as const] : []),
+    ...neighbourhoods(map).map(({ id, name, caption }): Label => ({
+      id, text: caption, spoken: `Zoom in on ${name}`, target: { kind: 'neighbourhood', id }, look: 'neighbourhood',
+    })),
     ...places.filter((place) => map.districts.some((item) => item.id === place.id)).map((place): Label => ({
       id: place.id,
       text: place.name,
@@ -246,6 +249,7 @@ const looks: Record<Label['look'], string> = {
   neighbour: 'bg-ink/75 text-paper text-[0.8125rem]',
   here: 'bg-paper text-ink ring-2 ring-clay-500',
   place: 'bg-paper text-ink',
+  neighbourhood: 'bg-moss-800 text-paper ring-1 ring-paper/90',
 }
 
 function MapLabel({ id, text, spoken, look, target, ref, ...events }: Label & { ref: Ref<HTMLButtonElement>; onClick: () => void; onFocus: (event: React.FocusEvent<HTMLButtonElement>) => void; onBlur: () => void }) {
@@ -256,13 +260,17 @@ function MapLabel({ id, text, spoken, look, target, ref, ...events }: Label & { 
       data-label={id}
       data-kind={target.kind}
       aria-label={spoken}
-      aria-haspopup="dialog"
+      aria-haspopup={look === 'neighbourhood' ? undefined : 'dialog'}
       {...events}
       // The button keeps its size when it shrinks to a dot, so measuring it is always right.
       className="group absolute top-0 left-0 rounded-full outline-none before:absolute before:-inset-x-1 before:-inset-y-2 not-data-[state=shown]:pointer-events-none not-data-[state=shown]:before:hidden"
     >
-      <span className={cx('block rounded-full px-3 py-1.5 text-[0.9375rem] leading-none font-bold whitespace-nowrap opacity-0 shadow-lift transition-opacity duration-200 group-data-[state=shown]:opacity-100 group-focus-visible:outline-3 group-focus-visible:outline-offset-2 group-focus-visible:outline-ink', looks[look])}>
+      <span className={cx('block rounded-full font-bold opacity-0 shadow-lift transition-opacity duration-200 group-data-[state=shown]:opacity-100 group-focus-visible:outline-3 group-focus-visible:outline-offset-2 group-focus-visible:outline-ink',
+        look === 'neighbourhood' ? 'px-2 py-2 text-[0.8125rem] leading-none whitespace-nowrap sm:px-3 sm:text-[0.9375rem]'
+          : look === 'place' || look === 'here' ? 'w-max max-w-[6.25rem] px-1.5 py-1.5 text-[0.8125rem] leading-tight text-balance min-[375px]:max-w-[7.25rem] min-[375px]:px-2 min-[375px]:text-sm sm:max-w-44 sm:px-3 sm:text-[0.9375rem]'
+          : 'px-3 py-1.5 text-[0.9375rem] leading-none whitespace-nowrap', looks[look])}>
         {text}
+        {look === 'neighbourhood' && <span aria-hidden="true" className="ml-1 text-moss-100">+</span>}
       </span>
       <span aria-hidden="true" className="absolute bottom-0 left-1/2 hidden size-3.5 -translate-x-1/2 rounded-full bg-paper shadow-lift ring-2 ring-ink/50 before:absolute before:-inset-3 group-data-[state=dot]:pointer-events-auto group-data-[state=dot]:block" />
     </button>
@@ -270,26 +278,31 @@ function MapLabel({ id, text, spoken, look, target, ref, ...events }: Label & { 
 }
 
 /** The painted island with the same places to tap, for devices that cannot draw the live map. */
-function WorldPicture({ map, world, places, insets = noInsets, className, ref, onDistrictTap, onAgentTap }: WorldCanvasProps & { map: WorldArt | null }) {
-  useImperativeHandle(ref, () => ({ follow() {}, lookAt() {}, showAll() {}, zoomBy() {}, play: () => false, stopReplay() {}, stats: () => null }), [])
+function WorldPicture({ map, world, places, insets = noInsets, className, ref, onDistrictTap, onAgentTap, now = deviceTime, timezone }: WorldCanvasProps & { map: WorldArt | null }) {
   const frame = useRef<HTMLDivElement>(null)
   const at = (x: number, y: number) => ({ left: `${(x / map!.width) * 100}%`, top: `${(y / map!.height) * 100}%` })
   const { agent, activity } = world
   const district = activity.state === 'home' || activity.state === 'paused' || activity.state === 'returning' ? 'home' : (activity.district ?? 'plaza')
   const here = map?.districts.find((item) => item.id === district)
-  useEffect(() => {
+  const centre = useCallback((id: string, agent = false) => {
+    const spot = map?.districts.find((item) => item.id === id)
     const element = frame.current
     const island = element?.firstElementChild
-    if (!element || !island || !map || !here) return
+    if (!element || !island || !map || !spot) return
     const visibleHeight = element.clientHeight - insets.top - insets.bottom
-    element.scrollLeft = island.clientWidth * here.x / map.width - element.clientWidth / 2
-    element.scrollTop = island.clientHeight * (here.bounds.y + here.bounds.height) / map.height - visibleHeight / 2
-  }, [here, map, insets.top, insets.bottom])
+    element.scrollLeft = island.clientWidth * spot.x / map.width - element.clientWidth / 2
+    element.scrollTop = island.clientHeight * (agent ? spot.bounds.y + spot.bounds.height : spot.label.y) / map.height - visibleHeight / 2
+  }, [map, insets.top, insets.bottom])
+  useEffect(() => centre(district, true), [district, centre])
+  useImperativeHandle(ref, () => ({
+    follow: () => centre(district, true), lookAt: centre, showAll() {}, zoomBy() {}, play: () => false, stopReplay() {}, stats: () => null,
+  }), [centre, district])
   let body: ReactNode = null
   if (map) {
+    const plate = map.night && daylightAt(hourIn(timezone, now()), map.phases).night > 0.5 ? map.night : map.day
     body = (
-      <div className="relative w-full min-w-[46rem]" style={{ aspectRatio: `${map.width} / ${map.height}` }}>
-        <img src={map.day.sizes.find((size) => size.width >= 1500)?.src ?? map.day.sizes.at(-1)!.src} width={map.width} height={map.height} alt="" className="size-full" />
+      <div className="relative w-full" style={{ minWidth: Math.max(736, map.width * 0.4), aspectRatio: `${map.width} / ${map.height}` }}>
+        <img src={plate.sizes.at(-1)!.src} width={map.width} height={map.height} alt="" className="size-full" />
         {here && (
           <button type="button" onClick={onAgentTap} aria-haspopup="dialog" style={at(here.x, here.bounds.y + here.bounds.height)} className="absolute z-10 min-h-11 -translate-x-1/2 -translate-y-1/2 rounded-full bg-clay-500 px-4 font-bold text-paper shadow-lift">
             {agent.name} is here
@@ -298,7 +311,7 @@ function WorldPicture({ map, world, places, insets = noInsets, className, ref, o
         {places.map((place) => {
           const spot = map.districts.find((item) => item.id === place.id)
           return spot && (
-            <button key={place.id} type="button" onClick={() => onDistrictTap(place.id)} aria-haspopup="dialog" style={at(spot.label.x, spot.label.y)} className="absolute min-h-11 -translate-x-1/2 rounded-full bg-paper px-3 text-[0.9375rem] leading-none font-bold whitespace-nowrap text-ink shadow-lift">
+            <button key={place.id} type="button" onClick={() => onDistrictTap(place.id)} aria-haspopup="dialog" style={at(spot.label.x, spot.label.y)} className="absolute min-h-11 w-max max-w-40 -translate-x-1/2 -translate-y-1/2 rounded-3xl bg-paper px-3 py-1 text-[0.9375rem] leading-tight font-bold text-ink shadow-lift">
               {place.name}
             </button>
           )
@@ -307,7 +320,7 @@ function WorldPicture({ map, world, places, insets = noInsets, className, ref, o
     )
   }
   return (
-    <div ref={frame} role="group" aria-label="Picture of the World" className={cx('size-full overflow-auto overscroll-contain bg-[#3db0a8]', className)} style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>
+    <div ref={frame} role="group" aria-label="Picture of the World" className={cx('size-full overflow-auto overscroll-contain bg-[#3db0a8]', className)} style={{ paddingTop: insets.top, paddingBottom: insets.bottom, scrollPaddingTop: insets.top, scrollPaddingBottom: insets.bottom }}>
       {body}
     </div>
   )

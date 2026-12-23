@@ -15,7 +15,7 @@ export function IslandMap() {
 
   return (
     <div className="grid items-center gap-x-10 gap-y-6 md:grid-cols-[minmax(0,31rem)_minmax(18rem,1fr)]">
-      <fieldset className="relative @container -mx-5 aspect-[3312/4864] min-w-0 overflow-hidden bg-sea-500 sm:mx-0 sm:rounded-xl sm:shadow-lift">
+      <fieldset className="relative @container -mx-5 aspect-[7/8] min-w-0 overflow-hidden bg-sea-500 sm:mx-0 sm:rounded-xl sm:shadow-lift">
         <legend className="sr-only">Places on the island</legend>
         {picture && <img {...picture} sizes="(min-width: 768px) 496px, 100vw" alt="" loading="lazy" className="size-full object-cover" />}
         {places.map((item) => {
@@ -38,7 +38,7 @@ export function IslandMap() {
       </fieldset>
       <div aria-live="polite" className="min-h-72 md:sticky md:top-20">
         <div key={place.id} className="animate-rise">
-          <p className="text-[0.9375rem] font-bold text-clay-600">An example at {place.name.replace('The', 'the')}</p>
+          <p className="text-[0.9375rem] font-bold text-clay-600">An example at the {place.name}</p>
           <SpeechBubble tone="moss" tail="right" className="mt-3 ml-10">“{place.ask}”</SpeechBubble>
           <div className="mt-6 flex items-end gap-4">
             <Avatar size={128} />

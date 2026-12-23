@@ -1,3 +1,4 @@
+import { PLACES } from '@/features/world/copy'
 import { describe, expect, it } from 'vitest'
 import { placeContext } from './arrival-context'
 import { draftRows, whereText } from './draft-summary'
@@ -54,31 +55,13 @@ it('tidies names', () => {
   expect(nameProblem('   ')).toBeTruthy()
 })
 
-it('starts from an example for a place, and ignores places without one', () => {
-  const catalog = {
-    districts: [{ id: 'home', name: 'Home', purpose: '' }, { id: 'arena', name: 'The Arena', purpose: '' }],
-    categories: [{ id: 'sports', label: 'Sports', district: 'arena', examples: ['Find a badminton partner'] }, { id: 'fitness', label: 'Fitness', district: 'trail', examples: ['Find a gym partner'] }],
-  } as unknown as Catalog
-  expect(placeContext('arena', catalog, 'Pip')).toMatchObject({ draft: 'Find a badminton partner', note: expect.stringContaining('the Arena for sports.') })
+it('offers a specific editable request for every public place', () => {
+  const catalog = { districts: PLACES } as unknown as Catalog
+  for (const place of PLACES.filter(p => p.id !== 'home')) {
+    expect(placeContext(place.id, catalog, 'Pip')).toEqual({
+      key: `district/${place.id}`, note: expect.stringContaining(place.name), draft: place.example,
+    })
+    expect(place.example.length).toBeGreaterThan(25)
+  }
   for (const id of ['home', 'nowhere', null]) expect(placeContext(id, catalog, 'Pip')).toBeUndefined()
-})
-
-it.each([
-  ['market', 'The Market', 'community'],
-  ['greenhouse', 'The Greenhouse', 'volunteering'],
-  ['trail', 'The Trail', 'fitness'],
-  ['beach', 'The Beach', 'shared activities'],
-])('offers the %s example as an editable draft', (id, name, label) => {
-  const catalog = {
-    districts: [{ id, name, purpose: label }],
-    categories: [
-      { id: 'general', district: 'plaza', examples: ['Something else'] },
-      { id: label.replace(' ', '_'), district: id, label, examples: [`Find someone for ${label}`] },
-    ],
-  } as unknown as Catalog
-  expect(placeContext(id, catalog, 'Pip')).toEqual({
-    key: `district/${id}`,
-    note: expect.stringContaining(`${name.slice(4)} for ${label}`),
-    draft: `Find someone for ${label}`,
-  })
 })

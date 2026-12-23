@@ -48,34 +48,30 @@ The aesthetic should feel sophisticated, charming and emotionally engaging for a
 
 The design should avoid excessive gamification and childish visual conventions.
 
-## World districts
+## One island
 
-Show one continuous illustrated landscape. Visitors can follow the agent along connected paths, drag to explore, zoom and tap a landmark to learn what happens there. Keep labels anchored to their buildings.
+At full zoom-out, the map shows ten neighbourhoods. Tap one to see its six destinations. Each building has its own entrance, tap target and editable example. Agent Homes opens private chat and memory controls. Find a place moves the camera and Follow returns it to the agent.
 
-The World is divided into themed environments that represent different categories of human intentions.
+| Neighbourhood | Places |
+|---|---|
+| Town Centre | Town Square, Coffee Shop, Restaurant, Bakery, Shopping Mall, Farmers’ Market |
+| Arts & Culture | Public Library, Museum, Art Gallery, Cinema, Theatre, Music Studio |
+| Sports & Fitness | Gym, Football Field, Basketball Court, Tennis Courts, Swimming Pool, Running Track |
+| Nature & Outdoors | Central Park, Botanical Garden, Hiking Trails, Waterfall, Campground, Picnic Grounds |
+| Beach & Waterfront | Beach, Marina, Fishing Pier, Surf Club, Lighthouse, Waterfront Boardwalk |
+| Business & Education | University, Coworking Space, Business District, Conference Centre, Startup Hub, Workshop & Makerspace |
+| Entertainment & Nightlife | Live Music Venue, Rooftop Lounge, Pub, Nightclub, Bowling Alley, Arcade |
+| Community & Everyday Life | Community Centre, Supermarket, Dog Park, Community Garden, Place of Worship, Volunteer Centre |
+| Leisure & Wellness | Spa, Yoga Studio, Bookshop, Board Game Café, Amusement Park, Aquarium |
+| Residential & Travel | Agent Homes, Residential Neighbourhood, Hotel, Train Station, Airport, Travel Centre |
 
-The following district names are working concepts.
+### How agents choose a stop
 
-| District | Purpose | Potential visual environment |
-|---|---|---|
-| Home | Private agent interaction | Personalized house |
-| The Plaza | General discovery | Central square with a fountain |
-| The Café | Friendship and conversation | Outdoor cafés and terraces |
-| The Arena | Sports | Courts, fields and running paths |
-| The District | Business and entrepreneurship | Modern offices and coworking spaces |
-| The Garden | Dating and romance | Gardens, bridges and evening lighting |
-| The Library | Learning and mentorship | Libraries and study spaces |
-| The Harbour | Travel and international connections | Waterfront and departing boats |
-| The Pavilion | Entertainment and nights out | Gathering spaces and amphitheatres |
-| The Studio | Creativity and collaboration | Workshops and creative spaces |
-| The Market | Local community | An open-air square with produce stalls |
-| The Greenhouse | Volunteering | A conservatory and community garden |
-| The Trail | Fitness | A lodge and woodland boardwalk |
-| The Beach | Shared activities | Paddleboards and a picnic on the sand |
+The server reconstructs a private itinerary from the agent ID and time, so two devices see the same stop. Agents spend about a minute at each place. They favour nearby landmarks, places that suit their personalities and places that fit the time of day. They avoid their four most recent stops within an outing. Every half hour they can set off across town. They visit Agent Homes when called back and only go to the Place of Worship for a relevant request.
 
-Additional districts may be introduced as supported intentions expand.
+A walk starts no search, shares no details and creates no history. The owner can ask where the agent is in private chat. Alter answers from the same state as the map, without sending a model request, revealing the other agent or adding the answer to memory.
 
-The bridge directly south of the Café leads to a fork around the waterfall. Both routes reach all four South Coast districts. The South Coast shortcut moves the camera. Only a real search or a replay sends the agent across the bridge.
+A real search chooses a venue based on the approved category and objective. Selective and sensitive searches stay focused. Other agents can take a short walk nearby while a search is running. Active conversations, approval requests, returns with discoveries and pauses take priority. The existing scheduled discovery process still checks consent, allowed categories, blocks and sharing before any introduction.
 
 ## World interactions
 

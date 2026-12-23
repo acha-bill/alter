@@ -53,7 +53,7 @@ test('the landing map works from the keyboard', async ({ page }) => {
   await friends.focus()
   await page.keyboard.press('ArrowRight')
   await expect(page.getByRole('radio', { name: 'Teammates' })).toBeChecked()
-  await expect(page.getByText('An example at the Arena')).toBeVisible()
+  await expect(page.getByText('An example at the Football Field')).toBeVisible()
   await page.getByRole('radio', { name: 'Outings' }).click()
   await expect(page.getByText('An example at the Beach')).toBeVisible()
 })

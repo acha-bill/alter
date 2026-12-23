@@ -5,6 +5,7 @@ Everything the app shows as artwork is made here and shipped from `apps/web/publ
 ## Rebuild
 
 ```
+npm ci --prefix art/build
 python3 -m venv .venv && .venv/bin/pip install -r art/build/requirements.txt
 .venv/bin/python art/build/fetch.py            # downloads originals that are missing
 .venv/bin/python art/build/build.py            # rebuilds everything, about 80 seconds
@@ -20,7 +21,7 @@ Parts are the avatar ids, `world`, `scenes`, `spots` and `icons`. A build never 
 | `prompts/`, `ledger.md`, `jobs.json` | The prompt, model, job id and credits of every generation. |
 | `avatars.config.json` | Size, portrait crop, walk sheet and timing per avatar. |
 | `palettes.config.json` | The colours measured for each material of each avatar. |
-| `world.json` | Districts, path nodes, occluders, lights and times of day. |
+| `world.json` | Landmark coordinates, island dimensions and times of day. |
 | `preview.html` | Every loop on light, on dark and at 48 px, and the World with walkers and paths. |
 | `previews/` | Saved pictures for review. |
 
@@ -53,11 +54,13 @@ Characters are drawn facing right. Mirror them to walk left. `celebrate` and `re
 | `occluders` | Pieces to draw over characters whose `y` is less than `sortY`. |
 | `lights`, `water`, `characterHeight` | Lamp positions, the sea colour beyond the edge, and character height as a fraction of the map height. |
 
-`scenes` holds `northShore`, `home`, `homePortrait`, `onboarding` and `landing`, each with `sizes`. The home scenes have a `stage` point where the avatar stands. `spots` holds `no-discoveries`, `no-chats` and `offline`. `icons` holds `192`, `512`, `maskable`, `apple` and `favicon`.
+`scenes` holds `home`, `homePortrait`, `onboarding` and `landing`, each with `sizes`. The home scenes have a `stage` point where the avatar stands. `spots` holds `no-discoveries`, `no-chats` and `offline`. `icons` holds `192`, `512`, `maskable`, `apple` and `favicon`.
 
-## South Coast
+## Island
 
-The World is 3312 × 4864. Both light variants use the original northern plate and a second plate starting at y = 2240. This overlap puts the bridge entrance on the Café paving. The two southern originals already include the finished crossing and shoreline. Their coordinates in `world.json` are absolute World pixels. Rebuild with `python art/build/build.py world scenes`. The `northShore` scene preserves the original onboarding camera and path.
+Run `npm ci --prefix art/build` once, then `python art/build/build.py world scenes` with the Python requirements installed. The six transparent WebP atlases in `originals/island-*.webp` hold five sheets of twelve landmarks and one scenery sheet. The earlier island paintings are retained as source history.
+
+The 5796 × 6624 street plan in `world.json` positions each landmark once. The build uses the same paths for painting and walking. The day and night plates each have three overviews and 56 zoom tiles. The compiler also regenerates `apps/api/internal/world/coordinates.json` and `apps/web/features/world/places.json` from that plan and `apps/api/catalog/districts.json`. Rebuild after moving a building or changing a place's copy. Onboarding uses a closer crop of the same town centre.
 
 ## Add an avatar
 

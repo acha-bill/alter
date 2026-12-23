@@ -6,8 +6,7 @@ from frames import clean
 
 ART = Path(__file__).resolve().parent.parent
 PUB = ART.parent / "apps/web/public/art"
-SCENES = {"northShore": ("world-a", (828, 1656, 2484)),
-          "home": ("scene-home", (800, 1600, 2336)), "homePortrait": ("scene-home-portrait", (560, 1080, 1520)),
+SCENES = {"home": ("scene-home", (800, 1600, 2336)), "homePortrait": ("scene-home-portrait", (560, 1080, 1520)),
           "onboarding": ("scene-onboarding", (640, 1200, 1792)), "landing": ("scene-landing", (960, 1800, 2688))}
 STAGE = {"home": {"x": 0.52, "y": 0.79}, "homePortrait": {"x": 0.5, "y": 0.76}}
 

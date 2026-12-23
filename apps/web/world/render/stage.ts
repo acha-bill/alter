@@ -8,6 +8,7 @@ import { daylightAt, hourIn, type Daylight } from '../core/daylight'
 import { Director, type ActorView } from '../core/director'
 import type { World, WorldEvent } from '../core/events'
 import { layoutLabels, type LabelBox, type Placed } from '../core/labels'
+import { neighbourhoodCamera, neighbourhoods, overviewZoom, type Neighbourhood } from '../core/neighbourhoods'
 import type { Replay } from '../core/replay'
 import { Ambient } from './ambient'
 import { Figure } from './figure'
@@ -15,7 +16,7 @@ import { listenForGestures } from './gestures'
 import { Textures } from './textures'
 import { createWater, readWater, type Water } from './water'
 
-export type Target = { kind: 'agent' } | { kind: 'partner' } | { kind: 'neighbour'; id: string } | { kind: 'district'; id: string }
+export type Target = { kind: 'agent' } | { kind: 'partner' } | { kind: 'neighbour'; id: string } | { kind: 'district'; id: string } | { kind: 'neighbourhood'; id: string }
 
 export type StageOptions = {
   host: HTMLElement
@@ -85,6 +86,8 @@ export class Stage {
   private lightAt = 0
 
   private district: string | null | undefined
+  private readonly areas: Neighbourhood[]
+  private selectedArea?: Neighbourhood
   private view: View
   private camera: Camera
   private goal: Camera | null = null
@@ -111,6 +114,7 @@ export class Stage {
 
   private constructor(private readonly options: StageOptions, private readonly renderer: WebGLRenderer, private readonly density: number, private readonly phone: boolean) {
     const { art, host } = options
+    this.areas = neighbourhoods(art)
     this.textures = new Textures(renderer, options.manifest)
     this.director = new Director(art, { still: options.still, maxNeighbours: phone ? 8 : 14 })
     this.director.setWorld(options.world)
@@ -187,6 +191,7 @@ export class Stage {
   // Camera
 
   follow() {
+    this.selectedArea = undefined
     this.velocity = { x: 0, y: 0 }
     this.zooming = null
     const { min } = zoomLimits(this.view, this.options.art, this.density)
@@ -195,16 +200,37 @@ export class Stage {
     this.setFollowing(true)
   }
 
+  private get overview() {
+    return this.areas.length > 0 && this.camera.zoom <= overviewZoom(this.view, this.options.art)
+  }
+
+  showNeighbourhood(id: string) {
+    const area = this.areas.find((item) => item.id === id)
+    if (!area) return
+    this.setFollowing(false)
+    this.selectedArea = area
+    this.glideTo(neighbourhoodCamera(this.view, this.options.art, area))
+    // Enter/Space moves focus into the newly opened neighbourhood. A tap
+    // leaves focus alone, so the next gesture can pan the map freely.
+    const button = this.labels.get(id)?.element
+    if (button?.matches(':focus-visible')) {
+      const first = [...this.labels].find(([key]) => area.places.some((place) => place.id === key))
+      first?.[1].element.focus({ preventScroll: true })
+    }
+  }
+
   /** Brings a district to the middle, close enough to read. */
   lookAt(district: string) {
     const place = this.options.art.districts.find((item) => item.id === district)
     if (!place) return
+    this.selectedArea = undefined
     this.setFollowing(false)
     const opening = openingZoom(this.view, this.options.art, this.options.art.characterHeight, this.density)
     this.glideTo(lookingAt({ x: place.bounds.x + place.bounds.width / 2, y: place.bounds.y + place.bounds.height / 2 }, Math.max(this.camera.zoom, opening), this.view))
   }
 
   zoomBy(factor: number) {
+    this.selectedArea = undefined
     if (this.following && this.goal) {
       this.goal = { ...this.goal, zoom: this.limit(this.goal.zoom * factor) }
       return
@@ -216,11 +242,13 @@ export class Stage {
   }
 
   moveBy(dx: number, dy: number) {
+    this.selectedArea = undefined
     this.setFollowing(false)
     this.glideTo(panBy(this.goal ?? this.camera, dx, dy))
   }
 
   showAll() {
+    this.selectedArea = undefined
     this.setFollowing(false)
     this.glideTo({ x: this.options.art.width / 2, y: this.options.art.height / 2, zoom: 0 })
   }
@@ -242,7 +270,10 @@ export class Stage {
     const target = this.goal ?? this.camera
     const fitted = target.zoom <= zoomLimits(this.view, this.options.art, this.density).min * 1.001
     this.view = view
-    if (!this.following) this.goal = this.clamp(fitted ? { ...target, zoom: 0 } : target)
+    if (!this.following) {
+      if (this.selectedArea) this.goal = this.clamp(neighbourhoodCamera(view, this.options.art, this.selectedArea))
+      else this.goal = this.clamp(fitted ? { ...target, zoom: 0 } : target)
+    }
     this.dirty = true
   }
 
@@ -258,6 +289,8 @@ export class Stage {
   setFocus(id: string | null) {
     this.focused = id
     if (id) {
+      if (this.areas.some((area) => area.id === id) && !this.placed.get(id)?.shown) this.showAll()
+      if (this.options.art.districts.some((place) => place.id === id) && !this.selectedArea?.places.some((place) => place.id === id)) this.lookAt(id)
       const neighbour = this.director.views().find((actor) => actor.kind === 'neighbour' && actor.id === id)
       if (neighbour) {
         this.setFollowing(false)
@@ -354,8 +387,7 @@ export class Stage {
   }
 
   private layer(source: Plate): Layer {
-    // A 1656px-wide overview now exceeds 2048px vertically. Small GPUs
-    // can still draw the whole coast from the preview and nearby tiles.
+    // Small GPUs can draw the entire island from the preview and nearby tiles.
     const { gl } = this.renderer
     const limit = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number
     const plate = { ...source, sizes: source.sizes.filter(({ width, height }) => Math.max(width, height) <= limit) }
@@ -385,7 +417,7 @@ export class Stage {
     if (layer.started) return
     layer.started = true
     const { sizes } = layer.plate
-    const sharp = Math.max(0, sizes.findIndex((size) => size.width >= 1500))
+    const sharp = this.phone ? Math.max(0, sizes.findIndex((size) => size.width >= 1500)) : sizes.length - 1
     for (const level of new Set([0, sharp])) {
       if (!(await this.fill(layer.base, sizes[level]!.src, this.options.art))) continue
       layer.level = level
@@ -450,7 +482,11 @@ export class Stage {
       if (Math.abs(next / zoom - 1) < 0.002) this.zooming = null
     } else if (this.goal && !(this.held && !this.following)) {
       this.camera = this.options.still ? this.goal : glide(this.camera, this.goal, dt, this.following ? 0.3 : 0.2)
-      if (!this.following && isNear(this.camera, this.goal)) this.goal = null
+      if (!this.following && isNear(this.camera, this.goal)) {
+        this.goal = null
+        // A label dodging something mid-flight can return to its place now.
+        this.placed.clear()
+      }
     } else if (this.velocity.x || this.velocity.y) {
       const before = this.camera
       this.setCamera(panBy(this.camera, this.velocity.x * dt, this.velocity.y * dt))
@@ -521,13 +557,18 @@ export class Stage {
     const base = layer.plate.sizes[layer.level]
     const sharp = this.camera.zoom * this.density
     const needed = !!base && (layer.level > 0 || layer.plate.sizes.length === 1) && sharp > (base.width / this.options.art.width) * STRETCH
-    layer.tileRoot.visible = needed
-    if (!needed) return
+    const visibleTiles = needed ? layer.tiles.filter(({ rect }) =>
+      rect.x < seen.x + seen.width && rect.x + rect.width > seen.x && rect.y < seen.y + seen.height && rect.y + rect.height > seen.y,
+    ) : []
+    // A high-density screen at middle zoom could otherwise request almost
+    // all 56 tiles at once, twice over during dawn or dusk. Keep the overview
+    // until the visible detail fits comfortably on the graphics card.
+    const spare = this.phone ? 6 : 12
+    layer.tileRoot.visible = visibleTiles.length > 0 && visibleTiles.length <= (this.phone ? 16 : 24)
+    if (!layer.tileRoot.visible) return this.trim(layer, spare)
     let loading = layer.tiles.filter((tile) => tile.loading).length
-    for (const tile of layer.tiles) {
+    for (const tile of visibleTiles) {
       const { rect } = tile
-      const inside = rect.x < seen.x + seen.width && rect.x + rect.width > seen.x && rect.y < seen.y + seen.height && rect.y + rect.height > seen.y
-      if (!inside) continue
       tile.used = this.time
       if (tile.sprite && tile.sprite.alpha < 1) {
         tile.sprite.alpha = Math.min(1, tile.sprite.alpha + (this.options.still ? 1 : 0.08))
@@ -547,7 +588,7 @@ export class Stage {
         this.dirty = true
       })
     }
-    this.trim(layer, this.phone ? 6 : 12)
+    this.trim(layer, spare)
   }
 
   /** Lets go of the tiles not seen for longest, keeping `spare` at most. Tiles on screen always stay. */
@@ -568,19 +609,37 @@ export class Stage {
     const { camera, view } = this
     const { insets } = view
     const area = { x: insets.left, y: insets.top, width: view.width - insets.left - insets.right, height: view.height - insets.top - insets.bottom }
+    const overview = this.overview
+    const compact = (overview || !!this.selectedArea) && area.height < 250
     const boxes: LabelBox[] = []
     const bodies: Rect[] = []
     for (const actor of actors) {
+      if (overview && actor.kind === 'neighbour') continue
       const figure = this.people.get(actor.id)!
       const feet = toScreen(camera, view, actor)
       const height = figure.height * camera.zoom
       const width = figure.width * camera.zoom
       const lead = actor.kind !== 'neighbour'
-      if (lead) bodies.push({ x: feet.x - width / 2, y: feet.y - height * 0.9, width, height: height * 0.9 })
+      if (lead && !compact) bodies.push({ x: feet.x - width / 2, y: feet.y - height * 0.9, width, height: height * 0.9 })
       const label = this.labels.get(actor.id)
+      // In the narrow strip above a short phone’s controls, give the ten
+      // neighbourhoods priority over name tags. The figure remains tappable.
+      if (compact && this.focused !== actor.id) continue
       if (label) boxes.push({ id: actor.id, x: feet.x, y: feet.y - height - 3, width: label.width, height: label.height, priority: actor.kind === 'agent' ? 90 : lead ? 80 : 5 })
     }
-    for (const district of art.districts) {
+    for (const group of overview ? this.areas : []) {
+      const label = this.labels.get(group.id)
+      if (!label) continue
+      const at = toScreen(camera, view, group)
+      // A short screen can fit the entire island in a narrow column. Use
+      // some of the open water either side for the outer neighbourhoods.
+      const width = camera.zoom * art.width
+      if (width < area.width && width < 320) {
+        at.x += (group.x / art.width - 0.5) * (Math.min(area.width, 360) - width)
+      }
+      boxes.push({ id: group.id, ...at, width: label.width, height: label.height, priority: 30 })
+    }
+    for (const district of overview ? [] : art.districts) {
       const label = this.labels.get(district.id)
       if (!label) continue
       const at = toScreen(camera, view, district.label)
@@ -590,10 +649,26 @@ export class Stage {
         at.x = Math.max(area.x + label.width / 2 + 8, Math.min(area.x + area.width - label.width / 2 - 8, at.x))
         at.y = Math.max(area.y + label.height + 8, at.y)
       }
-      boxes.push({ id: district.id, ...at, width: label.width, height: label.height, priority: district.id === this.district ? 40 : 20 })
+      if (at.x < area.x || at.x > area.x + area.width || at.y < area.y || at.y > area.y + area.height) continue
+      if (!this.goal && this.selectedArea && district.neighbourhood === this.selectedArea.name && area.width < 375) {
+        // Align the three columns of this neighbourhood to the narrow
+        // viewport so six full names can fit above the status card.
+        const gap = area.width / 3
+        const column = Math.round((district.x - this.selectedArea.x) * 3 / this.selectedArea.width) + 1
+        at.x = area.x + gap * (column + 0.5)
+        if (compact) at.y = area.y + area.height * (district.y < this.selectedArea.y ? 0.27 : 0.76)
+      }
+      const priority = this.selectedArea && district.neighbourhood === this.selectedArea.name ? 50 : district.id === this.district ? 40 : 20
+      boxes.push({ id: district.id, ...at, width: label.width, height: label.height, priority })
     }
     for (const box of boxes) if (box.id === this.focused) box.priority = 100
     this.placed = layoutLabels(boxes, [...bodies, ...this.obstacles], area, this.placed)
+    // Never leave a previous zoom level floating over the new one. Keep
+    // off-screen places focusable so Tab can still pan to their entrances.
+    for (const [id, label] of this.labels) {
+      if (this.placed.has(id) || label.state === 'hidden') continue
+      label.element.dataset.state = label.state = 'hidden'
+    }
     const grid = this.density
     for (const box of boxes) {
       const label = this.labels.get(box.id)!
@@ -612,8 +687,10 @@ export class Stage {
     const point = toWorld(this.camera, this.view, at)
     // A finger needs at least 44 pixels to aim at, however far out the map is.
     const reach = 22 / this.camera.zoom
+    const overview = this.overview
     const order = { agent: 0, partner: 1, neighbour: 2 }
     for (const actor of [...this.director.views()].sort((a, b) => order[a.kind] - order[b.kind])) {
+      if (overview && actor.kind === 'neighbour') continue
       const figure = this.people.get(actor.id)
       if (!figure) continue
       const halfWidth = Math.max(figure.width / 2, reach)
@@ -625,7 +702,9 @@ export class Stage {
     const inside = this.options.art.districts
       .filter(({ bounds }) => point.x >= bounds.x && point.x <= bounds.x + bounds.width && point.y >= bounds.y && point.y <= bounds.y + bounds.height)
       .sort((a, b) => Math.hypot(a.x - point.x, a.y - point.y) - Math.hypot(b.x - point.x, b.y - point.y))
-    return inside[0] ? { kind: 'district', id: inside[0].id } : null
+    if (!inside[0]) return null
+    const group = overview && this.areas.find((item) => item.name === inside[0]!.neighbourhood)
+    return group ? { kind: 'neighbourhood', id: group.id } : { kind: 'district', id: inside[0].id }
   }
 
   private agentCamera(zoom: number): Camera {
@@ -656,6 +735,7 @@ export class Stage {
 
   /** The member moved the map themselves, so stop following. */
   private takeOver() {
+    this.selectedArea = undefined
     this.setFollowing(false)
     this.goal = null
   }

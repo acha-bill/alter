@@ -8,7 +8,7 @@ export type Placed = Point & { id: string; slot: number; shown: boolean; clear: 
 
 const GAP = 5
 /** Places to try, in label widths and heights away from the usual spot. */
-const SLOTS: readonly (readonly [number, number])[] = [[0, 0], [0, 0.6], [0, -0.7], [-0.35, 0], [0.35, 0], [0, 1.25], [-0.4, 0.7], [0.4, 0.7], [-0.4, -0.7], [0.4, -0.7], [0, -1.4], [-0.8, 0], [0.8, 0]]
+const SLOTS: readonly (readonly [number, number])[] = [[0, 0], [-0.14, 0], [0.14, 0], [-0.24, 0], [0.24, 0], [0, 0.6], [0, -0.7], [-0.35, 0], [0.35, 0], [0, 1.25], [-0.4, 0.7], [0.4, 0.7], [-0.4, -0.7], [0.4, -0.7], [0, -1.4], [-0.8, 0], [0.8, 0]]
 
 const overlap = (a: Rect, b: Rect) => a.x < b.x + b.width + GAP && b.x < a.x + a.width + GAP && a.y < b.y + b.height + GAP && b.y < a.y + a.height + GAP
 

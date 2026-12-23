@@ -1,47 +1,20 @@
 import type { World } from '@/world'
 
-/** Shown until the catalog arrives, so the map is never without names. */
-export const PLACES = [
-  { id: 'home', name: 'Home', purpose: 'Your agent’s private place' },
-  { id: 'plaza', name: 'The Plaza', purpose: 'General discovery' },
-  { id: 'cafe', name: 'The Café', purpose: 'Friendship, parenthood and conversation' },
-  { id: 'arena', name: 'The Arena', purpose: 'Sports' },
-  { id: 'district', name: 'The District', purpose: 'Business and professional connections' },
-  { id: 'garden', name: 'The Garden', purpose: 'Relationships' },
-  { id: 'library', name: 'The Library', purpose: 'Learning and mentorship' },
-  { id: 'harbour', name: 'The Harbour', purpose: 'Travel and international connections' },
-  { id: 'pavilion', name: 'The Pavilion', purpose: 'Entertainment and nights out' },
-  { id: 'studio', name: 'The Studio', purpose: 'Creative work' },
-  { id: 'market', name: 'The Market', purpose: 'Local community' },
-  { id: 'greenhouse', name: 'The Greenhouse', purpose: 'Volunteering' },
-  { id: 'trail', name: 'The Trail', purpose: 'Fitness' },
-  { id: 'beach', name: 'The Beach', purpose: 'Shared activities' },
-]
-export type Place = (typeof PLACES)[number]
+import landmarks from './places.json'
 
-const what: Record<string, (name: string) => string> = {
-  home: (name) => `This is where ${name} lives. You talk here in private, and ${name} rests here when paused.`,
-  plaza: (name) => `${name} comes here for requests that don’t belong to one particular place.`,
-  cafe: (name) => `${name} comes here to look for new friends, other parents and good conversation.`,
-  arena: (name) => `${name} can look for a teammate, a practice partner or a group that plays for fun.`,
-  district: (name) => `${name} comes here to look for co-founders, colleagues and professional contacts.`,
-  garden: (name) => `${name} comes here only if you allow introductions for a relationship. Only you can see it here.`,
-  library: (name) => `${name} comes here to look for mentors, study partners and people to practise with.`,
-  harbour: (name) => `${name} comes here to look for travel companions and people who know the places you’re visiting.`,
-  pavilion: (name) => `${name} can find someone to join you for a film, a concert or a night out.`,
-  studio: (name) => `${name} comes here to look for people to make things with.`,
-  market: (name) => `New in town? ${name} can help you meet neighbours and other newcomers, or find people who speak your language.`,
-  greenhouse: (name) => `Want to plant trees or help at a food bank? ${name} can look for people to volunteer with.`,
-  trail: (name) => `What’s your pace? ${name} can look for a walking buddy, a running partner or someone to work out with.`,
-  beach: (name) => `Have a plan and want some company? ${name} can look for someone to join you for a picnic, a class or a day trip.`,
+export const PLACES = landmarks
+export type Place = Pick<(typeof PLACES)[number], 'id' | 'name' | 'purpose'>
+export const landmark = (id: string) => PLACES.find(place => place.id === id)
+
+export function whatHappensAt(place: Place, name: string) {
+  if (place.id === 'home') return `This is where ${name} lives. Talk in private, review memories or give ${name} a rest.`
+  const description = landmark(place.id)?.description
+  return description?.replace('Your agent comes here to look for', () => name + ' can look for') ?? `${name} comes here for ${place.purpose.toLowerCase()}.`
 }
 
-export const whatHappensAt = (place: Place, name: string) => what[place.id]?.(name) ?? `${name} comes here for ${place.purpose.toLowerCase()}.`
+export const isStrolling = ({ activity }: World) => activity.state === 'exploring' && !activity.intention_id
 
-export const onSouthCoast = (district: string) => ['market', 'greenhouse', 'trail', 'beach'].includes(district)
-
-/** "The Café" in the middle of a sentence. */
-export const inSentence = (place: Place) => (place.id === 'home' ? 'home' : place.name.replace(/^The /, 'the '))
+export const inSentence = (place: Place) => (place.id === 'home' ? 'home' : place.name)
 
 /** District the agent is in now. */
 export function whereabouts({ activity }: World): string {
@@ -57,7 +30,7 @@ export function activityTitle(world: World): string {
     case 'waiting':
       return partner ? `${agent.name} is waiting to hear from ${partner}` : `${agent.name} is waiting for an answer`
     case 'exploring':
-      return `${agent.name} is looking around`
+      return isStrolling(world) && activity.text ? activity.text.replace(/\.$/, '') : `${agent.name} is looking around`
     case 'returning':
       return `${agent.name} is on the way home`
     case 'paused':

@@ -82,25 +82,38 @@ describe('director', () => {
     expect(furthest).toBeLessThan(110)
   })
 
-  it('walks all the way to the Beach and back over the bridge without jumping', () => {
+  it('walks to a casual destination and back on pause without jumping or staging a meeting', () => {
     const director = new Director(art)
     director.setWorld(world())
-    const bridge = Object.entries(art.nodes).filter(([id]) => id.includes('bridge')).map(([, point]) => point)
     for (const destination of ['beach', 'home']) {
-      director.setWorld(world(destination === 'beach' ? { state: 'waiting', district: destination } : { state: 'paused' }))
+      director.setWorld(world(destination === 'beach' ? { state: 'exploring', district: destination, intention_id: null } : { state: 'paused' }))
       let previous = agent(director)
-      let crossed = false
+      let arrived = false
       let maxStep = 0
-      run(director, 18, () => {
+      run(director, 32, () => {
         const view = agent(director)
         maxStep = Math.max(maxStep, Math.hypot(view.x - previous.x, view.y - previous.y))
-        if (bridge.some((point) => Math.hypot(view.x - point.x, view.y - point.y) < 25)) crossed = true
+        if (at(director, destination) < 1) arrived = true
         previous = view
       })
-      expect(crossed).toBe(true)
+      expect(arrived).toBe(true)
+      expect(partner(director)).toBeUndefined()
       expect(maxStep).toBeLessThan(12)
-      expect(at(director, destination)).toBeLessThan(1)
+      expect(at(director, destination)).toBeLessThan(destination === 'home' ? 1 : near)
     }
+  })
+
+  it('turns back immediately when recalled during a long walk', () => {
+    const director = new Director(art)
+    director.setWorld(world())
+    director.setWorld(world({ state: 'exploring', district: 'pier', intention_id: null }))
+    run(director, 2)
+    expect(at(director, 'home')).toBeGreaterThan(art.characterHeight)
+    expect(agent(director).motion).toBe('walk')
+    director.setWorld(world({ state: 'paused' }))
+    run(director, 6)
+    expect(at(director, 'home')).toBeLessThan(1)
+    expect(agent(director).motion).toBe('rest')
   })
 
   it('shows a partner only while the state names one', () => {

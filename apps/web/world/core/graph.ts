@@ -33,26 +33,31 @@ export function findPath(graph: Graph, from: string, to: string): string[] | nul
   if (!graph.nodes[from] || !goal) return null
   const cost = new Map([[from, 0]])
   const previous = new Map<string, string>()
-  const open = new Set([from])
-  while (open.size) {
-    let current = ''
-    let lowest = Infinity
-    for (const id of open) {
-      const estimate = cost.get(id)! + distance(graph.nodes[id]!, goal)
-      if (estimate < lowest) [current, lowest] = [id, estimate]
-    }
+  // Keep the frontier ordered by estimated arrival distance. With hundreds
+  // of junctions this avoids rescoring every open path on each step.
+  const open = [{ id: from, travelled: 0, estimate: 0 }]
+  while (open.length) {
+    const { id: current, travelled } = open.pop()!
+    if (travelled !== cost.get(current)) continue
     if (current === to) {
       const path = [to]
       for (let id = previous.get(to); id !== undefined; id = previous.get(id)) path.unshift(id)
       return path
     }
-    open.delete(current)
     for (const edge of graph.edges[current] ?? []) {
-      const next = cost.get(current)! + edge.length
+      const next = travelled + edge.length
       if (next >= (cost.get(edge.to) ?? Infinity)) continue
       cost.set(edge.to, next)
       previous.set(edge.to, current)
-      open.add(edge.to)
+      const estimate = next + distance(graph.nodes[edge.to]!, goal)
+      let low = 0
+      let high = open.length
+      while (low < high) {
+        const mid = (low + high) >>> 1
+        if (open[mid]!.estimate > estimate) low = mid + 1
+        else high = mid
+      }
+      open.splice(low, 0, { id: edge.to, travelled: next, estimate })
     }
   }
   return null

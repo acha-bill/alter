@@ -7,8 +7,8 @@ import { useArt } from '@/lib/art'
 import { useMe } from '@/lib/me'
 import { buildReplay, eventsAfter, noInsets, summarise, WorldCanvas, type Insets, type Replay, type World, type WorldEvent, type WorldHandle } from '@/world'
 import { ConversationsSheet, WorldInfoSheet } from './conversations'
-import { activityTitle, isOut, onSouthCoast, PLACES, when, whereabouts } from './copy'
-import { ActivitySheet, DistrictSheet, NeighbourSheet, WordsSheet } from './sheets'
+import { activityTitle, isOut, isStrolling, PLACES, when } from './copy'
+import { ActivitySheet, DistrictSheet, FindPlaceSheet, NeighbourSheet, WordsSheet } from './sheets'
 import { useIntentionList, usePause, usePlaces, useResume, useWorldEvents, useWorldState } from './use-world'
 import { lastSeen, markSeen } from './visits'
 
@@ -28,7 +28,7 @@ export function WorldScreen() {
   )
 }
 
-type Open = { kind: 'info' | 'conversations' } | { kind: 'activity' } | { kind: 'words' } | { kind: 'district'; id: string } | { kind: 'neighbour'; id: string } | null
+type Open = { kind: 'info' | 'conversations' | 'find' } | { kind: 'activity' } | { kind: 'words' } | { kind: 'district'; id: string } | { kind: 'neighbour'; id: string } | null
 type Playing = { index: number; total: number; event: WorldEvent } | null
 
 const RECENT = 12
@@ -118,23 +118,22 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
 
   const unavailable = stale || !online
   const count = world.totals.online_now
-  const south = onSouthCoast(whereabouts(world))
-  const destination = south ? 'plaza' : 'market'
   const navigation = (
     <button
       type="button"
       data-floating=""
-      hidden={mode !== 'live' || !!playing || (following && !art.data?.world?.districts?.[destination])}
-      title={following ? `Cross the bridge to ${south ? 'the Plaza' : 'the South Coast'}` : `Follow ${agent.name}`}
-      onClick={() => following ? map.current?.lookAt(destination) : map.current?.follow()}
+      hidden={mode !== 'live' || !!playing}
+      onClick={() => following ? setOpen({ kind: 'find' }) : map.current?.follow()}
       className="pointer-events-auto flex min-h-[44px] max-w-full items-center justify-center gap-1.5 rounded-full bg-paper px-2 py-1 text-sm leading-tight font-bold text-sea-900 shadow-lift ring-1 ring-ink/10 hover:bg-white active:bg-sea-100 min-[380px]:px-3 lg:min-h-13 lg:px-5 lg:text-base"
     >
-      {following && <Icon name="forward" size={18} className={cx('shrink-0 max-[379px]:hidden', south ? '-rotate-90' : 'rotate-90')} />}
-      <span className="[overflow-wrap:anywhere]">{following ? south ? 'North Shore' : 'South Coast' : `Follow ${agent.name}`}</span>
+      <span className="[overflow-wrap:anywhere]">{following ? 'Find a place' : `Follow ${agent.name}`}</span>
     </button>
   )
   const controls = (
-    <MapControls live={mode === 'live'} map={map} expanded={expanded} toggle={playing ? undefined : () => expand(!expanded)} onWords={() => setOpen({ kind: 'words' })} />
+    <MapControls live={mode === 'live'} map={map} expanded={expanded} onFit={() => {
+      if (window.matchMedia('(max-width: 63.99rem)').matches) expand(true)
+      map.current?.showAll()
+    }} toggle={playing ? undefined : () => expand(!expanded)} onWords={() => setOpen({ kind: 'words' })} />
   )
   return (
     <div data-expanded-world={expanded || undefined} ref={screen} className="relative min-h-[26rem] flex-1 overflow-clip bg-[#3db0a8]">
@@ -201,6 +200,7 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
         {controls}
       </div>
 
+      {open?.kind === 'find' && <FindPlaceSheet onVisit={(id) => { close(); map.current?.lookAt(id) }} onClose={close} />}
       {open?.kind === 'info' && <WorldInfoSheet world={world} stale={unavailable} onClose={close} />}
       {open?.kind === 'conversations' && <ConversationsSheet agent={agent} places={places} timezone={me?.timezone} onShow={visit} onClose={close} />}
       {open?.kind === 'activity' && <ActivitySheet onTalks={() => setOpen({ kind: 'conversations' })} world={world} intention={intention} onClose={close} onShow={show} onWords={() => setOpen({ kind: 'words' })} />}
@@ -215,7 +215,7 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
           onClose={close}
         />
       )}
-      {place && <DistrictSheet events={history} timezone={me?.timezone} onVisit={visit} onReplay={mode === 'live' && !playing ? (event) => play(buildReplay([event], history)) : undefined} place={place} places={places} world={world} datingOn={me?.dating_opt_in ?? false} onClose={close} onShow={show} />}
+      {place && <DistrictSheet events={history} timezone={me?.timezone} onVisit={visit} onReplay={mode === 'live' && !playing ? (event) => play(buildReplay([event], history)) : undefined} place={place} places={places} world={world} onClose={close} onShow={show} />}
       {neighbour && <NeighbourSheet look={neighbour.look} agentName={agent.name} onClose={close} />}
     </div>
   )
@@ -248,7 +248,7 @@ function StatusCard({ world, nothingToDo, onDetails }: { world: World; nothingTo
           <Button block busy={resume.isPending} busyLabel={`Waking ${name}`} onClick={() => resume.mutate()}>Send {name} out again</Button>
         ) : (
           <>
-            <Button className="min-w-0 [overflow-wrap:anywhere] max-[359px]:px-2.5 max-[359px]:text-[0.9375rem]" onClick={onDetails}>{out ? 'See progress' : 'See details'}</Button>
+            <Button className="min-w-0 [overflow-wrap:anywhere] max-[359px]:px-2.5 max-[359px]:text-[0.9375rem]" onClick={onDetails}>{out && !isStrolling(world) ? 'See progress' : 'See details'}</Button>
             <ConfirmAction
               trigger={(ask) => <Button variant="secondary" className="min-w-0 [overflow-wrap:anywhere] max-[359px]:px-2.5 max-[359px]:text-[0.9375rem]" onClick={ask}>{out ? `Call ${name} home` : `Pause ${name}`}</Button>}
               title={out ? `Call ${name} home?` : `Pause ${name}?`}
@@ -312,7 +312,7 @@ const controls = {
   words: 'M5 7h14M5 12h14M5 17h9',
 }
 
-function MapControls({ live, map, onWords, expanded, toggle }: { expanded: boolean; toggle?: () => void; live: boolean; map: RefObject<WorldHandle | null>; onWords: () => void }) {
+function MapControls({ live, map, onFit, onWords, expanded, toggle }: { onFit: () => void; expanded: boolean; toggle?: () => void; live: boolean; map: RefObject<WorldHandle | null>; onWords: () => void }) {
   const button = (label: string, icon: keyof typeof controls, onClick: () => void) => (
     <button type="button" aria-label={label} title={label} onClick={onClick} className="grid size-[44px] place-items-center transition-colors hover:bg-white active:bg-oat">
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" aria-hidden="true"><path d={controls[icon]} /></svg>
@@ -322,7 +322,7 @@ function MapControls({ live, map, onWords, expanded, toggle }: { expanded: boole
     <div data-floating="" className="flex max-w-full flex-wrap divide-ink/10 overflow-hidden max-lg:divide-x lg:flex-col lg:divide-y rounded-[1.5rem] bg-paper text-ink shadow-lift ring-1 ring-ink/10 lg:[&>button]:size-13">
       {live && button('Zoom in', 'in', () => map.current?.zoomBy(1.5))}
       {live && button('Zoom out', 'out', () => map.current?.zoomBy(1 / 1.5))}
-      {live && button('Show whole island', 'fit', () => map.current?.showAll())}
+      {live && button('Show whole island', 'fit', onFit)}
       {toggle && button(expanded ? 'Exit expanded map' : 'Expand map', expanded ? 'shrink' : 'expand', toggle)}
       {button('Read the World in words', 'words', onWords)}
     </div>

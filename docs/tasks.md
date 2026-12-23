@@ -74,6 +74,7 @@ Goal: the complete product, running end to end with `docker compose up --build`.
 | [x] V08 | V07 | Explore a larger World and inspect agent conversations | Verify movement, 200-agent visibility, parallel introductions, online counts, permission changes, phone and desktop layouts, and memory controls |
 | [x] V09 | M03, V08 | Connect the local app to a low-cost language model | Verify the API and worker configuration and live synthetic requests for onboarding and private chat. Keep credentials out of Git |
 | [x] V10 | V09 | Extend the World across the South Coast bridge | Check all 14 districts, real search routing, day and night maps, mobile navigation, walking and the static fallback |
+| [x] V11 | V10 | One continuous island, 60 places and independent walks | Verify all routes, ten neighbourhoods, mobile and desktop navigation, private check-ins, venue-specific requests, pauses and search privacy |
 
 ## Needs from the user
 
@@ -120,5 +121,6 @@ Nothing here blocks local building. Each item is needed only before real people 
 | V08 | Verified locally | Expanded map, variable local movement, district replays, presence, model information and permission-aware conversation history. Verified 200 members on 201 live sockets and a separate 400-lease fixture. Go tests, vet, 156 web tests, lint, types, four browser tests including accessibility, seven smoke checks and storage passed. The three-member journey passed on rerun after an initial group-message timeout. Phone checks used Chrome emulation |
 | V09 | Verified locally | Both services use GPT-6 Luna. A synthetic intention and a private chat reply reached OpenAI through the local app. Two successful calls totalled 423 microdollars in the usage ledger. The World reports the configured model. No credential is stored in Git |
 | V10 | Verified locally | Added the South Coast bridge and four searchable districts to the day and night maps. Verified walking routes, replay, the static fallback and the whole-island view. The Go suite, 168 web tests, 14 Playwright checks on emulated phones and desktop, and seven stack checks passed. The art build used no Higgsfield credits. |
+| V11 | Verified locally | Built one island with 60 landmarks, 10 neighbourhoods and 886 connected path segments. Verified all routes, each editable request and map guide answer, personal walks, pause and private status questions. Go vet and tests, web lint and types, 163 web tests, browser types, seven smoke checks and storage passed. All 14 focused Playwright cases passed and the expanded all-place checks passed on emulated phone and desktop. Verified all 118 map assets through the local gateway. No live model calls or Higgsfield credits were needed for verification. |
 
 The earlier three-screen prototype and its evidence are preserved in commit `b0bf897`.

@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
-import { sentence } from '@/features/memories/copy'
+import { landmark } from '@/features/world/copy'
 import { api, call } from '@/lib/api/client'
 import { keys } from '@/lib/api/keys'
 import { orNull, useCatalog, type Catalog } from './data'
@@ -14,11 +14,10 @@ export type Context = { key: string; note: string; draft: string }
 /** A place on the island, with an example of what is looked for there. Home and unknown places have none. */
 export function placeContext(id: string | null, catalog: Catalog, agent: string): Context | undefined {
   const place = catalog.districts.find((district) => district.id === id)
-  const kinds = catalog.categories.filter(({ district }) => district === id)
-  const example = kinds[0]?.examples[0]
-  if (!place || !example) return undefined
-  const looks = kinds.some(({ id: kind }) => kind === 'general') ? 'anything that has no place of its own' : sentence(kinds.map(({ label }) => label.toLowerCase()))
-  return { key: `district/${id}`, note: `${agent} goes to ${place.name.replace(/^The /, 'the ')} for ${looks}. You can edit the example before sending.`, draft: example }
+  if (!place || !id || id === 'home') return undefined
+  const site = landmark(id)
+  if (!site?.example) return undefined
+  return { key: `district/${id}`, note: `You picked ${site.name}. Edit this example or tell ${agent} who you’d like to meet.`, draft: site.example }
 }
 
 /**

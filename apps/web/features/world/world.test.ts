@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { activityTitle, isOut, onSouthCoast, PLACES, whatHappensAt, whereabouts, when } from './copy'
+import { activityTitle, isOut, isStrolling, PLACES, whatHappensAt, whereabouts, when } from './copy'
 import { historyStart, lastSeen, markSeen } from './visits'
 import type { World } from '@/world'
 
@@ -19,9 +19,14 @@ describe('what the World says', () => {
     expect(isOut(world({ state: 'paused' }))).toBe(false)
   })
 
-  it('explains all fourteen places and distinguishes the four across the bridge', () => {
-    expect(PLACES).toHaveLength(14)
-    expect(PLACES.filter((place) => onSouthCoast(place.id)).map((place) => place.id)).toEqual(['market', 'greenhouse', 'trail', 'beach'])
+  it('gives each neighbourhood six places and each place a purpose', () => {
+    expect(new Set(PLACES.map(p => p.id)).size).toBe(60)
+    const areas = new Set(PLACES.map(place => place.neighbourhood))
+    expect(areas.size).toBe(10)
+    for (const area of areas) expect(PLACES.filter(p => p.neighbourhood === area)).toHaveLength(6)
+    const walking = world({ state: 'exploring', text: 'Milo is watching the waves.', intention_id: null })
+    expect(isStrolling(walking)).toBe(true)
+    expect(activityTitle(walking)).toBe('Milo is watching the waves')
     for (const place of PLACES) expect(whatHappensAt(place, 'Milo')).toContain('Milo')
   })
 

@@ -56,3 +56,7 @@ Seven submissions in the first batch of masters were refused by the limit of fou
 ## South Coast expansion
 
 The built-in image generator produced the South Coast and a registered night variant using the northern paintings for visual reference. The two finished originals include the bridge deck and ocean transition. Both are 3312 × 2624 WebP plates. This extension used no Higgsfield credits and is outside the Higgsfield download list.
+
+## One island with 60 landmarks
+
+The built-in image generator produced five 4 × 3 transparent landmark atlases and a scenery atlas. The local compiler uses their individual sprites to build the island, including both lighting variants. No Higgsfield credits were used.

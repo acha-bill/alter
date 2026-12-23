@@ -7,14 +7,14 @@ import type { HomeStage } from '@/features/agent/home-stage'
 import { Puppet, useMoment } from '@/features/agent/puppet'
 import styles from './stage.module.css'
 
-/** The path between the Library and Studio on the island painting. The map and
+/** The walk past Town Square on the island painting. The map and
  * this decorative line move together, independently of the agent and bubble. */
 function IslandPath() {
   return (
-    <svg aria-hidden="true" viewBox="0 0 828 620" className={styles.path}>
-      <path d="M220 160 C274 156 282 125 406 132 S540 159 605 160" fill="none" stroke="var(--color-clay-700)" strokeWidth="6" strokeLinecap="round" strokeDasharray="3 16" />
-      <circle cx="220" cy="160" r="10" fill="var(--color-paper)" stroke="var(--color-clay-700)" strokeWidth="5" />
-      <g transform="translate(605 160)">
+    <svg aria-hidden="true" viewBox="0 0 5796 6624" className={styles.path}>
+      <path d="M2460 3809 C2700 3790 2820 3924 3040 3924 S3330 3840 3570 3839" fill="none" stroke="var(--color-clay-700)" strokeWidth="21" strokeLinecap="round" strokeDasharray="9 53" />
+      <circle cx="2460" cy="3809" r="32" fill="var(--color-paper)" stroke="var(--color-clay-700)" strokeWidth="5" />
+      <g transform="translate(3570 3839) scale(3.5)">
         <g className={styles.pin}>
           <path d="M0 0 C-5 -7 -24 -23 -24 -39 A24 24 0 1 1 24 -39 C24 -23 5 -7 0 0Z" fill="var(--color-clay-500)" stroke="var(--color-paper)" strokeWidth="5" strokeLinejoin="round" />
           <circle cy="-39" r="8" fill="var(--color-paper)" />
@@ -42,7 +42,7 @@ export function OnboardingStage({ avatar, accent, motion, alt, aside = 'left', s
 
   return (
     <div className={cx(styles.stage, aside === 'right' && 'max-lg:flex-row-reverse', className)}>
-      <Scene scene="northShore" focus={{ x: 0.5, y: 0.36 }} sizes="(min-width: 1024px) 80vw, 100vw" priority className="-z-10">
+      <Scene scene="world" zoom={2.15} focus={{ x: 0.522, y: 0.613 }} sizes="(min-width: 1024px) 80vw, 100vw" priority className="-z-10">
         {opening && <IslandPath />}
       </Scene>
       <div ref={slot} className={styles.slot}>

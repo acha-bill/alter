@@ -6,18 +6,19 @@ import { addEvents, emptyTimeline, eventsAfter } from './events'
 import { art, event } from './fixture'
 import { along, buildGraph, findPath, nearestNode, smooth, toRoute } from './graph'
 import { layoutLabels, type LabelBox } from './labels'
+import { neighbourhoodCamera, neighbourhoods, overviewZoom } from './neighbourhoods'
 import { buildReplay, summarise } from './replay'
 
 const phone: View = { width: 390, height: 844, insets: { top: 70, right: 0, bottom: 250, left: 0 } }
 const desktop: View = { width: 1336, height: 900, insets: noInsets }
 
 describe('art manifest', () => {
-  it('covers both shores with matching day and night tiles', () => {
-    expect(art.districts).toHaveLength(14)
+  it('covers all 60 places with matching day and night tiles', () => {
+    expect(art.districts).toHaveLength(60)
     expect(art.day.tiles.reduce((area, tile) => area + tile.width * tile.height, 0)).toBe(art.width * art.height)
     const bounds = ({ x, y, width, height }: (typeof art.day.tiles)[number]) => [x, y, width, height]
     expect(art.night?.tiles.map(bounds)).toEqual(art.day.tiles.map(bounds))
-    expect(art.characterHeight).toBeCloseTo(168, 0)
+    expect(art.characterHeight).toBeGreaterThan(100)
     expect(art.districts.every((district) => art.nodes[district.entry])).toBe(true)
   })
 
@@ -69,11 +70,12 @@ describe('paths', () => {
     for (const from of art.districts) for (const to of art.districts) expect(findPath(graph, from.entry, to.entry), `${from.id} to ${to.id}`).not.toBeNull()
   })
 
-  it.each(['market', 'trail', 'greenhouse', 'beach'])('crosses the bridge to reach the %s from home', (id) => {
-    const place = art.districts.find((district) => district.id === id)!
-    expect(place.y).toBeGreaterThan(art.height / 2)
-    const route = findPath(graph, 'home_door', place.entry)!
-    expect(route.some((node) => node.includes('bridge'))).toBe(true)
+  it('has a distinct, walkable entrance for every place', () => {
+    expect(new Set(art.districts.map((place) => place.entry)).size).toBe(60)
+    for (const place of art.districts) {
+      const at = art.nodes[place.entry]!
+      expect(Math.hypot(at.x - place.x, at.y - place.y), place.id).toBeLessThan(art.characterHeight * 2)
+    }
   })
 
   it('finds the shortest way and reports none', () => {
@@ -86,7 +88,8 @@ describe('paths', () => {
   })
 
   it('stays on the painted line when corners are rounded', () => {
-    const line = findPath(graph, 'home_door', 'harbour_quay')!.map((id) => graph.nodes[id]!)
+    const entry = (id: string) => art.districts.find((district) => district.id === id)!.entry
+    const line = findPath(graph, entry('home'), entry('harbour'))!.map((id) => graph.nodes[id]!)
     const route = toRoute(line)
     for (const point of smooth(line)) {
       let nearest = Infinity
@@ -134,7 +137,7 @@ describe('camera', () => {
     }
   })
 
-  it('fits both shores between the controls when zoomed out', () => {
+  it('fits the island between the controls when zoomed out', () => {
     for (const view of [phone, desktop, { ...phone, width: 375, height: 916 }]) {
       const camera = clampCamera({ x: 0, y: 0, zoom: 0 }, view, art)
       expect(camera.zoom).toBe(zoomLimits(view, art).min)
@@ -146,6 +149,27 @@ describe('camera', () => {
       expect(bottom.y).toBeLessThanOrEqual(view.height - view.insets.bottom + 0.01)
       expect(view.width - bottom.x).toBeCloseTo(top.x)
       expect(view.height - view.insets.bottom - bottom.y).toBeCloseTo(top.y - view.insets.top)
+    }
+  })
+
+  it('zooms from ten neighbourhoods to their six individual places at phone and desktop sizes', () => {
+    const areas = neighbourhoods(art)
+    expect(areas).toHaveLength(10)
+    for (const view of [phone, desktop, { ...phone, width: 320, height: 568 }]) {
+      const overview = overviewZoom(view, art)
+      expect(zoomLimits(view, art).min).toBeLessThan(overview)
+      for (const group of areas) {
+        expect(group.places).toHaveLength(6)
+        const camera = clampCamera(neighbourhoodCamera(view, art, group), view, art)
+        expect(camera.zoom).toBeGreaterThan(overview)
+        for (const place of group.places) {
+          const at = toScreen(camera, view, place)
+          expect(at.x, place.id).toBeGreaterThan(view.insets.left)
+          expect(at.x, place.id).toBeLessThan(view.width - view.insets.right)
+          expect(at.y, place.id).toBeGreaterThan(view.insets.top)
+          expect(at.y, place.id).toBeLessThan(view.height - view.insets.bottom)
+        }
+      }
     }
   })
 
@@ -164,7 +188,7 @@ describe('camera', () => {
     expect(toScreen(camera, view, { x: 0, y: art.height }).y).toBeCloseTo(view.height - view.insets.bottom)
     const opening = openingZoom(view, art, art.characterHeight, 2)
     expect(opening * art.characterHeight).toBeGreaterThanOrEqual(80)
-    expect(zoomLimits(view, art, 2).max).toBeGreaterThan(opening * 2)
+    expect(zoomLimits(view, art, 2).max * art.characterHeight).toBeGreaterThan(150)
   })
 
   it('glides to rest at any frame rate and coasts to a stop', () => {

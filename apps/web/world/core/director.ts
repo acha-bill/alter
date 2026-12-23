@@ -73,7 +73,7 @@ class Actor {
       return
     }
     // Keep short walks natural. On trips longer than twelve seconds, pick up
-    // the pace without skipping the bridge or sliding between footfalls.
+    // the pace without cutting corners or sliding between footfalls.
     const speed = this.height * STRIDE / WALK_CYCLE
     const brisk = Math.min(1.7, Math.max(1, this.route.length / speed / 12))
     const elapsed = dt * Math.min(2.4, pace * brisk)
@@ -142,7 +142,12 @@ export class Director {
     const first = !this.world
     const before = this.world?.activity
     const after = world.activity
-    if (before?.state !== after.state || before.district !== after.district || before.intention_id !== after.intention_id) this.stopStroll()
+    if (before?.state !== after.state || before.district !== after.district || before.intention_id !== after.intention_id) {
+      this.stopStroll()
+      // A walk across the island can take half a minute. A call home or
+      // a real search interrupts a casual trip even before the first stop.
+      if (!this.replaying && before?.state === 'exploring' && !before.intention_id && this.agent?.walking) this.agent.stand(this.agent)
+    }
     this.world = world
     this.setNeighbours(world.neighbours)
     if (!this.agent) this.agent = new Actor('agent', 'agent', lookOfAgent(world.agent), this.art.characterHeight)
@@ -507,7 +512,7 @@ function neighbourSpots(art: WorldArt, graph: Graph, spotOf: (district: string) 
     .sort((a, b) => far(a, centre) - far(b, centre))
     .map((side) => ({ side, gap: Infinity }))
   // Start near the Plaza, then use the largest remaining gap. Even the
-  // smaller phone selection can cover both shores without crowding a path.
+  // smaller phone selection can cover the island without crowding a path.
   const spots: Point[] = []
   while (spots.length < limit && candidates.length) {
     const next = candidates.reduce((a, b) => a.gap >= b.gap ? a : b)

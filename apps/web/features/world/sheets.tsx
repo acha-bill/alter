@@ -1,10 +1,11 @@
 'use client'
 
+import { useState } from 'react'
 import { Avatar, Banner, Button, ButtonLink, cx, EmptyState, Icon, Sheet, SpeechBubble, TestMemberBadge, useToast } from '@/components'
 import { errorMessage } from '@/lib/api/errors'
 import type { Schemas } from '@/lib/api/client'
 import { agentLabel, type AgentLook, type World, type WorldEvent } from '@/world'
-import { activityTitle, checkWords, inSentence, isOut, onSouthCoast, whatHappensAt, whereabouts, when, type Place } from './copy'
+import { activityTitle, checkWords, inSentence, isOut, isStrolling, landmark, PLACES, whatHappensAt, whereabouts, when, type Place } from './copy'
 import { useAskForUpdate, useIntentionAction } from './use-world'
 
 type Intention = Schemas['Intention']
@@ -17,7 +18,7 @@ export function ActivitySheet({ onTalks, world, intention, onClose, onShow, onWo
   const change = useIntentionAction()
   const toast = useToast()
   const { name } = agent
-  const working = isOut(world) && activity.state !== 'returning'
+  const working = isOut(world) && !isStrolling(world) && activity.state !== 'returning'
 
   function stop(id: string) {
     change.mutate({ id, action: 'pause' }, {
@@ -37,7 +38,7 @@ export function ActivitySheet({ onTalks, world, intention, onClose, onShow, onWo
         <div className="flex flex-wrap items-end gap-1">
           <Avatar avatar={agent.avatar_id} accent={agent.accent} size={104} />
           {partner && <Avatar avatar={partner.avatar_id} accent={partner.accent} size={104} className="-scale-x-100" />}
-          <p className="min-w-0 flex-[1_1_9rem] pb-2 pl-3 leading-snug">{activity.text}</p>
+          <p className="min-w-0 flex-[1_1_9rem] pb-2 pl-3 leading-snug">{isStrolling(world) ? `${name} is taking a walk around the island. A walk doesn’t start a search or share anything about you.` : activity.text}</p>
         </div>
         {partner?.test_member && <p className="flex flex-wrap items-center gap-2">{partner.name}’s owner is a <TestMemberBadge /></p>}
 
@@ -100,18 +101,17 @@ export function ActivitySheet({ onTalks, world, intention, onClose, onShow, onWo
 }
 
 /** What a place is for, whether the agent is there, and what each action starts. */
-export function DistrictSheet({ events, timezone, onVisit, onReplay, place, places, world, datingOn, onClose, onShow }: { events: readonly WorldEvent[]; timezone?: string; onVisit?: (id: string) => void; onReplay?: (event: WorldEvent) => void; place: Place; places: readonly Place[]; world: World; datingOn: boolean; onClose: () => void; onShow: () => void }) {
+export function DistrictSheet({ events, timezone, onVisit, onReplay, place, places, world, onClose, onShow }: { events: readonly WorldEvent[]; timezone?: string; onVisit?: (id: string) => void; onReplay?: (event: WorldEvent) => void; place: Place; places: readonly Place[]; world: World; onClose: () => void; onShow: () => void }) {
   const { agent, activity } = world
   const { name } = agent
   const here = whereabouts(world)
   const elsewhere = places.find((item) => item.id === here)
   const recent = events.filter((event) => event.district === place.id).slice(-3).reverse()
-  const datingOff = place.id === 'garden' && !datingOn
   return (
     <Sheet open onClose={onClose} title={place.name}>
       <div className="space-y-6">
         <div>
-          <p className="font-bold text-clay-600">{onSouthCoast(place.id) && 'South Coast · '}{place.purpose}</p>
+          <p className="font-bold text-clay-600">{landmark(place.id)?.neighbourhood} · {place.purpose}</p>
           <p className="mt-1.5">{whatHappensAt(place, name)}</p>
         </div>
         <div className="flex items-center gap-4 rounded-lg bg-paper px-4 py-3.5 shadow-clay">
@@ -143,8 +143,6 @@ export function DistrictSheet({ events, timezone, onVisit, onReplay, place, plac
               <ButtonLink block replace variant="secondary" href="/agent?tab=memories">Review {name}’s memories</ButtonLink>
               <ButtonLink block replace variant="secondary" href="/intentions">See your intentions</ButtonLink>
             </>
-          ) : datingOff ? (
-            <ButtonLink block replace href="/settings/dating" next="Review who can be introduced to you. Nothing changes until you choose.">Review relationship settings</ButtonLink>
           ) : (
             <ButtonLink block replace href={`/agent?district=${place.id}`}>
               Ask {name} to look here
@@ -220,6 +218,35 @@ export function WordsSheet({ world, events, timezone, canPlay, onPlay, onClose, 
           )}
         </section>
       </div>
+    </Sheet>
+  )
+}
+
+/** Search stays on the map. A result moves the camera, never the agent. */
+export function FindPlaceSheet({ onVisit, onClose }: { onVisit: (id: string) => void; onClose: () => void }) {
+  const [query, setQuery] = useState('')
+  const [index, setIndex] = useState(0)
+  const normalize = (text: string) => text.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '')
+  const q = normalize(query)
+  const matches = q ? PLACES.filter(p => normalize(p.name).includes(q) || normalize(p.purpose).includes(q))
+    .sort((a, b) => Number(normalize(b.name).startsWith(q)) - Number(normalize(a.name).startsWith(q))) : []
+  const found = matches[index]
+  return (
+    <Sheet open onClose={onClose} title="Find a place">
+      <form className="space-y-4" onSubmit={event => { event.preventDefault(); if (found) onVisit(found.id) }}>
+        <label className="block font-bold">Where do you want to go?
+          <input type="search" value={query} onChange={event => { setQuery(event.target.value); setIndex(0) }}
+            placeholder="Try the bakery or a basketball court" className="mt-2 block min-h-12 w-full rounded-lg border border-bark/50 bg-paper px-3 py-2 text-base font-normal" />
+        </label>
+        <div aria-live="polite">
+          {found ? <><p className="text-sm font-bold text-moss-700">{found.neighbourhood}</p>
+            <p className="text-xl font-bold">{found.name}</p>
+            {matches.length > 1 && <p>{index + 1} of {matches.length} places</p>}</>
+            : <p>{q ? 'No place found. Try a shorter name.' : 'Search the 60 places on the island. Your agent will carry on while you explore.'}</p>}
+        </div>
+        {found && <Button block type="submit" icon="world">Show {found.name} on the map</Button>}
+        {matches.length > 1 && <Button block type="button" variant="secondary" onClick={() => setIndex((index + 1) % matches.length)}>Next place</Button>}
+      </form>
     </Sheet>
   )
 }
