@@ -19,7 +19,6 @@ Supabase handles sign-in only. Railway runs everything else. Nothing in this gui
 
 These are known gaps in the product. The guide cannot work around them.
 
-1. **The gateway file is for the local stack only.** `infra/gateway/Caddyfile` uses fixed local names and ports, and it does not trust Railway's proxy. Production needs the version in [Gateway](#gateway).
 2. **The API can only use path-style bucket addresses.** New Railway buckets use the other style, with the bucket name in front of the host. The bucket's Credentials tab says which style it needs. If it says virtual-hosted, photos will probably fail until `apps/api/internal/platform/storage` supports it.
 3. **Erasing a sign-in has not been tried with a new Supabase secret key.** The API sends the key in both the `apikey` and `Authorization` headers. Supabase says that new `sb_secret_` keys belong in `apikey` only. Test an account deletion on a staging project. If it fails, use the legacy `service_role` key until the code changes.
 
@@ -27,7 +26,7 @@ These are known gaps in the product. The guide cannot work around them.
 
 | Service | Built from | Start command | Before each deployment | Health check |
 |---|---|---|---|---|
-| gateway | `caddy:2-alpine` with the file below | the image's own | — | `/healthz`, which web answers |
+| gateway | `infra/gateway` | the image's own | — | `/healthz`, which web answers |
 | web | `apps/web` | the image's own | — | `/healthz` |
 | api | `apps/api` | `/alter api` | `/alter migrate` | `/readyz` |
 | worker | `apps/api` | `/alter worker` | `/alter migrate` | `/readyz` |
@@ -44,35 +43,14 @@ These are known gaps in the product. The guide cannot work around them.
 
 The browser uses one address for the pages and for `/v1`. The API sends no CORS headers, so it cannot live on another domain. The gateway joins the two.
 
-This file passes `caddy validate`. It has not run on Railway.
+It is built from [infra/gateway](../infra/gateway): `Dockerfile` and `Caddyfile.production`. The file named `Caddyfile` is for the local stack only.
 
-```caddyfile
-{
-	auto_https off
-	admin off
-	servers {
-		trusted_proxies static private_ranges 100.64.0.0/10
-		trusted_proxies_strict
-	}
-}
+`scripts/check-gateway.sh` tests it with the real web and API images and a stand-in for Railway's proxy. It checks separate rate limits for two clients, forged client addresses, HTTPS-only headers and the WebSocket. It has not run on Railway.
 
-:{$PORT:8088} {
-	header {
-		-Server
-		X-Content-Type-Options nosniff
-		Referrer-Policy strict-origin-when-cross-origin
-	}
-	handle /v1/* {
-		reverse_proxy api.railway.internal:8080
-	}
-	handle {
-		reverse_proxy web.railway.internal:3000
-	}
-}
-```
-
-- Set `PORT=8080` on api and `PORT=3000` on web, so that the names above are right.
-- `trusted_proxies` matters. Without it every member seems to come from one address, and together they reach the limit of 1,200 requests a minute. Pages also lose their HTTPS-only headers.
+- The services must be named `api` and `web`. The gateway looks for `api.railway.internal:8080` and `web.railway.internal:3000`.
+- Set `PORT=8080` on api and `PORT=3000` on web. Railway sets `PORT` on the gateway.
+- The gateway believes client addresses only from Railway's proxy: first `X-Real-IP`, which Railway documents, then `X-Forwarded-For`. Without this every member would share one limit of 1,200 requests a minute.
+- Every answer tells browsers to use HTTPS only, for one year and for all subdomains. Make sure that every subdomain of the public address supports HTTPS.
 - After the first deployment, confirm that Railway's proxy reaches the gateway from one of those networks. Sign in from two connections and check that one busy connection does not slow the other.
 - If the gateway cannot reach web, set `HOSTNAME=::` on web. Some Railway networks use IPv6 only.
 
@@ -405,7 +383,7 @@ Look up the current price of each one. This guide gives none.
 
 **Settings**
 
-- [ ] The three gaps at the top are fixed and tested on staging.
+- [ ] The known gaps at the top are fixed and tested on staging.
 - [ ] `APP_ENV=production` on api, worker and web.
 - [ ] `PUBLIC_URL/v1/config` says `"env":"production"` and `"test_members":false`.
 - [ ] `scripts/check-production.sh` passes with the image you deploy.

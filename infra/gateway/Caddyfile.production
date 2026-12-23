@@ -1,0 +1,44 @@
+# The public entrance on Railway. Railway ends HTTPS in front of it.
+# scripts/check-gateway.sh tests this file. docs/operations.md explains the setup.
+{
+	auto_https off
+	admin off
+	grace_period 10s
+	log {
+		level WARN
+	}
+	servers {
+		# Believe client addresses only from Railway's own proxy. Its X-Real-IP comes
+		# first; in X-Forwarded-For the last address that is not a proxy counts.
+		trusted_proxies static private_ranges 100.64.0.0/10
+		trusted_proxies_strict
+		client_ip_headers X-Real-IP X-Forwarded-For
+	}
+}
+
+:{$PORT:8088} {
+	header {
+		-Server
+		# On every answer, including static files. ">" replaces what a service sent and
+		# "?" fills in what it left out, so no header appears twice.
+		>Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		?X-Content-Type-Options nosniff
+		?Referrer-Policy strict-origin-when-cross-origin
+	}
+
+	# REST and the WebSocket at /v1/realtime. The API limits requests by this address,
+	# so it gets the one decided above and nothing a client wrote.
+	handle /v1/* {
+		reverse_proxy api.railway.internal:8080 {
+			header_up X-Forwarded-For {client_ip}
+			header_up -X-Real-IP
+		}
+	}
+
+	handle {
+		reverse_proxy web.railway.internal:3000 {
+			header_up X-Forwarded-For {client_ip}
+			header_up -X-Real-IP
+		}
+	}
+}

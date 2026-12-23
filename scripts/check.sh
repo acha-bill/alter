@@ -42,9 +42,11 @@ check_e2e() {
   (cd e2e && { [ -d node_modules ] || npm ci --no-audit --no-fund; } && npx playwright test)
 }
 
-# Production refuses development settings, and a backup restores. About two minutes.
+# Production refuses development settings, its gateway behaves, and a backup restores.
+# A few minutes.
 check_ops() {
   scripts/check-production.sh
+  scripts/check-gateway.sh
   node scripts/restore-drill.mjs
 }
 
