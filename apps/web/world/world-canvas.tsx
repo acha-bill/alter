@@ -1,0 +1,311 @@
+'use client'
+
+import { useCallback, useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode, type Ref } from 'react'
+import { cx } from '@/components'
+import type { ArtManifest } from '@/lib/art'
+import { parseWorldArt, type Rect, type WorldArt } from './core/art'
+import { noInsets, type Insets } from './core/camera'
+import type { World, WorldEvent } from './core/events'
+import type { Replay } from './core/replay'
+import type { Stage, StageStats, Target } from './render/stage'
+
+export type WorldHandle = {
+  /** Go to the member's agent and stay with it. */
+  follow: () => void
+  /** Bring a district to the middle of the map. */
+  lookAt: (district: string) => void
+  zoomBy: (factor: number) => void
+  /** Act out real events. `onEnd` runs once, when it finishes or is skipped. False when the map cannot play it. */
+  play: (replay: Replay, onStep: (index: number, event: WorldEvent) => void, onEnd: () => void) => boolean
+  stopReplay: () => void
+  /** Frame cost since the last call, and memory in use now. */
+  stats: () => StageStats | null
+}
+
+export type WorldCanvasProps = {
+  art: ArtManifest
+  world: World
+  /** Real events in any order. Only those newer than `world.last_seq` at first render are acted out. */
+  events: readonly WorldEvent[]
+  /** Names from the catalog, in the order Tab visits them. */
+  places: readonly { id: string; name: string }[]
+  onDistrictTap: (id: string) => void
+  onAgentTap: () => void
+  onPartnerTap: () => void
+  onNeighbourTap: (connectionId: string) => void
+  onFollowingChange?: (following: boolean) => void
+  /** `picture` when this device cannot draw the live map. */
+  onModeChange?: (mode: 'live' | 'picture') => void
+  /** Edges covered by other controls, in pixels. */
+  insets?: Insets
+  /** Controls floating over the map, in pixels from its top left corner. Labels avoid them. */
+  obstacles?: readonly Rect[]
+  /** Where the member lives, for day and night. */
+  timezone?: string
+  /** The current time. Only tests replace it. */
+  now?: () => Date
+  className?: string
+  ref?: Ref<WorldHandle>
+}
+
+const noObstacles: readonly Rect[] = []
+const deviceTime = () => new Date()
+const query = '(prefers-reduced-motion: reduce)'
+const subscribeStill = (notify: () => void) => {
+  const media = window.matchMedia(query)
+  media.addEventListener('change', notify)
+  return () => media.removeEventListener('change', notify)
+}
+const useStill = () => useSyncExternalStore(subscribeStill, () => window.matchMedia(query).matches, () => false)
+
+const PAN = 110
+const keys: Record<string, (stage: Stage) => void> = {
+  ArrowLeft: (stage) => stage.moveBy(PAN, 0),
+  ArrowRight: (stage) => stage.moveBy(-PAN, 0),
+  ArrowUp: (stage) => stage.moveBy(0, PAN),
+  ArrowDown: (stage) => stage.moveBy(0, -PAN),
+  '+': (stage) => stage.zoomBy(1.35),
+  '=': (stage) => stage.zoomBy(1.35),
+  '-': (stage) => stage.zoomBy(1 / 1.35),
+  '0': (stage) => stage.showAll(),
+}
+
+/** The living map. Everything social on it comes from `world` and `events`. */
+export function WorldCanvas(props: WorldCanvasProps) {
+  const art = useMemo(() => parseWorldArt(props.art), [props.art])
+  const [failures, setFailures] = useState(0)
+  const live = art !== null && failures < 3
+  const { onModeChange } = props
+
+  useEffect(() => onModeChange?.(live ? 'live' : 'picture'), [live, onModeChange])
+
+  if (!live) return <WorldPicture {...props} map={art} />
+  // A lost graphics context gets two fresh starts. No WebGL at all goes straight to the picture.
+  return <LiveWorld key={failures} {...props} map={art} onFail={(final) => setFailures((n) => (final ? 3 : n + 1))} />
+}
+
+function LiveWorld({ map, onFail, art, world, events, places, insets = noInsets, obstacles = noObstacles, timezone, now = deviceTime, className, ref, onFollowingChange, ...taps }: WorldCanvasProps & { map: WorldArt; onFail: (final: boolean) => void }) {
+  const still = useStill()
+  const host = useRef<HTMLDivElement>(null)
+  const mount = useRef<HTMLDivElement>(null)
+  const elements = useRef(new Map<string, HTMLElement>())
+  const [stage, setStage] = useState<Stage | null>(null)
+  const [ready, setReady] = useState(false)
+
+  const tap = (target: Target) => {
+    if (target.kind === 'agent') taps.onAgentTap()
+    else if (target.kind === 'partner') taps.onPartnerTap()
+    else if (target.kind === 'neighbour') taps.onNeighbourTap(target.id)
+    else taps.onDistrictTap(target.id)
+  }
+  const tapped = useEffectEvent(tap)
+  const following = useEffectEvent((value: boolean) => onFollowingChange?.(value))
+  const failed = useEffectEvent((final: boolean) => onFail(final))
+  const opening = useEffectEvent(() => ({ world, insets, now }))
+
+  useEffect(() => {
+    let current: Stage | null = null
+    let left = false
+    void (async () => {
+      try {
+        if (!hasWebGL()) throw new Error('no WebGL')
+        const { Stage } = await import('./render/stage')
+        if (left) return
+        const created = await Stage.create({
+          ...opening(), host: host.current!, mount: mount.current!, art: map, manifest: art, timezone, still,
+          onTap: tapped,
+          onFollowing: following,
+          onLost: () => failed(false),
+          onReady: () => setReady(true),
+        })
+        if (left) return created.destroy()
+        current = created
+        setStage(created)
+      } catch {
+        if (!left) failed(true)
+      }
+    })()
+    return () => {
+      left = true
+      setStage(null)
+      setReady(false)
+      current?.destroy()
+    }
+  }, [art, map, still, timezone])
+
+  // State first, then what happened: the end position is known before anything is acted out.
+  useEffect(() => stage?.setWorld(world), [stage, world])
+  useEffect(() => stage?.setEvents(events), [stage, events])
+  useEffect(() => stage?.setInsets(insets), [stage, insets])
+  useEffect(() => stage?.setObstacles(obstacles), [stage, obstacles])
+
+  const labels = useMemo(() => labelsFor(world, places, map), [world, places, map])
+  const names = labels.map((label) => `${label.id}:${label.text}`).join('|')
+  useEffect(() => {
+    if (!stage) return
+    let left = false
+    const measure = () => {
+      if (!left) stage.setLabels(elements.current)
+    }
+    measure()
+    void document.fonts?.ready.then(measure)
+    return () => {
+      left = true
+    }
+  }, [stage, names])
+
+  useImperativeHandle(ref, () => ({
+    follow: () => stage?.follow(),
+    lookAt: (district) => stage?.lookAt(district),
+    zoomBy: (factor) => stage?.zoomBy(factor),
+    play(replay, onStep, onEnd) {
+      stage?.play(replay, onStep, onEnd)
+      return stage !== null
+    },
+    stopReplay: () => stage?.stopReplay(),
+    stats: () => stage?.stats() ?? null,
+  }), [stage])
+
+  function onKeyDown(event: KeyboardEvent) {
+    const move = keys[event.key]
+    if (!move || !stage || event.metaKey || event.ctrlKey || event.altKey) return
+    event.preventDefault()
+    move(stage)
+  }
+
+  const register = useCallback((id: string) => (element: HTMLElement | null) => {
+    if (element) elements.current.set(id, element)
+    else elements.current.delete(id)
+  }, [])
+
+  return (
+    <div
+      ref={host}
+      role="group"
+      aria-label="Map of the World. Arrow keys move it, plus and minus zoom, zero shows the whole island. Press Tab to visit each place."
+      tabIndex={0}
+      onKeyDown={onKeyDown}
+      className={cx('relative size-full cursor-grab touch-none overflow-clip bg-[#3db0a8] outline-none select-none active:cursor-grabbing', className)}
+    >
+      <div ref={mount} className={cx('absolute inset-0 transition-opacity duration-700 [&>canvas]:block', !ready && 'opacity-0')} />
+      {!ready && <span className="sr-only">Opening the map</span>}
+      {labels.map((label) => (
+        <MapLabel
+          key={label.id}
+          {...label}
+          ref={register(label.id)}
+          onClick={() => tap(label.target)}
+          onFocus={(event) => {
+            if (!event.currentTarget.matches(':focus-visible')) return
+            stage?.setFocus(label.id)
+            if (label.target.kind === 'district') stage?.lookAt(label.target.id)
+            else if (label.target.kind !== 'neighbour') stage?.follow()
+          }}
+          onBlur={() => stage?.setFocus(null)}
+        />
+      ))}
+      {/* Drawn above the labels because the canvas would cover an outline of the map itself. */}
+      <span aria-hidden="true" className="pointer-events-none absolute inset-1.5 rounded-lg [div:focus-visible>&]:ring-4 [div:focus-visible>&]:ring-ink [div:focus-visible>&]:ring-inset" />
+    </div>
+  )
+}
+
+type Label = { id: string; text: string; spoken: string; target: Target; look: 'agent' | 'partner' | 'neighbour' | 'here' | 'place' }
+
+function labelsFor(world: World, places: WorldCanvasProps['places'], map: WorldArt): Label[] {
+  const { agent, activity, neighbours } = world
+  const partner = activity.partner && (activity.state === 'investigating' || activity.state === 'waiting') ? activity.partner : null
+  const district = activity.state === 'home' || activity.state === 'paused' ? 'home' : activity.district
+  return [
+    { id: 'agent', text: agent.name, spoken: `${agent.name}, your agent`, target: { kind: 'agent' }, look: 'agent' },
+    ...(partner ? [{ id: 'partner', text: partner.name, spoken: `${partner.name}, the agent ${agent.name} is talking to`, target: { kind: 'partner' }, look: 'partner' } as const] : []),
+    ...places.filter((place) => map.districts.some((item) => item.id === place.id)).map((place): Label => ({
+      id: place.id,
+      text: place.name,
+      spoken: place.id === district ? `${place.name}. ${agent.name} is here` : place.name,
+      target: { kind: 'district', id: place.id },
+      look: place.id === district ? 'here' : 'place',
+    })),
+    ...neighbours.map(({ connection_id: id, look }): Label => ({ id, text: look.name, spoken: `${look.name}, agent of someone you are connected with`, target: { kind: 'neighbour', id }, look: 'neighbour' })),
+  ]
+}
+
+const looks: Record<Label['look'], string> = {
+  agent: 'bg-clay-500 text-paper',
+  partner: 'bg-moss-800 text-paper',
+  neighbour: 'bg-ink/75 text-paper text-[0.8125rem]',
+  here: 'bg-paper text-ink ring-2 ring-clay-500',
+  place: 'bg-paper text-ink',
+}
+
+function MapLabel({ id, text, spoken, look, target, ref, ...events }: Label & { ref: Ref<HTMLButtonElement>; onClick: () => void; onFocus: (event: React.FocusEvent<HTMLButtonElement>) => void; onBlur: () => void }) {
+  return (
+    <button
+      ref={ref}
+      type="button"
+      data-label={id}
+      data-kind={target.kind}
+      aria-label={spoken}
+      aria-haspopup="dialog"
+      {...events}
+      // The button keeps its size when it shrinks to a dot, so measuring it is always right.
+      className="group absolute top-0 left-0 rounded-full outline-none before:absolute before:-inset-x-1 before:-inset-y-2 not-data-[state=shown]:pointer-events-none not-data-[state=shown]:before:hidden"
+    >
+      <span className={cx('block rounded-full px-3 py-1.5 text-[0.9375rem] leading-none font-bold whitespace-nowrap opacity-0 shadow-lift transition-opacity duration-200 group-data-[state=shown]:opacity-100 group-focus-visible:outline-3 group-focus-visible:outline-offset-2 group-focus-visible:outline-ink', looks[look])}>
+        {text}
+      </span>
+      <span aria-hidden="true" className="absolute bottom-0 left-1/2 hidden size-3.5 -translate-x-1/2 rounded-full bg-paper shadow-lift ring-2 ring-ink/50 before:absolute before:-inset-3 group-data-[state=dot]:pointer-events-auto group-data-[state=dot]:block" />
+    </button>
+  )
+}
+
+/** The painted island with the same places to tap, for devices that cannot draw the live map. */
+function WorldPicture({ map, world, places, insets = noInsets, className, ref, onDistrictTap, onAgentTap }: WorldCanvasProps & { map: WorldArt | null }) {
+  useImperativeHandle(ref, () => ({ follow() {}, lookAt() {}, zoomBy() {}, play: () => false, stopReplay() {}, stats: () => null }), [])
+  const frame = useRef<HTMLDivElement>(null)
+  const at = (x: number, y: number) => ({ left: `${(x / map!.width) * 100}%`, top: `${(y / map!.height) * 100}%` })
+  const { agent, activity } = world
+  const district = activity.state === 'home' || activity.state === 'paused' || activity.state === 'returning' ? 'home' : (activity.district ?? 'plaza')
+  const here = map?.districts.find((item) => item.id === district)
+  const share = here && map ? here.x / map.width : 0.5
+  useEffect(() => {
+    const element = frame.current
+    if (element) element.scrollLeft = element.scrollWidth * share - element.clientWidth / 2
+  }, [share])
+  let body: ReactNode = null
+  if (map) {
+    body = (
+      <div className="relative w-full min-w-[46rem]" style={{ aspectRatio: `${map.width} / ${map.height}` }}>
+        <img src={map.day.sizes.find((size) => size.width >= 1500)?.src ?? map.day.sizes.at(-1)!.src} width={map.width} height={map.height} alt="" className="size-full" />
+        {here && (
+          <button type="button" onClick={onAgentTap} aria-haspopup="dialog" style={at(here.x, here.bounds.y + here.bounds.height)} className="absolute z-10 min-h-11 -translate-x-1/2 -translate-y-1/2 rounded-full bg-clay-500 px-4 font-bold text-paper shadow-lift">
+            {agent.name} is here
+          </button>
+        )}
+        {places.map((place) => {
+          const spot = map.districts.find((item) => item.id === place.id)
+          return spot && (
+            <button key={place.id} type="button" onClick={() => onDistrictTap(place.id)} aria-haspopup="dialog" style={at(spot.label.x, spot.label.y)} className="absolute min-h-11 -translate-x-1/2 rounded-full bg-paper px-3 text-[0.9375rem] leading-none font-bold whitespace-nowrap text-ink shadow-lift">
+              {place.name}
+            </button>
+          )
+        })}
+      </div>
+    )
+  }
+  return (
+    <div ref={frame} role="group" aria-label="Picture of the World" className={cx('size-full overflow-auto overscroll-contain bg-[#3db0a8]', className)} style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>
+      {body}
+    </div>
+  )
+}
+
+function hasWebGL() {
+  try {
+    const context = document.createElement('canvas').getContext('webgl2')
+    context?.getExtension('WEBGL_lose_context')?.loseContext()
+    return context !== null
+  } catch {
+    return false
+  }
+}

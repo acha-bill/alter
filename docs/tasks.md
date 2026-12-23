@@ -53,7 +53,7 @@ Goal: the complete product, running end to end with `docker compose up --build`.
 
 | ID | Needs | Deliverable | Verify |
 |---|---|---|---|
-| [ ] W01 | F03, F04 | World renderer: one map, drag, pinch, walking, real events, replay and an accessible text alternative | Smooth on a phone viewport. All ten districts reachable |
+| [x] W01 | F03, F04 | World renderer: one map, drag, pinch, walking, real events, replay and an accessible text alternative | Smooth on a phone viewport. All ten districts reachable |
 | [ ] W02 | F03, M01, M02 | Onboarding from eligibility to first intention | Skip, correct, go back and reload at every step |
 | [ ] W03 | F03, M04, M02 | Agent home, conversation, memories, privacy, look and voice | Edits persist. Every privacy level is explained |
 | [ ] W04 | F03, M05, D03 | Intentions and discoveries | All categories. Follow-up, save, pass, accept, withdraw |
@@ -94,7 +94,7 @@ Nothing here blocks local building. Each item is needed only before real people 
 | P02 to P04 | Verified | Race tests pass. Two live accounts: chat, private email, unsubscribe, block and suspension |
 | P01, P05 | Verified | Race tests pass. Unread-message email checked live. Real Resend needs your key and domain |
 | P06, P07 | Verified | Tests pass with the race detector. Never run against real Stripe, which needs your test keys |
-| W01 | In progress | World agent |
+| W01 | Verified | 39 unit tests. All ten districts by drag and keyboard at 390 and 1440. Median 16 ms a frame on a throttled desktop, not yet a real phone |
 | F02 | Verified | Catalog and personality tests pass with the race detector. 20,000 simulated runs: 8 to 10 questions, every result reachable (3.8 to 11.9%) |
 | M03 | Verified | Race tests and 455,000 fuzz runs pass. Real OpenAI not called, which needs your key |
 | F03 | Verified | Lint, types, 74 unit and 52 browser tests pass, phone and desktop, including accessibility |

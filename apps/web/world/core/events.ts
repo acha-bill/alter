@@ -1,0 +1,38 @@
+import type { Schemas } from '@/lib/api/client'
+
+export type World = Schemas['World']
+export type WorldEvent = Schemas['WorldEvent']
+export type AgentLook = Schemas['AgentLook']
+
+export type Timeline = {
+  /** Oldest first, one entry per `seq`. */
+  events: readonly WorldEvent[]
+  /** Highest `seq` taken in, including events no longer kept. */
+  lastSeq: number
+}
+
+export const emptyTimeline: Timeline = { events: [], lastSeq: 0 }
+
+const KEEP = 400
+
+/**
+ * Adds events in any order. Repeats are dropped, holes in the numbering are normal, and
+ * late arrivals are filed where they belong. Returns the same object when nothing is new.
+ */
+export function addEvents(timeline: Timeline, incoming: readonly WorldEvent[], keep = KEEP): Timeline {
+  const known = new Set(timeline.events.map((event) => event.seq))
+  const oldest = timeline.events[0]?.seq ?? 0
+  const full = timeline.events.length >= keep
+  const added: WorldEvent[] = []
+  for (const event of incoming) {
+    if (!Number.isFinite(event.seq) || known.has(event.seq) || (full && event.seq < oldest)) continue
+    known.add(event.seq)
+    added.push(event)
+  }
+  if (!added.length) return timeline
+  const events = [...timeline.events, ...added].sort((a, b) => a.seq - b.seq).slice(-keep)
+  return { events, lastSeq: Math.max(timeline.lastSeq, events.at(-1)!.seq) }
+}
+
+/** Events that happened after `seq`, oldest first. */
+export const eventsAfter = (events: readonly WorldEvent[], seq: number) => events.filter((event) => event.seq > seq)

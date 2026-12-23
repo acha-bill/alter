@@ -38,7 +38,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       <a href="#content" className="fixed top-3 left-3 z-50 -translate-y-20 rounded-full bg-ink px-5 py-3 font-bold text-paper focus:translate-y-0">Skip to content</a>
       <Rail path={path} me={me} />
       <div className="flex min-h-dvh flex-col lg:pl-[var(--shell-left)]">
-        <OfflineBar />
+        {/* The World explains being offline on the map itself. */}
+        {!full && <OfflineBar />}
         {!focused && <PhoneHeader path={path} me={me} floating={full} />}
         <main id="content" tabIndex={-1} className={cx('flex min-w-0 flex-1 flex-col outline-none', !focused && !full && 'max-lg:pb-[var(--shell-bottom)]')}>{children}</main>
       </div>

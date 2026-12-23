@@ -1201,6 +1201,8 @@ export interface components {
             autonomy?: components["schemas"]["Autonomy"];
         };
         AgentLook: {
+            /** @description True when a simulated development member owns this agent */
+            test_member?: boolean;
             name: string;
             avatar_id: string;
             accent: string;
@@ -1380,7 +1382,7 @@ export interface components {
                 look: components["schemas"]["AgentLook"];
             }[];
             totals: {
-                /** @description null when too few to report without identifying anyone */
+                /** @description Agents that went out in the last 24 hours. null when too few to report without identifying anyone */
                 exploring_now: number | null;
             };
             /** Format: int64 */

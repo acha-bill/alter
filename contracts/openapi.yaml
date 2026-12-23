@@ -418,7 +418,7 @@ components:
       type: object
       required: [name, avatar_id, personality_id]
       properties: {name: {type: string, minLength: 1, maxLength: 24}, avatar_id: {type: string}, personality_id: {type: string}, accent: {type: string}, accessory: {type: string}, home_theme: {type: string}, autonomy: {$ref: '#/components/schemas/Autonomy'}}
-    AgentLook: {type: object, required: [name, avatar_id, accent, accessory], properties: {name: {type: string}, avatar_id: {type: string}, accent: {type: string}, accessory: {type: string}}}
+    AgentLook: {type: object, required: [name, avatar_id, accent, accessory], properties: {test_member: {type: boolean, description: True when a simulated development member owns this agent}, name: {type: string}, avatar_id: {type: string}, accent: {type: string}, accessory: {type: string}}}
     Agent:
       allOf:
         - {$ref: '#/components/schemas/AgentInput'}
@@ -477,7 +477,7 @@ components:
         agent: {$ref: '#/components/schemas/Agent'}
         activity: {type: object, required: [state, text], properties: {state: {enum: [home, paused, exploring, investigating, waiting, returning]}, district: {type: [string, 'null']}, text: {type: string}, intention_id: {type: [string, 'null']}, partner: {oneOf: [{$ref: '#/components/schemas/AgentLook'}, {type: 'null'}]}, checks: {type: array, items: {$ref: '#/components/schemas/Check'}}}}
         neighbours: {type: array, description: Agents of connected people only, items: {type: object, required: [connection_id, look], properties: {connection_id: {type: string, format: uuid}, look: {$ref: '#/components/schemas/AgentLook'}}}}
-        totals: {type: object, required: [exploring_now], properties: {exploring_now: {type: [integer, 'null'], description: null when too few to report without identifying anyone}}}
+        totals: {type: object, required: [exploring_now], properties: {exploring_now: {type: [integer, 'null'], description: Agents that went out in the last 24 hours. null when too few to report without identifying anyone}}}
         last_seq: {type: integer, format: int64}
     Check: {type: object, required: [key, label, state], properties: {key: {type: string}, label: {type: string}, state: {enum: [met, unmet, unknown]}}}
     Person: {type: object, required: [id, first_name, agent, test_member], properties: {id: {type: string, format: uuid}, first_name: {type: string}, age_range: {type: [string, 'null']}, headline: {type: [string, 'null']}, area_label: {type: [string, 'null']}, distance_band: {type: [string, 'null'], description: 'e.g. "Within 10 km". Never exact'}, photo_url: {type: [string, 'null'], description: Only after both accept}, verified: {type: boolean}, test_member: {type: boolean}, agent: {$ref: '#/components/schemas/AgentLook'}}}

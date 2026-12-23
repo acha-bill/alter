@@ -1,0 +1,465 @@
+import type { AvatarMotion, Point } from '@/lib/art'
+import type { Occluder, WorldArt } from './art'
+import type { AgentLook, World, WorldEvent } from './events'
+import { along, buildGraph, findPath, nearestNode, smooth, toRoute, type Graph, type Route } from './graph'
+import type { Replay } from './replay'
+
+/** One character as it should be drawn right now. `x` and `y` are where its feet touch the ground. */
+export type ActorView = Point & {
+  id: string
+  kind: 'agent' | 'partner' | 'neighbour'
+  look: AgentLook
+  facing: 1 | -1
+  motion: AvatarMotion
+  /** Seconds spent in this motion, already scaled so feet and ground agree. */
+  time: number
+  alpha: number
+}
+
+/** Seconds one pass of the walk frames takes, and the ground it covers as a share of a character's height. */
+const WALK_CYCLE = 4 / 6
+const STRIDE = 0.79
+const REPLAY_PACE = 1.8
+
+type Spot = { node: string; at: Point }
+type Step = { do: 'walk'; to: string; pair?: boolean } | { do: 'act'; motion: AvatarMotion; seconds: number }
+
+class Actor {
+  x = 0
+  y = 0
+  facing: 1 | -1 = 1
+  motion: AvatarMotion = 'idle'
+  time = 0
+  alpha = 0
+  leaving = false
+  private route: Route | null = null
+  private travelled = 0
+
+  constructor(readonly id: string, readonly kind: ActorView['kind'], public look: AgentLook, private readonly height: number) {}
+
+  get walking() {
+    return this.route !== null
+  }
+
+  stand(at: Point) {
+    this.route = null
+    this.x = at.x
+    this.y = at.y
+    this.play('idle')
+  }
+
+  walk(points: readonly Point[]) {
+    const route = toRoute(smooth(points))
+    if (route.length < 2) return this.stand(points.at(-1) ?? this)
+    this.route = route
+    this.travelled = 0
+    this.play('walk')
+  }
+
+  play(motion: AvatarMotion) {
+    if (this.motion === motion) return
+    this.motion = motion
+    this.time = 0
+  }
+
+  face(other: Point) {
+    if (Math.abs(other.x - this.x) > 1) this.facing = other.x > this.x ? 1 : -1
+  }
+
+  step(dt: number, pace: number) {
+    this.alpha = this.leaving ? Math.max(0, this.alpha - dt / 0.5) : Math.min(1, this.alpha + dt / 0.35)
+    this.time += dt * (this.route ? pace : 1)
+    if (!this.route) return
+    this.travelled += ((this.height * STRIDE) / WALK_CYCLE) * pace * dt
+    const at = along(this.route, this.travelled)
+    this.x = at.x
+    this.y = at.y
+    // Looks a little ahead so a winding path does not flip the figure back and forth.
+    const ahead = along(this.route, this.travelled + this.height * 0.5).x - at.x
+    if (Math.abs(ahead) > this.height * 0.14) this.facing = ahead > 0 ? 1 : -1
+    if (this.travelled >= this.route.length) {
+      this.route = null
+      this.play('idle')
+    }
+  }
+
+  view(): ActorView {
+    return { id: this.id, kind: this.kind, look: this.look, x: this.x, y: this.y, facing: this.facing, motion: this.motion, time: this.time, alpha: this.alpha }
+  }
+}
+
+type Options = {
+  /** Reduced motion: characters appear where they are instead of walking there. */
+  still?: boolean
+  maxNeighbours?: number
+}
+
+/**
+ * Turns the member's World state and events into characters on the map. The state says
+ * where everyone ends up; events only decide what is acted out on the way. Nothing is
+ * shown that neither of them contains.
+ */
+export class Director {
+  readonly graph: Graph
+  private agent: Actor | null = null
+  private partner: Actor | null = null
+  private neighbours: Actor[] = []
+  private world: World | null = null
+  private seen = 0
+  private queue: { event: WorldEvent; steps: Step[]; index?: number }[] = []
+  private steps: Step[] = []
+  private wait = 0
+  private jump: Point | null = null
+  private clock = 0
+  private strolled = 0
+  private out = false
+  private readonly spots = new Map<string, Spot>()
+  private replaying: { onStep: (index: number, event: WorldEvent) => void; onEnd: () => void } | null = null
+
+  constructor(private readonly art: WorldArt, private readonly options: Options = {}) {
+    this.graph = buildGraph(art.nodes, art.paths)
+  }
+
+  get isReplaying() {
+    return this.replaying !== null
+  }
+
+  /** Nobody is moving or about to, so the picture only changes with the camera. */
+  get settled() {
+    return !this.replaying && !this.queue.length && !this.steps.length && !this.wait && !this.jump && !this.actors().some((actor) => actor.walking || (actor.leaving ? actor.alpha > 0 : actor.alpha < 1))
+  }
+
+  setWorld(world: World) {
+    const first = !this.world
+    this.world = world
+    this.setNeighbours(world.neighbours)
+    if (!this.agent) this.agent = new Actor('agent', 'agent', lookOfAgent(world.agent), this.art.characterHeight)
+    this.agent.look = lookOfAgent(world.agent)
+    if (first) {
+      this.seen = world.last_seq
+      this.agent.stand(this.pose().at)
+      this.settle(true)
+    }
+  }
+
+  /** Acts out events that happened since the last call. Older ones are history. */
+  setEvents(events: readonly WorldEvent[]) {
+    if (!this.world) return
+    const fresh = events.filter((event) => event.seq > this.seen).sort((a, b) => a.seq - b.seq)
+    if (!fresh.length) return
+    this.seen = fresh.at(-1)!.seq
+    if (this.replaying) return
+    // After a long gap only the latest moments are worth walking through.
+    this.queue = [...this.queue, ...fresh.map((event) => ({ event, steps: this.liveSteps(event) }))].slice(-4)
+  }
+
+  play(replay: Replay, onStep: (index: number, event: WorldEvent) => void, onEnd: () => void) {
+    if (!this.agent || !replay.events.length) return onEnd()
+    this.replaying = { onStep, onEnd }
+    this.steps = []
+    this.wait = 0
+    this.dismissPartner()
+    this.queue = replay.events.map((event, index) => ({ event, index, steps: [...stepsFor(event), { do: 'act', motion: 'idle', seconds: reading(event.text) }] }))
+    this.jump = this.spot(replay.from).at
+  }
+
+  stopReplay() {
+    if (!this.replaying) return
+    const { onEnd } = this.replaying
+    this.replaying = null
+    this.queue = []
+    this.steps = []
+    this.wait = 0
+    const { at } = this.pose()
+    const near = this.agent && Math.hypot(this.agent.x - at.x, this.agent.y - at.y) < this.art.characterHeight
+    if (!near || this.agent?.walking) this.jump = at
+    onEnd()
+  }
+
+  step(dt: number) {
+    const { agent } = this
+    if (!agent || !this.world) return
+    this.clock += dt
+    const pace = this.replaying ? REPLAY_PACE : 1
+    if (this.jump) {
+      agent.leaving = true
+      agent.step(dt * 2, pace)
+      if (agent.alpha <= 0 || this.options.still) {
+        agent.stand(this.jump)
+        agent.leaving = false
+        this.jump = null
+      }
+    } else {
+      agent.step(dt, pace)
+      if (!agent.walking) this.direct(dt)
+    }
+    if (this.partner) {
+      this.partner.step(dt, 1)
+      if (this.partner.leaving && this.partner.alpha <= 0) this.partner = null
+    }
+    for (const neighbour of this.neighbours) neighbour.step(dt, 1)
+  }
+
+  views(): ActorView[] {
+    return this.actors().map((actor) => actor.view())
+  }
+
+  /** Where the agent's feet are. */
+  get position(): Point | null {
+    return this.agent && { x: this.agent.x, y: this.agent.y }
+  }
+
+  /** Where someone stands when they are in a district. Never behind something painted in front. */
+  spot(district: string): Spot {
+    const known = this.spots.get(district) ?? this.findSpot(district)
+    this.spots.set(district, known)
+    return known
+  }
+
+  private findSpot(district: string): Spot {
+    const place = this.art.districts.find((item) => item.id === district) ?? this.art.districts.find((item) => item.id === 'plaza') ?? this.art.districts[0]
+    const start = place?.entry ?? Object.keys(this.graph.nodes)[0] ?? ''
+    const queue = [start]
+    const visited = new Set(queue)
+    while (queue.length) {
+      const node = queue.shift()!
+      const at = this.graph.nodes[node]
+      if (at && !this.art.occluders.some((item) => hides(item, at, this.art.characterHeight))) return { node, at }
+      for (const edge of this.graph.edges[node] ?? []) {
+        if (visited.has(edge.to)) continue
+        visited.add(edge.to)
+        queue.push(edge.to)
+      }
+    }
+    return { node: start, at: this.graph.nodes[start] ?? { x: this.art.width / 2, y: this.art.height / 2 } }
+  }
+
+  private actors(): Actor[] {
+    return [...this.neighbours, ...(this.partner ? [this.partner] : []), ...(this.agent ? [this.agent] : [])]
+  }
+
+  /** With the other agent's look known, both meet and talk for real, so nothing is mimed alone first. */
+  private liveSteps(event: WorldEvent): Step[] {
+    const steps = stepsFor(event)
+    const meeting = event.kind === 'candidate_found' || event.kind === 'investigation_started'
+    return meeting && this.pairs ? steps.filter((step) => step.do === 'walk') : steps
+  }
+
+  private direct(dt: number) {
+    const agent = this.agent!
+    if (this.wait > 0) {
+      this.wait = Math.max(0, this.wait - dt)
+      return
+    }
+    const step = this.steps.shift()
+    if (step?.do === 'walk') return this.send(this.spot(step.to))
+    if (step) {
+      agent.play(step.motion)
+      this.wait = step.seconds
+      return
+    }
+    const next = this.queue.shift()
+    if (next) {
+      this.steps = next.steps
+      if (next.index !== undefined) this.replaying?.onStep(next.index, next.event)
+      return
+    }
+    if (this.replaying) return this.stopReplay()
+    this.settle(false)
+  }
+
+  /** Where the state itself puts the agent. */
+  private pose(): Spot {
+    const { state, district } = this.world!.activity
+    const home = state === 'home' || state === 'paused' || state === 'returning'
+    return this.spot(home ? 'home' : (district ?? 'plaza'))
+  }
+
+  /** Where a partner stands: next to the agent, on whichever side has more path under it. */
+  private beside(at: Point): Point {
+    const reach = this.art.characterHeight * 0.86
+    const [right, left] = [1, -1].map((side) => ({ x: at.x + side * reach, y: at.y }))
+    return this.offPath(left!) < this.offPath(right!) * 0.8 ? left! : right!
+  }
+
+  /** Distance to the nearest point of any path. */
+  private offPath(point: Point): number {
+    let nearest = Infinity
+    for (const [a, b] of this.art.paths) {
+      const from = this.graph.nodes[a]!
+      const to = this.graph.nodes[b]!
+      const length = Math.hypot(to.x - from.x, to.y - from.y) || 1
+      const t = Math.min(1, Math.max(0, ((point.x - from.x) * (to.x - from.x) + (point.y - from.y) * (to.y - from.y)) / length ** 2))
+      nearest = Math.min(nearest, Math.hypot(from.x + (to.x - from.x) * t - point.x, from.y + (to.y - from.y) * t - point.y))
+    }
+    return nearest
+  }
+
+  private get pairs() {
+    const { state, partner } = this.world!.activity
+    return Boolean(partner) && (state === 'investigating' || state === 'waiting')
+  }
+
+  private settle(immediately: boolean) {
+    const agent = this.agent!
+    const { state, partner } = this.world!.activity
+    const pose = this.pose()
+    const atPose = Math.hypot(agent.x - pose.at.x, agent.y - pose.at.y) < 2
+
+    if (!this.pairs || this.partner?.leaving || (this.partner && !sameLook(this.partner.look, partner!))) this.dismissPartner()
+    if (!atPose && !this.out) return this.send(pose)
+
+    if (this.pairs) {
+      if (!atPose) return this.send(pose)
+      if (!this.partner) {
+        const beside = this.beside(pose.at)
+        this.partner = new Actor('partner', 'partner', partner!, this.art.characterHeight)
+        const approach = this.approach(pose.node)
+        this.partner.stand(immediately || this.options.still ? beside : approach)
+        if (!immediately && !this.options.still) this.partner.walk([approach, this.graph.nodes[pose.node]!, beside])
+      }
+      agent.face(this.partner)
+      if (this.partner.walking) return agent.play('greet')
+      this.partner.face(agent)
+      if (state === 'waiting') {
+        agent.play('idle')
+        this.partner.play('idle')
+        return
+      }
+      const mine = this.clock % 9 < 4.5
+      agent.play(mine ? 'talk' : 'idle')
+      this.partner.play(mine ? 'idle' : 'talk')
+      return
+    }
+
+    agent.play(state === 'paused' ? 'rest' : 'idle')
+    // Looking around: a few steps out and back, only while the state says it is exploring.
+    if (state === 'exploring' && !this.options.still) {
+      if (this.clock - this.strolled < 7) return
+      this.strolled = this.clock
+      const target = this.out ? pose : this.nearby(pose.node)
+      this.out = !this.out
+      this.send(target)
+    } else if (this.out) {
+      this.out = false
+      this.send(pose)
+    }
+  }
+
+  private send(spot: Spot) {
+    const agent = this.agent!
+    if (Math.hypot(agent.x - spot.at.x, agent.y - spot.at.y) < 2) return
+    const from = nearestNode(this.graph, agent)
+    const path = from && findPath(this.graph, from, spot.node)
+    if (this.options.still || !path) {
+      this.jump = spot.at
+      return
+    }
+    agent.walk([{ x: agent.x, y: agent.y }, ...path.map((id) => this.graph.nodes[id]!), spot.at])
+  }
+
+  /** A point on the path about two steps from `node`, on the side the partner will stand if there is one. */
+  private approach(node: string): Point {
+    const at = this.graph.nodes[node]!
+    const wanted = this.art.characterHeight * 1.8
+    const score = (point: Point) => Math.abs(Math.hypot(point.x - at.x, point.y - at.y) - wanted) + (point.x < at.x ? wanted / 3 : 0)
+    return Object.values(this.graph.nodes).reduce((best, point) => (score(point) < score(best) ? point : best), at)
+  }
+
+  private nearby(node: string): Spot {
+    const at = this.approach(node)
+    return { node: nearestNode(this.graph, at) ?? node, at }
+  }
+
+  private dismissPartner() {
+    if (this.partner) this.partner.leaving = true
+  }
+
+  private setNeighbours(list: World['neighbours']) {
+    const spots = neighbourSpots(this.art, this.graph, (id) => this.spot(id).at)
+    const shown = [...list].sort((a, b) => a.connection_id.localeCompare(b.connection_id)).slice(0, Math.min(this.options.maxNeighbours ?? 12, spots.length))
+    this.neighbours = shown.map((neighbour, i) => {
+      const existing = this.neighbours.find((actor) => actor.id === neighbour.connection_id)
+      const actor = existing ?? new Actor(neighbour.connection_id, 'neighbour', neighbour.look, this.art.characterHeight)
+      actor.look = neighbour.look
+      actor.stand(spots[i]!)
+      if (!existing) {
+        actor.time = (i * 1.37) % 3.5
+        actor.facing = spots[i]!.x > this.art.width * 0.47 ? -1 : 1
+      }
+      return actor
+    })
+  }
+}
+
+const lookOfAgent = ({ name, avatar_id, accent = '', accessory = '' }: World['agent']): AgentLook => ({ name, avatar_id, accent, accessory })
+
+/** What each real event looks like. See the event table in docs/technical.md. */
+export function stepsFor(event: WorldEvent): Step[] {
+  const there: Step[] = event.district ? [{ do: 'walk', to: event.district }] : []
+  const act = (motion: AvatarMotion, seconds: number): Step => ({ do: 'act', motion, seconds })
+  switch (event.kind) {
+    case 'intention_activated':
+      return [act('greet', 1.5)]
+    case 'search_started':
+      return [...there, act('idle', 0.8)]
+    case 'candidate_found':
+      return [...there, act('greet', 2)]
+    case 'investigation_started':
+      return [...there, act('talk', 2.7)]
+    case 'waiting':
+      return [...there, act('idle', 1.5)]
+    case 'discovery_ready':
+      return [...there, act('celebrate', 2), { do: 'walk', to: 'home' }, act('greet', 1.5)]
+    case 'introduction_accepted':
+      return [act('celebrate', 2.6)]
+    case 'group_forming':
+      return [...there, act('greet', 2)]
+    case 'paused':
+      return [{ do: 'walk', to: 'home' }, act('rest', 1.5)]
+    case 'returned_home':
+      return [{ do: 'walk', to: 'home' }, act('idle', 0.6)]
+    case 'resumed':
+      return [act('greet', 1.5)]
+    default:
+      return [act('idle', 0.5)]
+  }
+}
+
+/** Seconds to leave a caption up after the action, on top of the action itself. */
+const reading = (text: string) => Math.min(4, 1 + text.length / 40)
+
+const sameLook = (a: AgentLook, b: AgentLook) => a.name === b.name && a.avatar_id === b.avatar_id && a.accent === b.accent
+
+/** True when someone standing at `feet` with a companion would be partly covered. */
+function hides(item: Occluder, feet: Point, height: number) {
+  return feet.y < item.sortY && feet.x + height > item.x && feet.x - height < item.x + item.width && feet.y > item.y && feet.y - height < item.y + item.height
+}
+
+/**
+ * Standing places for connected people's agents. They are spread along the paths, clear of
+ * every district entrance, and never at the Garden or the member's Home, so a place never
+ * hints at what somebody is looking for.
+ */
+function neighbourSpots(art: WorldArt, graph: Graph, spotOf: (district: string) => Point): Point[] {
+  const height = art.characterHeight
+  const doors = art.districts.map((district) => spotOf(district.id))
+  const garden = art.districts.find((district) => district.id === 'garden')?.bounds
+  const centre = art.districts.find((district) => district.id === 'plaza') ?? { x: art.width / 2, y: art.height / 2 }
+  const far = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
+  const nodes = Object.entries(graph.nodes)
+    .filter(([id, at]) => {
+      if (id.startsWith('garden') || id.includes('--garden')) return false
+      if (garden && at.x > garden.x - height && at.y > garden.y - height) return false
+      return doors.every((door) => far(door, at) > height * 1.5) && !art.occluders.some((item) => hides(item, at, height))
+    })
+    .map(([, at]) => at)
+    .sort((a, b) => far(a, centre) - far(b, centre))
+  const spots: Point[] = []
+  for (const at of nodes) {
+    // A step off the middle of the path leaves room for the member's agent to pass.
+    const side = { x: at.x + (spots.length % 2 ? -1 : 1) * height * 0.22, y: at.y - height * 0.08 }
+    if (spots.every((other) => far(other, side) > height * 1.35)) spots.push(side)
+  }
+  return spots
+}
