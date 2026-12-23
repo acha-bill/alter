@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { at, Brand, Scene, SpeechBubble } from '@/components'
+import { Avatar, Brand, Scene, SpeechBubble } from '@/components'
 
 type Props = {
   title: ReactNode
@@ -13,15 +13,20 @@ type Props = {
 export function AuthFrame({ title, intro, says, children }: Props) {
   return (
     <div className="flex min-h-dvh flex-col lg:grid lg:grid-cols-[1.05fr_1fr]">
-      <header className="relative h-56 shrink-0 sm:h-80 lg:h-auto">
-        <Scene scene="onboarding" focus={{ x: 0.5, y: 0.56 }} sizes="(min-width: 1024px) 52vw, 100vw" priority>
-          <div style={at(0.4, 0.975)} className="w-[46%] -translate-y-full max-lg:hidden"><SpeechBubble tail="top" className="text-[1.1875rem]">{says}</SpeechBubble></div>
-        </Scene>
-        <Brand className="absolute top-3 left-3 bg-cream/90 px-4 text-ink sm:left-6 lg:top-8 lg:left-8" />
+      <header className="relative flex items-center justify-center px-5 pt-3 lg:p-6">
+        <div className="relative aspect-4/5 w-full max-w-[80svh] overflow-hidden rounded-xl max-lg:hidden">
+          <Scene scene="onboarding" sizes="50vw" priority />
+        </div>
+        <div className="w-full max-w-md lg:absolute lg:top-10 lg:left-10 lg:w-auto">
+          <Brand className="bg-cream/90 text-ink lg:px-4" />
+        </div>
       </header>
-      <main className="relative flex flex-1 justify-center rounded-t-xl bg-cream px-5 pb-12 max-lg:-mt-6 sm:px-8 lg:-ml-8 lg:items-center lg:rounded-l-xl lg:rounded-tr-none lg:px-14 lg:pt-8">
+      <main className="flex flex-1 justify-center px-5 pt-5 pb-12 sm:px-8 lg:items-center lg:px-14 lg:pt-12">
         <div className="w-full max-w-md animate-rise">
-          <SpeechBubble tail="top" className="mx-auto mb-7 -translate-y-4 text-center text-[1rem] lg:hidden">{says}</SpeechBubble>
+          <div className="mb-7 flex items-center gap-3 sm:gap-5">
+            <Avatar avatar="moss" size={88} priority />
+            <SpeechBubble className="min-w-0 text-[1rem]">{says}</SpeechBubble>
+          </div>
           <h1 className="display text-[2.375rem] sm:text-[3rem]">{title}</h1>
           {intro && <div className="mt-3 text-bark">{intro}</div>}
           <div className="mt-7">{children}</div>

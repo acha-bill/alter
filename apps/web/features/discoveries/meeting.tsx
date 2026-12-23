@@ -43,9 +43,9 @@ export function Meeting({ agent, person, district, status, className }: { agent:
 
 function Figure({ avatar, accent, name, className }: { avatar?: string; accent?: string; name: string; className?: string }) {
   return (
-    <div className={cx('flex w-[34%] max-w-52 flex-col items-center', className)}>
-      <Avatar avatar={avatar} accent={accent} size={138} className="sm:hidden" />
-      <Avatar avatar={avatar} accent={accent} size={200} className="max-sm:hidden" />
+    <div className={cx('flex w-[34%] max-w-52 flex-col items-center [container-type:inline-size]', className)}>
+      <Avatar avatar={avatar} accent={accent} size={138} className="max-w-full sm:hidden [&_img]:max-h-[100cqw] [&_img]:max-w-full [&_img]:object-contain" />
+      <Avatar avatar={avatar} accent={accent} size={200} className="max-w-full max-sm:hidden [&_img]:max-h-[100cqw] [&_img]:max-w-full [&_img]:object-contain" />
       <span className="-mt-1 max-w-full truncate rounded-full bg-paper px-3.5 py-0.5 text-[0.9375rem] font-bold shadow-clay">{name}</span>
     </div>
   )

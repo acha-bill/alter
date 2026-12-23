@@ -8,8 +8,8 @@
 .half .sew { clip-path: inset(-20px 50% -20px 0); animation: sewHalf 0.9s var(--ease-out) both; }
 .knot { animation: knot 0.5s 1.1s var(--ease-settle) both; transform-box: fill-box; transform-origin: center; }
 
-@keyframes fromLeft { from { translate: -28% 0 } }
-@keyframes fromRight { from { translate: 28% 0 } }
+@keyframes fromLeft { from { translate: -10% 0 } }
+@keyframes fromRight { from { translate: 10% 0 } }
 @keyframes sew { from { clip-path: inset(-20px 100% -20px 0) } }
 @keyframes sewHalf { from { clip-path: inset(-20px 100% -20px 0) } to { clip-path: inset(-20px 50% -20px 0) } }
 @keyframes knot { from { opacity: 0; scale: 0 } }

@@ -112,3 +112,22 @@ test('configuration and headers are safe', async ({ request }) => {
   expect(headers['x-content-type-options']).toContain('nosniff')
   expect(headers['x-powered-by']).toBeUndefined()
 })
+
+test('the selected agent and the sign-up guide fit on a narrow phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await expect(page.getByRole('main')).not.toContainText(/\b(?:tennis|dating)\b/i)
+  // Allow for fractional CSS pixels reported by IntersectionObserver.
+  const visible = { ratio: 0.99999 }
+  const selected = page.locator('[data-avatar]:has(input:checked) img')
+  await page.getByRole('button', { name: 'Next agent' }).scrollIntoViewIfNeeded()
+  const choices = page.locator('[data-avatar] input')
+  for (const choice of [choices.first(), choices.last()]) {
+    await choice.check()
+    await expect(selected).toBeInViewport(visible)
+  }
+  await page.getByRole('link', { name: 'Create your account' }).first().click()
+  await expect(page.getByText(/Hi, I’m Pip/)).toBeVisible()
+  await expect(page.getByRole('main').locator('img').first()).toBeInViewport(visible)
+})

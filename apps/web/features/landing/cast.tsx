@@ -33,14 +33,14 @@ export function Cast() {
   return (
     <section aria-labelledby="cast" className="overflow-hidden bg-ochre-100">
       <div className="mx-auto max-w-6xl px-5 pt-20 sm:px-8 lg:pt-28">
-        <h2 id="cast" className="display max-w-3xl text-[2.5rem] sm:text-[3.5rem]">One of them will suit you</h2>
-        <p className="mt-4 max-w-xl text-[1.1875rem] text-bark">A short personality check suggests an agent. You decide how it looks, how it talks and what it is called.</p>
+        <h2 id="cast" className="display max-w-3xl text-[2.5rem] sm:text-[3.5rem]">Give your agent a look</h2>
+        <p className="mt-4 max-w-xl text-[1.1875rem] text-bark">Try a few looks here. Once you join, you can choose your agent’s name, appearance and voice.</p>
       </div>
       <fieldset className="relative mt-4 min-w-0">
         <legend className="sr-only">Agents to choose from</legend>
         <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-24 bg-ochre-400/35" />
         <div ref={line} className="relative overflow-x-auto overscroll-x-contain [scrollbar-width:none]">
-          <div className="mx-auto flex w-max items-end px-5 pt-16 pb-10 sm:px-8">
+          <div className="mx-auto flex w-max items-end px-[max(2rem,calc(50vw-5rem))] pt-16 pb-10 lg:px-8">
             {ids.map((avatar) => {
               const checked = avatar === chosen
               return (

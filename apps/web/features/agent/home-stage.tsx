@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { at, cx, Scene } from '@/components'
+import { cx, Scene } from '@/components'
 import type { AvatarMotion } from '@/lib/art'
 import { Puppet } from './puppet'
 
@@ -20,28 +20,31 @@ type Props = {
   children?: ReactNode
 }
 
-/** The agent at home, standing on its rug. Fills its parent, which must be positioned. */
+/** The room can crop to fill. Reserve a separate slot for the whole sprite,
+ * beside the status card on phones and above it on larger screens. */
 export function HomeStage({ avatar, accent, motion, alt, scale = 0.62, aside, className, children }: Props) {
-  const box = useRef<HTMLDivElement>(null)
-  const [size, setSize] = useState({ width: 0, height: 0 })
+  const slot = useRef<HTMLDivElement>(null)
+  const [figure, setFigure] = useState(0)
+  const [portrait, setPortrait] = useState(false)
   useEffect(() => {
-    const element = box.current
-    if (!element || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(([entry]) => setSize({ width: Math.round(entry!.contentRect.width), height: Math.round(entry!.contentRect.height) }))
+    const element = slot.current
+    if (!element) return
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry!.contentRect
+      const stage = element.parentElement
+      setPortrait(Boolean(stage && stage.clientHeight > stage.clientWidth * 1.15))
+      // Leave the 16% margin the atlas reserves for movement.
+      setFigure(Math.floor(Math.min(height * scale, width * 0.84, height * 0.84, 520)))
+    })
     observer.observe(element)
     return () => observer.disconnect()
-  }, [])
-  const tall = size.height > size.width * 1.15
-  const figure = Math.round(Math.min(size.height * scale, size.width * (aside && !tall ? 0.4 : 0.62), 520))
+  }, [scale])
   return (
-    <div ref={box} className={cx('absolute inset-0 overflow-hidden bg-[#e9c9a0]', className)}>
-      {figure > 0 && (
-        <Scene scene={tall ? 'homePortrait' : 'home'} focus={{ x: 0.52, y: tall ? 0.66 : 0.72 }} sizes="(min-width: 1024px) 50vw, 100vw" priority className="bg-transparent">
-          <div style={at(aside && !tall ? { left: 0.23, right: 0.81 }[aside] : 0.52, tall ? 0.79 : 0.84)} className="-translate-x-1/2 -translate-y-full">
-            <Puppet avatar={avatar} accent={accent} motion={motion} size={figure} alt={alt} />
-          </div>
-        </Scene>
-      )}
+    <div className={cx('absolute inset-0 flex flex-col overflow-hidden bg-[#e9c9a0]', className)}>
+      {figure > 0 && <Scene scene={portrait ? 'homePortrait' : 'home'} focus={{ x: 0.52, y: portrait ? 0.66 : 0.72 }} sizes="(min-width: 1024px) 50vw, 100vw" priority className="bg-transparent" />}
+      <div ref={slot} className={cx('relative flex min-h-0 flex-1 items-end justify-center pb-3 lg:pb-5', aside && 'max-lg:w-[36%]', aside === 'right' && 'max-lg:ml-auto')}>
+        {figure > 0 && <Puppet avatar={avatar} accent={accent} motion={motion} size={figure} alt={alt} />}
+      </div>
       {children}
     </div>
   )

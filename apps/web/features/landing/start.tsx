@@ -12,7 +12,7 @@ export function Start({ block }: { block?: boolean }) {
   const { status } = useSession()
   if (status === 'signed_in') return <ButtonLink href="/world" size="lg" block={block} next="You are signed in on this device.">Open your World</ButtonLink>
   return (
-    <ButtonLink href="/sign-up" size="lg" block={block} next="Free, no card. Takes an email and a password.">
+    <ButtonLink href="/sign-up" size="lg" block={block} next="Free to join. No card needed.">
       Create your account
     </ButtonLink>
   )

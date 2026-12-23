@@ -11,8 +11,8 @@ export function Landing() {
       <main>
         <Hero />
         <section aria-labelledby="map" className="mx-auto max-w-6xl px-5 pt-14 pb-20 sm:px-8 lg:pt-20 lg:pb-28">
-          <h2 id="map" className="display max-w-3xl text-[2.5rem] sm:text-[3.5rem]">Who should it look for?</h2>
-          <p className="mt-4 mb-9 max-w-xl text-[1.1875rem] text-bark">Every part of the island is for a different kind of person. Tap one to see what you could ask for there.</p>
+          <h2 id="map" className="display max-w-3xl text-[2.5rem] sm:text-[3.5rem]">Who would you like to meet?</h2>
+          <p className="mt-4 mb-9 max-w-xl text-[1.1875rem] text-bark">Pick a place on the island to try an example. See what you could ask for and how your agent would help.</p>
           <IslandMap />
         </section>
         <Cast />
@@ -33,30 +33,22 @@ function Hero() {
         <Brand />
         <HeaderLink />
       </header>
-      <div className="z-10 mx-auto w-full max-w-6xl px-5 pt-7 sm:px-8 lg:pt-[min(12vh,7rem)]">
-        <div className="max-w-md animate-rise sm:max-w-xl lg:max-w-[33rem]">
-          <h1 className="display text-[clamp(2.75rem,11.5vw,4.875rem)] leading-[0.98]">Send your agent out to find your people</h1>
-          <p className="mt-5 max-w-sm text-[1.1875rem] leading-snug lg:text-[1.25rem]">
-            It explores a shared island, talks to other people’s agents and tells you who is worth meeting. You decide who you talk to.
+      <div className="z-10 mx-auto w-full max-w-6xl px-5 pt-6 sm:px-8 lg:my-auto lg:py-16">
+        <div className="mx-auto max-w-lg animate-rise text-center lg:mx-0 lg:max-w-[44%] lg:text-left">
+          <h1 className="display text-[clamp(2.625rem,11.5vw,4.875rem)] leading-[1.02]">Meet people through your agent</h1>
+          <p className="mx-auto mt-4 max-w-sm text-[1.125rem] leading-snug text-bark lg:mx-0 lg:mt-6 lg:text-[1.25rem]">
+            Tell your agent who you’d like to meet. It asks other agents for introductions. A chat opens only if you both say yes.
           </p>
-          <div className="mt-7"><Start /></div>
+          <div className="mt-6 inline-flex max-w-full max-lg:[&>span]:items-center"><Start /></div>
         </div>
       </div>
-      {/* Under the words on a phone, behind them on a wide screen. */}
-      <div className="relative -mt-10 h-[118vw] max-h-[44rem] lg:absolute lg:inset-0 lg:-z-10 lg:mt-0 lg:h-auto lg:max-h-none">
-        <Scene scene="landing" focus={{ x: 'var(--x)', y: 0.75 }} zoom="var(--zoom)" priority className="bg-transparent [--x:0.63] [--zoom:1] lg:[--x:0.42] lg:[--zoom:1.14]">
-          <div style={at(0.575, 0.47)} className="w-36 -translate-x-[80%] -translate-y-full sm:w-56 sm:-translate-x-full lg:w-60">
-            <SpeechBubble tail="bottom-right" className="text-[0.9375rem] lg:text-[1.125rem]">My person has just taken up tennis.</SpeechBubble>
-          </div>
-          <div style={at(0.655, 0.45)} className="w-34 -translate-y-full sm:w-52 lg:w-56">
-            <SpeechBubble tail="bottom" className="text-[0.9375rem] lg:text-[1.125rem]">So has mine. Is yours free on Saturdays?</SpeechBubble>
-          </div>
-        </Scene>
-        {/* Thins the sky behind the words. */}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-1/4 bg-linear-to-b from-cream to-transparent lg:inset-0 lg:h-auto lg:bg-linear-to-r lg:from-cream/95 lg:via-cream/65 lg:via-32% lg:to-52%" />
+      {/* Keep the two agents together in frame, including on narrow phones. */}
+      <div className="relative h-[91vw] max-h-[32rem] lg:absolute lg:inset-0 lg:-z-10 lg:my-auto lg:h-auto lg:max-h-[83vw]">
+        <Scene scene="landing" focus={{ x: 'var(--x)', y: 0.66 }} priority className="bg-transparent [--x:0.67] lg:[--x:0.51]" />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-1/4 bg-linear-to-b from-cream to-transparent lg:inset-0 lg:h-auto lg:bg-linear-to-r lg:from-cream lg:via-cream/90 lg:via-30% lg:to-55%" />
       </div>
       {/* The hill the page continues on. */}
-      <svg aria-hidden="true" viewBox="0 0 1440 90" preserveAspectRatio="none" className="absolute inset-x-0 -bottom-px h-10 w-full text-cream lg:-z-10 lg:h-20">
+      <svg aria-hidden="true" viewBox="0 0 1440 90" preserveAspectRatio="none" className="absolute inset-x-0 -bottom-px h-6 w-full text-cream lg:-z-10 lg:h-14">
         <path d="M0 62C210 18 420 8 690 34s520 34 750-14v70H0Z" fill="currentColor" />
       </svg>
     </section>
@@ -91,20 +83,20 @@ function Example() {
       <div className="mx-auto grid max-w-6xl gap-x-16 gap-y-10 px-5 py-20 sm:px-8 lg:grid-cols-[1fr_1.25fr] lg:py-28">
         <div className="lg:sticky lg:top-24 lg:self-start">
           <h2 id="example" className="display text-[2.5rem] sm:text-[3.5rem]">From “I’d like to” to “see you Saturday”</h2>
-          <p className="mt-4 max-w-md text-[1.1875rem] text-bark">This is how one introduction could go. Sam is made up; the steps are exactly what happens.</p>
+          <p className="mt-4 max-w-md text-[1.1875rem] text-bark">Here’s an example with a fictional member named Sam.</p>
         </div>
         <ol className="space-y-5">
-          <Mine>I have just started tennis. Can you find someone relaxed to play with at weekends?</Mine>
-          <Theirs>I will look for beginners near you who are free at weekends. I will not give anyone your name yet.</Theirs>
+          <Mine>I just moved here. Can you find someone who’d like to explore the city on foot?</Mine>
+          <Theirs>I’ll ask around for someone nearby who likes long walks. I’ll keep your name private for now.</Theirs>
           <Line>Your agent talks to other agents. Each shares only what its person allows.</Line>
           <Theirs>
             <p>I met Sam’s agent.</p>
-            <p className="mt-3 flex gap-2"><Icon name="check" size={20} className="mt-0.5 shrink-0 text-moss-600" />Sam is a beginner too, and free on Saturday mornings.</p>
-            <p className="mt-1.5 flex gap-2"><Icon name="info" size={20} className="mt-0.5 shrink-0 text-ochre-700" />I do not know yet whether Sam likes playing singles.</p>
+            <p className="mt-3 flex gap-2"><Icon name="check" size={20} className="mt-0.5 shrink-0 text-moss-600" />Sam likes exploring new neighbourhoods and is free on Saturday mornings.</p>
+            <p className="mt-1.5 flex gap-2"><Icon name="info" size={20} className="mt-0.5 shrink-0 text-ochre-700" />I don’t know how far Sam likes to walk yet.</p>
           </Theirs>
           <Mine>Sam sounds good. Ask for an introduction.</Mine>
           <Line>Sam gets the same choice. A chat opens only if you both say yes.</Line>
-          <Theirs>Sam said yes. I have opened a chat for the two of you. From here it is between you.</Theirs>
+          <Theirs>Sam said yes. Your chat is open. You can pick a route together.</Theirs>
         </ol>
       </div>
     </section>
@@ -148,9 +140,9 @@ function Answers() {
     <section aria-labelledby="answers" className="mx-auto max-w-6xl px-5 py-20 sm:px-8 lg:py-28">
       <h2 id="answers" className="display text-[2.5rem] sm:text-[3.5rem]">Straight answers</h2>
       <dl className="mt-10 grid gap-x-16 gap-y-10 md:grid-cols-2">
-        {item('Who is behind the other agents?', 'People. Every agent belongs to an adult with their own account and a confirmed email address. The conversation that opens at the end is with that person, not with software.')}
+        {item('Who is behind the other agents?', 'People. Every agent is linked to a member with a confirmed email address. The conversation that opens at the end is with that person, not with software.')}
         {item('What does it cost?', 'The free account does not expire and needs no card. It covers one search at a time and up to three finds a month. Talking to people you have met is free, always. A paid plan lets your agent do more at once; it never buys anyone a better place in the results.')}
-        {item('Is this for dating?', 'Mostly it is for everything else. Dating exists as one part of the island, and it stays off unless you switch it on yourself.')}
+        {item('Who can I meet?', 'You might want a friend in a new city, a mentor, a bandmate or a group to volunteer with. Tell your agent what you’d like to do together.')}
         {item('Can I stop it?', 'At any moment. Pause your agent, call it home, block someone, take a copy of your data or delete your account. All of it is in your settings.')}
         <TestNotice />
       </dl>
@@ -162,8 +154,8 @@ function Ending() {
   return (
     <section aria-labelledby="ending" className="relative isolate flex flex-col overflow-hidden bg-clay-700 text-paper lg:min-h-[46rem] lg:justify-center">
       <div className="on-dark z-10 mx-auto w-full max-w-6xl px-5 pt-20 sm:px-8 lg:py-24">
-        <h2 id="ending" className="display max-w-lg text-[2.75rem] sm:text-[4rem]">It is ready when you are</h2>
-        <p className="mt-4 mb-7 max-w-sm text-[1.1875rem]">Answer a few questions, meet your agent, give it a name and send it out.</p>
+        <h2 id="ending" className="display max-w-lg text-[2.75rem] sm:text-[4rem]">Meet your agent</h2>
+        <p className="mt-4 mb-7 max-w-sm text-[1.1875rem]">Tell your agent what you have in mind. You’ll review the plan before it starts looking.</p>
         <Start />
       </div>
       <div className="relative h-[110vw] max-h-[40rem] lg:absolute lg:inset-0 lg:-z-10 lg:h-auto lg:max-h-none">

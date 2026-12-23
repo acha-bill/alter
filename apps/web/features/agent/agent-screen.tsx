@@ -112,19 +112,20 @@ function Room({ agent, preview, speaking, small, pinned }: { agent: Agent; previ
         pinned && 'max-lg:sticky max-lg:top-2 max-lg:z-20 max-lg:shadow-lift',
       )}
     >
-      <HomeStage aside="left" avatar={look.avatar_id} accent={look.accent} motion={preview ? 'idle' : moment} scale={0.74} alt={`${agent.name}: ${catalog?.avatars.find(({ id }) => id === look.avatar_id)?.description ?? 'your agent'}`} />
-      <div className="absolute flex flex-col items-start rounded-md bg-paper/95 shadow-lift max-lg:top-2.5 max-lg:right-2.5 max-lg:max-h-[calc(100%-1.25rem)] max-lg:w-[57%] max-lg:overflow-y-auto max-lg:p-3 lg:inset-x-8 lg:bottom-8 lg:mx-auto lg:max-w-md lg:rounded-lg lg:p-6">
-        <h1 className="display max-w-full text-[1.375rem] break-words lg:text-[2.5rem]">{agent.name}</h1>
-        <p role="status" className={cx(small && 'max-lg:[@media(max-height:700px)]:line-clamp-1', 'mt-1 shrink-0 text-[0.9375rem] leading-snug lg:mt-2 lg:text-[1.0625rem]')}>{doing}</p>
-        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 lg:mt-4">
-          <Button variant="secondary" className="max-w-full max-lg:px-4 max-lg:text-[0.9375rem] max-[23rem]:px-2.5 max-[23rem]:text-[0.875rem]" busy={toggle.isPending} busyLabel={agent.paused ? 'Resuming' : 'Pausing'} onClick={() => toggle.mutate()}>{agent.paused ? 'Resume looking' : 'Pause all looking'}</Button>
-          {away && <ButtonLink href="/world" variant="quiet" className="max-lg:hidden">See it in the World</ButtonLink>}
+      <HomeStage aside="left" avatar={look.avatar_id} accent={look.accent} motion={preview ? 'idle' : moment} scale={0.74} alt={`${agent.name}: ${catalog?.avatars.find(({ id }) => id === look.avatar_id)?.description ?? 'your agent'}`}>
+        <div className="relative flex flex-col items-start rounded-md bg-paper/95 shadow-lift max-lg:absolute max-lg:top-2.5 max-lg:right-2.5 max-lg:max-h-[calc(100%-1.25rem)] max-lg:w-[57%] max-lg:overflow-y-auto max-lg:p-3 lg:mx-auto lg:mb-8 lg:max-h-[55%] lg:w-[calc(100%-4rem)] lg:max-w-md lg:overflow-y-auto lg:rounded-lg lg:p-6">
+          <h1 className="display max-w-full text-[1.375rem] break-words lg:text-[2.5rem]">{agent.name}</h1>
+          <p role="status" className={cx(small && 'max-lg:[@media(max-height:700px)]:line-clamp-1', 'mt-1 shrink-0 text-[0.9375rem] leading-snug lg:mt-2 lg:text-[1.0625rem]')}>{doing}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 lg:mt-4">
+            <Button variant="secondary" className="max-w-full max-lg:px-4 max-lg:text-[0.9375rem] max-[23rem]:px-2.5 max-[23rem]:text-[0.875rem]" busy={toggle.isPending} busyLabel={agent.paused ? 'Resuming' : 'Pausing'} onClick={() => toggle.mutate()}>{agent.paused ? 'Resume looking' : 'Pause all looking'}</Button>
+            {away && <ButtonLink href="/world" variant="quiet" className="max-lg:hidden">See it in the World</ButtonLink>}
+          </div>
+          <p className="mt-3 text-[0.9375rem] leading-snug text-bark max-lg:hidden">
+            {agent.paused ? 'Resuming continues every search that was running.' : 'Pausing stops all searching and contact with other agents at once. Your chats with people keep working.'}
+            {me?.unread.approvals ? ` It needs ${me.unread.approvals === 1 ? 'an answer' : `${me.unread.approvals} answers`} from you under Requests.` : ''}
+          </p>
         </div>
-        <p className="mt-3 text-[0.9375rem] leading-snug text-bark max-lg:hidden">
-          {agent.paused ? 'Resuming continues every search that was running.' : 'Pausing stops all searching and contact with other agents at once. Your chats with people keep working.'}
-          {me?.unread.approvals ? ` It needs ${me.unread.approvals === 1 ? 'an answer' : `${me.unread.approvals} answers`} from you under Requests.` : ''}
-        </p>
-      </div>
+      </HomeStage>
     </section>
   )
 }
