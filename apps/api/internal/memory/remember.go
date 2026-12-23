@@ -48,6 +48,9 @@ type NewFact struct {
 	Certainty  string // empty means Confirmed
 	Source     string
 	SourceRef  *uuid.UUID
+	// Set only when the member explicitly replaces an edited description
+	// with a fresh result or restores the original wording.
+	ReplaceEdit bool
 }
 
 // kind is how a memory category behaves by default.
@@ -119,7 +122,7 @@ func (s *Service) Remember(ctx context.Context, tx pgx.Tx, profile uuid.UUID, f 
 	err := tx.QueryRow(ctx, `SELECT id, body, certainty FROM memories WHERE profile_id = $1 AND key = $2 FOR UPDATE`,
 		profile, f.Key).Scan(&id, &body, &certainty)
 	if err == nil {
-		if certainty == Confirmed && f.Certainty == Inferred {
+		if certainty == Confirmed && f.Certainty == Inferred && !f.ReplaceEdit {
 			return id, nil
 		}
 		return id, s.rewrite(ctx, tx, id, f, k, body != f.Body)
@@ -195,7 +198,14 @@ func (s *Service) Note(ctx context.Context, tx pgx.Tx, profile uuid.UUID, catego
 	if body == "" {
 		return s.Forget(ctx, tx, profile, key)
 	}
-	_, err := s.Remember(ctx, tx, profile, NewFact{Category: category, Key: key, Body: body, Source: FromManual})
+	fact := NewFact{Category: category, Key: key, Body: body, Source: FromManual}
+	if key == "identity.area" {
+		// The choice survives clearing a place and choosing another later.
+		if err := tx.QueryRow(ctx, `SELECT area_visibility FROM profiles WHERE id = $1`, profile).Scan(&fact.Visibility); err != nil {
+			return err
+		}
+	}
+	_, err := s.Remember(ctx, tx, profile, fact)
 	return err
 }
 
@@ -298,6 +308,21 @@ func keyFor(category, body string) string {
 }
 
 var content = sync.OnceValues(catalog.Load)
+
+// Candidate lookup indexes the second part of the key. Keep the original
+// words distinct when one topic describes several different interests.
+func interestKey(body string) string {
+	fallback := keyFor("interests", body)
+	c, err := content()
+	if err != nil {
+		return fallback
+	}
+	topics := c.MatchTopics(body)
+	if len(topics) != 1 || topics[0].Sensitive {
+		return fallback
+	}
+	return "interest." + topics[0].ID + "." + fallback
+}
 
 func sensitive(text string) bool {
 	c, err := content()

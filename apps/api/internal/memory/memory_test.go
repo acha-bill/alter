@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"alter/internal/match"
 	"alter/internal/memory"
 	"alter/internal/platform/db"
 	"alter/internal/platform/testkit"
@@ -689,4 +690,50 @@ func TestNotebookLimitHoldsInParallel(t *testing.T) {
 	if n := scalar[int](t, w, `SELECT count(*) FROM memories WHERE profile_id = $1`, w.maya.ID); n != 500 {
 		t.Fatalf("%d memories", n)
 	}
+}
+
+func TestOnboardingSharingAndTopicLookup(t *testing.T) {
+	t.Parallel()
+	w := setup(t)
+	w.Exec(t, `UPDATE profiles SET onboarding_step='about' WHERE id=$1`, w.maya.ID)
+	add := func(category, body string) memory.Memory {
+		t.Helper()
+		return testkit.Call[memory.Memory](t, w.Env, w.maya, "POST", "/v1/memories", map[string]string{"category": category, "body": body}, 201)
+	}
+	if add("availability", "Free on Saturdays").Visibility != memory.Shareable ||
+		add("experiences", "I saw a play").Visibility != memory.Private ||
+		add("interests", "I am a practising muslim").Visibility != memory.AskFirst {
+		t.Fatal("incorrect setup defaults or sensitive topic protection")
+	}
+	add("interests", "Enjoys chess")
+	m := add("interests", "Enjoys hiking")
+	if m.Visibility != memory.Shareable || m.Source != memory.FromOnboarding {
+		t.Fatal("onboarding interest should be shareable")
+	}
+	w.Exec(t, `UPDATE profiles SET onboarding_step='done' WHERE id=$1`, w.maya.ID)
+	if add("interests", "Enjoys running").Visibility != memory.Matching {
+		t.Fatal("manual memory default was changed")
+	}
+	viewer := w.MemberWithAgent(t, "Lee", "Sky")
+	candidates := func(topic string, want int) {
+		t.Helper()
+		search := match.Want{ProfileID: viewer.ID, Category: "shared_activities", Topics: []string{topic}, RemoteOK: true, MaxDistanceKM: 25}
+		got, err := match.OpenTo(ctx, w.Deps.DB, search, w.Clock.Now(), &w.maya.ID, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got) != want {
+			t.Errorf("got %d candidates, want %d", len(got), want)
+		}
+	}
+	candidates("hiking", 1)
+	path := "/v1/memories/" + m.ID.String()
+	if got := w.Do(t, w.maya, "PATCH", path, `{"body":"Enjoys chess"}`).Status; got != 422 {
+		t.Fatalf("editing an interest into a duplicate returned %d", got)
+	}
+	testkit.Call[memory.Memory](t, w.Env, w.maya, "PATCH", path, `{"body":"Enjoys pottery"}`, 200)
+	candidates("hiking", 0)
+	candidates("pottery", 1)
+	testkit.Call[memory.Memory](t, w.Env, w.maya, "PATCH", path, `{"visibility":"restricted"}`, 200)
+	candidates("pottery", 0)
 }

@@ -88,7 +88,8 @@ func UpgradePlaces(ctx context.Context, pool *pgxpool.Pool) error {
 			}
 			if _, err := tx.Exec(ctx, `
      WITH changed AS (
-       UPDATE profiles SET legacy_place=false,area_label=$2,location=ST_SetSRID(ST_MakePoint($3,$4),4326)::geography
+       UPDATE profiles SET legacy_place=false,area_label=$2,
+         area_visibility=CASE WHEN $1<>$2 THEN 'private'::visibility ELSE area_visibility END,location=ST_SetSRID(ST_MakePoint($3,$4),4326)::geography
        WHERE legacy_place AND area_label=$1 RETURNING id
      )
      UPDATE memories SET body=CASE WHEN $2='' THEN 'No place selected' ELSE 'Lives around '||$2 END,

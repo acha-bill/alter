@@ -127,8 +127,8 @@ func (s *Service) withResult(ctx context.Context, fn func(tx pgx.Tx, me uuid.UUI
 	return out, nil
 }
 
-// rememberResult keeps the leanings as Matching memories and the description as a
-// Private one. They are inferred, so they never replace what the member corrected.
+// Only the description is shared by default. Individual scores and answers
+// stay private. Inferred leanings may help with matching, but are never quoted.
 func (s *Service) rememberResult(ctx context.Context, tx pgx.Tx, me uuid.UUID, res personality.Result) error {
 	for _, id := range catalog.Dimensions {
 		info, _ := s.catalog.DimensionInfo(id)
@@ -139,11 +139,10 @@ func (s *Service) rememberResult(ctx context.Context, tx pgx.Tx, me uuid.UUID, r
 			return err
 		}
 	}
-	// The description follows the result, so an earlier edit goes with it.
-	if err := s.memories.Forget(ctx, tx, me, summaryKey); err != nil {
-		return err
+	if !res.Known {
+		return s.memories.Forget(ctx, tx, me, summaryKey)
 	}
-	return s.keep(ctx, tx, me, summaryKey, res.Summary, memory.Private, res.Known)
+	return s.keep(ctx, tx, me, summaryKey, res.Summary, memory.Shareable, true)
 }
 
 func (s *Service) keep(ctx context.Context, tx pgx.Tx, me uuid.UUID, key, body, visibility string, known bool) error {
@@ -156,7 +155,7 @@ func (s *Service) keep(ctx context.Context, tx pgx.Tx, me uuid.UUID, key, body, 
 		return s.memories.Forget(ctx, tx, me, key)
 	}
 	_, err := s.memories.Remember(ctx, tx, me, memory.NewFact{Category: "personality", Key: key, Body: body,
-		Visibility: visibility, Certainty: memory.Inferred, Source: memory.FromOnboarding})
+		Visibility: visibility, Certainty: memory.Inferred, Source: memory.FromOnboarding, ReplaceEdit: key == summaryKey})
 	return err
 }
 
@@ -185,11 +184,8 @@ func (s *Service) editSummary(ctx context.Context, r *http.Request) (any, error)
 		if err != nil {
 			return err
 		}
-		if err := s.memories.Forget(ctx, tx, me, summaryKey); err != nil {
-			return err
-		}
 		fact := memory.NewFact{Category: "personality", Key: summaryKey, Body: original,
-			Visibility: memory.Private, Certainty: memory.Inferred, Source: memory.FromOnboarding}
+			Visibility: memory.Shareable, Certainty: memory.Inferred, Source: memory.FromOnboarding, ReplaceEdit: true}
 		if in.Summary != nil {
 			fact.Certainty = memory.Confirmed
 			// A memory holds 500 characters and the description 600.
@@ -199,7 +195,7 @@ func (s *Service) editSummary(ctx context.Context, r *http.Request) (any, error)
 				fact.Body = *in.Summary
 			}
 		} else if original == s.catalog.UnknownArchetype().Interpretation {
-			return nil
+			return s.memories.Forget(ctx, tx, me, summaryKey)
 		}
 		_, err = s.memories.Remember(ctx, tx, me, fact)
 		return err

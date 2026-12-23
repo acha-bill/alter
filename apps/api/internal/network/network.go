@@ -165,8 +165,8 @@ func (s *Service) facts(ctx context.Context, q db.Querier, owner, recipient, inv
 // side loads one person for a comparison with another.
 func (s *Service) side(ctx context.Context, q db.Querier, owner, other, investigation uuid.UUID, category string, want *match.Want) (match.Side, error) {
 	x := match.Side{ID: owner, Want: want}
-	if err := q.QueryRow(ctx, `SELECT first_name, headline, area_label, languages FROM profiles WHERE id = $1`, owner).
-		Scan(&x.Name, &x.Headline, &x.Area, &x.Languages); err != nil {
+	if err := q.QueryRow(ctx, `SELECT first_name, headline, languages FROM profiles WHERE id = $1`, owner).
+		Scan(&x.Name, &x.Headline, &x.Languages); err != nil {
 		return x, err
 	}
 	rows, err := q.Query(ctx, `SELECT split_part(key, '.', 3) FROM memories
@@ -178,6 +178,14 @@ func (s *Service) side(ctx context.Context, q db.Querier, owner, other, investig
 		return x, err
 	}
 	x.Facts, err = s.facts(ctx, q, owner, other, investigation, category)
+	// Use only the place cleared for this recipient and purpose. The profile
+	// centre can still enforce the member's distance limit without naming it.
+	for _, fact := range x.Facts.Shareable {
+		if fact.Key == "identity.area" {
+			x.Area = strings.TrimPrefix(fact.Body, "Lives around ")
+			break
+		}
+	}
 	return x, err
 }
 

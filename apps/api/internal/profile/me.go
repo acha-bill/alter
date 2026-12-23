@@ -172,7 +172,7 @@ func (s *Service) update(ctx context.Context, r *http.Request) (any, error) {
 				return err
 			}
 		}
-		if in.AreaLabel != nil && *in.AreaLabel != me.AreaLabel {
+		if in.AreaLabel != nil {
 			if err := s.note(ctx, tx, me.ID, "identity", "identity.area", "Lives around ", *in.AreaLabel); err != nil {
 				return err
 			}

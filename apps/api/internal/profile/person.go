@@ -49,17 +49,21 @@ func (s *Service) Person(ctx context.Context, q db.Querier, viewer, other uuid.U
 	var metres *float64
 
 	err := q.QueryRow(ctx, `
-		SELECT p.first_name, NULLIF(p.headline, ''), NULLIF(p.area_label, ''),
+		SELECT p.first_name, NULLIF(p.headline, ''), CASE WHEN place.id IS NOT NULL THEN NULLIF(p.area_label, '') END,
 		       p.email_verified_at IS NOT NULL, p.synthetic,
-		       (SELECT ST_Distance(ST_SetSRID(ST_MakePoint(round(ST_X(p.location::geometry) / s.x) * s.x, y.lat), 4326)::geography, v.location) + 2500
+		       CASE WHEN place.id IS NOT NULL THEN (SELECT ST_Distance(ST_SetSRID(ST_MakePoint(round(ST_X(p.location::geometry) / s.x) * s.x, y.lat), 4326)::geography, v.location) + 2500
 		          FROM (SELECT round(ST_Y(p.location::geometry) / 0.03) * 0.03 AS lat) y,
-		               LATERAL (SELECT 0.03 / GREATEST(cos(radians(y.lat)), 0.03) AS x) s),
+		               LATERAL (SELECT 0.03 / GREATEST(cos(radians(y.lat)), 0.03) AS x) s) END,
 		       CASE WHEN p.id = v.id OR EXISTS (SELECT 1 FROM connections c WHERE c.ended_at IS NULL
 		              AND c.a_id = LEAST(p.id, v.id) AND c.b_id = GREATEST(p.id, v.id))
 		            THEN p.photo_key END,
 		       COALESCE(a.name, 'Agent'), COALESCE(a.avatar_id, 'moss'),
 		       COALESCE(a.accent, 'default'), COALESCE(a.accessory, 'none')
 		FROM profiles p JOIN profiles v ON v.id = $1 LEFT JOIN agents a ON a.profile_id = p.id
+		LEFT JOIN memories place ON place.profile_id = p.id AND place.key = 'identity.area'
+		  AND place.visibility = 'shareable' AND place.body = 'Lives around ' || p.area_label
+		  AND NOT EXISTS (SELECT 1 FROM disclosure_overrides o WHERE o.profile_id = p.id
+		                  AND o.memory_category = 'identity' AND o.visibility <> 'shareable')
 		WHERE p.id = $2 AND p.deleted_at IS NULL AND p.suspended_at IS NULL AND NOT is_blocked($1, $2)`,
 		viewer, other).
 		Scan(&p.FirstName, &p.Headline, &p.AreaLabel, &p.Verified, &p.TestMember, &metres, &photo,

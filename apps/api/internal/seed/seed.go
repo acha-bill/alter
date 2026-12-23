@@ -127,6 +127,12 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, p person) (bool, error)
 	if _, err := tx.Exec(ctx, `INSERT INTO discovery_controls (profile_id, serendipity_enabled, max_distance_km) VALUES ($1, $2, 60)`, id, p.login == ""); err != nil {
 		return false, err
 	}
+	if at.label != "" {
+		if _, err := tx.Exec(ctx, `INSERT INTO memories (profile_id, category, key, body, visibility, source, created_at, updated_at)
+			VALUES ($1, 'identity', 'identity.area', $2, 'shareable', 'manual', $3, $3)`, id, "Lives around "+at.label, now); err != nil {
+			return false, err
+		}
+	}
 	for visibility, facts := range map[string][]string{"shareable": p.share, "ask": p.ask, "matching": p.matching} {
 		for _, f := range facts {
 			key, body, _ := strings.Cut(f, ": ")

@@ -110,11 +110,6 @@ func TestOnboardingOrder(t *testing.T) {
 		},
 		"agent": func() {
 			e.Exec(t, `INSERT INTO agents (profile_id, name, avatar_id, personality_id) VALUES ($1, 'Pip', 'moss', 'warm_encourager')`, me.ID)
-			// Results of the personality check do not count as telling the agent something.
-			e.Exec(t, `INSERT INTO memories (profile_id, category, key, body, source) VALUES ($1, 'personality', 'personality.novelty', 'x', 'onboarding')`, me.ID)
-		},
-		"about": func() {
-			testkit.Call[any](t, e, m, "POST", "/v1/memories", map[string]string{"category": "interests", "body": "Tennis"}, 201)
 		},
 		"intention": func() {
 			e.Exec(t, `INSERT INTO intentions (profile_id, category, objective, status) VALUES ($1, 'sports', 'Tennis', 'active')`, me.ID)
@@ -210,7 +205,8 @@ func TestPersonShowsOnlyWhatIsAllowed(t *testing.T) {
 	e, people := setup(t)
 	ctx := context.Background()
 	maya, noah := e.MemberWithAgent(t, "Maya", "Pip"), e.MemberWithAgent(t, "Noah", "Bo")
-	e.Exec(t, `UPDATE profiles SET headline = 'Learning tennis', area_label = 'Mississauga', photo_key = 'members/x/photo/secret.jpg',
+	testkit.Call[profile.Me](t, e, noah, "PATCH", "/v1/me", `{"area_label":"Mississauga, Ontario, Canada"}`, 200)
+	e.Exec(t, `UPDATE profiles SET headline = 'Learning tennis', photo_key = 'members/x/photo/secret.jpg',
 		birth_date = '1990-05-01', location = ST_MakePoint(-79.64, 43.59)::geography WHERE id = $1`, noah.ID)
 	e.Exec(t, `UPDATE profiles SET location = ST_MakePoint(-79.64, 43.65)::geography WHERE id = $1`, maya.ID)
 
@@ -297,7 +293,7 @@ func TestProfileDetailsBecomeMemories(t *testing.T) {
 	e, _ := setup(t)
 	m := e.Member(t, "Maya")
 	testkit.Call[profile.Me](t, e, m, "PATCH", "/v1/me", `{"languages":["French","french"," English "],"area_label":"Mississauga, Ontario, Canada"}`, 200)
-	if got := scalar[string](t, e, `SELECT string_agg(body || ':' || visibility, '|' ORDER BY key) FROM memories`); got != "Speaks French, English:matching|Lives around Mississauga, Ontario, Canada:private" {
+	if got := scalar[string](t, e, `SELECT string_agg(body || ':' || visibility, '|' ORDER BY key) FROM memories`); got != "Speaks French, English:matching|Lives around Mississauga, Ontario, Canada:shareable" {
 		t.Fatal(got)
 	}
 	testkit.Call[profile.Me](t, e, m, "PATCH", "/v1/me", `{"languages":[],"area_label":""}`, 200)
@@ -351,4 +347,48 @@ func TestPreviousDevicePointIsForgotten(t *testing.T) {
 	if me.HasLocation || me.AreaLabel != "Mississauga" {
 		t.Fatal("expected a city without a device location")
 	}
+}
+
+func TestPlaceSharingFollowsMemberChoice(t *testing.T) {
+	t.Parallel()
+	e, people := setup(t)
+	ctx := context.Background()
+	owner := e.MemberWithAgent(t, "Jules", "Pip")
+	viewer := e.MemberWithAgent(t, "Cory", "Ash")
+	city := func(place string) {
+		t.Helper()
+		testkit.Call[profile.Me](t, e, owner, "PATCH", "/v1/me", map[string]string{"area_label": place}, 200)
+	}
+	testkit.Call[profile.Me](t, e, viewer, "PATCH", "/v1/me", `{"area_label":"Toronto, Ontario, Canada"}`, 200)
+	check := func(shared bool) {
+		t.Helper()
+		p, err := people.Person(ctx, e.Deps.DB, viewer.ID, owner.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if (p.AreaLabel != nil) != shared || (p.DistanceBand != nil) != shared {
+			t.Errorf("area and distance visibility should both be %v", shared)
+		}
+	}
+	areaPath := func() string {
+		t.Helper()
+		return "/v1/memories/" + scalar[uuid.UUID](t, e, `SELECT id FROM memories WHERE profile_id=$1 AND key='identity.area'`, owner.ID).String()
+	}
+	city("Toronto, Ontario, Canada")
+	check(true)
+	for _, level := range []string{"private", "ask", "matching", "restricted"} {
+		testkit.Call[memory.Memory](t, e, owner, "PATCH", areaPath(), map[string]string{"visibility": level}, 200)
+		check(false)
+	}
+	city("Markham, Ontario, Canada")
+	check(false)
+	city("")
+	city("Toronto, Ontario, Canada")
+	check(false)
+	testkit.Call[memory.Memory](t, e, owner, "PATCH", areaPath(), `{"visibility":"shareable"}`, 200)
+	check(true)
+	if got := e.Do(t, owner, "DELETE", areaPath(), nil).Status; got != 204 {
+		t.Fatalf("remove area memory: %d", got)
+	}
+	check(false)
 }

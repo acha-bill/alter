@@ -43,9 +43,6 @@ var requirements = map[string]struct{ sql, message string }{
 		"Finish the personality check first. You can skip any question."},
 	"agent": {`SELECT EXISTS (SELECT 1 FROM agents WHERE profile_id = $1)`,
 		"Choose your agent's look and personality and give it a name first."},
-	"about": {`SELECT EXISTS (SELECT 1 FROM profiles WHERE id = $1 AND (area_label <> '' OR location IS NOT NULL))
-		OR EXISTS (SELECT 1 FROM memories WHERE profile_id = $1 AND key NOT LIKE 'personality.%')`,
-		"Tell your agent one thing about you first, such as an interest, when you are free or your area."},
 	"intention": {`SELECT EXISTS (SELECT 1 FROM intentions WHERE profile_id = $1 AND status NOT IN ('draft', 'cancelled'))`,
 		"Choose what your agent should look for first and confirm it."},
 }

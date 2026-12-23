@@ -139,6 +139,12 @@ func (s *Service) add(ctx context.Context, r *http.Request) (any, error) {
 	fact := NewFact{Category: in.Category, Body: in.Body, Source: FromManual}
 	if me.OnboardingStep != "done" {
 		fact.Source = FromOnboarding
+		if in.Category == "interests" || in.Category == "availability" {
+			fact.Visibility = Shareable
+		}
+		if in.Category == "interests" {
+			fact.Key = interestKey(in.Body)
+		}
 	}
 	var out Memory
 	err = db.Tx(ctx, s.DB, func(tx pgx.Tx) error {
@@ -204,11 +210,15 @@ func (s *Service) update(ctx context.Context, r *http.Request) (any, error) {
 	me := auth.Profile(ctx)
 	var out Memory
 	err = db.Tx(ctx, s.DB, func(tx pgx.Tx) error {
+		// Profile edits take this lock before changing the matching memory.
+		if err := lockNotebook(ctx, tx, me.ID); err != nil {
+			return err
+		}
 		if err := lockWaiting(ctx, tx, me.ID, id, ""); err != nil {
 			return err
 		}
-		var category, body string
-		err := tx.QueryRow(ctx, `SELECT category, body FROM memories WHERE id = $1 AND profile_id = $2 FOR UPDATE`, id, me.ID).Scan(&category, &body)
+		var category, body, key, source string
+		err := tx.QueryRow(ctx, `SELECT category, body, key, source FROM memories WHERE id = $1 AND profile_id = $2 FOR UPDATE`, id, me.ID).Scan(&category, &body, &key, &source)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return errNoMemory
 		}
@@ -220,8 +230,22 @@ func (s *Service) update(ctx context.Context, r *http.Request) (any, error) {
 			if in.Body != nil {
 				words = *in.Body
 			}
-			if _, err := tx.Exec(ctx, `UPDATE memories SET body = $2, certainty = 'confirmed', review_after = $3, updated_at = $4
-				WHERE id = $1`, id, words, s.reviewAt(kinds[category]), s.Clock()); err != nil {
+			if words != body && key == "identity.area" {
+				return httpx.Invalid("Change your city in Settings so your profile and your agent use the same place.")
+			}
+			if words != body && source == FromOnboarding && category == "interests" {
+				key = interestKey(words)
+				var duplicate bool
+				if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM memories WHERE profile_id=$1 AND key=$2 AND id<>$3)`,
+					me.ID, key, id).Scan(&duplicate); err != nil {
+					return err
+				}
+				if duplicate {
+					return httpx.Invalid("You already have that interest. Choose a different one or remove this copy.")
+				}
+			}
+			if _, err := tx.Exec(ctx, `UPDATE memories SET body = $2, certainty = 'confirmed', review_after = $3, updated_at = $4, key = $5
+				WHERE id = $1`, id, words, s.reviewAt(kinds[category]), s.Clock(), key); err != nil {
 				return err
 			}
 			if words != body {
@@ -233,6 +257,11 @@ func (s *Service) update(ctx context.Context, r *http.Request) (any, error) {
 		if in.Visibility != nil {
 			if err := s.setVisibility(ctx, tx, id, *in.Visibility); err != nil {
 				return err
+			}
+			if key == "identity.area" {
+				if _, err := tx.Exec(ctx, `UPDATE profiles SET area_visibility = $2 WHERE id = $1`, me.ID, *in.Visibility); err != nil {
+					return err
+				}
 			}
 		}
 		out, err = s.one(ctx, tx, me, id)

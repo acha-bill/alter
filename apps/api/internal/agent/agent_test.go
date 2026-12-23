@@ -118,7 +118,7 @@ func TestPersonalityCheck(t *testing.T) {
 		t.Fatalf("%+v", v)
 	}
 	levels := `SELECT string_agg(DISTINCT visibility::text || ' ' || certainty, ', ') FROM memories WHERE profile_id = $1`
-	if got := scalar[string](t, f, levels, maya.ID); got != "matching inferred, private inferred" {
+	if got := scalar[string](t, f, levels, maya.ID); got != "matching inferred, shareable inferred" {
 		t.Fatal(got)
 	}
 	if res := f.Do(t, noah, "GET", "/v1/personality", nil); res.Status != 404 {
@@ -130,9 +130,11 @@ func TestPersonalityCheck(t *testing.T) {
 		return scalar[string](t, f, `SELECT body || '/' || certainty || '/' || visibility FROM memories WHERE key = 'personality.summary'`)
 	}
 	edited := testkit.Call[personality.View](t, f.Env, maya, "PATCH", "/v1/personality", `{"summary":"I like quiet mornings."}`, 200)
-	if !edited.Edited || edited.Summary != "I like quiet mornings." || summary() != "I like quiet mornings./confirmed/private" {
+	if !edited.Edited || edited.Summary != "I like quiet mornings." || summary() != "I like quiet mornings./confirmed/shareable" {
 		t.Fatalf("%+v %s", edited, summary())
 	}
+	// An explicit privacy choice survives both edits and the original description.
+	f.Exec(t, `UPDATE memories SET visibility = 'private' WHERE key = 'personality.summary'`)
 	restored := testkit.Call[personality.View](t, f.Env, maya, "PATCH", "/v1/personality", `{"summary":null}`, 200)
 	if restored.Edited || restored.Summary != v.Summary || summary() != v.Summary+"/inferred/private" {
 		t.Fatalf("%+v %s", restored, summary())
