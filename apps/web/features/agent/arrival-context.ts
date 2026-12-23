@@ -18,7 +18,7 @@ export function placeContext(id: string | null, catalog: Catalog, agent: string)
   const example = kinds[0]?.examples[0]
   if (!place || !example) return undefined
   const looks = kinds.some(({ id: kind }) => kind === 'general') ? 'anything that has no place of its own' : sentence(kinds.map(({ label }) => label.toLowerCase()))
-  return { key: `district/${id}`, note: `${agent} goes to ${place.name.replace(/^The /, 'the ')} for ${looks}. This is only an example, so change it to what you want.`, draft: example }
+  return { key: `district/${id}`, note: `${agent} goes to ${place.name.replace(/^The /, 'the ')} for ${looks}. You can edit the example before sending.`, draft: example }
 }
 
 /**

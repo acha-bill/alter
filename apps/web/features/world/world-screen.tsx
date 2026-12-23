@@ -7,7 +7,7 @@ import { useArt } from '@/lib/art'
 import { useMe } from '@/lib/me'
 import { buildReplay, eventsAfter, noInsets, summarise, WorldCanvas, type Insets, type Replay, type World, type WorldEvent, type WorldHandle } from '@/world'
 import { ConversationsSheet, WorldInfoSheet } from './conversations'
-import { activityTitle, isOut, PLACES, when } from './copy'
+import { activityTitle, isOut, onSouthCoast, PLACES, when, whereabouts } from './copy'
 import { ActivitySheet, DistrictSheet, NeighbourSheet, WordsSheet } from './sheets'
 import { useIntentionList, usePause, usePlaces, useResume, useWorldEvents, useWorldState } from './use-world'
 import { lastSeen, markSeen } from './visits'
@@ -118,6 +118,21 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
 
   const unavailable = stale || !online
   const count = world.totals.online_now
+  const south = onSouthCoast(whereabouts(world))
+  const destination = south ? 'plaza' : 'market'
+  const navigation = (
+    <button
+      type="button"
+      data-floating=""
+      hidden={mode !== 'live' || !!playing || (following && !art.data?.world?.districts?.[destination])}
+      title={following ? `Cross the bridge to ${south ? 'the Plaza' : 'the South Coast'}` : `Follow ${agent.name}`}
+      onClick={() => following ? map.current?.lookAt(destination) : map.current?.follow()}
+      className="pointer-events-auto flex min-h-[44px] max-w-full items-center justify-center gap-1.5 rounded-full bg-paper px-2 py-1 text-sm leading-tight font-bold text-sea-900 shadow-lift ring-1 ring-ink/10 hover:bg-white active:bg-sea-100 min-[380px]:px-3 lg:min-h-13 lg:px-5 lg:text-base"
+    >
+      {following && <Icon name="forward" size={18} className={cx('shrink-0 max-[379px]:hidden', south ? '-rotate-90' : 'rotate-90')} />}
+      <span className="[overflow-wrap:anywhere]">{following ? south ? 'North Shore' : 'South Coast' : `Follow ${agent.name}`}</span>
+    </button>
+  )
   const controls = (
     <MapControls live={mode === 'live'} map={map} expanded={expanded} toggle={playing ? undefined : () => expand(!expanded)} onWords={() => setOpen({ kind: 'words' })} />
   )
@@ -176,13 +191,13 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
 
       <div ref={bottom} className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-3 px-3 pb-[calc(var(--shell-bottom)+0.5rem)] lg:right-auto lg:w-[28rem] lg:p-5 [&>*]:pointer-events-auto">
         <div className="flex flex-wrap-reverse items-end justify-between gap-2 lg:hidden [&&]:pointer-events-none [&>*]:pointer-events-auto">
-          <FollowButton name={agent.name} shown={mode === 'live' && !following && !playing} onClick={() => map.current?.follow()} />
+          <div className="min-w-16 flex-1 [&&]:pointer-events-none">{navigation}</div>
           {controls}
         </div>
         <section hidden={expanded} aria-label={playing ? 'Replay' : `What ${agent.name} is doing`} className="max-h-[45dvh] overflow-y-auto rounded-xl bg-paper/95 p-3 text-ink shadow-lift backdrop-blur-sm sm:p-4 ring-1 ring-ink/10">{card}</section>
       </div>
       <div className="pointer-events-none absolute right-5 bottom-5 hidden items-end gap-3 lg:flex [&>*]:pointer-events-auto">
-        <FollowButton name={agent.name} shown={mode === 'live' && !following && !playing} onClick={() => map.current?.follow()} />
+        {navigation}
         {controls}
       </div>
 
@@ -286,11 +301,6 @@ function ReplayCard({ index, total, event, timezone, onStop }: NonNullable<Playi
       <Button variant="secondary" className="mt-3 w-full" onClick={onStop}>Stop and go to now</Button>
     </>
   )
-}
-
-function FollowButton({ name, shown, onClick }: { name: string; shown: boolean; onClick: () => void }) {
-  if (!shown) return <span />
-  return <Button data-floating="" variant="secondary" className="animate-pop" onClick={onClick}>Follow {name}</Button>
 }
 
 const controls = {

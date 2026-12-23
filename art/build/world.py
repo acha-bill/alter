@@ -9,16 +9,25 @@ OUT = ART.parent / "apps/web/public/art/world"
 TILE = 828
 
 
-def plate(src, suffix):
+def plate(w, suffix):
     """Write one light version of the World: overview sizes and full-resolution tiles."""
-    im = Image.open(ART / "originals" / f"{src}.webp").convert("RGB")
-    W, H = im.size
+    W, H = w["width"], w["height"]
+    south = w["south"]
+    src = w["night" if suffix else "source"]
+    coast = south["night" if suffix else "day"]
+    im = Image.new("RGB", (W, H))
+    with Image.open(ART / "originals" / f"{src}.webp") as north, Image.open(ART / "originals" / f"{coast}.webp") as extension:
+        if north.width != W or north.height < south["top"] or extension.size != (W, H - south["top"]):
+            raise ValueError("World plates do not cover the path grid")
+        im.paste(north, (0, 0))
+        im.paste(extension, (0, south["top"]))
     a = np.asarray(im).astype(np.float32)
     edge = np.concatenate([a[:6].reshape(-1, 3), a[-6:].reshape(-1, 3), a[:, :6].reshape(-1, 3), a[:, -6:].reshape(-1, 3)])
     water = np.median(edge, 0)
     # The outer 48 px melt into one water colour, so the sea can continue past the image.
-    yy, xx = np.mgrid[0:H, 0:W]
-    t = np.clip(np.minimum.reduce([xx, yy, W - 1 - xx, H - 1 - yy]) / 48, 0, 1)
+    yy, xx = np.ogrid[0:H, 0:W]
+    edge_dist = np.minimum(np.minimum(xx, W - 1 - xx), np.minimum(yy, H - 1 - yy))
+    t = np.clip(edge_dist.astype(np.float32) / 48, 0, 1)
     t = (t * t * (3 - 2 * t))[..., None]
     im = Image.fromarray((a * t + water * (1 - t)).round().astype(np.uint8))
     sizes, items = [], []
@@ -39,8 +48,8 @@ def plate(src, suffix):
 def build():
     w = json.loads((ART / "world.json").read_text())
     OUT.mkdir(parents=True, exist_ok=True)
-    im, day = plate(w["source"], "")
-    dark, night = plate(w["night"], "-night")
+    im, day = plate(w, "")
+    dark, night = plate(w, "-night")
     W, H = im.size
     fx = lambda v: round(v / W, 5)
     fy = lambda v: round(v / H, 5)

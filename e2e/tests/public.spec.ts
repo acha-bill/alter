@@ -36,11 +36,26 @@ for (const path of pages) {
 
 test('the landing map works from the keyboard', async ({ page }) => {
   await page.goto('/')
+  const map = page.getByRole('group', { name: 'Places on the island' })
+  await map.scrollIntoViewIfNeeded()
+  await page.evaluate(() => document.fonts.ready)
+  const size = page.viewportSize()!
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: size.height })
+    const overlaps = await map.locator('label').evaluateAll(labels => {
+      const boxes = labels.map(el => el.getBoundingClientRect())
+      return boxes.some((a, i) => boxes.slice(i + 1).some(b => b.left < a.right && b.right > a.left && b.top < a.bottom && b.bottom > a.top))
+    })
+    expect(overlaps, `overlapping map choices at ${width}px`).toBe(false)
+  }
+  await page.setViewportSize(size)
   const friends = page.getByRole('radio', { name: 'Friends' })
   await friends.focus()
   await page.keyboard.press('ArrowRight')
   await expect(page.getByRole('radio', { name: 'Teammates' })).toBeChecked()
   await expect(page.getByText('An example at the Arena')).toBeVisible()
+  await page.getByRole('radio', { name: 'Outings' }).click()
+  await expect(page.getByText('An example at the Beach')).toBeVisible()
 })
 
 test('signing up needs only the keyboard', async ({ page }) => {

@@ -12,10 +12,21 @@ const phone: View = { width: 390, height: 844, insets: { top: 70, right: 0, bott
 const desktop: View = { width: 1336, height: 900, insets: noInsets }
 
 describe('art manifest', () => {
-  it('reads the shipped map', () => {
-    expect(art.districts).toHaveLength(10)
-    expect(art.day.tiles).toHaveLength(12)
+  it('covers both shores with matching day and night tiles', () => {
+    expect(art.districts).toHaveLength(14)
+    expect(art.day.tiles.reduce((area, tile) => area + tile.width * tile.height, 0)).toBe(art.width * art.height)
+    const bounds = ({ x, y, width, height }: (typeof art.day.tiles)[number]) => [x, y, width, height]
+    expect(art.night?.tiles.map(bounds)).toEqual(art.day.tiles.map(bounds))
+    expect(art.characterHeight).toBeCloseTo(168, 0)
     expect(art.districts.every((district) => art.nodes[district.entry])).toBe(true)
+  })
+
+  it('has an overview and detailed tiles small enough for a 2048px texture limit', () => {
+    for (const plate of [art.day, art.night!]) {
+      for (const image of [plate.sizes[0]!, ...plate.tiles]) {
+        expect(Math.max(image.width, image.height)).toBeLessThanOrEqual(2048)
+      }
+    }
   })
 
   it('survives missing and unknown keys', () => {
@@ -56,6 +67,13 @@ describe('paths', () => {
 
   it('connects every pair of districts', () => {
     for (const from of art.districts) for (const to of art.districts) expect(findPath(graph, from.entry, to.entry), `${from.id} to ${to.id}`).not.toBeNull()
+  })
+
+  it.each(['market', 'trail', 'greenhouse', 'beach'])('crosses the bridge to reach the %s from home', (id) => {
+    const place = art.districts.find((district) => district.id === id)!
+    expect(place.y).toBeGreaterThan(art.height / 2)
+    const route = findPath(graph, 'home_door', place.entry)!
+    expect(route.some((node) => node.includes('bridge'))).toBe(true)
   })
 
   it('finds the shortest way and reports none', () => {
@@ -116,12 +134,27 @@ describe('camera', () => {
     }
   })
 
-  it('shows the whole island when zoomed out', () => {
-    const { min } = zoomLimits(phone, art)
-    const camera = clampCamera({ x: 0, y: 0, zoom: 0 }, phone, art)
-    expect(camera.zoom).toBe(min)
-    expect(toScreen(camera, phone, { x: 0, y: 0 }).x).toBeCloseTo(0)
-    expect(toScreen(camera, phone, { x: 0, y: art.height / 2 }).y).toBeCloseTo(70 + (844 - 70 - 250) / 2)
+  it('fits both shores between the controls when zoomed out', () => {
+    for (const view of [phone, desktop, { ...phone, width: 375, height: 916 }]) {
+      const camera = clampCamera({ x: 0, y: 0, zoom: 0 }, view, art)
+      expect(camera.zoom).toBe(zoomLimits(view, art).min)
+      const top = toScreen(camera, view, { x: 0, y: 0 })
+      const bottom = toScreen(camera, view, { x: art.width, y: art.height })
+      expect(top.x).toBeGreaterThanOrEqual(-0.01)
+      expect(top.y).toBeGreaterThanOrEqual(view.insets.top - 0.01)
+      expect(bottom.x).toBeLessThanOrEqual(view.width + 0.01)
+      expect(bottom.y).toBeLessThanOrEqual(view.height - view.insets.bottom + 0.01)
+      expect(view.width - bottom.x).toBeCloseTo(top.x)
+      expect(view.height - view.insets.bottom - bottom.y).toBeCloseTo(top.y - view.insets.top)
+    }
+  })
+
+  it('keeps agents readable on a phone and leaves room for the district on wide displays', () => {
+    for (const view of [phone, desktop, { ...desktop, width: 3440, height: 1440 }]) {
+      const height = openingZoom(view, art, art.characterHeight) * art.characterHeight
+      expect(height).toBeGreaterThanOrEqual(83.99)
+      expect(height).toBeLessThanOrEqual(108.01)
+    }
   })
 
   it('fits the island above the card on a short phone and can zoom in to see the agent up close', () => {

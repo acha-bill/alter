@@ -61,15 +61,21 @@ The following district names are working concepts.
 | Home | Private agent interaction | Personalized house |
 | The Plaza | General discovery | Central square with a fountain |
 | The Café | Friendship and conversation | Outdoor cafés and terraces |
-| The Arena | Sports and recreation | Courts, fields and running paths |
+| The Arena | Sports | Courts, fields and running paths |
 | The District | Business and entrepreneurship | Modern offices and coworking spaces |
 | The Garden | Dating and romance | Gardens, bridges and evening lighting |
 | The Library | Learning and mentorship | Libraries and study spaces |
 | The Harbour | Travel and international connections | Waterfront and departing boats |
-| The Pavilion | Events and communities | Gathering spaces and amphitheatres |
+| The Pavilion | Entertainment and nights out | Gathering spaces and amphitheatres |
 | The Studio | Creativity and collaboration | Workshops and creative spaces |
+| The Market | Local community | An open-air square with produce stalls |
+| The Greenhouse | Volunteering | A conservatory and community garden |
+| The Trail | Fitness | A lodge and woodland boardwalk |
+| The Beach | Shared activities | Paddleboards and a picnic on the sand |
 
 Additional districts may be introduced as supported intentions expand.
+
+The bridge directly south of the Café leads to a fork around the waterfall. Both routes reach all four South Coast districts. The South Coast shortcut moves the camera. Only a real search or a replay sends the agent across the bridge.
 
 ## World interactions
 

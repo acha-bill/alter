@@ -4,7 +4,7 @@ import { Avatar, Banner, Button, ButtonLink, cx, EmptyState, Icon, Sheet, Speech
 import { errorMessage } from '@/lib/api/errors'
 import type { Schemas } from '@/lib/api/client'
 import { agentLabel, type AgentLook, type World, type WorldEvent } from '@/world'
-import { activityTitle, checkWords, inSentence, isOut, whatHappensAt, whereabouts, when, type Place } from './copy'
+import { activityTitle, checkWords, inSentence, isOut, onSouthCoast, whatHappensAt, whereabouts, when, type Place } from './copy'
 import { useAskForUpdate, useIntentionAction } from './use-world'
 
 type Intention = Schemas['Intention']
@@ -111,13 +111,13 @@ export function DistrictSheet({ events, timezone, onVisit, onReplay, place, plac
     <Sheet open onClose={onClose} title={place.name}>
       <div className="space-y-6">
         <div>
-          <p className="font-bold text-clay-600">{place.purpose}</p>
+          <p className="font-bold text-clay-600">{onSouthCoast(place.id) && 'South Coast · '}{place.purpose}</p>
           <p className="mt-1.5">{whatHappensAt(place, name)}</p>
         </div>
         <div className="flex items-center gap-4 rounded-lg bg-paper px-4 py-3.5 shadow-clay">
           <Avatar avatar={agent.avatar_id} accent={agent.accent} crop="portrait" size={56} />
           <p className="min-w-0 leading-snug">
-            {here === place.id ? activity.text : `${name} is not here now. ${name} is at ${elsewhere ? inSentence(elsewhere) : 'another place'}.`}
+            {here === place.id || !elsewhere || activity.state === 'returning' ? activity.text : `${name} is at ${inSentence(elsewhere)} right now.`}
           </p>
         </div>
         {recent.length > 0 && (

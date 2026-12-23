@@ -353,7 +353,12 @@ export class Stage {
     )
   }
 
-  private layer(plate: Plate): Layer {
+  private layer(source: Plate): Layer {
+    // A 1656px-wide overview now exceeds 2048px vertically. Small GPUs
+    // can still draw the whole coast from the preview and nearby tiles.
+    const { gl } = this.renderer
+    const limit = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number
+    const plate = { ...source, sizes: source.sizes.filter(({ width, height }) => Math.max(width, height) <= limit) }
     const root = new Container({ visible: false })
     const base = new Sprite({ visible: false })
     const tileRoot = new Container()
@@ -515,7 +520,7 @@ export class Stage {
     void this.start(layer)
     const base = layer.plate.sizes[layer.level]
     const sharp = this.camera.zoom * this.density
-    const needed = Boolean(base) && layer.level > 0 && sharp > (base!.width / this.options.art.width) * STRETCH
+    const needed = !!base && (layer.level > 0 || layer.plate.sizes.length === 1) && sharp > (base.width / this.options.art.width) * STRETCH
     layer.tileRoot.visible = needed
     if (!needed) return
     let loading = layer.tiles.filter((tile) => tile.loading).length

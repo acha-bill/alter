@@ -53,7 +53,11 @@ Characters are drawn facing right. Mirror them to walk left. `celebrate` and `re
 | `occluders` | Pieces to draw over characters whose `y` is less than `sortY`. |
 | `lights`, `water`, `characterHeight` | Lamp positions, the sea colour beyond the edge, and character height as a fraction of the map height. |
 
-`scenes` holds `home`, `homePortrait`, `onboarding` and `landing`, each with `sizes`. The home scenes have a `stage` point where the avatar stands. `spots` holds `no-discoveries`, `no-chats` and `offline`. `icons` holds `192`, `512`, `maskable`, `apple` and `favicon`.
+`scenes` holds `northShore`, `home`, `homePortrait`, `onboarding` and `landing`, each with `sizes`. The home scenes have a `stage` point where the avatar stands. `spots` holds `no-discoveries`, `no-chats` and `offline`. `icons` holds `192`, `512`, `maskable`, `apple` and `favicon`.
+
+## South Coast
+
+The World is 3312 × 4864. Both light variants use the original northern plate and a second plate starting at y = 2240. This overlap puts the bridge entrance on the Café paving. The two southern originals already include the finished crossing and shoreline. Their coordinates in `world.json` are absolute World pixels. Rebuild with `python art/build/build.py world scenes`. The `northShore` scene preserves the original onboarding camera and path.
 
 ## Add an avatar
 

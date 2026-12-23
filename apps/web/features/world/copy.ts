@@ -5,13 +5,17 @@ export const PLACES = [
   { id: 'home', name: 'Home', purpose: 'Your agent’s private place' },
   { id: 'plaza', name: 'The Plaza', purpose: 'General discovery' },
   { id: 'cafe', name: 'The Café', purpose: 'Friendship, parenthood and conversation' },
-  { id: 'arena', name: 'The Arena', purpose: 'Sports and fitness' },
+  { id: 'arena', name: 'The Arena', purpose: 'Sports' },
   { id: 'district', name: 'The District', purpose: 'Business and professional connections' },
   { id: 'garden', name: 'The Garden', purpose: 'Relationships' },
   { id: 'library', name: 'The Library', purpose: 'Learning and mentorship' },
   { id: 'harbour', name: 'The Harbour', purpose: 'Travel and international connections' },
-  { id: 'pavilion', name: 'The Pavilion', purpose: 'Events, communities and volunteering' },
+  { id: 'pavilion', name: 'The Pavilion', purpose: 'Entertainment and nights out' },
   { id: 'studio', name: 'The Studio', purpose: 'Creative work' },
+  { id: 'market', name: 'The Market', purpose: 'Local community' },
+  { id: 'greenhouse', name: 'The Greenhouse', purpose: 'Volunteering' },
+  { id: 'trail', name: 'The Trail', purpose: 'Fitness' },
+  { id: 'beach', name: 'The Beach', purpose: 'Shared activities' },
 ]
 export type Place = (typeof PLACES)[number]
 
@@ -19,16 +23,22 @@ const what: Record<string, (name: string) => string> = {
   home: (name) => `This is where ${name} lives. You talk here in private, and ${name} rests here when paused.`,
   plaza: (name) => `${name} comes here for requests that don’t belong to one particular place.`,
   cafe: (name) => `${name} comes here to look for new friends, other parents and good conversation.`,
-  arena: (name) => `${name} comes here to look for people to play, train or run with.`,
+  arena: (name) => `${name} can look for a teammate, a practice partner or a group that plays for fun.`,
   district: (name) => `${name} comes here to look for co-founders, colleagues and professional contacts.`,
   garden: (name) => `${name} comes here only if you allow introductions for a relationship. Only you can see it here.`,
   library: (name) => `${name} comes here to look for mentors, study partners and people to practise with.`,
   harbour: (name) => `${name} comes here to look for travel companions and people who know the places you’re visiting.`,
-  pavilion: (name) => `${name} comes here to look for events, local communities and volunteer projects.`,
+  pavilion: (name) => `${name} can find someone to join you for a film, a concert or a night out.`,
   studio: (name) => `${name} comes here to look for people to make things with.`,
+  market: (name) => `New in town? ${name} can help you meet neighbours and other newcomers, or find people who speak your language.`,
+  greenhouse: (name) => `Want to plant trees or help at a food bank? ${name} can look for people to volunteer with.`,
+  trail: (name) => `What’s your pace? ${name} can look for a walking buddy, a running partner or someone to work out with.`,
+  beach: (name) => `Have a plan and want some company? ${name} can look for someone to join you for a picnic, a class or a day trip.`,
 }
 
-export const whatHappensAt = (place: Place, name: string) => what[place.id]?.(name) ?? `${name} comes here for: ${place.purpose.toLowerCase()}.`
+export const whatHappensAt = (place: Place, name: string) => what[place.id]?.(name) ?? `${name} comes here for ${place.purpose.toLowerCase()}.`
+
+export const onSouthCoast = (district: string) => ['market', 'greenhouse', 'trail', 'beach'].includes(district)
 
 /** "The Café" in the middle of a sentence. */
 export const inSentence = (place: Place) => (place.id === 'home' ? 'home' : place.name.replace(/^The /, 'the '))

@@ -277,11 +277,14 @@ function WorldPicture({ map, world, places, insets = noInsets, className, ref, o
   const { agent, activity } = world
   const district = activity.state === 'home' || activity.state === 'paused' || activity.state === 'returning' ? 'home' : (activity.district ?? 'plaza')
   const here = map?.districts.find((item) => item.id === district)
-  const share = here && map ? here.x / map.width : 0.5
   useEffect(() => {
     const element = frame.current
-    if (element) element.scrollLeft = element.scrollWidth * share - element.clientWidth / 2
-  }, [share])
+    const island = element?.firstElementChild
+    if (!element || !island || !map || !here) return
+    const visibleHeight = element.clientHeight - insets.top - insets.bottom
+    element.scrollLeft = island.clientWidth * here.x / map.width - element.clientWidth / 2
+    element.scrollTop = island.clientHeight * (here.bounds.y + here.bounds.height) / map.height - visibleHeight / 2
+  }, [here, map, insets.top, insets.bottom])
   let body: ReactNode = null
   if (map) {
     body = (

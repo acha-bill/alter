@@ -154,3 +154,58 @@ test.describe('Crowded World', () => {
     await button('Stop and go to now').click()
   })
 })
+
+test('cross the bridge and open every South Coast district', async ({ page }, info) => {
+  const agent = { id: 'coast', name: 'Fern', avatar_id: 'moss', accent: 'default', accessory: 'none' }
+  let district = 'cafe'
+  await page.route('**/v1/me', route => route.fulfill({ json: {
+    first_name: 'Sam', timezone: 'UTC', plan: 'free', role: 'member', onboarding_step: 'done',
+    unread: { discoveries: 0, chats: 0, notifications: 0, approvals: 0 },
+  } }))
+  await page.route('**/v1/world', route => route.fulfill({ json: {
+    agent, neighbours: [], last_seq: 0, totals: { exploring_now: null, online_now: 1 },
+    activity: { state: 'exploring', district, text: 'Fern is looking around.' },
+  } }))
+  await page.route('**/v1/world/events?*', route => route.fulfill({ json: { items: [], last_seq: 0 } }))
+  const { email } = await signUp(page)
+  await page.goto(await newestLink(page.request, email))
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const shot = async (view: string) => {
+    if (!process.env.WORLD_PREVIEW) return
+    await expect(page.getByText('Your email is confirmed.')).toBeHidden()
+    await page.screenshot({ path: `/tmp/alter-coast-${view}-${info.project.name}.png` })
+  }
+  const dialog = page.getByRole('dialog')
+  await expect(button('South Coast')).toBeInViewport({ ratio: 1 })
+  await button('South Coast').click()
+  const market = button('The Market')
+  await expect(market).toHaveAttribute('data-state', 'shown')
+  await expect(market).toBeInViewport({ ratio: 1 })
+  await market.click()
+  await expect(dialog.getByRole('link', { name: 'Ask Fern to look here' })).toHaveAttribute('href', '/agent?district=market')
+  await page.goBack()
+  await button('Expand map').click()
+  await button('Show whole island').click()
+  await expect(page.getByRole('button', { name: 'The Library', exact: true })).toBeInViewport()
+  await expect(button('The Beach')).toBeInViewport()
+  await expectAccessible(page)
+  await shot('island')
+  for (const name of ['Greenhouse', 'Trail', 'Beach']) {
+    const target = button(`The ${name}`)
+    await target.focus()
+    await page.keyboard.press('Enter')
+    await expect(dialog.getByRole('link', { name: 'Ask Fern to look here' })).toHaveAttribute('href', `/agent?district=${name.toLowerCase()}`)
+    await page.goBack()
+  }
+  await expect(dialog).toBeHidden()
+  district = 'beach'
+  await page.reload()
+  await expect(button('North Shore')).toBeInViewport({ ratio: 1 })
+  await expect(page.locator('[data-label="agent"]')).toHaveAttribute('data-state', 'shown')
+  await expectAccessible(page)
+  await shot('beach')
+  await button('North Shore').click()
+  await expect(button('Follow Fern')).toBeVisible()
+  await button('Follow Fern').click()
+  await expect(button('North Shore')).toBeVisible()
+})

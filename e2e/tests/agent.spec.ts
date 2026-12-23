@@ -317,7 +317,7 @@ test('arriving from a place: visible context, a draft to edit, nothing sent', as
   const sent = await countSends(page)
   await page.goto('/agent?district=arena')
   const field = page.getByLabel('Message to Pip')
-  await expect(page.getByText(/Pip goes to the Arena for sports and/)).toBeVisible()
+  await expect(page.getByText(/Pip goes to the Arena for sports/)).toBeVisible()
   await expect(field).not.toHaveValue('')
   await check(page, '49-about-place')
   await button(page, 'Write about something else').click()

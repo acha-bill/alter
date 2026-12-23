@@ -68,9 +68,17 @@ class Actor {
 
   step(dt: number, pace: number) {
     this.alpha = this.leaving ? Math.max(0, this.alpha - dt / 0.5) : Math.min(1, this.alpha + dt / 0.35)
-    this.time += dt * (this.route ? pace : 1)
-    if (!this.route) return
-    this.travelled += ((this.height * STRIDE) / WALK_CYCLE) * pace * dt
+    if (!this.route) {
+      this.time += dt
+      return
+    }
+    // Keep short walks natural. On trips longer than twelve seconds, pick up
+    // the pace without skipping the bridge or sliding between footfalls.
+    const speed = this.height * STRIDE / WALK_CYCLE
+    const brisk = Math.min(1.7, Math.max(1, this.route.length / speed / 12))
+    const elapsed = dt * Math.min(2.4, pace * brisk)
+    this.time += elapsed
+    this.travelled += speed * elapsed
     const at = along(this.route, this.travelled)
     this.x = at.x
     this.y = at.y
@@ -118,7 +126,7 @@ export class Director {
 
   constructor(private readonly art: WorldArt, private readonly options: Options = {}) {
     this.graph = buildGraph(art.nodes, art.paths)
-    this.neighbourPositions = neighbourSpots(art, this.graph, (id) => this.spot(id).at).slice(0, options.maxNeighbours ?? 12)
+    this.neighbourPositions = neighbourSpots(art, this.graph, (id) => this.spot(id).at, options.maxNeighbours ?? 12)
   }
 
   get isReplaying() {
@@ -479,25 +487,33 @@ function hides(item: Occluder, feet: Point, height: number, reach = height) {
  * every district entrance, and never at the Garden or the member's Home, so a place never
  * hints at what somebody is looking for.
  */
-function neighbourSpots(art: WorldArt, graph: Graph, spotOf: (district: string) => Point): Point[] {
+function neighbourSpots(art: WorldArt, graph: Graph, spotOf: (district: string) => Point, limit: number): Point[] {
   const height = art.characterHeight
   const doors = art.districts.map((district) => spotOf(district.id))
-  const garden = art.districts.find((district) => district.id === 'garden')?.bounds
+  const privatePlaces = art.districts.filter(({ id }) => id === 'garden' || id === 'home')
   const centre = art.districts.find((district) => district.id === 'plaza') ?? { x: art.width / 2, y: art.height / 2 }
   const far = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
-  const nodes = Object.entries(graph.nodes)
-    .filter(([id, at]) => {
-      if (id.startsWith('garden') || id.includes('--garden')) return false
-      if (garden && at.x > garden.x - height && at.y > garden.y - height) return false
-      return doors.every((door) => far(door, at) > height * 1.5) && !art.occluders.some((item) => hides(item, at, height))
+  const candidates = Object.entries(graph.nodes)
+    .filter(([id]) => !id.startsWith('garden') && !id.includes('--garden') && !id.includes('bridge'))
+    // Leave the middle of the path clear and check the actual standing point.
+    .map(([, at], i) => ({ x: at.x + (i % 2 ? -1 : 1) * height * 0.22, y: at.y - height * 0.08 }))
+    .filter((at) => {
+      for (const { bounds: box } of privatePlaces) {
+        if (at.x > box.x - height && at.x < box.x + box.width + height && at.y > box.y - height && at.y < box.y + box.height + height) return false
+      }
+      // Reserve the short walks by each door for the owner and their partner.
+      return doors.every((door) => far(door, at) > height * 2.1) && !art.occluders.some((item) => hides(item, at, height))
     })
-    .map(([, at]) => at)
     .sort((a, b) => far(a, centre) - far(b, centre))
+    .map((side) => ({ side, gap: Infinity }))
+  // Start near the Plaza, then use the largest remaining gap. Even the
+  // smaller phone selection can cover both shores without crowding a path.
   const spots: Point[] = []
-  for (const at of nodes) {
-    // A step off the middle of the path leaves room for the member's agent to pass.
-    const side = { x: at.x + (spots.length % 2 ? -1 : 1) * height * 0.22, y: at.y - height * 0.08 }
-    if (spots.every((other) => far(other, side) > height * 1.35)) spots.push(side)
+  while (spots.length < limit && candidates.length) {
+    const next = candidates.reduce((a, b) => a.gap >= b.gap ? a : b)
+    if (next.gap < height * 1.35) break
+    spots.push(next.side)
+    for (const option of candidates) option.gap = Math.min(option.gap, far(option.side, next.side))
   }
   return spots
 }

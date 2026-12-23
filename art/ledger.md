@@ -52,3 +52,7 @@ Seven submissions in the first batch of masters were refused by the limit of fou
 | sprig-walk-a | gpt_image_2_6 | `855a3907-eb58-42a7-9816-79dfedd302dc` | 2688x1520 | 2 | used |
 | skein-walk-a | gpt_image_2_6 | `56fa08f4-169e-46ef-bb79-797e772c5a87` | 2688x1520 | 2 | used |
 | quill-walk-a | gpt_image_2_6 | `a7bfb79d-2ccc-46c8-a2ba-c44352f99892` | 2688x1520 | 2 | used |
+
+## South Coast expansion
+
+The built-in image generator produced the South Coast and a registered night variant using the northern paintings for visual reference. The two finished originals include the bridge deck and ocean transition. Both are 3312 × 2624 WebP plates. This extension used no Higgsfield credits and is outside the Higgsfield download list.

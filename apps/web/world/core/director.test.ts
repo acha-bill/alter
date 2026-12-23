@@ -82,6 +82,27 @@ describe('director', () => {
     expect(furthest).toBeLessThan(110)
   })
 
+  it('walks all the way to the Beach and back over the bridge without jumping', () => {
+    const director = new Director(art)
+    director.setWorld(world())
+    const bridge = Object.entries(art.nodes).filter(([id]) => id.includes('bridge')).map(([, point]) => point)
+    for (const destination of ['beach', 'home']) {
+      director.setWorld(world(destination === 'beach' ? { state: 'waiting', district: destination } : { state: 'paused' }))
+      let previous = agent(director)
+      let crossed = false
+      let maxStep = 0
+      run(director, 18, () => {
+        const view = agent(director)
+        maxStep = Math.max(maxStep, Math.hypot(view.x - previous.x, view.y - previous.y))
+        if (bridge.some((point) => Math.hypot(view.x - point.x, view.y - point.y) < 25)) crossed = true
+        previous = view
+      })
+      expect(crossed).toBe(true)
+      expect(maxStep).toBeLessThan(12)
+      expect(at(director, destination)).toBeLessThan(1)
+    }
+  })
+
   it('shows a partner only while the state names one', () => {
     const director = new Director(art)
     const luna = look('Luna', 'dusk')
@@ -179,6 +200,8 @@ describe('director', () => {
     const before = visible()
     expect(before.length).toBeGreaterThanOrEqual(Math.min(maxNeighbours, 12))
     expect(before.length).toBeLessThanOrEqual(maxNeighbours)
+    expect(before.some(({ y }) => y < art.height / 2)).toBe(true)
+    expect(before.some(({ y }) => y > art.height / 2)).toBe(true)
     expect(before.map(({ id }) => id)).toEqual(director.visibleNeighbours(neighbours).map((item) => item.connection_id))
     director.setWorld(world({}, { neighbours: [...neighbours].reverse() }))
     expect(visible()).toEqual(before)

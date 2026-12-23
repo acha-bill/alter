@@ -42,7 +42,7 @@ export function OnboardingStage({ avatar, accent, motion, alt, aside = 'left', s
 
   return (
     <div className={cx(styles.stage, aside === 'right' && 'max-lg:flex-row-reverse', className)}>
-      <Scene scene="world" focus={{ x: 0.5, y: 0.36 }} sizes="(min-width: 1024px) 80vw, 100vw" priority className="-z-10">
+      <Scene scene="northShore" focus={{ x: 0.5, y: 0.36 }} sizes="(min-width: 1024px) 80vw, 100vw" priority className="-z-10">
         {opening && <IslandPath />}
       </Scene>
       <div ref={slot} className={styles.slot}>

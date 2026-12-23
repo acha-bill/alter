@@ -19,11 +19,11 @@ export function zoomLimits(view: View, world: Size, density = 1): { min: number;
   return { min, max: Math.max(clamp(2.4 / density, 1.2, 1.6), min * 1.5) }
 }
 
-/** Close enough to read an agent's face, and filled with island rather than sea. */
+/** Keep the agent readable without cropping the district to fill an ultrawide screen. */
 export function openingZoom(view: View, world: Size, characterHeight: number, density = 1): number {
   const { min, max } = zoomLimits(view, world, density)
   const cover = Math.max(view.width / world.width, view.height / world.height)
-  return clamp(Math.max(84 / characterHeight, cover * 1.12), min, max)
+  return clamp(clamp(cover * 1.12, 84 / characterHeight, 108 / characterHeight), min, max)
 }
 
 export const toScreen = (camera: Camera, view: View, point: Point): Point => ({
