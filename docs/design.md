@@ -10,83 +10,27 @@ Onboarding should provide immediate personal value and establish an emotional co
 
 The user should feel that the application has taken time to understand them.
 
-### Start with a conversation
+### Meet Pip on the World map
 
-Pip asks who the member would like to meet. They can write their own idea, edit an example, or decide later. After a first name, turn the idea into a draft. Show it before asking about optional preferences. The member can keep Pip, customize their agent directly or ask for a recommendation.
+The first screen puts Pip in the foreground on the same island the member will explore. The route at the top illustrates how agents travel between districts. It represents no actual search or introduction.
 
-The personality conversation is optional. Ask one everyday question at a time, acknowledge the last answer and let the member finish early. Skipped answers provide no evidence. Explain recommendations using only what the member said.
+Pip asks who the member would like to meet. They can write an idea, edit an example or decide later. Ask for a first name and offer a manual search for a city, province or country. Never request device location. Nearby introductions use a city centre. Online searches work without a place.
 
-On phones, keep the agent and speech separate from the cropped room artwork. Let the content grow when text is enlarged. Offer visible tap choices throughout.
+### Find common ground
 
-Location is optional. A member may choose a city, province or country. When asked, the browser suggests nearby cities locally. Only a confirmed directory label goes to the server. Use city centres for nearby searches. Offer online search when no city is set.
+Pip suggests a district for a recognized goal and asks what the member enjoys. Interests are optional. The member can keep Pip, choose another appearance, name and personality, or ask for a recommendation.
 
-### Stage two — Personalized social profile
+The optional conversation takes one everyday question at a time. Acknowledge the last answer and allow the member to finish early. Explain recommendations using only what the member said. A member can edit the resulting description.
 
-The application generates an initial interpretation of the user's personality and relationship preferences.
+### Sharing
 
-#### Example
+Explain sharing alongside the details being collected. Onboarding interests, availability, the chosen place and the optional description start shareable. Sensitive topics still need permission. Raw answers, email and private conversations stay private. A photo appears only after mutual acceptance.
 
-> ### The Selective Explorer
->
-> You enjoy meaningful interactions but rarely initiate them. You're intellectually curious, ambitious and selective about the company you keep.
->
-> You thrive in smaller groups where conversations have substance. You enjoy discovering new experiences when someone else takes the initiative.
->
-> Your ideal companion would be someone curious, proactive and capable of recognizing opportunities you might otherwise overlook.
+Members can adjust sharing before sending their agent out. Settings → What I share lets them turn individual details off later. Hiding a place also hides the distance band. The city centre can still be used internally to respect search limits.
 
-The generated description should be editable and presented as a working interpretation rather than a formal psychological assessment.
+### First trip
 
-### Stage three — Agent introduction
-
-Reflect one of the user’s answers back to them and let them correct it. If they skipped the questions, invite them to learn together without inventing traits. The initial guide is Pip. An agent selected through customization can be given a new name. In this example the user has chosen Milo.
-
-> ### Meet Milo
->
-> Milo is curious, outgoing and particularly good at bringing people together. He enjoys exploring new communities and discovering unexpected connections.
->
-> He's here to help you find your people.
-
-The agent appears through a short animated introduction.
-
-The user can:
-
-- Choose an appearance and personality independently.
-- Give the agent a name before entering the World. Start with an empty field and reject whitespace-only names. Allow renaming later.
-- Adjust its appearance.
-- Select a communication preference.
-- Influence its personality.
-
-### Stage four — Privacy configuration
-
-Users review what their agent knows and what it may share.
-
-The application should clearly establish:
-
-- Private information.
-- Information usable for matching.
-- Information that may be disclosed.
-- Information requiring explicit approval.
-- Prohibited disclosures.
-
-### Stage five — First intention
-
-The agent begins a private conversation.
-
-> Now that I know a little about you, what would you like me to explore first?
-
-The user can select a suggested intention or describe one naturally.
-
-### Stage six — Release into the world
-
-The user watches their agent enter the shared world for the first time.
-
-The agent provides an initial plan.
-
-> I'll start by looking for beginner tennis players around Mississauga who are available on weekends. I'll let you know when I find someone interesting.
-
-The user enters the main application immediately.
-
-No credit card or mandatory subscription is required.
+Describe the proposed search in the agent’s voice. Use the chosen map district, the actual draft and the member’s constraints. Let the member change the plan or choose online introductions when there is no city. Start searching only after confirmation. Show the agent walking onto the island and let the member open the World immediately.
 
 ## Application structure and navigation
 

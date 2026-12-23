@@ -53,6 +53,7 @@ export function previousScreen(id: ScreenId, step: OnboardingStep): ScreenId | n
   if (id === 'check') return 'you'
   if (id === 'place') return step === 'personality' ? 'check' : step === 'intention' ? 'intention' : 'about'
   if (id === 'about') return 'personality'
+  if (id === 'intention') return 'about'
   const index = SCREENS.findIndex((screen) => screen.id === id)
   const before = SCREENS[index - 1]?.id ?? null
   return before === 'welcome' && !['eligibility', 'personality'].includes(step) ? null : before

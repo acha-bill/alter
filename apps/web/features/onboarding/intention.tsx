@@ -2,10 +2,10 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Banner, Button, ChoiceGroup, ConfirmAction, cx, ErrorState, Icon, Loading, Skeleton, TextArea } from '@/components'
+import { Banner, Button, ChoiceGroup, ConfirmAction, cx, ErrorState, Loading, Skeleton, TextArea } from '@/components'
 import { useAgent, type Catalog } from '@/features/agent/data'
 import { useDraft } from '@/features/agent/draft'
-import { DraftSummary, type IntentionInput } from '@/features/agent/draft-summary'
+import type { IntentionInput } from '@/features/agent/draft-summary'
 import { SaveProblem } from '@/features/agent/look-panels'
 import { startIntention } from '@/features/agent/start-intention'
 import { sentence } from '@/features/memories/copy'
@@ -15,6 +15,8 @@ import { keys } from '@/lib/api/keys'
 import { AgentStage } from './agent-stage'
 import { finishStep, useFlow, useKeepMe } from './flow'
 import { Frame } from './frame'
+import { describePlan, districtName } from './plan'
+import { openings } from './basics'
 
 type Question = Schemas['ParsedIntention']['question']
 export type Draft = {
@@ -39,6 +41,7 @@ export function FirstIntention({ catalog, onStarted }: { catalog: Catalog; onSta
   const { data: agent } = useAgent()
   const client = useQueryClient()
   const list = useQuery({ queryKey: [...keys.intentions, 'onboarding'], queryFn: ({ signal }) => call(api.GET('/v1/intentions', { signal })) })
+  const [editing, setEditing] = useState(false)
   const [held, setDraft] = useDraft<Draft>(`${me.id}.intention`)
   const name = agent?.name ?? 'your agent'
   // A search saved on another device, or before a reload, is picked up again.
@@ -50,10 +53,14 @@ export function FirstIntention({ catalog, onStarted }: { catalog: Catalog; onSta
 
   const parse = useMutation({
     mutationFn: async (text: string) => {
-      const draft = state.part === 'review' ? state.draft : state.category ? { category: state.category } : undefined
+      const preset = state.category ?? openings.find(([, idea]) => idea === text)?.[2]
+      const draft = state.part === 'review' ? state.draft : preset ? { category: preset } : undefined
       return call(api.POST('/v1/intentions/parse', { body: { text, ...(draft && { draft }) } }))
     },
-    onSuccess: ({ draft, question, understood }) => setDraft({ ...state, part: 'review', draft, question, understood }),
+    onSuccess: ({ draft, question, understood }) => {
+      setEditing(!understood)
+      setDraft({ ...state, part: 'review', draft, question, understood })
+    },
   })
   const done = async (started: Started) => {
     await finishStep('intention')
@@ -79,7 +86,10 @@ export function FirstIntention({ catalog, onStarted }: { catalog: Catalog; onSta
   })
   const resume = useMutation({ mutationFn: () => done({ objective: running!.objective ?? '', district: catalog.categories.find(({ id }) => id === running!.category)?.district }) })
 
-  const stage = <AgentStage says={state.part === 'review' ? 'Is this right? I wait for your yes.' : 'What shall I look for first?'} />
+  const district = catalog.districts.find(({ id }) => id === category?.district)
+  const stage = <AgentStage says={state.part === 'review' && district && !datingOff
+    ? `I’d head to ${districtName(district.name)} first. How does this sound?`
+    : 'Who would you like me to look for on the map?'} />
   if (list.isError && !list.data) return <Frame title="Your first search" stage={stage}><ErrorState error={list.error} onRetry={() => void list.refetch()} /></Frame>
   if (!list.data || !agent) return <Frame title="Your first search" stage={stage}><Loading label="Loading" className="space-y-3"><Skeleton className="h-28" /><Skeleton className="h-28" /></Loading></Frame>
 
@@ -90,60 +100,35 @@ export function FirstIntention({ catalog, onStarted }: { catalog: Catalog; onSta
         footer={
           <div className="space-y-3">
             <SaveProblem message={resume.error ? errorMessage(resume.error) : undefined} />
-            <Button size="lg" block busy={resume.isPending} busyLabel="One moment" next={`Finishes setting up. ${name} goes on looking.`} onClick={() => resume.mutate()}>Finish and go to the World</Button>
+            <Button size="lg" block busy={resume.isPending} busyLabel="One moment" onClick={() => resume.mutate()}>Finish and go to the World</Button>
           </div>
         }
       >
-        <DraftSummary draft={editable(running)} category={catalog.categories.find(({ id }) => id === running.category)?.label} />
+        <p className="text-lg">{describePlan(running, me.has_location ? me.area_label : '')}</p>
       </Frame>
     )
   }
 
-  if (state.part === 'choose') {
-    return (
-      <Frame part="choose" title={`What should ${name} look for first?`} intro="Tap the closest one. You describe it in your own words next, and nothing starts until you confirm." stage={stage}>
-        <Button variant="secondary" block className="mb-7" onClick={() => setDraft({ part: 'describe', text: state.text })}>Write it without choosing a kind</Button>
-        <ul className="grid gap-3 sm:grid-cols-2">
-          {catalog.categories.filter(({ sensitive }) => !sensitive || me.dating_opt_in).map(({ id, label, description, sensitive }) => (
-            <li key={id} className="flex">
-              <button
-                type="button"
-                onClick={() => setDraft({ part: 'describe', category: id, text: '' })}
-                className="flex min-h-18 w-full flex-col justify-center rounded-lg bg-paper px-5 py-3.5 text-left leading-snug shadow-clay ring-1 ring-ink/12 transition-[transform,background-color] duration-200 ease-settle hover:bg-white active:scale-[0.985]"
-              >
-                <span className="flex items-center gap-2 font-bold">
-                  {label}
-                  {sensitive && !me.dating_opt_in && <span className="flex items-center gap-1 rounded-full bg-oat px-2.5 py-0.5 text-[0.8125rem]"><Icon name="lock" size={14} />Off until you turn it on</span>}
-                </span>
-                <span className="mt-0.5 text-[0.9375rem] text-bark">{description}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </Frame>
-    )
-  }
-
-  if (state.part === 'describe') {
-    const back = () => { parse.reset(); setDraft({ part: 'choose', text: state.text }) }
+  if (state.part !== 'review') {
+    const back = () => { parse.reset(); go('about') }
     if (category && datingOff) return <DatingGate stage={stage} notice={category.notice ?? category.description} onBack={back} />
     const submit = () => parse.mutate(state.text.trim())
     return (
       <form noValidate onSubmit={(event) => { event.preventDefault(); if (state.text.trim()) submit() }}>
         <Frame
-          part="describe" title={category ? category.label : 'In your own words'} stage={stage} onBack={back}
-          intro={category?.sensitive ? 'Romantic introductions are on. Only people who also turned it on can be suggested.' : 'One sentence is enough. Say who, and where or when if it matters.'}
+          part="describe" title={`What should ${name} look for first?`} stage={stage} onBack={back}
+          intro={category?.sensitive ? 'Romantic introductions are on. Only people who also turned it on can be suggested.' : undefined}
           footer={
             <div className="space-y-3">
               <SaveProblem message={parse.error ? errorMessage(parse.error) : undefined} />
-              <Button type="submit" size="lg" block busy={parse.isPending} busyLabel={`${name} is reading`} disabled={!state.text.trim()} next={`Shows what ${name} understood. Nothing starts yet.`}>Show me the plan</Button>
+              <Button type="submit" size="lg" block busy={parse.isPending} busyLabel={`${name} is reading`} disabled={!state.text.trim()}>Show me the plan</Button>
             </div>
           }
         >
-          <TextArea label={`What should ${name} look for?`} rows={4} maxLength={1000} value={state.text} placeholder={category?.examples[0]} onChange={(event) => setDraft({ ...state, text: event.target.value })} />
+          <TextArea label={`What should ${name} look for?`} rows={4} maxLength={1000} value={state.text} placeholder={category?.examples[0] ?? openings[0][1]} onChange={(event) => setDraft({ ...state, text: event.target.value })} />
           <h2 className="mt-7 mb-3 font-bold">Or start from one of these</h2>
           <ul className="grid gap-2.5">
-            {(category ? category.examples : catalog.categories.filter(({ sensitive }) => !sensitive).slice(0, 4).map(({ examples }) => examples[0]!)).map((example) => (
+            {(category ? category.examples : openings.map(([, text]) => text)).map((example) => (
               <li key={example}>
                 <button type="button" aria-label={`Use this example: ${example}`} onClick={() => setDraft({ ...state, text: example })} className={cx('min-h-13 w-full rounded-lg px-4.5 py-3 text-left leading-snug ring-1', state.text === example ? 'bg-moss-100 ring-moss-600' : 'bg-paper ring-ink/12 hover:bg-white')}>{example}</button>
               </li>
@@ -159,17 +144,17 @@ export function FirstIntention({ catalog, onStarted }: { catalog: Catalog; onSta
   const needsCity = complete && !me.has_location && !draft.remote_ok
   return (
     <Frame
-      part="review" title={complete ? 'Here is the plan' : 'One more thing'} stage={stage}
-      intro={complete ? 'Check it. This is exactly what your agent will look for.' : undefined}
+      part="review" title={complete ? 'Here’s my plan' : 'One more thing'} stage={stage}
       onBack={() => { parse.reset(); start.reset(); setDraft({ ...state, part: 'describe', category: state.category ?? draft.category, text: state.text || draft.description || draft.objective || '' }) }}
       footer={complete && !datingOff && !needsCity ? (
         <div className="space-y-3">
           <SaveProblem message={start.error ? errorMessage(start.error) : undefined} />
-          <Button size="lg" block busy={start.isPending} busyLabel={`Sending ${name} out`} disabled={parse.isPending} next={`${name} goes into the World and starts looking. Nobody is introduced to you without your yes.`} onClick={() => start.mutate()}>Send {name} out</Button>
+          <Button size="lg" block busy={start.isPending} busyLabel={`Sending ${name} out`} disabled={parse.isPending} onClick={() => start.mutate()}>Send {name} out</Button>
         </div>
       ) : undefined}
     >
-      <div className="space-y-7">
+      <div className="space-y-4">
+        {complete && <p aria-live="polite" className="text-[1.1875rem] leading-relaxed text-ink">{describePlan(draft, me.has_location ? me.area_label : '')}</p>}
         {understood === false && <Banner tone="warning" title={complete ? 'That did not change the plan' : `${name} is not sure what you mean yet`}>{complete ? 'Say it another way, or tap one of the answers.' : 'Answer the question, or go back and say it another way.'}</Banner>}
         {parse.error && <SaveProblem message={errorMessage(parse.error)} />}
         {needsCity && <section className="space-y-3 rounded-lg bg-paper p-5 shadow-clay">
@@ -178,10 +163,13 @@ export function FirstIntention({ catalog, onStarted }: { catalog: Catalog; onSta
           <Button block onClick={() => go('place')}>Choose my city</Button>
           <Button block variant="secondary" onClick={() => setDraft({ ...state, draft: { ...draft, remote_ok: true, max_distance_km: undefined } })}>Look online instead</Button>
         </section>}
-        {complete && <DraftSummary draft={draft} category={category?.label} where={needsCity ? 'Choose a city or online' : !me.has_location ? 'Online' : undefined} />}
         {datingOff && category && <DatingSwitch notice={category.notice ?? category.description} />}
-        {question && <Ask key={question.text} question={question} busy={parse.isPending} optional={complete} onAnswer={(value) => parse.mutate(value)} />}
-        {complete && <Refine key={draft.description} name={name} busy={parse.isPending} onChange={(value) => parse.mutate(value)} />}
+        {complete && <div className="flex flex-wrap gap-x-2">
+          <Button variant="secondary" aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? 'Close changes' : 'Change the plan'}</Button>
+          <Button variant="quiet" onClick={() => go('privacy')}>Change what I share</Button>
+        </div>}
+        {question && (!complete || editing) && <Ask key={question.text} question={question} busy={parse.isPending} optional={complete} onAnswer={(value) => parse.mutate(value)} />}
+        {complete && editing && <Refine key={draft.description} name={name} busy={parse.isPending} onChange={(value) => parse.mutate(value)} />}
       </div>
     </Frame>
   )
@@ -196,13 +184,13 @@ function Ask({ question, busy, optional, onAnswer }: { question: NonNullable<Que
     <section aria-label="A question from your agent" aria-busy={busy} className={cx('rounded-lg bg-sea-100 px-5 py-5', busy && 'opacity-70')}>
       {several ? (
         <>
-          <ChoiceGroup multiple layout="wrap" legend={question.text} hint={optional ? 'This makes the search better. You can also leave it.' : undefined} value={picked} onChange={setPicked} options={choices} />
+          <ChoiceGroup multiple layout="wrap" legend={question.text} hint={optional ? 'Optional' : undefined} value={picked} onChange={setPicked} options={choices} />
           <Button variant="secondary" className="mt-4" busy={busy} busyLabel="Updating the plan" disabled={!picked.length} onClick={() => onAnswer(sentence(picked))}>Add these times to the plan</Button>
         </>
       ) : (
         <>
           <h2 className="font-bold">{question.text}</h2>
-          {optional && <p className="mt-1 text-[0.9375rem] text-sea-900">This makes the search better. You can also leave it.</p>}
+          {optional && <p className="mt-1 text-[0.9375rem] text-sea-900">Optional</p>}
           <div className="mt-3 flex flex-wrap gap-2.5">
             {choices.map(({ label, value }) => <Button key={value} variant="secondary" disabled={busy} onClick={() => onAnswer(value)}>{label}</Button>)}
           </div>

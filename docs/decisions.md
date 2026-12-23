@@ -16,7 +16,8 @@ The following decisions require further design, technical or commercial explorat
 | Final district names | Working concepts established |
 | Geographic representation | Personalized shared environment |
 | Agent discovery visibility | Permission-controlled |
-| Location | Optional city, province or country from the directory. Device coordinates stay local. Distance uses public city centres |
+| Location | Optional city, province or country from the directory. Manual search only. No device location request. Distance uses public city centres |
+| Onboarding sharing | Share chosen place, interests, availability and optional personality description by default. Keep sensitive topics ask-first and honor existing choices. Individual switches in Settings |
 | Minimum user age | 18 under the terms. No birth date or age verification in onboarding |
 | Verification requirements | Verified email. No age verification or age ranges on profiles |
 | Free conversation limits | 100 messages to the agent per month, adjustable by configuration |

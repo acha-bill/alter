@@ -34,7 +34,7 @@ test('strangers meet, talk, plan, form a group, and part', async ({ cast }, info
       meetAgent(ben, { interest: 'Birdwatching', hears: 'Ask me first', search: SEARCH }),
       meetAgent(cleo, { interest: 'Birdwatching', hears: 'Shareable', search: SEARCH }),
     ])
-    await expect(ana.page.getByRole('definition').filter({ hasText: /birdwatching/i })).toBeVisible()
+    await expect(ana.page.getByText(/birdwatching/i)).toBeVisible()
     // Ben is already looking when Ana starts, so it is Ana's agent that does the finding.
     await sendOut(ben)
     await sendOut(ana)

@@ -14,14 +14,16 @@ type Props = {
   /** Label of the field for something that is not offered. */
   addLabel: string
   addHint?: string
+  compact?: boolean
   maxLength?: number
 }
 
 const same = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'accent' }) === 0
 
 /** Tap what fits, or write your own. */
-export function Chips({ legend, hint, suggestions, value, onChange, max, addLabel, addHint, maxLength = 40 }: Props) {
+export function Chips({ compact, legend, hint, suggestions, value, onChange, max, addLabel, addHint, maxLength = 40 }: Props) {
   const id = useId()
+  const [writing, setWriting] = useState(!compact)
   const [text, setText] = useState('')
   const [problem, setProblem] = useState('')
   // Words added here stay on offer after they are switched off again.
@@ -41,8 +43,8 @@ export function Chips({ legend, hint, suggestions, value, onChange, max, addLabe
 
   return (
     <div>
-      <ChoiceGroup multiple max={max} layout="wrap" legend={legend} hint={hint} value={value} onChange={onChange} options={[...suggestions, ...extra].map((item) => ({ value: item, label: item }))} />
-      <div
+      <ChoiceGroup multiple hideLegend={compact} className={compact ? '[&_[data-choice]]:min-h-11 [&_[data-choice]]:px-3.5 [&_[data-choice]]:py-2 [&_[data-choice]]:text-[0.9375rem]' : undefined} max={compact && value.length < max ? undefined : max} layout="wrap" legend={legend} hint={hint} value={value} onChange={onChange} options={[...suggestions, ...extra].map((item) => ({ value: item, label: item }))} />
+      {!writing ? <Button variant="quiet" icon="plus" onClick={() => setWriting(true)}>Add an interest</Button> : <div
         className="mt-4 grid grid-cols-[1fr_auto] items-end gap-2.5"
         onKeyDown={(event) => {
           if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return
@@ -53,7 +55,7 @@ export function Chips({ legend, hint, suggestions, value, onChange, max, addLabe
         <TextField id={`${id}-add`} label={addLabel} hint={addHint} optional value={text} maxLength={maxLength} autoComplete="off" enterKeyHint="done" onChange={(event) => { setText(event.target.value); setProblem('') }} />
         <Button variant="secondary" icon="plus" className="min-h-14" onClick={add}>Add</Button>
         {problem && <p role="alert" className="col-span-2 text-[0.9375rem] font-bold text-clay-600">{problem}</p>}
-      </div>
+      </div>}
     </div>
   )
 }

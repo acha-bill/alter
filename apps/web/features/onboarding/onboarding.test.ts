@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { Memory } from '@/features/memories/copy'
-import { nearbyCities } from './city'
 import { questionsLeft } from './check'
 import { changesFor, chosenFrom, interestBody } from './facts'
 import { fit } from './photo'
-import { matchZones } from './places'
+import { describePlan } from './plan'
 import { currentScreen, previousScreen, resolveScreen } from './steps'
 
 const at = (onboarding_step: 'eligibility' | 'personality' | 'agent' | 'about' | 'privacy' | 'intention', area_label = '') => ({ me: { onboarding_step, area_label, has_location: false }, hasResult: false })
@@ -56,12 +55,19 @@ it('shrinks photos but never enlarges them', () => {
   expect(fit(300, 200)).toEqual({ width: 300, height: 200 })
 })
 
-it('finds a time zone by its city', () => {
-  expect(matchZones('toronto', ['America/Toronto', 'Europe/Paris'])).toEqual(['America/Toronto'])
+it('retells the plan without repeating requirements or switching the speaker', () => {
+  const plan = describePlan({
+    objective: 'Find a mentor who can give me feedback on my portfolio', remote_ok: true,
+    requirements: [{ label: 'Can give me feedback on my portfolio' }], preferences: [{ label: 'Willing to mentor' }],
+  }, '')
+  expect(plan).toBe('I’ll look for a mentor who can give you feedback on your portfolio. I’ll ask around to see who can meet online.')
 })
 
-it('offers nearby city centres only, ignoring regions and distant places', () => {
-  const places = { Canada: [], Ontario: [], Toronto: [43.653, -79.384], Mississauga: [43.579, -79.658] }
-  expect(nearbyCities(places, 43.57, -79.65)).toEqual(['Mississauga', 'Toronto'])
-  expect(nearbyCities(places, 0, 0)).toEqual([])
+it('includes the chosen radius, meeting time, group size and level', () => {
+  const plan = describePlan({ objective: 'Meet other musicians', group_size: 5, mode: 'group', level: 'beginner',
+    max_distance_km: 10, availability: ['sat_morning'] }, 'Toronto, Ontario, Canada')
+  expect(plan).toContain('a group of 5, including you')
+  expect(plan).toContain('Saturday mornings within 10 km of central Toronto')
+  expect(plan).toContain('beginner level')
+  expect(plan).not.toContain('online')
 })

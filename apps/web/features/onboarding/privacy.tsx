@@ -3,8 +3,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Button, ChoiceGroup, ErrorState, Icon, Loading, Skeleton } from '@/components'
-import { useDraft } from '@/features/agent/draft'
-import type { Draft } from './intention'
 import { useAgent } from '@/features/agent/data'
 import { SaveProblem } from '@/features/agent/look-panels'
 import { KINDS, levelOf, LEVELS, visibilityOf, type Memory, type Visibility } from '@/features/memories/copy'
@@ -20,20 +18,20 @@ export function Privacy() {
   const { me, go } = useFlow()
   const { data: agent } = useAgent()
   const memories = useMemories()
-  const [idea] = useDraft<Draft>(`${me.id}.intention`)
   const finish = useFinish('privacy', 'intention')
   const [saving, setSaving] = useState(0)
   const name = agent?.name ?? 'your agent'
   const groups = KINDS.map((kind) => ({ ...kind, items: (memories.data?.items ?? []).filter(({ category }) => category === kind.id) })).filter(({ items }) => items.length)
   return (
     <Frame
+      onBack={() => go('intention')}
       title={`What may ${name} say about you?`}
       intro={`${name} talks to other people’s agents. For each kind of fact, choose what they may hear. Each tap saves at once.`}
       stage={<AgentStage says="I only say what you allow here." />}
       footer={
         <div className="space-y-3">
           <SaveProblem message={finish.error ? errorMessage(finish.error) : undefined} />
-          <Button size="lg" block busy={finish.isPending || saving > 0} busyLabel="Saving" next={idea?.text ? 'Next, review your idea. I’ll wait for your approval.' : 'Next, tell me who you want to meet.'} onClick={() => finish.mutate()}>Keep these settings</Button>
+          <Button size="lg" block busy={finish.isPending || saving > 0} busyLabel="Saving" onClick={() => finish.mutate()}>Keep these settings</Button>
         </div>
       }
     >
@@ -50,7 +48,7 @@ export function Privacy() {
           )) : (
             <section>
               <h2 className="display text-[1.625rem]">{name} knows nothing about you yet</h2>
-              <p className="mt-2 mb-4 text-bark">So there is nothing to decide. Everything you tell it later starts out unshared.</p>
+              <p className="mt-2 mb-4 text-bark">You can add details whenever you like.</p>
               <Button variant="secondary" onClick={() => go('about')}>Go back and add something</Button>
             </section>
           )}

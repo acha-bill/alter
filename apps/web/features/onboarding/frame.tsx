@@ -32,6 +32,7 @@ type Props = {
 /** A picture and one thing to do. Beside each other on a wide screen, above each other on a phone. */
 export function Frame({ title, intro, stage, stageHeight = stage ? 'middle' : 'low', pinned, part, onBack, footer, children }: Props) {
   const { screen, back } = useContext(ShellContext)!
+  const goBack = onBack ?? back
   const heading = useRef<HTMLHeadingElement>(null)
   const key = `${screen}/${part ?? ''}`
 
@@ -49,24 +50,30 @@ export function Frame({ title, intro, stage, stageHeight = stage ? 'middle' : 'l
       <div
         className={cx(
           'relative shrink-0 lg:sticky lg:top-0 lg:min-h-dvh lg:self-start',
-          { low: 'min-h-[clamp(150px,21svh,205px)]', middle: 'min-h-[clamp(170px,24svh,235px)]', high: 'min-h-[clamp(192px,29svh,288px)]' }[stageHeight],
-          pinned && '@min-[18rem]:[@media(min-height:44rem)_and_(max-width:63.99rem)]:sticky max-lg:top-0 max-lg:z-20',
+          { low: 'min-h-[clamp(232px,36svh,368px)]', middle: 'min-h-[clamp(248px,38svh,384px)]', high: 'min-h-[clamp(264px,43svh,456px)]' }[stageHeight],
+          pinned && screen !== 'name' && '@min-[22rem]:[@media(min-height:48rem)_and_(max-width:63.99rem)]:sticky max-lg:top-0 max-lg:z-20',
         )}
       >
-        {stage ?? <GuideStage says={guideLine(screen, part)} />}
-        <Brand className="absolute top-6 left-6 bg-cream/95 px-4 text-ink shadow-clay max-lg:hidden" />
+        {stage ?? <GuideStage opening={screen === 'welcome'} says={guideLine(screen, part)} />}
+        <div className="safe-top absolute top-0 left-3 lg:top-3 lg:left-6">
+          {goBack ? (
+            <button type="button" onClick={goBack} className="flex min-h-11 items-center gap-1.5 rounded-full bg-paper/95 pr-4 pl-3 font-bold shadow-clay hover:bg-paper">
+              <Icon name="back" size={20} />
+              Back
+            </button>
+          ) : <Brand className="bg-paper/95 px-3 shadow-clay" />}
+        </div>
       </div>
-      <main className={cx('relative flex min-w-0 flex-1 flex-col bg-cream', !pinned && 'max-lg:-mt-3 max-lg:rounded-t-lg')}>
-        <div className="mx-auto flex w-full max-w-xl flex-1 flex-col px-5 pt-2 sm:px-8 lg:pt-[clamp(1rem,5vh,4rem)]">
-          <Progress screen={screen} onBack={onBack ?? back} />
-          <div key={key} className={cx('animate-rise pt-3 [animation-duration:220ms] lg:pt-8', footer ? 'pb-6' : 'pb-12')}>
-            <h1 ref={heading} tabIndex={-1} className="display text-[1.875rem] text-moss-900 outline-none sm:text-[2.5rem] lg:text-[2.75rem]">{title}</h1>
+      <main className={cx('relative flex min-w-0 flex-1 flex-col bg-cream', !pinned && 'max-lg:-mt-5 max-lg:rounded-t-xl')}>
+        <div className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center px-5 pt-5 sm:px-8 lg:pt-10">
+          <div key={key} className={cx('animate-rise [animation-duration:240ms]', footer ? 'pb-4' : 'pb-8')}>
+            <h1 ref={heading} tabIndex={-1} className="display text-[clamp(1.625rem,7.5vw,2rem)] text-moss-900 outline-none sm:text-[2.5rem] lg:text-[2.75rem]">{title}</h1>
             {intro && <div className="mt-3 leading-snug text-bark">{intro}</div>}
-            {children && <div className="mt-5">{children}</div>}
+            {children && <div className="mt-4">{children}</div>}
           </div>
         </div>
         {footer && (
-          <div className="safe-bottom bottom-0 z-10 border-t border-ink/10 bg-cream/95 pt-3 backdrop-blur-sm @min-[18rem]:[@media(min-height:36rem)]:sticky">
+          <div className={cx('safe-bottom bottom-0 z-10 bg-cream/95 pt-2 backdrop-blur-sm', !pinned && '@min-[18rem]:[@media(min-height:36rem)]:sticky')}>
             <div className="mx-auto w-full max-w-xl px-5 sm:px-8 lg:pb-3">{footer}</div>
           </div>
         )}
@@ -77,41 +84,11 @@ export function Frame({ title, intro, stage, stageHeight = stage ? 'middle' : 'l
 
 function guideLine(screen: ScreenId, part?: string | number) {
   switch (screen) {
-    case 'welcome': return 'Hi, I’m Pip. I’ll help you meet new people.'
-    case 'you': return 'You can call me Pip.'
-    case 'place': return 'Your city is as close as I’ll get.'
-    case 'check': return part === 'done' ? 'Let’s see what stood out.' : 'I can adapt to how you like to meet people.'
+    case 'welcome': return 'Hi, I’m Pip. I’ll explore this map to find people you’d like to meet.'
+    case 'you': return 'I’ll use your first name when I introduce you.'
+    case 'place': return 'I can look for people near you, too.'
+    case 'check': return part === 'done' ? 'Let’s see what stood out.' : 'I’d love to know a bit more about you.'
     case 'result': return 'Does this sound like you?'
-    default: return 'I’ll wait for your approval before I start.'
+    default: return 'Let’s see where to start.'
   }
-}
-
-// Extra questions and customisation stay in the same chapter.
-const chapters = ['Your goal', 'About you', 'Your agent', 'Sharing', 'Your plan']
-const chapter: Record<ScreenId, number> = {
-  welcome: 0, you: 1, place: 1, check: 2, result: 2, personality: 2, look: 2, name: 2, about: 2, privacy: 3, intention: 4,
-}
-
-function Progress({ screen, onBack }: { screen: ScreenId; onBack: (() => void) | null }) {
-  const index = chapter[screen]
-  return (
-    <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-      {onBack ? (
-        <button type="button" onClick={onBack} className="-ml-3 flex min-h-12 shrink-0 items-center gap-1.5 rounded-full px-3 font-bold hover:bg-ink/7">
-          <Icon name="back" size={21} />
-          Back
-        </button>
-      ) : <Brand className="lg:hidden" />}
-      <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1">
-        <p className="text-[0.9375rem] leading-tight font-bold text-bark">
-          <span className="sr-only">Step {index + 1} of {chapters.length}. </span>{chapters[index]}
-        </p>
-        <div aria-hidden="true" className="flex gap-1">
-          {chapters.map((name, i) => (
-            <span key={name} className={cx('h-1.5 w-3 rounded-full transition-colors sm:w-5', i <= index ? 'bg-moss-600' : 'bg-sand/70')} />
-          ))}
-        </div>
-      </div>
-    </div>
-  )
 }

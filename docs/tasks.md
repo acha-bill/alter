@@ -70,6 +70,7 @@ Goal: the complete product, running end to end with `docker compose up --build`.
 | [x] V05 | V02 | Preserve bucket URL style during backup and restore | Restore to a bucket with a different addressing style |
 | [x] V04 | V01 | Backup and restore, observability and production configuration guide | Restore into an empty database and compare counts |
 | [x] V06 | V01 | Mobile-first, agent-led onboarding and location privacy | Check the short and personalized paths, city-only location, mobile animation and sharing controls |
+| [x] V07 | V06 | Map-led introductions and sharing from Settings | Verify manual city search, optional answers, narrated plans, phone layout and hiding each shared detail |
 
 ## Needs from the user
 
@@ -112,5 +113,6 @@ Nothing here blocks local building. Each item is needed only before real people 
 | V04 | Verified locally | Production settings, gateway, status and restore drill passed. Hosted bucket and Supabase checks remain on the staging checklist in operations.md |
 | Combined checks | Passed | Go formatting, vet, normal and race tests, web lint, web and browser types, 148 unit tests, 7 smoke checks and real storage test. Playwright passed 196 cases with two intentional phone skips covered by desktop |
 | V06 | Verified locally | First idea to approved plan, optional questions, early finish, device suggestions and broad areas. Browser suite passed 202 cases on the first run. All four failed cases passed on focused reruns, plus two new animation checks at 320, 390, 768 and 1440 px. Two intentional phone skips ran on desktop. The final city directory passed the three phone onboarding paths and server checks for rejected districts. Go formatting, vet and all Go tests passed. Web lint and types, 149 unit tests, seven smoke checks, storage and restore passed. Physical devices remain untested |
+| V07 | Verified locally | Map and guide at 320, 390, 768 and 1440 px. Manual city selection, shared interests, opt-outs persisted across reloads, optional questions, spoken plans and the three-person approval journey passed. Final onboarding and journey run passed 15 tests with one duplicate phone run skipped. All 38 Settings and accessibility cases passed. Go tests and vet, web lint and types, 149 unit tests, browser types, seven smoke checks and file storage passed. Phone checks used browser emulation |
 
 The earlier three-screen prototype and its evidence are preserved in commit `b0bf897`.

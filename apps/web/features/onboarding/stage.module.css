@@ -1,0 +1,100 @@
+.stage {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  min-height: inherit;
+  gap: 0.375rem;
+  padding: max(4rem, calc(env(safe-area-inset-top) + 3.75rem)) 0.875rem 2.375rem 0.25rem;
+  background: var(--color-sea-300);
+}
+
+/* Lift the speaker out of the busy island behind them. */
+.stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(0deg, rgb(248 239 220 / 88%), rgb(248 239 220 / 35%) 35%, transparent 68%);
+}
+
+.path {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 2px 3px rgb(65 39 16 / 28%));
+  animation: trace 1.35s var(--ease-out) both;
+}
+
+.pin {
+  animation: land 500ms var(--ease-settle) 540ms both;
+}
+
+@keyframes trace {
+  from { clip-path: inset(0 77% 0 0); }
+  to { clip-path: inset(0); }
+}
+
+@keyframes land {
+  from { transform: translateY(-24px); opacity: 0; }
+}
+
+.slot {
+  position: relative;
+  flex: 0 0 50%;
+  max-width: 19rem;
+  filter: drop-shadow(0 1px 1px rgb(255 250 239 / 70%)) drop-shadow(0 8px 12px rgb(56 44 17 / 18%));
+}
+
+.speech {
+  min-width: 0;
+  flex: 1;
+  align-self: flex-end;
+  max-width: 25rem;
+  margin-bottom: clamp(1rem, 6svh, 3.5rem);
+}
+
+/* Large text needs the whole row. Let both rows grow with the content. */
+@container (width < 18rem) {
+  .stage {
+    flex-direction: column-reverse;
+    padding-inline: 1rem;
+  }
+
+  .slot {
+    flex-basis: 145px;
+    width: 100%;
+    align-self: center;
+  }
+
+  .speech {
+    width: 100%;
+    margin-bottom: 0;
+  }
+}
+
+@media (min-width: 64rem) {
+  .stage {
+    flex-direction: column-reverse;
+    align-items: center;
+    padding: max(6rem, 17svh) 2rem 9svh;
+    gap: 1rem;
+  }
+
+  .slot {
+    flex: 1;
+    min-height: 12rem;
+    width: 100%;
+    max-width: 36rem;
+  }
+
+  .speech {
+    flex: none;
+    align-self: center;
+    margin: 0;
+  }
+
+  .path { display: none; }
+}

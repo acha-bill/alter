@@ -63,7 +63,7 @@ export function Meet({ part, catalog }: { part: Part; catalog: Catalog }) {
         title="Meet your agent"
         intro={result?.enough_information ? 'Start with how it talks to you. The first one fits your answers best.' : 'Start with how it talks to you.'}
         stage={stage} stageHeight="high" pinned
-        footer={<Button size="lg" block next="Next: how it looks. A personality changes how your agent talks, never what it is allowed to do." onClick={() => { setDraft(look); go('look') }}>Choose {catalog.personalities.find(({ id }) => id === look.personality_id)?.name}</Button>}
+        footer={<Button size="lg" block onClick={() => { setDraft(look); go('look') }}>Choose {catalog.personalities.find(({ id }) => id === look.personality_id)?.name}</Button>}
       >
         <PersonalityPanel
           look={look} onChange={setDraft} catalog={catalog} recommendations={recommendations}
@@ -78,7 +78,7 @@ export function Meet({ part, catalog }: { part: Part; catalog: Catalog }) {
         title="Choose its look"
         intro={look.picked ? undefined : 'We paired this look with the personality you chose. It is only a suggestion.'}
         stage={stage} stageHeight="high" pinned
-        footer={<Button size="lg" block next="Next: give it a name." onClick={() => { setDraft({ ...look, picked: true }); go('name') }}>Keep this look</Button>}
+        footer={<Button size="lg" block onClick={() => { setDraft({ ...look, picked: true }); go('name') }}>Keep this look</Button>}
       >
         <LookPanel look={look} onChange={(next) => setDraft({ ...next, picked: true })} catalog={catalog} />
       </Frame>
@@ -88,12 +88,12 @@ export function Meet({ part, catalog }: { part: Part; catalog: Catalog }) {
     <form noValidate onSubmit={(event) => { event.preventDefault(); submit() }}>
       <Frame
         title="What will you call it?"
-        intro="It has no name yet. That part is yours."
+        intro="Pick a name you’d like to see when you open the map."
         stage={stage} stageHeight="high" pinned
         footer={
           <div className="space-y-3">
             <SaveProblem message={save.error ? errorMessage(save.error) : undefined} />
-            <Button type="submit" size="lg" block busy={save.isPending} busyLabel="Bringing your agent home" next="Creates your agent. It stays at home until you send it out.">
+            <Button type="submit" size="lg" block busy={save.isPending} busyLabel="Bringing your agent home">
               {problem ? 'Create my agent' : `Create ${tidyName(look.name)}`}
             </Button>
           </div>

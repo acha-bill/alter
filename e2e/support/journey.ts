@@ -109,16 +109,11 @@ export async function meetAgent(someone: Someone, { interest, hears, search }: S
   await tap(page, 'Decide later')
   await heading(page, 'What should I call you?')
   await page.getByLabel('First name').fill(name)
-  await tap(page, 'Continue')
-
-  await tap(page, 'Add my area or languages')
-  await heading(page, 'Where should I look?')
   await page.getByLabel(/City, province or country/).fill('Reykjavik')
   await tap(page, 'Reykjavík, Capital Region, Iceland')
-  await tap(page, 'Save and continue')
-
-  await heading(page, 'How should we get started?')
-  await tap(page, 'Get to know me better')
+  await tap(page, 'Continue')
+  await heading(page, 'What could you talk about for hours?')
+  await tap(page, 'Sure, ask away')
   await answerQuestions(page)
   await tap(page, 'See my result')
   await expect(page.getByRole('heading', { name: 'What stood out to me' })).toBeVisible()
@@ -137,7 +132,12 @@ export async function meetAgent(someone: Someone, { interest, hears, search }: S
   await page.keyboard.press('Enter')
   await expect(page.getByRole('checkbox', { name: interest })).toBeChecked()
   await page.getByRole('checkbox', { name: 'Saturday mornings' }).check()
-  await tap(page, 'Review what I can share')
+  await tap(page, 'Continue')
+  await heading(page, `What should ${agent} look for first?`)
+  await page.getByLabel(new RegExp(`What should ${agent} look for`)).fill(search)
+  await tap(page, 'Show me the plan')
+  await heading(page, 'Here’s my plan')
+  await tap(page, 'Change what I share')
 
   await heading(page, `What may ${agent} say about you?`)
   const level = page.getByRole('group', { name: 'Who may hear this: Interests' }).getByRole('radio', { name: new RegExp(hears) })
@@ -146,11 +146,7 @@ export async function meetAgent(someone: Someone, { interest, hears, search }: S
   await expect(level).toBeChecked()
   await tap(page, 'Keep these settings')
 
-  await heading(page, `What should ${agent} look for first?`)
-  await tap(page, /^Sports/)
-  await page.getByLabel(new RegExp(`What should ${agent} look for`)).fill(search)
-  await tap(page, 'Show me the plan')
-  await heading(page, 'Here is the plan')
+  await heading(page, 'Here’s my plan')
 }
 
 async function answerQuestions(page: Page) {

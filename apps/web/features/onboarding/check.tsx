@@ -10,7 +10,9 @@ import { api, call, type Schemas } from '@/lib/api/client'
 import { errorMessage } from '@/lib/api/errors'
 import { keys } from '@/lib/api/keys'
 import { startingLook } from '@/features/agent/look'
-import { whereText } from '@/features/agent/draft-summary'
+import { readyForPlan, useDetails } from './about'
+import { Chips } from './chips'
+import { INTERESTS } from './facts'
 import type { Draft } from './intention'
 import { GuideStage } from './agent-stage'
 import { finishStep, useKeepMe, useFinish, useFlow } from './flow'
@@ -32,10 +34,11 @@ function FirstPlan({ questions }: { questions: () => void }) {
   const { data: catalog } = useCatalog()
   const agent = useAgent()
   const result = usePersonality()
-  const [idea, setIdea] = useDraft<Draft>(`${me.id}.intention`)
+  const [idea] = useDraft<Draft>(`${me.id}.intention`)
   const plan = idea?.draft
   const kind = catalog?.categories.find(item => item.id === plan?.category)
-  const needsCity = Boolean(plan?.objective && !plan.remote_ok && !me.has_location)
+  const district = catalog?.districts.find(item => item.id === kind?.district)
+  const { now, setDraft, save, memories } = useDetails()
   const start = useMutation({
     mutationFn: async (customize: boolean) => {
       // An empty check records no traits. Never replace answers on a return visit.
@@ -46,33 +49,36 @@ function FirstPlan({ questions }: { questions: () => void }) {
         const body = { ...startingLook('warm_encourager', catalog!), name: 'Pip' }
         client.setQueryData(keys.agent, await call(api.PUT('/v1/agent', { body })))
       }
-      const named = await finishStep('agent')
-      if (named.onboarding_step === 'about' && named.area_label) return finishStep('about')
-      return named
+      await finishStep('agent')
+      await save()
+      return readyForPlan()
     },
-    onSuccess: (next, customize) => { keep(next); go(customize ? 'personality' : next.onboarding_step === 'privacy' ? 'privacy' : 'about') },
+    onSuccess: (next, customize) => { keep(next); go(customize ? 'personality' : 'intention') },
   })
-  const name = agent.data?.name ?? 'Pip'
-  const ready = Boolean(catalog && agent.data !== undefined && result.data !== undefined)
+  const ready = Boolean(catalog && memories.data && agent.data !== undefined && result.data !== undefined)
+  const place = district && !kind?.sensitive ? district.name.replace(/^The /, 'the ') : null
+  const hello = place ? `I’ve got ${place} in mind, ${me.first_name}. I’d love to know more about you.` : `I’d love to get to know you a little, ${me.first_name}.`
   return (
-    <Frame title={plan?.objective ? 'Here’s what I heard' : 'How should we get started?'}
-      stage={<GuideStage says={needsCity ? `Should I look nearby or online, ${me.first_name}?` : `Nice to meet you, ${me.first_name}.`} />}
+    <Frame title="What could you talk about for hours?"
+      stage={<GuideStage says={hello} />}
       footer={<div className="space-y-2">
         <SaveProblem message={start.error ? errorMessage(start.error) : undefined} />
-        <Button size="lg" block disabled={!ready} busy={start.isPending} busyLabel="Getting ready" next={me.area_label ? 'Next, choose what I can share.' : 'Next, tell me one thing that matters to you.'} onClick={() => start.mutate(false)}>Continue with {name}</Button>
+        <Button size="lg" block disabled={!ready} busy={start.isPending} busyLabel="Putting it together" onClick={() => start.mutate(false)}>
+          {idea?.draft?.objective ? 'Show me the plan' : 'Continue with Pip'}
+        </Button>
       </div>}>
       {agent.isError && <ErrorState error={agent.error} onRetry={() => void agent.refetch()} />}
-      {idea?.text && <div className="mb-6 rounded-lg bg-paper p-5 shadow-clay ring-1 ring-ink/10">
-        <p className="font-bold">{plan?.objective || idea.text}</p>
-        {plan?.objective && <p className="mt-2 text-bark">{kind?.sensitive ? 'Requires separate permission' : kind?.label} · {needsCity ? 'Choose where to look' : me.has_location ? whereText(plan) : 'Online'}</p>}
-        <Button variant="quiet" onClick={() => go('welcome')}>Edit my idea</Button>
-        {needsCity && <Button variant="secondary" block onClick={() => setIdea({ ...idea, draft: { ...plan, remote_ok: true, max_distance_km: undefined } })}>Look online instead</Button>}
-      </div>}
-      <div className="space-y-3">
-        <Button variant="secondary" block disabled={start.isPending} onClick={() => go('place')}>{me.area_label || me.has_location ? 'Change my area or languages' : 'Add my area or languages'}</Button>
-        <Button variant="secondary" block disabled={start.isPending} onClick={questions} next="Optional. I’ll suggest a style based on your answers. Stop whenever you like.">Get to know me better</Button>
-        <Button variant="quiet" block disabled={!ready || start.isPending} onClick={() => start.mutate(true)}>Choose a different personality, look or name</Button>
-      </div>
+      {memories.isError && <ErrorState error={memories.error} onRetry={() => void memories.refetch()} />}
+      <fieldset className="min-w-0 space-y-3" disabled={!ready || start.isPending}>
+        <p className="text-bark leading-snug">I’ll share your interests with other agents to find common ground. You can turn sharing off in Settings.</p>
+        <Chips compact legend="My interests" suggestions={INTERESTS} value={now.interests}
+          onChange={interests => setDraft({ ...now, interests })} max={12} addLabel="Something else you enjoy" />
+        <div className="border-t border-ink/10 pt-4">
+          <p className="mb-3 font-bold">Can I ask a few questions about how you like to meet people?</p>
+          <Button variant="secondary" block onClick={questions}>Sure, ask away</Button>
+          <Button variant="quiet" block onClick={() => start.mutate(true)}>Customize my agent</Button>
+        </div>
+      </fieldset>
     </Frame>
   )
 }
@@ -134,12 +140,12 @@ export function Check() {
         part="done"
         title="That was the last question"
         stage={<GuideStage says={next.data.reflection ?? "Thanks for spending a little time with me."} />}
-        intro={skipped ? `You answered ${answers.length - skipped} and skipped ${skipped}. We do not guess the ones you skipped.` : 'Thank you. You can still go back and change an answer.'}
+        intro={skipped ? `You answered ${answers.length - skipped} and skipped ${skipped}. I’ll leave the rest open.` : 'Thanks for telling me a little about yourself.'}
         onBack={back}
         footer={
           <div className="space-y-3">
             <SaveProblem message={save.error ? errorMessage(save.error) : undefined} />
-            <Button size="lg" block busy={save.isPending} busyLabel="Reading your answers" next="Saves your answers and shows what they say about you. You can edit it." onClick={() => save.mutate()}>See my result</Button>
+            <Button size="lg" block busy={save.isPending} busyLabel="Reading your answers" onClick={() => save.mutate()}>See my result</Button>
           </div>
         }
       />
@@ -188,11 +194,11 @@ export function Result({ result }: { result: Personality }) {
   return (
     <Frame
       title={known ? result.name : 'I’m still getting to know you'}
-      intro={known ? 'A working description from your answers, not a psychological assessment. Change anything that is wrong.' : 'I’ll stick to what you told me. You can choose the way I talk next.'}
+      intro="I can share this description with other agents. Your individual answers stay private. You can edit it or turn sharing off in Settings."
       footer={
         <div className="space-y-3">
           <SaveProblem message={finish.error ? errorMessage(finish.error) : undefined} />
-          <Button size="lg" block busy={finish.isPending} busyLabel="One moment" next={known ? 'I’ll suggest three styles based on your answers.' : 'I’ll show you three styles to try. There are 12 to choose from.'} onClick={() => finish.mutate()}>Meet your agent</Button>
+          <Button size="lg" block busy={finish.isPending} busyLabel="One moment" onClick={() => finish.mutate()}>Meet your agent</Button>
         </div>
       }
     >
@@ -219,7 +225,7 @@ export function Result({ result }: { result: Personality }) {
             {result.companion_help && <p className="mt-2"><strong>Where it helps:</strong> {result.companion_help}</p>}
           </section>
         )}
-        <Button variant="secondary" onClick={() => { setRun({ started: true, answers: [] }); go('check') }} next="Your result stays until you finish the new questions.">{known ? 'Answer the questions again' : 'Answer the questions after all'}</Button>
+        <Button variant="secondary" onClick={() => { setRun({ started: true, answers: [] }); go('check') }}>{known ? 'Answer the questions again' : 'Answer the questions after all'}</Button>
       </div>
     </Frame>
   )
@@ -251,7 +257,7 @@ function Summary({ result }: { result: Personality }) {
   }
   return (
     <section aria-label="Your description" className="space-y-4">
-      <TextArea label="Describe yourself in your own words" hint="Private: only your agent reads this." rows={6} maxLength={600} value={text} onChange={(event) => setText(event.target.value)} />
+      <TextArea label="Describe yourself in your own words" hint="You can hide this description in Settings." rows={6} maxLength={600} value={text} onChange={(event) => setText(event.target.value)} />
       <SaveProblem message={save.error ? errorMessage(save.error) : undefined} />
       <div className="flex flex-wrap gap-2.5">
         <Button busy={save.isPending} busyLabel="Saving" disabled={!text.trim()} onClick={() => save.mutate(text.trim())}>Save my description</Button>

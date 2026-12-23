@@ -13,23 +13,22 @@ import { keys } from '@/lib/api/keys'
 import { AgentStage } from './agent-stage'
 import { Chips } from './chips'
 import { changesFor, chosenFrom, INTERESTS } from './facts'
-import { useFinish, useFlow, useKeepMe } from './flow'
+import { finishStep, useFlow, useKeepMe } from './flow'
 import { Frame } from './frame'
 import { uploadPhoto } from './photo'
-import { languageNames } from './places'
 
 type Draft = { interests: string[]; times: string[] }
 
-export function About() {
-  const { me, go } = useFlow()
+export function useDetails() {
+  const { me } = useFlow()
   const client = useQueryClient()
-  const [photo, setPhoto] = useState(false)
   const memories = useMemories()
   const [draft, setDraft] = useDraft<Draft>(`${me.id}.about`)
   const saved = memories.data?.items ?? []
   const now = draft ?? chosenFrom(saved)
 
-  const finish = useFinish('about', 'privacy', async () => {
+  const save = async () => {
+    if (!draft) return
     const { add, remove } = changesFor(saved, now)
     try {
       await Promise.all([...add.map(({ category, body }) => addMemory(category, body)), ...remove.map((id) => removeMemory(id).catch((error: unknown) => {
@@ -40,23 +39,37 @@ export function About() {
       await client.invalidateQueries({ queryKey: keys.memories })
     }
     setDraft(null)
-  })
+  }
+  return { now, setDraft, save, memories }
+}
 
+export async function readyForPlan() {
+  await finishStep('about')
+  return finishStep('privacy')
+}
+
+export function About() {
+  const { me, go } = useFlow()
+  const keep = useKeepMe()
+  const [photo, setPhoto] = useState(false)
+  const { now, setDraft, save, memories } = useDetails()
+  const finish = useMutation({
+    mutationFn: async () => { await save(); return readyForPlan() },
+    onSuccess: next => { keep(next); go('intention') },
+  })
   const stage = <AgentStage says={now.interests.length ? `You like ${now.interests.slice(0, 2).join(' and ')}.` : `What do you enjoy, ${me.first_name}?`} />
   if (memories.isError && !memories.data) return <Frame title="What could you connect over?" stage={stage}><ErrorState error={memories.error} onRetry={() => void memories.refetch()} /></Frame>
   if (!memories.data) return <Frame title="What could you connect over?" stage={stage}><Loading label="Loading what your agent knows" className="space-y-3"><Skeleton className="h-24" /><Skeleton className="h-24" /></Loading></Frame>
-  const empty = !now.interests.length && !now.times.length
-  const needsDetail = empty && !me.has_location && !me.area_label
   return (
     <Frame
       title="What could you connect over?"
-      intro="Choose an interest, a time you’re free or your area. You’ll decide what I can share next."
+      intro="I’ll share your interests and free times with other agents to find things you have in common. You can change this in Settings."
       stage={stage}
       footer={
         <div className="space-y-3">
           <SaveProblem message={finish.error ? errorMessage(finish.error) : undefined} />
-          <Button size="lg" block disabled={needsDetail} busy={finish.isPending} busyLabel="Saving" next={needsDetail ? 'Choose one detail above to continue.' : 'You can change these details later.'} onClick={() => finish.mutate()}>
-            Review what I can share
+          <Button size="lg" block busy={finish.isPending} busyLabel="Saving" onClick={() => finish.mutate()}>
+            Continue
           </Button>
         </div>
       }
@@ -67,11 +80,7 @@ export function About() {
           multiple layout="wrap" legend="When are you usually free?" hint="Leave this empty if it changes a lot."
           value={now.times} onChange={(times) => setDraft({ ...now, times })} options={SLOTS.map(({ label }) => ({ value: label, label }))}
         />
-        <section aria-labelledby="speak">
-          <h2 id="speak" className="font-bold">Languages you speak</h2>
-          <p className="mt-1">{me.languages.length ? languageNames(me.languages).join(', ') : 'None yet.'}</p>
-          <Button variant="secondary" className="mt-3" onClick={() => go('place')}>Change languages or area</Button>
-        </section>
+        <Button variant="secondary" onClick={() => go('place')}>{me.area_label ? 'Change my location' : 'Add my location'}</Button>
         <Button variant="quiet" onClick={() => setPhoto(true)} className={photo || me.photo_url ? 'hidden' : ''}>Add a photo (optional)</Button>
         {(photo || me.photo_url) && <Photo />}
       </div>
