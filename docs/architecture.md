@@ -77,6 +77,14 @@ Owners implement these first, with exactly these names, so other domains can com
 
 `internal/llm` defines one interface with two implementations. `openai` is used when `OPENAI_API_KEY` is set. `rules` is deterministic, needs no key and is the default for local use and tests. Go validates every structured result and enforces permissions, limits and disclosure regardless of implementation. A model never chooses recipients, reads undisclosed memories or triggers a side effect directly.
 
+## Island conversations
+
+The World and the network worker use the same per-agent itinerary. Every 20 seconds the worker groups eligible walkers by public stop and considers up to six nearby agents per initiator. A transaction locks the participant profiles in order, checks both members’ distance and sharing controls, and reserves two or three seats. A unique index prevents an agent from taking a second seat. An outgoing third agent can ask to join when the conversation forms. Established chats keep their participants.
+
+The worker schedules an ID-only job for each reservation. The encounter writer drafts four, six or eight turns in one budgeted request outside the transaction. It gets catalogue scene details, agent voices, an optional confirmed common topic and the number and most recent place of meetings shared by everyone present. Test members and unattended development conversations use local dialogue. The local writer also handles provider failures and budget limits.
+
+The worker rechecks permissions and publishes one turn per tick, about five seconds apart. The final line stays visible for a tick. Expired reservations release their seats. Each participant receives a `world.event` with just the encounter ID. The map, the latest 30 conversations and private daily recaps all read from `visible_island_encounters`. Only published turns can appear. A block cancels the entire shared chat, including in a trio. Account erasure removes the encounter. Changing an interest can hide earlier exchanges that depended on it.
+
 ## Web conventions
 
 - React Server Components only for static shells. Product screens are client components using the typed client generated from the OpenAPI contract.
