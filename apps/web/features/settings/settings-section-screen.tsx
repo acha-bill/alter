@@ -1,10 +1,39 @@
-import { EmptyState, Page } from '@/components'
+'use client'
 
-/** Placeholder. Owned by the settings task. */
+import { notFound } from 'next/navigation'
+import type { ComponentType } from 'react'
+import { ErrorState, Loading, Skeleton } from '@/components'
+import { useMe, type Me } from '@/lib/me'
+import { Area } from './area'
+import { Blocked } from './blocked'
+import { Data } from './data'
+import { Dating } from './dating'
+import { DeleteAccount } from './delete-account'
+import { Devices } from './devices'
+import { Discoverability } from './discoverability'
+import { NotificationSettings } from './notification-settings'
+import { Profile } from './profile'
+import { type Section, SettingsLayout } from './sections'
+
+const pages: Record<Section, { title: string; intro?: string; Body: ComponentType<{ me: Me }> }> = {
+  profile: { title: 'Name and photo', Body: Profile },
+  area: { title: 'Area, languages and time zone', Body: Area },
+  discoverability: { title: 'Being found', Body: Discoverability },
+  dating: { title: 'Dating', intro: 'One optional kind of search. Alter works the same without it.', Body: Dating },
+  notifications: { title: 'Notifications and emails', intro: 'Changes are saved as you make them.', Body: NotificationSettings },
+  blocked: { title: 'Blocked people', Body: Blocked },
+  data: { title: 'Download my data', Body: Data },
+  devices: { title: 'Password and devices', Body: Devices },
+  delete: { title: 'Delete my account', Body: DeleteAccount },
+}
+
 export function SettingsSectionScreen({ section }: { section: string }) {
+  const me = useMe()
+  if (!Object.hasOwn(pages, section)) notFound()
+  const { title, intro, Body } = pages[section as Section]
   return (
-    <Page title="Settings">
-      <EmptyState title="Not built yet"><span data-section={section}>This page is still being made.</span></EmptyState>
-    </Page>
+    <SettingsLayout current={section as Section} title={title} intro={intro}>
+      {me.data ? <Body me={me.data} /> : me.isError ? <ErrorState error={me.error} onRetry={() => void me.refetch()} /> : <Loading className="space-y-4"><Skeleton className="h-24" /><Skeleton className="h-24" /></Loading>}
+    </SettingsLayout>
   )
 }

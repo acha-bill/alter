@@ -1,0 +1,47 @@
+import { test } from '@playwright/test'
+import { chat, check, enter, expect, report, sent, uid } from '../support/relate'
+
+test('members get the ordinary not-found page', async ({ page }) => {
+  const world = await enter(page)
+  await page.goto('/moderation')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Nobody lives here')
+  expect(sent(world, 'GET', /moderation/)).toEqual([])
+})
+
+test('a moderator reads, decides with a reason and sees the history', async ({ page }) => {
+  const world = await enter(page, { me: { role: 'moderator' }, reports: [report(1), report(2, { subject: null, reason: 'spam', details: '', previous_reports: 0 })] })
+  await page.goto('/moderation')
+  const card = page.getByRole('article').filter({ hasText: 'Priya' })
+  await expect(card.getByText('Kept writing after I asked them to stop.')).toBeVisible()
+  await check(page, 'moderation')
+  await card.getByRole('button', { name: 'Decide what to do' }).click()
+  await card.getByRole('radio', { name: /^Suspend Priya/ }).click()
+  await card.getByRole('button', { name: 'Suspend Priya' }).click()
+  await expect(card.getByText('Write at least a few words.')).toBeVisible()
+  expect(sent(world, 'POST', /actions$/)).toEqual([])
+  await card.getByLabel('Your reason').fill('Repeated after a warning.')
+  await check(page, 'moderation-decide')
+  await card.getByRole('button', { name: 'Suspend Priya' }).click()
+  await expect(card).toHaveCount(0)
+  expect(sent(world, 'POST', /actions$/)).toEqual([{ action: 'suspend', note: 'Repeated after a warning.' }])
+  await page.getByRole('radio', { name: 'Acted on' }).click()
+  await expect(page.getByText('Suspended the account', { exact: true })).toBeVisible()
+  await expect(page.getByText('Suspended now')).toBeVisible()
+  await check(page, 'moderation-history')
+})
+
+test('report a person: calm, clear and with a way to block', async ({ page, viewport }) => {
+  const world = await enter(page, { chats: [chat(1)] })
+  await page.goto(`/chats/${uid(1)}`)
+  if (viewport!.width < 1280) await page.getByRole('button', { name: /^About/ }).click()
+  await page.getByRole('button', { name: 'Report Daniel' }).click()
+  await page.getByRole('button', { name: 'Send report and block' }).click()
+  await expect(page.getByText('Choose the closest reason')).toBeVisible()
+  await page.getByRole('radio', { name: /^Harassment or threats/ }).click()
+  await check(page, 'report')
+  await page.getByRole('radio', { name: /^No, only report/ }).click()
+  await page.getByRole('button', { name: 'Send report', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Your report is in' })).toBeVisible()
+  await check(page, 'reported')
+  expect(sent(world, 'POST', '/reports')).toEqual([{ subject: { kind: 'conversation', id: uid(1) }, reason: 'harassment', details: '', also_block: false }])
+})
