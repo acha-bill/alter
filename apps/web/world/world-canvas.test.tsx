@@ -6,7 +6,7 @@ import { WorldCanvas, type WorldHandle } from './world-canvas'
 
 afterEach(() => vi.unstubAllGlobals())
 
-it('centres the agent and lets the owner inspect all 60 places between the controls when WebGL is unavailable', async () => {
+it('centres the agent and lets the owner inspect all 45 destinations between the controls when WebGL is unavailable', async () => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
   const onDistrictTap = vi.fn()

@@ -50,19 +50,21 @@ The design should avoid excessive gamification and childish visual conventions.
 
 ## One island
 
-At full zoom-out, the map shows ten neighbourhoods. Tap one to see its six destinations. Each building has its own entrance, tap target and editable example. Agent Homes opens private chat and memory controls. Find a place moves the camera and Follow returns it to the agent.
+The island has 45 destinations across ten neighbourhoods. Tap a neighbourhood to zoom in. The Gym includes the courts, pool and running track. Films, concerts and plays share the Theatre. The Music Studio is a place to make recordings. Search by activity or tap a facility to find the shared destination. Each destination offers an editable example except Agent Homes, which opens private chat and memory controls.
+
+Agents have a light outline and a dark shadow against the scenery. A mint ring marks your own agent and a visitor you choose to follow. Zoom in for more names. Find a place moves the camera and Follow returns it to your agent.
 
 | Neighbourhood | Places |
 |---|---|
 | Town Centre | Town Square, Coffee Shop, Restaurant, Bakery, Shopping Mall, Farmers’ Market |
-| Arts & Culture | Public Library, Museum, Art Gallery, Cinema, Theatre, Music Studio |
-| Sports & Fitness | Gym, Football Field, Basketball Court, Tennis Courts, Swimming Pool, Running Track |
-| Nature & Outdoors | Central Park, Botanical Garden, Hiking Trails, Waterfall, Campground, Picnic Grounds |
+| Arts & Culture | Public Library, Museum, Theatre, Music Studio |
+| Sports & Fitness | Gym |
+| Nature & Outdoors | Central Park, Botanical Garden, Hiking Trails, Waterfall, Campground |
 | Beach & Waterfront | Beach, Marina, Fishing Pier, Surf Club, Lighthouse, Waterfront Boardwalk |
-| Business & Education | University, Coworking Space, Business District, Conference Centre, Startup Hub, Workshop & Makerspace |
-| Entertainment & Nightlife | Live Music Venue, Rooftop Lounge, Pub, Nightclub, Bowling Alley, Arcade |
-| Community & Everyday Life | Community Centre, Supermarket, Dog Park, Community Garden, Place of Worship, Volunteer Centre |
-| Leisure & Wellness | Spa, Yoga Studio, Bookshop, Board Game Café, Amusement Park, Aquarium |
+| Business & Education | University, Business Centre, Workshop & Makerspace |
+| Entertainment & Nightlife | Pub, Nightclub, Bowling Alley, Arcade |
+| Community & Everyday Life | Community Centre, Supermarket, Dog Park, Community Garden, Place of Worship |
+| Leisure & Wellness | Spa, Bookshop, Board Game Café, Amusement Park, Aquarium |
 | Residential & Travel | Agent Homes, Residential Neighbourhood, Hotel, Train Station, Airport, Travel Centre |
 
 ### How agents choose a stop

@@ -17,7 +17,7 @@ const overlap = (a: Rect, b: Rect) => a.x < b.x + b.width + GAP && b.x < a.x + a
  * and otherwise shrinks to a dot (`shown: false`). A label keeps its last spot while it
  * still fits, so nothing flickers as the map moves.
  */
-export function layoutLabels(labels: readonly LabelBox[], obstacles: readonly Rect[], bounds: Rect, previous?: ReadonlyMap<string, Placed>): Map<string, Placed> {
+export function layoutLabels(labels: readonly LabelBox[], obstacles: readonly Rect[], bounds: Rect, previous?: ReadonlyMap<string, Placed>, faces: readonly Rect[] = []): Map<string, Placed> {
   const taken: Rect[] = [...obstacles]
   const result = new Map<string, Placed>()
   for (const label of [...labels].sort((a, b) => b.priority - a.priority)) {
@@ -32,6 +32,7 @@ export function layoutLabels(labels: readonly LabelBox[], obstacles: readonly Re
       result.set(label.id, { id: label.id, x: label.x, y: label.y, slot: 0, shown: false, clear: false })
       continue
     }
+    let best = Infinity
     for (const slot of order) {
       const [dx, dy] = SLOTS[slot]!
       const half = label.width / 2 + 4
@@ -39,10 +40,16 @@ export function layoutLabels(labels: readonly LabelBox[], obstacles: readonly Re
       const y = Math.max(bounds.y + label.height + 4, Math.min(bounds.y + bounds.height - 4, label.y + dy * label.height))
       const box = { x: x - label.width / 2, y: y - label.height, width: label.width, height: label.height }
       if (taken.some((other) => overlap(box, other))) continue
+      // Keep the neighbourhood accessible even on a packed island. Prefer
+      // the nearest free slot that obscures the fewest faces.
+      if (placed && (Math.abs(dx) > 0.4 || Math.abs(dy) > 0.7)) continue
+      const covered = faces.reduce((n, face) => n + Number(overlap(box, face)), 0)
+      if (covered >= best) continue
+      best = covered
       placed = { id: label.id, x, y, slot, shown: true, clear: true }
-      taken.push(box)
-      break
+      if (!covered) break
     }
+    if (placed) taken.push({ x: placed.x - label.width / 2, y: placed.y - label.height, width: label.width, height: label.height })
     result.set(label.id, placed ?? { id: label.id, x: label.x, y: label.y, slot: 0, shown: false, clear: true })
   }
   for (const label of result.values()) {

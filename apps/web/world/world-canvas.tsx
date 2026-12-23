@@ -246,7 +246,7 @@ function labelsFor(world: World, places: WorldCanvasProps['places'], map: WorldA
       look: place.id === district ? 'here' : 'place',
     })),
     ...publicWalkers(world, map).map(({ id, district, look }): Label => ({
-      id, text: agentLabel(look), spoken: `${agentLabel(look)}, ${places.find((place) => place.id === district)?.name ?? 'on the island'}`,
+      id, text: look.test_member ? `${look.name} · Test` : look.name, spoken: `${agentLabel(look)}, ${places.find((place) => place.id === district)?.name ?? 'on the island'}`,
       target: { kind: 'walker', id }, look: 'neighbour',
     })),
     ...neighbours.map(({ connection_id: id, look }): Label => ({ id, text: agentLabel(look), spoken: `${agentLabel(look)}, agent of someone you are connected with`, target: { kind: 'neighbour', id }, look: 'neighbour' })),
@@ -256,9 +256,9 @@ function labelsFor(world: World, places: WorldCanvasProps['places'], map: WorldA
 const looks: Record<Label['look'], string> = {
   agent: 'bg-clay-500 text-paper',
   partner: 'bg-moss-800 text-paper',
-  neighbour: 'bg-ink/75 text-paper text-[0.8125rem]',
+  neighbour: 'bg-ink/90 text-paper',
   here: 'bg-paper text-ink ring-2 ring-clay-500',
-  place: 'bg-paper text-ink',
+  place: 'bg-paper/95 text-ink ring-1 ring-ink/15',
   neighbourhood: 'bg-moss-800 text-paper ring-1 ring-paper/90',
 }
 
@@ -274,7 +274,7 @@ function MapLabel({ id, text, spoken, look, target, ref, line, ...events }: Labe
       aria-haspopup={look === 'neighbourhood' ? undefined : 'dialog'}
       {...events}
       // The button keeps its size when it shrinks to a dot, so measuring it is always right.
-      className="group absolute top-0 left-0 rounded-full outline-none before:absolute before:-inset-x-1 before:-inset-y-2 not-data-[state=shown]:pointer-events-none not-data-[state=shown]:before:hidden"
+      className="group absolute top-0 left-0 grid min-h-6 min-w-6 place-items-center rounded-full outline-none before:absolute before:top-1/2 before:left-1/2 before:size-full before:min-h-11 before:min-w-11 before:-translate-1/2 not-data-[state=shown]:pointer-events-none not-data-[state=shown]:before:hidden"
     >
       {line ? (
         <span className="relative block w-[min(68vw,17rem)] rounded-2xl bg-paper px-3.5 py-2 text-left text-[0.9375rem] leading-snug text-ink opacity-0 shadow-lift ring-1 ring-ink/10 transition-opacity group-data-[state=shown]:opacity-100 group-focus-visible:outline-3 group-focus-visible:outline-ink">
@@ -282,10 +282,11 @@ function MapLabel({ id, text, spoken, look, target, ref, line, ...events }: Labe
           <strong className={cx('block truncate text-sm', look === 'agent' ? 'text-clay-600' : 'text-moss-700')}>{text}</strong>
           <span className="line-clamp-3 [overflow-wrap:anywhere]">{line}</span>
         </span>
-      ) : <span className={cx('block rounded-full font-bold opacity-0 shadow-lift transition-opacity duration-200 group-data-[state=shown]:opacity-100 group-focus-visible:outline-3 group-focus-visible:outline-offset-2 group-focus-visible:outline-ink',
-        look === 'neighbourhood' ? 'px-2 py-2 text-[0.8125rem] leading-none whitespace-nowrap sm:px-3 sm:text-[0.9375rem]'
-          : look === 'place' || look === 'here' ? 'w-max max-w-[6.25rem] px-1.5 py-1.5 text-[0.8125rem] leading-tight text-balance min-[375px]:max-w-[7.25rem] min-[375px]:px-2 min-[375px]:text-sm sm:max-w-44 sm:px-3 sm:text-[0.9375rem]'
-          : 'px-3 py-1.5 text-[0.9375rem] leading-none whitespace-nowrap', looks[look])}>
+      ) : <span className={cx('block rounded-full font-bold opacity-0 shadow-[0_1px_4px_#20291d40] group-data-[state=shown]:transition-opacity group-data-[state=shown]:duration-150 group-data-[state=shown]:opacity-100 group-focus-visible:outline-3 group-focus-visible:outline-offset-2 group-focus-visible:outline-ink',
+        look === 'neighbourhood' ? 'px-2 py-1.5 text-xs leading-none whitespace-nowrap sm:text-[0.8125rem]'
+          : look === 'place' || look === 'here' ? 'w-max max-w-[5.75rem] px-1.5 py-1 text-xs leading-tight text-balance min-[375px]:max-w-[6.5rem] sm:max-w-36 sm:px-2 sm:text-[0.8125rem]'
+          : look === 'neighbour' ? 'px-2 py-1 text-xs leading-tight whitespace-nowrap'
+          : 'px-2.5 py-1.5 text-sm leading-none whitespace-nowrap', looks[look])}>
         {text}
         {look === 'neighbourhood' && <span aria-hidden="true" className="ml-1 text-moss-100">+</span>}
       </span>}
@@ -352,7 +353,7 @@ function WorldPicture({ art, map, world, places, insets = noInsets, className, r
           </button>
         )}
         {walkers.map(({ id, x, y, look, portrait }) => (
-          <button key={id} type="button" data-kind="walker" data-label={id} aria-haspopup="dialog" aria-label={agentLabel(look)} onClick={() => onNeighbourTap(id)} style={at(x, y)} className={cx('absolute grid size-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-paper shadow-lift', selected === id && 'z-20 ring-2 ring-moss-800')}>
+          <button key={id} type="button" data-kind="walker" data-label={id} aria-haspopup="dialog" aria-label={agentLabel(look)} onClick={() => onNeighbourTap(id)} style={at(x, y)} className={cx('absolute grid size-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-paper shadow-[0_2px_4px_#10373999] ring-2 ring-paper', selected === id && 'z-20 outline-3 outline-moss-800')}>
             {portrait ? <img src={portrait.src} alt="" width={40} height={40} className="rounded-full" /> : look.name.slice(0, 1)}
             {selected === id ? <span className="absolute bottom-full mb-1 w-max rounded-full bg-ink px-2 py-1 text-sm font-bold text-paper">{agentLabel(look)}</span> : look.test_member && <span className="absolute -bottom-1 rounded-full bg-ink px-1 text-xs font-bold text-paper">Test</span>}
           </button>
@@ -360,8 +361,8 @@ function WorldPicture({ art, map, world, places, insets = noInsets, className, r
         {places.map((place) => {
           const spot = map.districts.find((item) => item.id === place.id)
           return spot && (
-            <button key={place.id} type="button" onClick={() => onDistrictTap(place.id)} aria-haspopup="dialog" style={at(spot.label.x, spot.label.y)} className="absolute min-h-11 w-max max-w-40 -translate-x-1/2 -translate-y-1/2 rounded-3xl bg-paper px-3 py-1 text-[0.9375rem] leading-tight font-bold text-ink shadow-lift">
-              {place.name}
+            <button key={place.id} type="button" onClick={() => onDistrictTap(place.id)} aria-haspopup="dialog" style={at(spot.label.x, spot.label.y)} className="absolute min-h-11 min-w-11 -translate-x-1/2 -translate-y-1/2">
+              <span className="block w-max max-w-36 rounded-3xl bg-paper/95 px-2 py-1 text-xs leading-tight font-bold text-ink shadow-sm sm:text-[0.8125rem]">{place.name}</span>
             </button>
           )
         })}

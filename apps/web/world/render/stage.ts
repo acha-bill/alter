@@ -11,7 +11,7 @@ import { layoutLabels, type LabelBox, type Placed } from '../core/labels'
 import { neighbourhoodCamera, neighbourhoods, overviewZoom, type Neighbourhood } from '../core/neighbourhoods'
 import type { Replay } from '../core/replay'
 import { Ambient } from './ambient'
-import { Figure } from './figure'
+import { Figure, figureScale } from './figure'
 import { listenForGestures } from './gestures'
 import { Textures } from './textures'
 import { createWater, readWater, type Water } from './water'
@@ -78,6 +78,7 @@ export class Stage {
   private readonly people = new Map<string, Figure>()
   private readonly covers: { day: Sprite; night?: Sprite }[] = []
   private readonly shadow: Texture
+  private readonly selection: Texture
   private readonly day: Layer
   private readonly night?: Layer
   private readonly ambient?: Ambient
@@ -131,6 +132,19 @@ export class Stage {
       gradient.addColorStop(1, 'rgba(38,32,14,0)')
       context.fillStyle = gradient
       context.fillRect(0, 0, 64, 64)
+    })
+    this.selection = this.textures.draw(192, 96, (context) => {
+      // A double rim stays visible against light sand and dark paving.
+      context.beginPath()
+      context.ellipse(96, 48, 86, 38, 0, 0, 2 * Math.PI)
+      context.fillStyle = 'rgba(11,70,65,0.42)'
+      context.fill()
+      context.lineWidth = 16
+      context.strokeStyle = '#113f40'
+      context.stroke()
+      context.lineWidth = 9
+      context.strokeStyle = '#83ffdc'
+      context.stroke()
     })
     this.day = this.layer(art.day)
     if (art.night) this.night = this.layer(art.night)
@@ -554,19 +568,22 @@ export class Stage {
       present.add(actor.id)
       let figure = this.people.get(actor.id)
       if (!figure) {
-        figure = new Figure(this.shadow, this.textures, art.characterHeight, () => (this.dirty = true))
+        figure = new Figure(this.textures, art.characterHeight, () => (this.dirty = true))
         this.people.set(actor.id, figure)
         this.sorted.addChild(figure.container)
       }
       // Keep small figures legible at island scale. Skip animation and
       // atlas requests until each walker is close to the viewport.
-      const scale = actor.kind === 'walker' ? Math.max(1, 16 / (camera.zoom * art.characterHeight)) : 1
+      const highlighted = actor.kind === 'agent' || actor.id === this.selectedWalker
+      const scale = figureScale(figure.height, camera.zoom, highlighted)
       const pad = art.characterHeight * scale
       figure.container.visible = actor.kind !== 'walker' || (actor.x > seen.x - pad && actor.x < seen.x + seen.width + pad && actor.y > seen.y - pad && actor.y < seen.y + seen.height + pad)
       if (!figure.container.visible) continue
       figure.container.scale.set(scale)
-      figure.update(actor, this.options.still)
-      figure.container.tint = character
+      figure.update(actor, this.options.still, camera.zoom, highlighted ? this.selection : this.shadow, highlighted, character)
+      // At island scale, enlarged silhouettes can overlap. Keep the
+      // selected walker and the member's own agent in the foreground.
+      if (highlighted && scale > 1) figure.container.zIndex = art.height + (actor.id === this.selectedWalker ? 2 : 1)
     }
     for (const [id, figure] of this.people) {
       if (present.has(id)) continue
@@ -646,19 +663,26 @@ export class Stage {
     const compact = (overview || !!this.selectedArea) && area.height < 250
     const boxes: LabelBox[] = []
     const bodies: Rect[] = []
+    const faces: Rect[] = []
     for (const actor of actors) {
       const lead = actor.kind === 'agent' || actor.kind === 'partner'
-      if (overview && !lead) continue
       const figure = this.people.get(actor.id)!
       if (!figure.container.visible) continue
       const feet = toScreen(camera, view, actor)
       const height = figure.height * camera.zoom * figure.container.scale.y
       const width = figure.width * camera.zoom * figure.container.scale.x
-      if ((lead || actor.id === this.selectedWalker) && !compact) bodies.push({ x: feet.x - width / 2, y: feet.y - height * 0.9, width, height: height * 0.9 })
+      if (overview && !lead) {
+        faces.push({ x: feet.x - 4, y: feet.y - height * 0.75, width: 8, height: 7 })
+        continue
+      }
+      if ((lead || actor.id === this.selectedWalker || (!this.selectedArea && actor.kind === 'walker')) && !compact) bodies.push({ x: feet.x - width / 2, y: feet.y - height * 0.9, width, height: height * 0.9 })
       const label = this.labels.get(actor.id)
       // In the narrow strip above a short phone’s controls, give the ten
       // neighbourhoods priority over name tags. The figure remains tappable.
       if (compact && this.focused !== actor.id) continue
+      // Let the silhouettes carry the middle zoom. Names return on closer
+      // inspection, on keyboard focus, or when locating a specific walker.
+      if (!lead && height < 37 && actor.id !== this.selectedWalker && actor.id !== this.focused) continue
       const speaking = label?.element.dataset.speaking === 'true'
       if (label) boxes.push({ id: actor.id, x: feet.x, y: feet.y - height - (speaking ? 9 : 3), width: label.width, height: label.height, priority: speaking ? 95 : actor.kind === 'agent' ? 90 : lead ? 80 : 5 })
     }
@@ -685,7 +709,7 @@ export class Stage {
         at.y = Math.max(area.y + label.height + 8, at.y)
       }
       if (at.x < area.x || at.x > area.x + area.width || at.y < area.y || at.y > area.y + area.height) continue
-      if (!this.goal && this.selectedArea && district.neighbourhood === this.selectedArea.name && area.width < 375) {
+      if (!this.goal && this.selectedArea && this.selectedArea.places.length === 6 && district.neighbourhood === this.selectedArea.name && area.width < 375) {
         // Align the three columns of this neighbourhood to the narrow
         // viewport so six full names can fit above the status card.
         const gap = area.width / 3
@@ -700,7 +724,7 @@ export class Stage {
       if (box.id === this.selectedWalker) box.priority = 98
       if (box.id === this.focused) box.priority = 100
     }
-    this.placed = layoutLabels(boxes, [...bodies, ...this.obstacles], area, this.placed)
+    this.placed = layoutLabels(boxes, [...bodies, ...this.obstacles], area, this.placed, faces)
     // Never leave a previous zoom level floating over the new one. Keep
     // off-screen places focusable so Tab can still pan to their entrances.
     for (const [id, label] of this.labels) {
@@ -755,12 +779,12 @@ export class Stage {
       }
     }
     if (nearest) return nearest.target
-    const inside = this.options.art.districts
-      .filter(({ bounds }) => point.x >= bounds.x && point.x <= bounds.x + bounds.width && point.y >= bounds.y && point.y <= bounds.y + bounds.height)
-      .sort((a, b) => Math.hypot(a.x - point.x, a.y - point.y) - Math.hypot(b.x - point.x, b.y - point.y))
-    if (!inside[0]) return null
-    const group = overview && this.areas.find((item) => item.name === inside[0]!.neighbourhood)
-    return group ? { kind: 'neighbourhood', id: group.id } : { kind: 'district', id: inside[0].id }
+    // A court, stage or other facility opens the shared venue.
+    const contains = (r: Rect) => point.x >= r.x && point.x <= r.x + r.width && point.y >= r.y && point.y <= r.y + r.height
+    const inside = this.options.art.districts.find(({ bounds, facilities }) => contains(bounds) || facilities?.some(contains))
+    if (!inside) return null
+    const group = overview && this.areas.find((item) => item.name === inside.neighbourhood)
+    return group ? { kind: 'neighbourhood', id: group.id } : { kind: 'district', id: inside.id }
   }
 
   private agentCamera(zoom: number): Camera {

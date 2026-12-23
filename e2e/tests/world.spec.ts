@@ -187,6 +187,16 @@ test('explore the ten neighbourhoods and find a place by name', async ({ page },
   await expect(dialog.getByText(/A walk doesn’t start a search/)).toBeVisible()
   await page.goBack()
   await button('Find a place').click()
+  for (const [query, name] of [['basketball court', 'Gym'], ['movie theater', 'Theatre']] as const) {
+    await dialog.getByRole('searchbox').fill(query)
+    await button('Show ' + name + ' on the map').click()
+    const label = button(name)
+    await expect(label).toHaveAttribute('data-state', 'shown')
+    const text = label.locator('span').first()
+    expect(await text.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeLessThanOrEqual(13)
+    await button('Follow Fern').click()
+    await button('Find a place').click()
+  }
   await dialog.getByRole('searchbox').fill('bowling')
   await button('Show Bowling Alley on the map').click()
   await expect(button('Bowling Alley')).toHaveAttribute('data-state', 'shown')
@@ -202,12 +212,15 @@ test('explore the ten neighbourhoods and find a place by name', async ({ page },
   await shot('overview')
   const map = await (await page.request.get('/art/manifest.json')).json() as { world: { districts: Record<string, { neighbourhood: string }> } }
   const districts = Object.entries(map.world.districts)
-  expect(districts).toHaveLength(60)
+  expect(districts).toHaveLength(45)
+  for (const id of ['tennis', 'track', 'basketball', 'pool', 'cinema', 'pavilion']) {
+    await expect(page.locator(`[data-label="${id}"]`)).toHaveCount(0)
+  }
   const groups = new Set(districts.map(([, place]) => place.neighbourhood))
   expect(groups.size).toBe(10)
   for (const area of groups) {
     const places = districts.filter(([, place]) => place.neighbourhood === area)
-    expect(places).toHaveLength(6)
+    expect(places.length).toBeGreaterThan(0)
     await button('Zoom in on ' + area).click()
     for (const [id] of places) await expect(page.locator(`[data-label="${id}"]`)).toHaveAttribute('data-state', 'shown')
     const [id] = places.find(([key]) => key !== 'home' && key !== 'cafe')!
@@ -227,11 +240,17 @@ test('explore the ten neighbourhoods and find a place by name', async ({ page },
   await shot('beach')
 })
 
-test('an agent with no connections can find and visit public walkers', async ({ page }) => {
+test('an agent with no connections can find and visit public walkers', async ({ page }, info) => {
+  const manifest = await (await page.request.get('/art/manifest.json')).json()
+  const stops = Object.keys(manifest.world.districts).filter(id => !['home', 'garden', 'worship', 'pier', 'cafe'].includes(id))
+  const avatars = Object.keys(manifest.avatars)
   const agent = { id: 'unconnected', name: 'Fern', avatar_id: 'moss', accent: 'default', accessory: 'none' }
   const walkers = [
     { id: 'manual-1', look: { name: 'Otto', avatar_id: 'ember', accent: 'default', accessory: 'none', test_member: true }, district: 'cafe', cohort: true },
     { id: 'public-2', look: { name: 'Birch', avatar_id: 'dusk', accent: 'default', accessory: 'none' }, district: 'pier' },
+    ...stops.map((district, i) => ({
+      id: 'test-' + i, district, look: { name: 'Pip ' + i, avatar_id: avatars[i % avatars.length], accent: 'default', accessory: 'none', test_member: true },
+    })),
   ]
   await page.route('**/v1/me', route => route.fulfill({ json: { first_name: 'Sam', timezone: 'UTC', plan: 'free', role: 'member', onboarding_step: 'done', unread: { discoveries: 0, chats: 0, notifications: 0, approvals: 0 } } }))
   await page.route('**/v1/world', route => route.fulfill({ json: {
@@ -244,7 +263,13 @@ test('an agent with no connections can find and visit public walkers', async ({ 
   await expect(page.locator('canvas')).toBeVisible()
   const dialog = page.getByRole('dialog')
   const otto = page.locator('[data-label="manual-1"]')
-  await expect(page.locator('[data-kind=walker]')).toHaveCount(2)
+  await expect(page.locator('[data-kind=walker]')).toHaveCount(walkers.length)
+  await page.getByRole('button', { name: 'Show whole island', exact: true }).click()
+  await expect(page.locator('[data-kind=neighbourhood][data-state=shown]')).toHaveCount(10)
+  if (process.env.WORLD_PREVIEW) {
+    await expect(page.getByText('Your email is confirmed.')).toBeHidden()
+    await page.screenshot({ path: `/tmp/alter-walkers-island-${info.project.name}.png` })
+  }
   await page.getByRole('button', { name: '81 online', exact: true }).click()
   for (const n of [10, 25, 46]) await expect(dialog.getByText(String(n), { exact: true })).toBeVisible()
   await dialog.getByRole('searchbox').fill('otto')
@@ -252,6 +277,10 @@ test('an agent with no connections can find and visit public walkers', async ({ 
   await expect(dialog).toBeHidden()
   await expect(otto).toHaveAttribute('data-state', 'shown')
   await expect(otto).toBeInViewport()
+  if (process.env.WORLD_PREVIEW) {
+    await expect(otto.locator('span').first()).toHaveCSS('opacity', '1')
+    await page.screenshot({ path: `/tmp/alter-walkers-street-${info.project.name}.png` })
+  }
   await otto.click()
   await expect(dialog.getByText('Coffee Shop')).toBeVisible()
   await expect(dialog.getByText('Test member')).toBeVisible()

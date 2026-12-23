@@ -13,8 +13,11 @@ const phone: View = { width: 390, height: 844, insets: { top: 70, right: 0, bott
 const desktop: View = { width: 1336, height: 900, insets: noInsets }
 
 describe('art manifest', () => {
-  it('covers all 60 places with matching day and night tiles', () => {
-    expect(art.districts).toHaveLength(60)
+  it('covers all 45 destinations with matching day and night tiles', () => {
+    expect(art.districts).toHaveLength(45)
+    expect(art.districts.flatMap(d => d.facilities ?? [])).toHaveLength(15)
+    expect(art.districts.find(d => d.id === 'gym')?.facilities).toHaveLength(6)
+    expect(art.districts.find(d => d.id === 'theatre')?.facilities).toHaveLength(2)
     expect(art.day.tiles.reduce((area, tile) => area + tile.width * tile.height, 0)).toBe(art.width * art.height)
     const bounds = ({ x, y, width, height }: (typeof art.day.tiles)[number]) => [x, y, width, height]
     expect(art.night?.tiles.map(bounds)).toEqual(art.day.tiles.map(bounds))
@@ -71,7 +74,7 @@ describe('paths', () => {
   })
 
   it('has a distinct, walkable entrance for every place', () => {
-    expect(new Set(art.districts.map((place) => place.entry)).size).toBe(60)
+    expect(new Set(art.districts.map((place) => place.entry)).size).toBe(45)
     for (const place of art.districts) {
       const at = art.nodes[place.entry]!
       expect(Math.hypot(at.x - place.x, at.y - place.y), place.id).toBeLessThan(art.characterHeight * 2)
@@ -152,14 +155,14 @@ describe('camera', () => {
     }
   })
 
-  it('zooms from ten neighbourhoods to their six individual places at phone and desktop sizes', () => {
+  it('zooms from ten neighbourhoods to their individual destinations at phone and desktop sizes', () => {
     const areas = neighbourhoods(art)
     expect(areas).toHaveLength(10)
     for (const view of [phone, desktop, { ...phone, width: 320, height: 568 }]) {
       const overview = overviewZoom(view, art)
       expect(zoomLimits(view, art).min).toBeLessThan(overview)
       for (const group of areas) {
-        expect(group.places).toHaveLength(6)
+        expect(group.places.length).toBeGreaterThan(0)
         const camera = clampCamera(neighbourhoodCamera(view, art, group), view, art)
         expect(camera.zoom).toBeGreaterThan(overview)
         for (const place of group.places) {
@@ -247,6 +250,15 @@ describe('labels', () => {
     for (const a of shown) for (const b of shown) if (a.id < b.id) expect(Math.abs(a.x - b.x) >= 90 || Math.abs(a.y - b.y) >= 30).toBe(true)
   })
 
+  it('keeps a neighbourhood visible and moves its label off a nearby face when possible', () => {
+    const group = box('arts', 200, 300)
+    const face = { x: 237, y: 280, width: 8, height: 7 }
+    const placed = layoutLabels([group], [], bounds, undefined, [face]).get('arts')!
+    expect(placed.shown).toBe(true)
+    expect(placed.x + group.width / 2).toBeLessThan(face.x)
+    expect(layoutLabels([group], [], bounds, undefined, [bounds]).get('arts')?.shown).toBe(true)
+  })
+
   it('gives way to priority and to the agent', () => {
     const crowd = Array.from({ length: 30 }, (_, i) => box(`l${i}`, 200, 300))
     const placed = layoutLabels([...crowd, box('home', 200, 300, 9)], [], bounds)
@@ -265,8 +277,8 @@ describe('labels', () => {
 
 describe('replay', () => {
   const day = [
-    event(1, 'intention_activated'), event(2, 'search_started', { district: 'arena' }),
-    event(3, 'investigation_started', { district: 'arena', refs: { investigation: 'i1' } }), event(4, 'waiting'), event(5, 'waiting', { text: 'waiting 4' }),
+    event(1, 'intention_activated'), event(2, 'search_started', { district: 'gym' }),
+    event(3, 'investigation_started', { district: 'gym', refs: { investigation: 'i1' } }), event(4, 'waiting'), event(5, 'waiting', { text: 'waiting 4' }),
     event(6, 'search_started', { district: 'cafe' }), event(7, 'discovery_ready', { refs: { discovery: 'd1' } }),
   ]
 
@@ -279,7 +291,7 @@ describe('replay', () => {
   })
 
   it('starts where the agent was', () => {
-    expect(buildReplay(day.slice(3), day)!.from).toBe('arena')
+    expect(buildReplay(day.slice(3), day)!.from).toBe('gym')
     expect(buildReplay(day, day)!.from).toBe('home')
   })
 

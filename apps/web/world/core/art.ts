@@ -7,7 +7,7 @@ export type Occluder = Rect & { src: string; night?: string; sortY: number }
 export type Light = Point & { radius: number }
 export type Phase = { night: number; tint: string; character: string }
 export type PhaseName = 'night' | 'dawn' | 'day' | 'dusk'
-export type District = Point & { id: string; neighbourhood?: string; label: Point; entry: string; bounds: Rect }
+export type District = Point & { id: string; neighbourhood?: string; label: Point; entry: string; bounds: Rect; facilities?: Rect[] }
 
 /** The map with every position in world pixels. Anything missing from the manifest is simply absent. */
 export type WorldArt = {
@@ -78,6 +78,7 @@ export function parseWorldArt(manifest: ArtManifest | undefined): WorldArt | nul
         neighbourhood: text(source.neighbourhood),
         label: isRecord(source.label) ? point(source.label) : at,
         entry: entry && nodes[entry] ? entry : nearest(nodes, at),
+        facilities: records(source.facilities).map(rect),
         bounds: isRecord(source.bounds) ? rect(source.bounds) : { x: at.x - width * 0.06, y: at.y - height * 0.06, width: width * 0.12, height: height * 0.12 },
       }
     }),
