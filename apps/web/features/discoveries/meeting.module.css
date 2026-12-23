@@ -1,0 +1,19 @@
+/* Two agents and the thread between them. The thread is the state of the introduction:
+   loose while nothing is agreed, half sewn after one yes, whole after two. */
+.mine, .theirs { transition: translate 0.9s var(--ease-out); }
+.together .mine { animation: fromLeft 1s var(--ease-out) both; }
+.together .theirs { animation: fromRight 1s var(--ease-out) both; }
+.thread { stroke-dasharray: 9 7; }
+.sew { clip-path: inset(-20px 0); animation: sew 1.1s 0.35s var(--ease-out) both; }
+.half .sew { clip-path: inset(-20px 50% -20px 0); animation: sewHalf 0.9s var(--ease-out) both; }
+.knot { animation: knot 0.5s 1.1s var(--ease-settle) both; transform-box: fill-box; transform-origin: center; }
+
+@keyframes fromLeft { from { translate: -28% 0 } }
+@keyframes fromRight { from { translate: 28% 0 } }
+@keyframes sew { from { clip-path: inset(-20px 100% -20px 0) } }
+@keyframes sewHalf { from { clip-path: inset(-20px 100% -20px 0) } to { clip-path: inset(-20px 50% -20px 0) } }
+@keyframes knot { from { opacity: 0; scale: 0 } }
+
+@media (prefers-reduced-motion: reduce) {
+  .mine, .theirs, .together .mine, .together .theirs, .sew, .half .sew, .knot { animation: none; transition: none; }
+}

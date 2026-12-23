@@ -1,0 +1,49 @@
+'use client'
+
+import Link from 'next/link'
+import { Avatar, cx, Icon, Scene, TestMemberBadge } from '@/components'
+import { useArt } from '@/lib/art'
+import { useCategory } from '@/features/intentions/parts'
+import type { Summary } from './api'
+import { facts, standing } from './words'
+
+export function DiscoveryList({ items, heading }: { items: readonly Summary[]; heading: 'h2' | 'h3' }) {
+  return <ul className="space-y-4">{items.map((item) => <DiscoveryCard key={item.id} item={item} heading={heading} />)}</ul>
+}
+
+/** One person, introduced by their agent. A photo appears only after both have said yes. */
+function DiscoveryCard({ item, heading: Heading }: { item: Summary; heading: 'h2' | 'h3' }) {
+  const { data: art } = useArt()
+  const category = useCategory(item.category)
+  const point = art?.world?.districts?.[category?.district ?? 'plaza'] ?? { x: 0.47, y: 0.45 }
+  const { person, status } = item
+  const over = status === 'passed' || status === 'closed'
+  const fresh = status === 'new'
+  return (
+    <li className={cx('group relative flex min-h-48 overflow-hidden rounded-xl ring-1 ring-ink/8 transition-transform duration-300 ease-settle hover:-translate-y-0.5', over ? 'bg-paper/65 shadow-clay' : 'bg-paper shadow-lift')}>
+      <div aria-hidden="true" className="relative w-[31%] max-w-48 shrink-0 overflow-hidden">
+        <Scene scene="world" focus={{ x: point.x, y: point.y - 0.02 }} zoom={5} sizes="1000px" className={cx(over && 'opacity-60 saturate-50')} />
+        <div className="absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-t from-moss-900/60 to-transparent" />
+        <Avatar avatar={person.agent.avatar_id} accent={person.agent.accent} size={118} className={cx('absolute bottom-3 left-1/2 -translate-x-1/2 sm:hidden', over && 'opacity-80')} />
+        <Avatar avatar={person.agent.avatar_id} accent={person.agent.accent} size={156} className={cx('absolute bottom-3 left-1/2 -translate-x-1/2 max-sm:hidden', over && 'opacity-80')} />
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col p-4 sm:p-6">
+        <p className="flex items-start gap-2 text-[0.9375rem] leading-snug text-bark">
+          {fresh && <span aria-hidden="true" className="mt-1.5 size-2.5 shrink-0 rounded-full bg-clay-500" />}
+          <span className={cx(fresh && 'font-bold text-clay-700')}>{standing(item)}</span>
+        </p>
+        <Heading className="display mt-2 text-[1.1875rem] hyphens-auto min-[22.5rem]:text-[1.375rem] sm:text-[1.75rem]">{item.headline}</Heading>
+        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 leading-snug">
+          <strong>{person.first_name}</strong>
+          {person.test_member && <TestMemberBadge />}
+          {facts(person) && <span className="basis-full text-[0.9375rem] text-bark">{facts(person)}</span>}
+        </p>
+        <Link href={`/discoveries/${item.id}`} className="mt-auto -mb-1 inline-flex min-h-11 items-center gap-2 pt-3 font-bold after:absolute after:inset-0 after:rounded-xl group-hover:underline focus-visible:outline-none focus-visible:after:outline-3 focus-visible:after:-outline-offset-3 focus-visible:after:outline-sea-700">
+          {over || status === 'connected' ? 'See how it went' : status === 'accepted' ? 'See where it stands' : 'Read why and decide'}
+          <span className="sr-only"> about {person.first_name}</span>
+          <Icon name="forward" size={19} className="shrink-0" />
+        </Link>
+      </div>
+    </li>
+  )
+}
