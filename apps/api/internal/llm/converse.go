@@ -127,6 +127,9 @@ func (r *Rules) converse(in ConverseInput, text string) ConverseResult {
 // draft on screen. They win over editing the draft.
 func (r *Rules) command(in ConverseInput, text string, v opener, noRemember bool, now time.Time) (ConverseResult, bool) {
 	question := strings.HasSuffix(text, "?")
+	if res, ok := r.recallPreference(in, text, v); ok {
+		return res, true
+	}
 	if rest, ok := rememberCommand(text, in.OpenDraft != nil); ok {
 		return r.rememberThis(in, rest, v, noRemember), true
 	}
@@ -155,7 +158,7 @@ func (r *Rules) command(in ConverseInput, text string, v opener, noRemember bool
 		// part of it goes into a draft that is kept.
 		return ConverseResult{Reply: say(v.ack, "I won't add that to my notebook.")}, true
 	}
-	if leaveRE.MatchString(text) {
+	if leaveRE.MatchString(text) && preferenceAnswer(in, text) == "" {
 		return ConverseResult{Reply: say(v.ack, "Nothing has changed.")}, true
 	}
 	return ConverseResult{}, false
@@ -201,6 +204,9 @@ func (r *Rules) rememberThis(in ConverseInput, rest string, v opener, noRemember
 	const plainly = "Tell me in one short sentence what to remember. I leave out addresses, links and contact details."
 	if hasContact(rest) {
 		return ConverseResult{Reply: say(v.ack, "I haven't written that down.", plainly)}
+	}
+	if res, ok := r.taste(in, rest, v, false); ok {
+		return res
 	}
 	if res, ok := r.correct(in, rest, v, false); ok {
 		return res
@@ -303,6 +309,10 @@ func (r *Rules) route(in ConverseInput, text string, v opener, noRemember bool, 
 			Reply:     say(v.ack, fmt.Sprintf("I'll ask %s's agent: “%s” They'll only answer with what %s has agreed to share. If they don't know, I'll tell you.", d.Person, q, d.Person)),
 			Proposals: []Proposal{{Kind: ProposeDiscoveryInquiry, DiscoveryID: d.ID, Question: q}},
 		}
+	}
+	if res, ok := r.taste(in, text, v, noRemember); ok {
+		res.settled = true
+		return res
 	}
 	if res, ok := r.aboutAgent(in, text, v); ok {
 		res.settled = true
@@ -761,7 +771,12 @@ func (r *Rules) note(s string, hedged bool) (Proposal, bool) {
 		if key == "" {
 			key = strings.Join(firstN(contentStems(body), 4), "_")
 		}
-		p.MemoryKey = n.category + "." + cut(key, 60)
+		// A broad catalogue topic can cover many unrelated tastes. Let
+		// the notebook derive a key from the whole preference instead.
+		p.PrivatePreference = n.category == "preferences" && dislikeBody.MatchString(body)
+		if n.category != "preferences" {
+			p.MemoryKey = n.category + "." + cut(key, 60)
+		}
 		return p, true
 	}
 	return Proposal{}, false

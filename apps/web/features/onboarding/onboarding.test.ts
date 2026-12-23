@@ -44,6 +44,9 @@ describe('interests and free times', () => {
     expect(chosenFrom(saved)).toEqual({ interests: ['Music', 'Chess'], times: ['Saturday mornings'] })
     expect(interestBody('Live music')).toBe('Enjoys live music')
   })
+  it('passes a dislike to the notebook without calling it something the member enjoys', () => {
+    expect(interestBody('I don’t like hot chocolate')).toBe('I don’t like hot chocolate')
+  })
   it('changes only what differs, and leaves times said in other words alone', () => {
     expect(changesFor(saved, { interests: ['Music', 'Yoga'], times: [] })).toEqual({ add: [{ category: 'interests', body: 'Enjoys yoga' }], remove: ['b', 'c'] })
     expect(changesFor(saved, chosenFrom(saved))).toEqual({ add: [], remove: [] })

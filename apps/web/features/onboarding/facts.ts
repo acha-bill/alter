@@ -5,7 +5,10 @@ export const INTERESTS = ['Music', 'Reading', 'Cooking', 'Hiking', 'Art', 'Games
 const ENJOYS = 'Enjoys '
 const FREE = 'Free on '
 
+export const isDislike = (item: string) => /^i (?:really )?(?:(?:don['’]?t|do not) (?:really )?(?:like|enjoy)|hate|dislike|can['’]?t stand) .+/i.test(item.trim())
+
 export function interestBody(interest: string): string {
+  if (isDislike(interest)) return interest.trim()
   // Our own words read better in a sentence. Someone else's may be a name.
   return ENJOYS + (INTERESTS.includes(interest) ? interest.charAt(0).toLowerCase() + interest.slice(1) : interest)
 }

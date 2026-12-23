@@ -5,6 +5,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -515,5 +516,65 @@ func TestPrivateConversationAvoidsScriptsAndAmbiguousNames(t *testing.T) {
 	}
 	if s.last.Message != "" {
 		t.Fatal("a private recap reached the model")
+	}
+}
+
+func TestPersonalPreferenceSurvivesChatAndRespectsForget(t *testing.T) {
+	s := &spy{}
+	e := networktest.WithEngine(t, s)
+	s.Engine = e.Rules
+	ana, ben := e.Person(t, "Ana"), e.Person(t, "Ben")
+	e.Exec(t, `INSERT INTO agent_messages(profile_id,role,body,created_at) VALUES ($1,'agent','Do you like hot chocolate?',$2)`, ana.ID, e.Clock.Now())
+	e.Clock.Advance(time.Second)
+	r := say(t, e, ana, "Not really.")
+	if r.Reply.Card == nil || e.Count(t, `SELECT count(*) FROM memories WHERE profile_id=$1 AND source_ref=$2 AND category='preferences' AND certainty='confirmed' AND visibility='private'`, ana.ID, r.Message.ID) != 1 {
+		t.Fatal("short reply did not persist an attributed private preference")
+	}
+	if e.Do(t, ana, "DELETE", "/v1/agent/messages", nil).Status != 204 {
+		t.Fatal("could not clear recent history")
+	}
+	for _, q := range []string{"What do you know about me?", "Do I like hot chocolate?"} {
+		e.Clock.Advance(time.Second)
+		if !strings.Contains(say(t, e, ana, q).Reply.Body, "hot chocolate") {
+			t.Fatal("did not retrieve memory after clearing history")
+		}
+	}
+	if strings.Contains(say(t, e, ben, "What do you remember about me?").Reply.Body, "hot chocolate") {
+		t.Fatal("memory crossed accounts")
+	}
+	e.Clock.Advance(time.Second)
+	say(t, e, ana, "Actually I like hot chocolate now.")
+	if e.Count(t, `SELECT count(*) FROM memories WHERE profile_id=$1 AND body='Enjoys hot chocolate' AND visibility='private'`, ana.ID) != 1 || e.Count(t, `SELECT count(*) FROM memories WHERE profile_id=$1`, ana.ID) != 1 {
+		t.Fatal("correction did not replace original")
+	}
+	e.Clock.Advance(time.Second)
+	say(t, e, ana, "Forget hot chocolate")
+	if e.Count(t, `SELECT count(*) FROM memories WHERE profile_id=$1`, ana.ID) != 0 {
+		t.Fatal("memory not removed")
+	}
+	e.Clock.Advance(time.Second)
+	say(t, e, ana, "Do I like hot chocolate?")
+	if len(s.last.Memories) != 0 || len(s.last.Window) != 0 {
+		t.Fatal("forgotten preference returned in model context")
+	}
+}
+
+func TestPreferenceVisibilityAndOffRecord(t *testing.T) {
+	s := &spy{}
+	e := networktest.WithEngine(t, s)
+	s.Engine = e.Rules
+	ana := e.Person(t, "Ana")
+	e.Fact(t, ana, "shareable", "interest.hiking", "Enjoys hiking")
+	say(t, e, ana, "I don’t like hiking.")
+	if e.Count(t, `SELECT count(*) FROM memories WHERE profile_id=$1 AND category='preferences' AND visibility='private'`, ana.ID) != 1 || e.Count(t, `SELECT count(*) FROM memories WHERE visibility='shareable'`) != 0 {
+		t.Fatal("outdated interest remained shareable")
+	}
+	e.Clock.Advance(time.Second)
+	say(t, e, ana, "Don’t remember this. I dislike lemonade.")
+	e.Exec(t, `UPDATE memories SET visibility='restricted' WHERE profile_id=$1`, ana.ID)
+	e.Clock.Advance(time.Second)
+	say(t, e, ana, "What do you know about me?")
+	if len(s.last.Memories) > 0 || len(s.last.Window) > 0 {
+		t.Fatal("retrieved restricted or off-record content")
 	}
 }

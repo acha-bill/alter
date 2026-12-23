@@ -12,7 +12,7 @@ import { keys } from '@/lib/api/keys'
 import { startingLook } from '@/features/agent/look'
 import { readyForPlan, useDetails } from './about'
 import { Chips } from './chips'
-import { INTERESTS } from './facts'
+import { INTERESTS, isDislike } from './facts'
 import type { Draft } from './intention'
 import { GuideStage } from './agent-stage'
 import { finishStep, useKeepMe, useFinish, useFlow } from './flow'
@@ -60,7 +60,7 @@ function FirstPlan({ questions }: { questions: () => void }) {
   const hello = place ? `I’ve got ${place} in mind, ${me.first_name}. I’d love to know more about you.` : `I’d love to get to know you a little, ${me.first_name}.`
   return (
     <Frame title="What could you talk about for hours?"
-      stage={<GuideStage says={hello} />}
+      stage={<GuideStage says={now.interests.some(isDislike) ? "I’ll keep what you dislike private." : hello} />}
       footer={<div className="space-y-2">
         <SaveProblem message={start.error ? errorMessage(start.error) : undefined} />
         <Button size="lg" block disabled={!ready} busy={start.isPending} busyLabel="Putting it together" onClick={() => start.mutate(false)}>

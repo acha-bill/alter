@@ -705,6 +705,9 @@ func TestOnboardingSharingAndTopicLookup(t *testing.T) {
 		add("interests", "I am a practising muslim").Visibility != memory.AskFirst {
 		t.Fatal("incorrect setup defaults or sensitive topic protection")
 	}
+	if pref := add("interests", "Enjoys I don’t like hot chocolate"); pref.Category != "preferences" || pref.Visibility != memory.Private || pref.Body != "Doesn't like hot chocolate" {
+		t.Fatal("a dislike became a shareable interest")
+	}
 	add("interests", "Enjoys chess")
 	m := add("interests", "Enjoys hiking")
 	if m.Visibility != memory.Shareable || m.Source != memory.FromOnboarding {

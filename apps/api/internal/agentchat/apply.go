@@ -109,6 +109,11 @@ func (a *apply) do(ctx context.Context, p llm.Proposal) error {
 		if p.Kind == llm.ProposeForgetMemory {
 			return a.mem.Forget(ctx, a.tx, a.me, key)
 		}
+		// A change of mind can invalidate an earlier interest, including
+		// an interest the member previously shared.
+		if p.MemoryCategory == "preferences" && category == "interests" {
+			category = "preferences"
+		}
 		return a.remember(ctx, category, key, p)
 	case llm.ProposeSetControl:
 		return a.control(ctx, p.Control, p.Value)
@@ -180,7 +185,7 @@ func (a *apply) remember(ctx context.Context, category, key string, p llm.Propos
 		return nil
 	}
 	f := memory.NewFact{Category: category, Key: key, Body: p.MemoryBody, Certainty: p.Certainty, Source: memory.FromChat, SourceRef: &a.message}
-	if p.Sensitive || profile.TooPrecise(p.MemoryBody) {
+	if p.Sensitive || profile.TooPrecise(p.MemoryBody) || p.PrivatePreference {
 		f.Visibility = memory.Private
 	}
 	id, err := a.mem.Remember(ctx, a.tx, a.me, f)

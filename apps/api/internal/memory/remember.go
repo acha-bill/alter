@@ -185,7 +185,7 @@ func (s *Service) rewrite(ctx context.Context, tx pgx.Tx, id uuid.UUID, f NewFac
 			to = Private
 		}
 		if _, err := tx.Exec(ctx, `UPDATE memories SET visibility = $2::text::visibility
-			WHERE id = $1 AND (visibility = 'shareable' OR visibility = 'ask' AND $2::text = 'private')`, id, to); err != nil {
+			WHERE id = $1 AND (visibility = 'shareable' OR visibility IN ('ask','matching') AND $2::text = 'private')`, id, to); err != nil {
 			return err
 		}
 	}

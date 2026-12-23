@@ -325,6 +325,11 @@ func (o *OpenAI) Converse(ctx context.Context, in ConverseInput) (ConverseResult
 	for _, p := range base.Proposals {
 		switch p.Kind {
 		case ProposeRemember:
+			// Retain the polarity and visibility of a clear dislike even
+			// when the same message also mentions a positive interest.
+			if p.PrivatePreference {
+				return base, nil
+			}
 		case ProposeDraftIntention:
 			return o.converseDraft(ctx, in, text, base)
 		default:

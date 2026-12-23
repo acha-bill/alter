@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -117,6 +118,9 @@ func cleanBody(body string) (string, error) {
 	return body, nil
 }
 
+// Earlier onboarding clients prefix every custom answer with "Enjoys".
+var onboardingDislike = regexp.MustCompile(`(?i)^(?:enjoys )?i (?:really )?(?:(?:don['’]?t|do not) (?:really )?(?:like|enjoy)|hate|dislike|can['’]?t stand) (.+)$`)
+
 func (s *Service) add(ctx context.Context, r *http.Request) (any, error) {
 	in, err := httpx.Decode[struct {
 		Category   string  `json:"category"`
@@ -143,7 +147,13 @@ func (s *Service) add(ctx context.Context, r *http.Request) (any, error) {
 			fact.Visibility = Shareable
 		}
 		if in.Category == "interests" {
-			fact.Key = interestKey(in.Body)
+			if parts := onboardingDislike.FindStringSubmatch(strings.TrimSpace(in.Body)); parts != nil {
+				fact.Category, fact.Visibility = "preferences", Private
+				fact.Body = "Doesn't like " + strings.TrimRight(parts[1], ".!")
+				in.Visibility = nil
+			} else {
+				fact.Key = interestKey(in.Body)
+			}
 		}
 	}
 	var out Memory

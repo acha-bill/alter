@@ -247,12 +247,13 @@ type Proposal struct {
 
 	Intention *ParseResult // draft_intention
 
-	MemoryID       string // correct_memory, forget_memory
-	MemoryCategory string // remember, correct_memory
-	MemoryKey      string // remember: stable slug such as "interests.tennis"
-	MemoryBody     string // remember, correct_memory
-	Certainty      string // confirmed only when the member stated it plainly
-	Sensitive      bool   // health, beliefs, sexuality or money: keep private
+	MemoryID          string // correct_memory, forget_memory
+	MemoryCategory    string // remember, correct_memory
+	MemoryKey         string // remember: stable slug such as "interests.tennis"
+	MemoryBody        string // remember, correct_memory
+	Certainty         string // confirmed only when the member stated it plainly
+	Sensitive         bool   // health, beliefs, sexuality or money: keep private
+	PrivatePreference bool   // personal dislike, never a positive interest
 
 	Control string // set_control
 	Value   string

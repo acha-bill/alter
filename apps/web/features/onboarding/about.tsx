@@ -12,7 +12,7 @@ import { errorMessage, isApiError } from '@/lib/api/errors'
 import { keys } from '@/lib/api/keys'
 import { AgentStage } from './agent-stage'
 import { Chips } from './chips'
-import { changesFor, chosenFrom, INTERESTS } from './facts'
+import { changesFor, chosenFrom, INTERESTS, isDislike } from './facts'
 import { finishStep, useFlow, useKeepMe } from './flow'
 import { Frame } from './frame'
 import { uploadPhoto } from './photo'
@@ -57,7 +57,7 @@ export function About() {
     mutationFn: async () => { await save(); return readyForPlan() },
     onSuccess: next => { keep(next); go('intention') },
   })
-  const stage = <AgentStage says={now.interests.length ? `You like ${now.interests.slice(0, 2).join(' and ')}.` : `What do you enjoy, ${me.first_name}?`} />
+  const stage = <AgentStage says={now.interests.some(isDislike) ? "I’ll keep what you dislike private." : now.interests.length ? `You like ${now.interests.slice(0, 2).join(' and ')}.` : `What do you enjoy, ${me.first_name}?`} />
   if (memories.isError && !memories.data) return <Frame title="What could you connect over?" stage={stage}><ErrorState error={memories.error} onRetry={() => void memories.refetch()} /></Frame>
   if (!memories.data) return <Frame title="What could you connect over?" stage={stage}><Loading label="Loading what your agent knows" className="space-y-3"><Skeleton className="h-24" /><Skeleton className="h-24" /></Loading></Frame>
   return (

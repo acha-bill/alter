@@ -168,6 +168,14 @@ The same information may have different disclosure permissions depending on the 
 
 Users must be able to establish these boundaries independently.
 
+### Learning from a conversation
+
+A direct answer in private agent chat can create a memory without a trip to Settings. If the agent asks “Do you like hot chocolate?” then “Not really” is enough. A short answer requires one clear preference question immediately before it. An offer, an ambiguous question or an off-record exchange does not establish a preference. Clear dislikes start private, even if they replace a shared interest. The agent can update the same subject when a member changes their mind.
+
+PostgreSQL stores the notebook separately from the conversation. Each note carries its source, certainty, visibility and review date where applicable. Clearing the transcript leaves the notebook intact. Asking “Do I like hot chocolate?” checks current notes. Removing the note stops future recall from that note. The original words may still be in the private transcript until the member clears it. A request to keep something off the record excludes it from future model context and the notebook.
+
+The private agent can look up its member’s permitted notes. A public conversation has separate context and never receives the private notebook. Approving an introduction or pausing a search is a decision about that action and does not imply a general preference.
+
 ### Memory management
 
 Users can:

@@ -105,19 +105,21 @@ type Message struct {
 	Card        *Card        `json:"card"`
 	CreatedAt   time.Time    `json:"created_at"`
 
-	draft   *llm.Draft
-	recap   bool
-	excerpt *uuid.UUID
+	notebook bool
+	draft    *llm.Draft
+	recap    bool
+	excerpt  *uuid.UUID
 }
 
 // stored is the card column. A draft too thin to be an intention yet waits here
 // for the next answer and never reaches the client.
 type stored struct {
-	Recap   bool       `json:"recap,omitempty"`
-	Excerpt *uuid.UUID `json:"excerpt,omitempty"`
-	Type    string     `json:"type,omitempty"`
-	ID      *uuid.UUID `json:"id,omitempty"`
-	Draft   *llm.Draft `json:"draft,omitempty"`
+	Notebook bool       `json:"notebook,omitempty"`
+	Recap    bool       `json:"recap,omitempty"`
+	Excerpt  *uuid.UUID `json:"excerpt,omitempty"`
+	Type     string     `json:"type,omitempty"`
+	ID       *uuid.UUID `json:"id,omitempty"`
+	Draft    *llm.Draft `json:"draft,omitempty"`
 }
 
 const columns = `SELECT id, role, body, remember, suggestions, card, created_at FROM agent_messages `
@@ -142,6 +144,7 @@ func scan(row pgx.CollectableRow) (Message, error) {
 		return m, err
 	}
 	m.draft, m.recap, m.excerpt = c.Draft, c.Recap, c.Excerpt
+	m.notebook = c.Notebook || c.Type == "memory"
 	if c.Type != "" && c.ID != nil {
 		m.Card = &Card{c.Type, *c.ID}
 	}
@@ -242,7 +245,7 @@ type request struct {
 }
 
 // offRecord finds the same wish typed instead of tapped.
-var offRecord = regexp.MustCompile(`(?i)\b(?:don'?t|do not) (?:remember|save|store|keep|write down) (?:this|that|it|any of (?:this|that))\b|\boff the record\b|\bjust between us\b`)
+var offRecord = regexp.MustCompile(`(?i)\b(?:don['’]?t|do not) (?:remember|save|store|keep|write down) (?:this|that|it|any of (?:this|that))\b|\boff the record\b|\bjust between us\b`)
 
 // Answer only standalone check-ins. "What are you doing with my data?" and
 // requests to find someone should still go through the normal conversation.
@@ -364,6 +367,12 @@ func (s *Service) send(ctx context.Context, r *http.Request) (any, error) {
 		} else if recap {
 			a.card.Recap = true
 		}
+		// Notebook exchanges must not outlive access to the facts they
+		// contain in the model's recent-message window. The private
+		// transcript itself is still available to the member.
+		a.card.Notebook = llm.NotebookQuestion(in.Body) || slices.ContainsFunc(res.Proposals, func(p llm.Proposal) bool {
+			return p.Kind == llm.ProposeRemember || p.Kind == llm.ProposeCorrectMemory || p.Kind == llm.ProposeForgetMemory
+		})
 		if a.card != (stored{}) {
 			card = &a.card
 		}
@@ -449,7 +458,7 @@ func (s *Service) context(ctx context.Context, me uuid.UUID, in request, keep bo
 		out.About = &llm.Reference{Kind: in.About.Kind, ID: in.About.ID.String()}
 	}
 
-	rows, err := s.DB.Query(ctx, columns+`WHERE profile_id = $1 AND remember ORDER BY created_at DESC, id DESC LIMIT $2`, me, windowSize)
+	rows, err := s.DB.Query(ctx, columns+`WHERE profile_id = $1 ORDER BY created_at DESC, id DESC LIMIT $2`, me, windowSize)
 	if err != nil {
 		return fail(err)
 	}
@@ -457,20 +466,29 @@ func (s *Service) context(ctx context.Context, me uuid.UUID, in request, keep bo
 	if err != nil {
 		return fail(err)
 	}
+	// Never interpret "yes" or "no" against a stale question across an
+	// off-record turn or a superseded memory. Read those facts exclusively
+	// from the current notebook below.
+	for i, m := range window {
+		if !m.Remember || m.notebook {
+			window = window[:i]
+			break
+		}
+	}
 	for _, m := range slices.Backward(window) {
 		out.Window = append(out.Window, llm.Turn{Role: m.Role, Body: m.Body})
 	}
 
 	rows, err = s.DB.Query(ctx, `SELECT id::text, category, body, certainty FROM memories WHERE profile_id = $1 AND visibility <> 'restricted'
-		AND category <> 'feedback' ORDER BY updated_at DESC, id LIMIT 300`, me)
+		AND category <> 'feedback' ORDER BY updated_at DESC, id LIMIT 500`, me)
 	if err != nil {
 		return fail(err)
 	}
 	if out.Memories, err = pgx.CollectRows(rows, pgx.RowToStructByPos[llm.Memory]); err != nil {
 		return fail(err)
 	}
-	if s.engine.Name() != "rules" {
-		out.Memories = mostRelevant(out.Memories, in.Body) // the rest stays here
+	if s.engine.Name() != "rules" && !llm.NotebookQuestion(in.Body) {
+		out.Memories = mostRelevant(out.Memories, llm.MemoryQuery(out)) // the rest stays here
 	}
 
 	wants, err := s.wants.All(ctx, s.DB, me)
@@ -529,29 +547,43 @@ func (s *Service) context(ctx context.Context, me uuid.UUID, in request, keep bo
 	return out, draft, err
 }
 
-// mostRelevant keeps the memories that share words with the message, newest first.
+// Rank by the number of overlapping words, using recency to break ties.
+// Common sentence starters must not crowd out a short subject like "tea".
 func mostRelevant(all []llm.Memory, text string) []llm.Memory {
 	words := func(s string) map[string]bool {
 		out := map[string]bool{}
 		for _, w := range strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
-			if len(w) > 3 {
-				out[w[:min(len(w), 5)]] = true
+			switch w {
+			case "are", "and", "the", "has", "was", "this", "that", "you", "your", "like", "likes", "enjoy", "enjoys", "love", "loves", "doesn", "don", "not", "prefer", "prefers", "now", "about", "with", "what", "can", "how", "for", "actually":
+				continue
+			}
+			if len(w) >= 3 {
+				out[strings.TrimSuffix(w, "s")] = true
 			}
 		}
 		return out
 	}
 	want := words(text)
-	var out []llm.Memory
+	type hit struct {
+		n    int
+		fact llm.Memory
+	}
+	var matches []hit
 	for _, m := range all {
+		n := 0
 		for w := range words(m.Body + " " + m.Category) {
 			if want[w] {
-				out = append(out, m)
-				break
+				n++
 			}
 		}
-		if len(out) == relevant {
-			break
+		if n > 0 {
+			matches = append(matches, hit{n, m})
 		}
+	}
+	slices.SortStableFunc(matches, func(a, b hit) int { return b.n - a.n })
+	var out []llm.Memory
+	for _, m := range matches[:min(relevant, len(matches))] {
+		out = append(out, m.fact)
 	}
 	return out
 }
