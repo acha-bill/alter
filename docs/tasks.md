@@ -64,11 +64,11 @@ Goal: the complete product, running end to end with `docker compose up --build`.
 
 | ID | Needs | Deliverable | Verify |
 |---|---|---|---|
-| [ ] V01 | all above | End-to-end suite on the Docker stack | Two people go from sign-up to a real chat and a plan. Group, block, offline and deletion paths |
+| [x] V01 | all above | End-to-end suite on the Docker stack | Two people go from sign-up to a real chat and a plan. Group, block, offline and deletion paths |
 | [x] V02 | all above | Security review and fixes | Access, disclosure, injection, sessions, uploads and webhooks |
-| [ ] V03 | all above | Accessibility, performance and copy review | Keyboard and screen-reader names, phone performance, nothing ambiguous |
+| [x] V03 | all above | Accessibility, performance and copy review | Keyboard and screen-reader names, phone performance, nothing ambiguous |
 | [x] V05 | V02 | Preserve bucket URL style during backup and restore | Restore to a bucket with a different addressing style |
-| [ ] V04 | V01 | Backup and restore, observability and production configuration guide | Restore into an empty database and compare counts |
+| [x] V04 | V01 | Backup and restore, observability and production configuration guide | Restore into an empty database and compare counts |
 
 ## Needs from the user
 
@@ -106,5 +106,9 @@ Nothing here blocks local building. Each item is needed only before real people 
 | F04 | Verified | 12 animated avatars in 5 palettes, day and night World, scenes and icons. 83.5 of 130 credits used. Not yet checked on a real phone |
 | V02 | Verified locally | Reviewed account erasure, retained blocks, uploads, link filtering, storage and production settings. Go vet, tests and race suite passed. The 10,000-member check exceeded 100 ms under concurrent builds and passed in isolation. Production and gateway checks passed |
 | V05 | Verified locally | Backup and restore respect bucket addressing overrides. Drill matched 63 tables and 15 files, replayed deletion and checked overwrite protection |
+| V01 | Verified | Three consecutive real Docker journeys and one combined run. Approval notification, consent, chat, offline catch-up, plan, group, report, block and deletion |
+| V03 | Verified locally | Keyboard, axe, 320 px, 200% text and reduced motion. World replay, resume, offline and test labels. Browser frame intervals at 4× CPU slowdown were 16.7 ms median and p95. Physical phone and screen reader still untested |
+| V04 | Verified locally | Production settings, gateway, status and restore drill passed. Hosted bucket and Supabase checks remain on the staging checklist in operations.md |
+| Combined checks | Passed | Go formatting, vet, normal and race tests, web lint, web and browser types, 148 unit tests, 7 smoke checks and real storage test. Playwright passed 196 cases with two intentional phone skips covered by desktop |
 
 The earlier three-screen prototype and its evidence are preserved in commit `b0bf897`.
