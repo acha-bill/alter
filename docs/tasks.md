@@ -22,20 +22,20 @@ Goal: the complete product, running end to end with `docker compose up --build`.
 | [x] M01 | F01, F02 | Profile, 18+ eligibility, onboarding steps, personality, agent and photo endpoints | Two members cannot read or change each other. Under 18 is refused |
 | [x] M02 | F01 | Memories, disclosure rules by category, preview and ask-first approvals | Matrix of every visibility, category, recipient, revocation and expiry |
 | [x] M03 | F01 | Language model layer: OpenAI and the no-key rules engine, with budgets and redaction | Malformed output, timeout and exhausted budget cause no side effects |
-| [ ] M04 | M02, M03 | Private agent conversation that remembers, corrects, drafts intentions and takes instructions | Another member cannot read it. "Do not remember" is honoured |
-| [ ] M05 | M03 | Intentions in all 15 categories, natural-language drafting, lifecycle, discovery controls | Ambiguity never starts a search. Invalid transitions fail. Dating needs opt-in |
+| [x] M04 | M02, M03 | Private agent conversation that remembers, corrects, drafts intentions and takes instructions | Another member cannot read it. "Do not remember" is honoured |
+| [x] M05 | M03 | Intentions in all 15 categories, natural-language drafting, lifecycle, discovery controls | Ambiguity never starts a search. Invalid transitions fail. Dating needs opt-in |
 | [x] M06 | F01 | Account export and deletion across Auth, data, files and jobs | Delete twice safely. Access ends at once. Reports are kept as the policy says |
 
 ## 3. Discovery network
 
 | ID | Needs | Deliverable | Verify |
 |---|---|---|---|
-| [ ] D01 | M05 | Candidate search with reciprocal ranking, distance, availability, blocks and duplicate prevention | One-sided matches fail. Plan never changes rank |
-| [ ] D02 | D01, M02 | Agent-to-agent investigation limited to approved facts, scheduled exploration and serendipity | Secrets never leave. Paused, expired or blocked work stops |
-| [ ] D03 | D02 | Discoveries with reasons, unknowns, save, pass, follow-up and feedback | Empty results stay empty. Pass reveals nothing |
-| [ ] D04 | D03 | Mutual consent and connections | Concurrent accepts create one connection. One yes never opens chat |
-| [ ] D05 | D02 | World state and real activity events with catch-up | Nothing is shown that did not happen. Dating activity cannot be inferred |
-| [ ] D06 | D04 | Labelled test members with autopilot for local use | Refused in production |
+| [x] D01 | M05 | Candidate search with reciprocal ranking, distance, availability, blocks and duplicate prevention | One-sided matches fail. Plan never changes rank |
+| [x] D02 | D01, M02 | Agent-to-agent investigation limited to approved facts, scheduled exploration and serendipity | Secrets never leave. Paused, expired or blocked work stops |
+| [x] D03 | D02 | Discoveries with reasons, unknowns, save, pass, follow-up and feedback | Empty results stay empty. Pass reveals nothing |
+| [x] D04 | D03 | Mutual consent and connections | Concurrent accepts create one connection. One yes never opens chat |
+| [x] D05 | D02 | World state and real activity events with catch-up | Nothing is shown that did not happen. Dating activity cannot be inferred |
+| [x] D06 | D04 | Labelled test members with autopilot for local use | Refused in production |
 
 ## 4. People, safety and business
 
@@ -90,7 +90,7 @@ Nothing here blocks local building. Each item is needed only before real people 
 | C01, C02 | Verified | Types generated from the contract. Schema application is checked again in F01 |
 | F01 | Verified | Clean start healthy in 39 s. Go tests pass. Live sign-up, email link, sign-in, realtime and recovery pass through the gateway |
 | M01, M02, M06 | Verified | Race tests pass, including the full disclosure matrix. 40 live calls from eligibility to deletion pass |
-| M04, M05, D01 to D06 | In progress | Network agent |
+| M04, M05, D01 to D06 | Verified | Race tests pass. Live: sign-up, intention, ask-first approval, discovery, both accept, chat. 10,000 profiles searched in under 100 ms. OpenAI not exercised |
 | P02 to P04 | Verified | Race tests pass. Two live accounts: chat, private email, unsubscribe, block and suspension |
 | P01, P05 | Verified | Race tests pass. Unread-message email checked live. Real Resend needs your key and domain |
 | P06, P07 | Verified | Tests pass with the race detector. Never run against real Stripe, which needs your test keys |

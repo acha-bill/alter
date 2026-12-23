@@ -1,0 +1,442 @@
+// Package agentchat is the private conversation between a member and their own
+// agent. The language engine proposes; this package decides what is allowed,
+// performs it, and says plainly when it did not happen. A search never starts from
+// a message: it takes a tap on the draft.
+package agentchat
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"alter/internal/analytics"
+	"alter/internal/entitlement"
+	"alter/internal/intention"
+	"alter/internal/llm"
+	"alter/internal/memory"
+	"alter/internal/plan"
+	"alter/internal/platform"
+	"alter/internal/platform/auth"
+	"alter/internal/platform/db"
+	"alter/internal/platform/httpx"
+	"alter/internal/platform/realtime"
+	"alter/internal/profile"
+)
+
+// What this package needs from others.
+type (
+	Memories interface {
+		Remember(ctx context.Context, tx pgx.Tx, profile uuid.UUID, f memory.NewFact) (uuid.UUID, error)
+		Forget(ctx context.Context, tx pgx.Tx, profile uuid.UUID, key string) error
+	}
+	Intentions interface {
+		All(ctx context.Context, q db.Querier, me uuid.UUID) ([]intention.Intention, error)
+		Draft(ctx context.Context, tx pgx.Tx, me uuid.UUID, id *uuid.UUID, d llm.Draft) (intention.Intention, error)
+		Change(ctx context.Context, tx pgx.Tx, me, id uuid.UUID, action string) (intention.Intention, error)
+		Controls(ctx context.Context, q db.Querier, me uuid.UUID) (intention.Controls, error)
+		SetControls(ctx context.Context, tx pgx.Tx, me uuid.UUID, c intention.Controls) (intention.Controls, error)
+	}
+	Discoveries interface {
+		Question(ctx context.Context, tx pgx.Tx, me, id uuid.UUID, text string) error
+	}
+	Reminders interface {
+		Remind(ctx context.Context, tx pgx.Tx, profile uuid.UUID, connection *uuid.UUID, body string, due time.Time) (plan.Reminder, error)
+	}
+	Plans interface {
+		Consume(ctx context.Context, tx pgx.Tx, profile uuid.UUID, kind, ref string) error
+		Allowance(ctx context.Context, q db.Querier, profile uuid.UUID, kind string) (entitlement.Allowance, error)
+	}
+	Tracker interface {
+		Track(ctx context.Context, tx pgx.Tx, profile uuid.UUID, name string, props map[string]any) error
+	}
+)
+
+type Service struct {
+	platform.Deps
+	engine llm.Engine
+	mem    Memories
+	wants  Intentions
+	found  Discoveries
+	remind Reminders
+	plans  Plans
+	stats  Tracker
+}
+
+func New(d platform.Deps, engine llm.Engine, mem Memories, wants Intentions, found Discoveries, remind Reminders, plans Plans, stats Tracker) *Service {
+	return &Service{d, engine, mem, wants, found, remind, plans, stats}
+}
+
+func (s *Service) Routes(r httpx.Router) {
+	r.Handle("GET /v1/agent/messages", httpx.Handle(s.list))
+	r.Handle("POST /v1/agent/messages", httpx.Limit(httpx.Rate{Count: 20, Per: time.Minute}, httpx.Handle(profile.Adult(s.send))))
+	r.Handle("DELETE /v1/agent/messages", httpx.Handle(s.clear))
+}
+
+// Card is something the message is about, shown inline.
+type Card struct {
+	Type string    `json:"type"`
+	ID   uuid.UUID `json:"id"`
+}
+
+// Message is the contract's AgentMessage.
+type Message struct {
+	ID          uuid.UUID    `json:"id"`
+	Role        string       `json:"role"`
+	Body        string       `json:"body"`
+	Remember    bool         `json:"remember"`
+	Suggestions []llm.Choice `json:"suggestions"`
+	Card        *Card        `json:"card"`
+	CreatedAt   time.Time    `json:"created_at"`
+
+	draft *llm.Draft
+}
+
+// stored is the card column. A draft too thin to be an intention yet waits here
+// for the next answer and never reaches the client.
+type stored struct {
+	Type  string     `json:"type,omitempty"`
+	ID    *uuid.UUID `json:"id,omitempty"`
+	Draft *llm.Draft `json:"draft,omitempty"`
+}
+
+const columns = `SELECT id, role, body, remember, suggestions, card, created_at FROM agent_messages `
+
+func scan(row pgx.CollectableRow) (Message, error) {
+	var m Message
+	var chips, card []byte
+	if err := row.Scan(&m.ID, &m.Role, &m.Body, &m.Remember, &chips, &card, &m.CreatedAt); err != nil {
+		return m, err
+	}
+	if err := json.Unmarshal(chips, &m.Suggestions); err != nil {
+		return m, err
+	}
+	if m.Suggestions == nil {
+		m.Suggestions = []llm.Choice{}
+	}
+	if card == nil {
+		return m, nil
+	}
+	var c stored
+	if err := json.Unmarshal(card, &c); err != nil {
+		return m, err
+	}
+	m.draft = c.Draft
+	if c.Type != "" && c.ID != nil {
+		m.Card = &Card{c.Type, *c.ID}
+	}
+	return m, nil
+}
+
+type cursor struct {
+	At time.Time
+	ID uuid.UUID
+}
+
+func (s *Service) list(ctx context.Context, r *http.Request) (any, error) {
+	me := auth.Profile(ctx).ID
+	var after cursor
+	limit, more, err := httpx.Page(r, &after)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.DB.Query(ctx, columns+`WHERE profile_id = $1 AND (NOT $2 OR (created_at, id) < ($3, $4))
+		ORDER BY created_at DESC, id DESC LIMIT $5`, me, more, after.At, after.ID, limit+1)
+	if err != nil {
+		return nil, err
+	}
+	all, err := pgx.CollectRows(rows, scan)
+	if err != nil {
+		return nil, err
+	}
+	usage, err := s.plans.Allowance(ctx, s.DB, me, entitlement.AgentMessage)
+	return struct {
+		httpx.List[Message]
+		Usage entitlement.Allowance `json:"usage"`
+	}{httpx.Paginate(all, limit, func(m Message) any { return cursor{m.CreatedAt, m.ID} }), usage}, err
+}
+
+// clear erases the conversation. Memories and intentions have their own screens.
+func (s *Service) clear(ctx context.Context, _ *http.Request) (any, error) {
+	_, err := s.DB.Exec(ctx, `DELETE FROM agent_messages WHERE profile_id = $1`, auth.Profile(ctx).ID)
+	return nil, err
+}
+
+type sent struct {
+	Message Message               `json:"message"`
+	Reply   Message               `json:"reply"`
+	Usage   entitlement.Allowance `json:"usage"`
+}
+
+type request struct {
+	ClientID uuid.UUID `json:"client_id"`
+	Body     string    `json:"body"`
+	Remember *bool     `json:"remember"`
+	About    *struct {
+		Kind string    `json:"kind"`
+		ID   uuid.UUID `json:"id"`
+	} `json:"about"`
+}
+
+// offRecord finds the same wish typed instead of tapped.
+var offRecord = regexp.MustCompile(`(?i)\b(?:don'?t|do not) (?:remember|save|store|keep|write down) (?:this|that|it|any of (?:this|that))\b|\boff the record\b|\bjust between us\b`)
+
+func (s *Service) send(ctx context.Context, r *http.Request) (any, error) {
+	in, err := httpx.Decode[request](r)
+	if err != nil {
+		return nil, err
+	}
+	in.Body = strings.TrimSpace(in.Body)
+	if n := utf8.RuneCountInString(in.Body); n == 0 || n > llm.MaxText {
+		return nil, httpx.Invalid("Write a message of up to 2,000 characters.")
+	}
+	if in.ClientID == uuid.Nil {
+		return nil, httpx.Invalid("client_id is required, so a retry is not sent twice.")
+	}
+	if in.About != nil && !slices.Contains([]string{"discovery", "connection", "intention"}, in.About.Kind) {
+		return nil, httpx.Invalid("about.kind must be discovery, connection or intention.")
+	}
+	me := auth.Profile(ctx).ID
+	if out, found, err := s.earlier(ctx, s.DB, me, in.ClientID); err != nil || found {
+		return out, err
+	}
+	// Refuse before any words are written, and undo the count until the reply exists.
+	errUndo := errors.New("undo")
+	err = db.Tx(ctx, s.DB, func(tx pgx.Tx) error {
+		if err := s.plans.Consume(ctx, tx, me, entitlement.AgentMessage, in.ClientID.String()); err != nil {
+			return err
+		}
+		return errUndo
+	})
+	if !errors.Is(err, errUndo) {
+		return nil, err
+	}
+
+	keep := (in.Remember == nil || *in.Remember) && !offRecord.MatchString(in.Body)
+	input, draft, err := s.context(ctx, me, in, keep)
+	if err != nil {
+		return nil, err
+	}
+	res, err := s.engine.Converse(ctx, input)
+	if errors.Is(err, llm.ErrInput) {
+		return nil, httpx.Invalid("Write a message in words.")
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	var out sent
+	err = db.Tx(ctx, s.DB, func(tx pgx.Tx) error {
+		now := s.Clock()
+		human := uuid.New()
+		tag, err := tx.Exec(ctx, `INSERT INTO agent_messages (id, profile_id, role, body, client_id, remember, created_at)
+			VALUES ($1, $2, 'human', $3, $4, $5, $6) ON CONFLICT (profile_id, client_id) DO NOTHING`, human, me, in.Body, in.ClientID, keep, now)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			out, _, err = s.earlier(ctx, tx, me, in.ClientID) // the same message arrived twice
+			return err
+		}
+		if err := s.plans.Consume(ctx, tx, me, entitlement.AgentMessage, in.ClientID.String()); err != nil {
+			return err
+		}
+		a := &apply{Service: s, tx: tx, me: me, message: human, keep: keep, input: input, draft: draft,
+			reply: res.Reply, chips: res.Suggestions}
+		for _, p := range res.Proposals {
+			if err := a.perform(ctx, p); err != nil {
+				return err
+			}
+		}
+		if a.chips == nil {
+			a.chips = []llm.Choice{}
+		}
+		var about *uuid.UUID
+		if a.card.Type == "intention_draft" || a.card.Type == "intention" {
+			about = a.card.ID
+		}
+		var card *stored
+		if a.card != (stored{}) {
+			card = &a.card
+		}
+		id := uuid.NewSHA1(human, []byte("reply"))
+		if _, err := tx.Exec(ctx, `INSERT INTO agent_messages (id, profile_id, role, body, remember, intention_id, suggestions, card, created_at)
+			VALUES ($1, $2, 'agent', $3, $4, $5, $6, $7, $8)`, id, me, a.reply, keep, about, a.chips, card, now.Add(time.Microsecond)); err != nil {
+			return err
+		}
+		if err := s.stats.Track(ctx, tx, me, analytics.AgentMessageSent, nil); err != nil {
+			return err
+		}
+		if err := s.Realtime.Publish(ctx, tx, me, realtime.AgentMessage, realtime.Payload{"id": id}); err != nil {
+			return err
+		}
+		out, _, err = s.earlier(ctx, tx, me, in.ClientID)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// earlier returns the pair a client id already produced.
+func (s *Service) earlier(ctx context.Context, q db.Querier, me, client uuid.UUID) (sent, bool, error) {
+	var out sent
+	one := func(where string, arg uuid.UUID) (Message, error) {
+		rows, err := q.Query(ctx, columns+`WHERE profile_id = $1 AND `+where, me, arg)
+		if err != nil {
+			return Message{}, err
+		}
+		return pgx.CollectExactlyOneRow(rows, scan)
+	}
+	var err error
+	if out.Message, err = one(`client_id = $2`, client); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return out, false, nil
+		}
+		return out, false, err
+	}
+	if out.Reply, err = one(`id = $2`, uuid.NewSHA1(out.Message.ID, []byte("reply"))); err != nil {
+		return out, false, err
+	}
+	out.Usage, err = s.plans.Allowance(ctx, q, me, entitlement.AgentMessage)
+	return out, true, err
+}
+
+const (
+	windowSize = 12 // earlier messages the agent reads
+	relevant   = 12 // memories sent to a model
+	draftLife  = time.Hour
+)
+
+// openDraft is the unfinished request the conversation is about.
+type openDraft struct {
+	id *uuid.UUID // nil while it is too thin to be stored as an intention
+}
+
+// context gathers what the agent may read to answer: only this member's own
+// data, without restricted memories or anything said off the record.
+func (s *Service) context(ctx context.Context, me uuid.UUID, in request, keep bool) (llm.ConverseInput, *openDraft, error) {
+	out := llm.ConverseInput{ProfileID: me.String(), Message: in.Body, NoRemember: !keep, Now: s.Clock()}
+	fail := func(err error) (llm.ConverseInput, *openDraft, error) { return out, nil, err }
+	err := s.DB.QueryRow(ctx, `SELECT name, personality_id, paused_at IS NOT NULL FROM agents WHERE profile_id = $1`, me).
+		Scan(&out.Persona.AgentName, &out.Persona.PersonalityID, &out.Paused)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return fail(httpx.Conflict("agent_required", "Create your agent first."))
+	}
+	if err != nil {
+		return fail(err)
+	}
+	if out.Member, err = intention.Context(ctx, s.DB, me); err != nil {
+		return fail(err)
+	}
+	if in.About != nil {
+		out.About = &llm.Reference{Kind: in.About.Kind, ID: in.About.ID.String()}
+	}
+
+	rows, err := s.DB.Query(ctx, columns+`WHERE profile_id = $1 AND remember ORDER BY created_at DESC, id DESC LIMIT $2`, me, windowSize)
+	if err != nil {
+		return fail(err)
+	}
+	window, err := pgx.CollectRows(rows, scan)
+	if err != nil {
+		return fail(err)
+	}
+	for _, m := range slices.Backward(window) {
+		out.Window = append(out.Window, llm.Turn{Role: m.Role, Body: m.Body})
+	}
+
+	rows, err = s.DB.Query(ctx, `SELECT id::text, category, body, certainty FROM memories WHERE profile_id = $1 AND visibility <> 'restricted'
+		AND category <> 'feedback' ORDER BY updated_at DESC, id LIMIT 300`, me)
+	if err != nil {
+		return fail(err)
+	}
+	if out.Memories, err = pgx.CollectRows(rows, pgx.RowToStructByPos[llm.Memory]); err != nil {
+		return fail(err)
+	}
+	if s.engine.Name() != "rules" {
+		out.Memories = mostRelevant(out.Memories, in.Body) // the rest stays here
+	}
+
+	wants, err := s.wants.All(ctx, s.DB, me)
+	if err != nil {
+		return fail(err)
+	}
+	var draft *openDraft
+	open := func(i intention.Intention) {
+		prior := i.Prior()
+		out.OpenDraft, draft = &prior, &openDraft{&i.ID}
+	}
+	for _, i := range wants {
+		if i.Status == "draft" {
+			if in.About != nil && in.About.Kind == "intention" && in.About.ID == i.ID {
+				open(i)
+			}
+			continue
+		}
+		if i.Status == "cancelled" || i.Status == "expired" || i.Status == "completed" {
+			continue
+		}
+		out.Intentions = append(out.Intentions, llm.IntentionSummary{ID: i.ID.String(), Category: i.Category, Objective: i.Objective, Status: i.Status,
+			Considered: i.Progress.Considered, Investigating: i.Progress.Investigating, Discoveries: i.Progress.Discoveries, Note: i.Progress.Note})
+	}
+	// Otherwise the draft the agent just asked about, if it is still open.
+	if i := slices.IndexFunc(window, func(m Message) bool { return m.Role == "agent" }); draft == nil && i >= 0 && window[i].CreatedAt.After(s.Clock().Add(-draftLife)) {
+		last := window[i]
+		if last.draft != nil {
+			out.OpenDraft, draft = last.draft, &openDraft{}
+		} else if last.Card != nil && last.Card.Type == "intention_draft" {
+			for _, x := range wants {
+				if x.ID == last.Card.ID && x.Status == "draft" {
+					open(x)
+				}
+			}
+		}
+	}
+
+	rows, err = s.DB.Query(ctx, `SELECT d.id::text, p.first_name, v.category, d.status FROM discoveries d
+		JOIN profiles p ON p.id = d.other_id JOIN investigations v ON v.id = d.investigation_id
+		WHERE d.profile_id = $1 AND d.status NOT IN ('passed', 'closed') AND p.deleted_at IS NULL AND p.suspended_at IS NULL AND NOT is_blocked($1, p.id)
+		ORDER BY d.created_at DESC, d.id LIMIT 30`, me)
+	if err != nil {
+		return fail(err)
+	}
+	out.Discoveries, err = pgx.CollectRows(rows, pgx.RowToStructByPos[llm.DiscoverySummary])
+	return out, draft, err
+}
+
+// mostRelevant keeps the memories that share words with the message, newest first.
+func mostRelevant(all []llm.Memory, text string) []llm.Memory {
+	words := func(s string) map[string]bool {
+		out := map[string]bool{}
+		for _, w := range strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
+			if len(w) > 3 {
+				out[w[:min(len(w), 5)]] = true
+			}
+		}
+		return out
+	}
+	want := words(text)
+	var out []llm.Memory
+	for _, m := range all {
+		for w := range words(m.Body + " " + m.Category) {
+			if want[w] {
+				out = append(out, m)
+				break
+			}
+		}
+		if len(out) == relevant {
+			break
+		}
+	}
+	return out
+}

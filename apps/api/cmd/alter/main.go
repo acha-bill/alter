@@ -21,23 +21,26 @@ const usage = `usage: alter <command>
   worker       run background jobs
   migrate      apply database migrations, then seed when SEED_MEMBERS=true
   seed         create test members (APP_ENV=development only)
+  report       print success metrics: [--days 30] [--include-test-members]
+  premium      switch a local member's plan: on|off EMAIL (never in production)
   healthcheck  exit 0 when the process on PORT is ready
 `
 
 func main() {
-	if len(os.Args) != 2 {
+	takesArgs := len(os.Args) > 1 && (os.Args[1] == "report" || os.Args[1] == "premium")
+	if len(os.Args) < 2 || (len(os.Args) > 2 && !takesArgs) {
 		fmt.Fprint(os.Stderr, usage)
 		os.Exit(2)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	if err := run(ctx, os.Args[1]); err != nil {
+	if err := run(ctx, os.Args[1], os.Args[2:]); err != nil {
 		fmt.Fprintf(os.Stderr, "alter %s: %v\n", os.Args[1], err)
 		os.Exit(1)
 	}
 }
 
-func run(ctx context.Context, command string) error {
+func run(ctx context.Context, command string, args []string) error {
 	if command == "healthcheck" {
 		return healthcheck(ctx)
 	}
@@ -62,6 +65,16 @@ func run(ctx context.Context, command string) error {
 			return a.RunWorker(ctx)
 		}
 		return a.RunAPI(ctx)
+	case "report", "premium":
+		a, err := app.New(ctx, cfg, log, 0)
+		if err != nil {
+			return err
+		}
+		defer a.Close()
+		if command == "report" {
+			return a.Report(ctx, args, os.Stdout)
+		}
+		return a.Premium(ctx, args)
 	case "migrate":
 		pool, err := db.Open(ctx, cfg.DatabaseURL)
 		if err != nil {

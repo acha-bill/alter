@@ -10,6 +10,10 @@ import (
 	"time"
 )
 
+// StaysPrivate is what the agent says about a new private memory. A caller that stores
+// it with another privacy level replaces this sentence with the truth.
+const StaysPrivate = "It stays private unless you choose to share it."
+
 // opener is the only part of a free reply that varies by personality. The
 // moments with facts in them use the catalog's reviewed phrases.
 type opener struct{ ack, unsure, decline string }
@@ -181,7 +185,7 @@ func (r *Rules) route(in ConverseInput, text string, v opener, noRemember bool, 
 			if !certain {
 				reply = say(reply, "You sounded unsure, so I'll treat it as a maybe until you confirm.")
 			}
-			return ConverseResult{Reply: say(reply, "It stays private unless you choose to share it."), Proposals: props}
+			return ConverseResult{Reply: say(reply, StaysPrivate), Proposals: props}
 		}
 	}
 	switch {

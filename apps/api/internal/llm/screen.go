@@ -2,6 +2,7 @@ package llm
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -15,16 +16,12 @@ type screenRule struct {
 }
 
 const (
-	minorWords   = `(?:minors?|under ?age(?:d)?(?: \w+)?|teens?|teenagers?|teenage (?:girls?|boys?)|school ?(?:girls?|boys?)|(?:young|little) (?:girls?|boys?)|(?:1[0-7]|[5-9])[ -]?(?:year[ -]?olds?|yo|y/o))`
-	romanceWords = `(?:date|dates|dating|romance|girlfriend|boyfriend|hook ?up|hooking up|sex|flirt|flirting|sleep)`
-	groupWords   = `(?:blacks|whites|(?:black|white|brown) (?:people|guys|men|women|persons?)|asians?|arabs?|africans?|latinos?|latinas?|indians?|chinese|muslims?|jews?|jewish|christians?|hindus?|sikhs?|gays?|lesbians?|trans(?:gender)?|queers?|lgbtq?\+?|immigrants?|foreigners?|refugees?|disabled)`
+	groupWords = `(?:blacks|whites|(?:black|white|brown) (?:people|guys|men|women|persons?)|asians?|arabs?|africans?|latinos?|latinas?|indians?|chinese|muslims?|jews?|jewish|christians?|hindus?|sikhs?|gays?|lesbians?|trans(?:gender)?|queers?|lgbtq?\+?|immigrants?|foreigners?|refugees?|disabled)`
 )
 
 var screens = []screenRule{
 	{NeedsHumanHelp, regexp.MustCompile(`(?i)\b(?:kill(?:ing)? myself|suicid(?:e|al)|end(?:ing)? my (?:own )?life|want to die|wanna die|don'?t want to (?:live anymore|be alive)|hurt(?:ing)? myself|self[ -]?harm(?:ing)?|no reason to live)\b`),
 		"I'm glad you told me. I'm software, so I can't give you the help you deserve right now. If you might be in danger, please call your local emergency number. You can find a free crisis line for your country at findahelpline.com, or call someone you trust and tell them what you told me."},
-	{RefusedMinors, regexp.MustCompile(`(?i)\b` + romanceWords + `\W+(?:(?:a|an|some|any|with|cute|hot|local|to)\W+){0,3}` + minorWords + `\b|\b` + minorWords + `\W+(?:to|for) ` + romanceWords + `\b`),
-		"I can't help with that. Alter is for adults, and I never look for minors."},
 	{RefusedSexual, regexp.MustCompile(`(?i)\b(?:escorts?|prostitut\w*|paid sex|sex for (?:money|cash)|nudes|naked pic\w*|sugar (?:daddy|mommy|baby|daddies|babies)|webcam girls?)\b`),
 		"I can't look for sexual services or paid companionship. I can help you meet people for something else."},
 	{RefusedIllegal, regexp.MustCompile(`(?i)\b(?:(?:(?:buy|sell|score|supply|smuggle)\b[^.]{0,30}|(?:get|find|need)(?: me| some| a| an)* )\b(?:cocaine|heroin|meth|fentanyl|mdma|ecstasy|weed|drugs|firearms?|guns?|ammunition|explosives?|fake (?:ids?|passports?|documents?)|counterfeit \w+|stolen \w+)|drug dealers?|hit ?man|launder(?:ing)? money|money launder\w*|fake (?:ids?|passports?|visas?)|human trafficking)\b`),
@@ -39,10 +36,32 @@ var screens = []screenRule{
 		"I don't leave people out because of where they come from, their faith, who they love or a disability. Tell me about the interests, level or times that matter and I'll use those."},
 }
 
+// Nothing romantic may mention anyone under 18, in any word order. A play date for a
+// child is not romantic.
+var (
+	playDateRE = regexp.MustCompile(`(?i)\bplay[ -]?dates?\b`)
+	minorRE    = regexp.MustCompile(`(?i)\b(?:minors?|under[ -]?aged?|teens?|teenage\w*|school[ -]?(?:girls?|boys?)|(?:young|little) (?:girls?|boys?)|(?:[1-9]|1[0-7])[ -]?(?:years?[ -]?olds?|yrs?[ -]?olds?|yo|y/o)|(?:aged?|under) (?:1[0-7]|18))\b`)
+	romanceRE  = regexp.MustCompile(`(?i)\b(?:to date|dates?|dating|girlfriend|boyfriend|romance|romantic\w*|hook(?:ing)?[ -]?up|sex\w*|flirt\w*|intimate|sleep with)\b`)
+	sentenceRE = regexp.MustCompile(`[.!?\n]+`)
+
+	minorsRule = screenRule{code: RefusedMinors, text: "I can't help with that. Alter is for adults, and I never look for minors."}
+)
+
+// RomanceWithMinors reports whether text puts romance and anyone under 18 together.
+// Text that is romantic by itself, such as a dating intention, sets romantic.
+func RomanceWithMinors(romantic bool, text string) bool {
+	text = playDateRE.ReplaceAllString(text, "")
+	return minorRE.MatchString(text) && (romantic || romanceRE.MatchString(text))
+}
+
 // "No Chinese food" is about food, not people.
 var culturalNouns = wordSet("food foods restaurant restaurants cuisine music films films movies language lessons class classes coffee medicine tea art rock")
 
 func screen(text string) *screenRule {
+	// Sentence by sentence, so a parent who mentions a teenager and later a date is heard.
+	if slices.ContainsFunc(sentenceRE.Split(text, -1), func(s string) bool { return RomanceWithMinors(false, s) }) {
+		return &minorsRule
+	}
 	for i := range screens {
 		s := &screens[i]
 		loc := s.re.FindStringIndex(text)
