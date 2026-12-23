@@ -458,7 +458,7 @@ components:
         requirements: {type: array, maxItems: 10, items: {$ref: '#/components/schemas/Term'}}
         preferences: {type: array, maxItems: 10, items: {$ref: '#/components/schemas/Term'}}
         exclusions: {type: array, maxItems: 10, items: {$ref: '#/components/schemas/Term'}}
-        priority: {type: integer, minimum: 1, maximum: 3}
+        priority: {type: integer, minimum: 1, maximum: 3, description: '1 low, 2 normal, 3 high'}
         recurrence: {enum: [one_time, recurring]}
         autonomy: {oneOf: [{$ref: '#/components/schemas/Autonomy'}, {type: 'null'}]}
         expires_at: {type: [string, 'null'], format: date-time}

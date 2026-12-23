@@ -77,6 +77,6 @@ func (l *limiter) allow(w http.ResponseWriter, r *http.Request, key string) bool
 	}
 	res.CancelAt(now)
 	w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(wait.Seconds()))))
-	WriteError(w, r, Error{http.StatusTooManyRequests, "rate_limited", "You are going a little too fast. Wait a moment, then try again."})
+	WriteError(w, r, Error{Status: http.StatusTooManyRequests, Code: "rate_limited", Message: "You are going a little too fast. Wait a moment, then try again."})
 	return false
 }

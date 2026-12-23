@@ -12,7 +12,7 @@ Goal: the complete product, running end to end with `docker compose up --build`.
 | [x] C02 | C01 | API contract for every screen | Generates TypeScript types |
 | [x] F01 | C01 | Docker stack, Go core, sign-in tokens, realtime, files, jobs, test kit and CI | Clean start, email sign-up through the gateway, forged and expired tokens rejected |
 | [x] F02 | — | Better personality check, 12 results, 12 companion personalities, 12 avatars, 15 categories and 10 districts | Every result reachable, skipping never invents a trait, no dating-like copy |
-| [ ] F03 | C02 | Web design system, landing, sign-up, recovery, app shell, typed client and offline support | 320 to 1440 px, keyboard, accessibility scan, sign-up in a browser |
+| [x] F03 | C02 | Web design system, landing, sign-up, recovery, app shell, typed client and offline support | 320 to 1440 px, keyboard, accessibility scan, sign-up in a browser |
 | [ ] F04 | F02 | Higgsfield art: 12 animated characters, the World, scenes and icons | Every accepted image and loop inspected, spend within the credit limit |
 
 ## 2. Member and agent
@@ -21,7 +21,7 @@ Goal: the complete product, running end to end with `docker compose up --build`.
 |---|---|---|---|
 | [ ] M01 | F01, F02 | Profile, 18+ eligibility, onboarding steps, personality, agent and photo endpoints | Two members cannot read or change each other. Under 18 is refused |
 | [ ] M02 | F01 | Memories, disclosure rules by category, preview and ask-first approvals | Matrix of every visibility, category, recipient, revocation and expiry |
-| [ ] M03 | F01 | Language model layer: OpenAI and the no-key rules engine, with budgets and redaction | Malformed output, timeout and exhausted budget cause no side effects |
+| [x] M03 | F01 | Language model layer: OpenAI and the no-key rules engine, with budgets and redaction | Malformed output, timeout and exhausted budget cause no side effects |
 | [ ] M04 | M02, M03 | Private agent conversation that remembers, corrects, drafts intentions and takes instructions | Another member cannot read it. "Do not remember" is honoured |
 | [ ] M05 | M03 | Intentions in all 15 categories, natural-language drafting, lifecycle, discovery controls | Ambiguity never starts a search. Invalid transitions fail. Dating needs opt-in |
 | [ ] M06 | F01 | Account export and deletion across Auth, data, files and jobs | Delete twice safely. Access ends at once. Reports are kept as the policy says |
@@ -46,8 +46,8 @@ Goal: the complete product, running end to end with `docker compose up --build`.
 | [ ] P03 | P01 | Activities, check-ins, reminders and private agent suggestions | The agent reads chat only with that member's permission |
 | [ ] P04 | F01 | Block, report and moderation queue with history | A block stops contact on every surface at once |
 | [ ] P05 | F01 | Notification inbox, preferences, quiet hours, email and unsubscribe | One alert per event. Opt-out honoured. Local mail only |
-| [ ] P06 | M05 | Free and Premium limits with atomic counters, Stripe test billing and downgrade | Race for the last slot. Replayed and reordered webhooks. Chat survives downgrade |
-| [ ] P07 | F01 | Privacy-filtered analytics, inference costs and success report | Message text, memories and precise places are rejected |
+| [x] P06 | M05 | Free and Premium limits with atomic counters, Stripe test billing and downgrade | Race for the last slot. Replayed and reordered webhooks. Chat survives downgrade |
+| [x] P07 | F01 | Privacy-filtered analytics, inference costs and success report | Message text, memories and precise places are rejected |
 
 ## 5. Product interface
 
@@ -92,11 +92,14 @@ Nothing here blocks local building. Each item is needed only before real people 
 | M01, M02, M06 | In progress | Member agent |
 | M04, M05, D01 to D06 | In progress | Network agent |
 | P01 to P05 | In progress | People agent |
-| P06, P07 | In progress | Business agent |
+| P06, P07 | Verified | Tests pass with the race detector. Never run against real Stripe, which needs your test keys |
 | W01 | In progress | World agent |
 | F02 | Verified | Catalog and personality tests pass with the race detector. 20,000 simulated runs: 8 to 10 questions, every result reachable (3.8 to 11.9%) |
-| M03 | In progress | Language agent |
-| F03 | In progress | Web agent |
+| M03 | Verified | Race tests and 455,000 fuzz runs pass. Real OpenAI not called, which needs your key |
+| F03 | Verified | Lint, types, 74 unit and 52 browser tests pass, phone and desktop, including accessibility |
+| W02, W03 | In progress | Me agent |
+| W04 | In progress | Discover agent |
+| W05, W06 | In progress | Relate agent |
 | F04 | In progress | Art agent. Style anchor accepted, 2 of 130 credits |
 
 The earlier three-screen prototype and its evidence are preserved in commit `b0bf897`.

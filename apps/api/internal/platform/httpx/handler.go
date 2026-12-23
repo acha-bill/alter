@@ -21,20 +21,27 @@ type Error struct {
 	Status  int
 	Code    string // stable, snake_case
 	Message string // a plain sentence that says what to do
+	// Allowance is the plan usage behind a limit_reached error, or nil. Its type must be
+	// comparable, because errors.Is compares Errors.
+	Allowance any
 }
 
 func (e Error) Error() string { return e.Code + ": " + e.Message }
 
 // NotFound is also the answer for another member's resource. Never use 403 for that.
-func NotFound(message string) Error { return Error{http.StatusNotFound, "not_found", message} }
+func NotFound(message string) Error {
+	return Error{Status: http.StatusNotFound, Code: "not_found", Message: message}
+}
 
 // Invalid reports input that must be corrected.
 func Invalid(message string) Error {
-	return Error{http.StatusUnprocessableEntity, "invalid_input", message}
+	return Error{Status: http.StatusUnprocessableEntity, Code: "invalid_input", Message: message}
 }
 
 // Conflict reports an action the current state does not allow.
-func Conflict(code, message string) Error { return Error{http.StatusConflict, code, message} }
+func Conflict(code, message string) Error {
+	return Error{Status: http.StatusConflict, Code: code, Message: message}
+}
 
 type response struct {
 	status int
@@ -84,10 +91,14 @@ func write(w http.ResponseWriter, r *http.Request, status int, v any) {
 	w.Write(append(body, '\n'))
 }
 
-var internalError = Error{http.StatusInternalServerError, "internal", "Something went wrong on our side. Try again in a moment."}
+var internalError = Error{Status: http.StatusInternalServerError, Code: "internal", Message: "Something went wrong on our side. Try again in a moment."}
 
 func envelope(e Error) any {
-	return map[string]any{"error": map[string]string{"code": e.Code, "message": e.Message}}
+	body := map[string]any{"code": e.Code, "message": e.Message}
+	if e.Allowance != nil {
+		body["allowance"] = e.Allowance
+	}
+	return map[string]any{"error": body}
 }
 
 // WriteError renders err. Middleware uses it; handlers return errors instead.
@@ -97,7 +108,7 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.As(err, &e):
 	case errors.As(err, &tooLarge):
-		e = Error{http.StatusRequestEntityTooLarge, "too_large", "That is too large to send. Shorten it and try again."}
+		e = Error{Status: http.StatusRequestEntityTooLarge, Code: "too_large", Message: "That is too large to send. Shorten it and try again."}
 	default:
 		stateOf(r.Context()).err = err
 		e = internalError
@@ -123,7 +134,7 @@ func Decode[T any](r *http.Request) (T, error) {
 		return v, err
 	}
 	if err != nil {
-		return v, Error{http.StatusBadRequest, "invalid_json", "The request could not be read. Check its fields and try again."}
+		return v, Error{Status: http.StatusBadRequest, Code: "invalid_json", Message: "The request could not be read. Check its fields and try again."}
 	}
 	return v, nil
 }
