@@ -19,12 +19,12 @@ Goal: the complete product, running end to end with `docker compose up --build`.
 
 | ID | Needs | Deliverable | Verify |
 |---|---|---|---|
-| [ ] M01 | F01, F02 | Profile, 18+ eligibility, onboarding steps, personality, agent and photo endpoints | Two members cannot read or change each other. Under 18 is refused |
-| [ ] M02 | F01 | Memories, disclosure rules by category, preview and ask-first approvals | Matrix of every visibility, category, recipient, revocation and expiry |
+| [x] M01 | F01, F02 | Profile, 18+ eligibility, onboarding steps, personality, agent and photo endpoints | Two members cannot read or change each other. Under 18 is refused |
+| [x] M02 | F01 | Memories, disclosure rules by category, preview and ask-first approvals | Matrix of every visibility, category, recipient, revocation and expiry |
 | [x] M03 | F01 | Language model layer: OpenAI and the no-key rules engine, with budgets and redaction | Malformed output, timeout and exhausted budget cause no side effects |
 | [ ] M04 | M02, M03 | Private agent conversation that remembers, corrects, drafts intentions and takes instructions | Another member cannot read it. "Do not remember" is honoured |
 | [ ] M05 | M03 | Intentions in all 15 categories, natural-language drafting, lifecycle, discovery controls | Ambiguity never starts a search. Invalid transitions fail. Dating needs opt-in |
-| [ ] M06 | F01 | Account export and deletion across Auth, data, files and jobs | Delete twice safely. Access ends at once. Reports are kept as the policy says |
+| [x] M06 | F01 | Account export and deletion across Auth, data, files and jobs | Delete twice safely. Access ends at once. Reports are kept as the policy says |
 
 ## 3. Discovery network
 
@@ -89,7 +89,7 @@ Nothing here blocks local building. Each item is needed only before real people 
 |---|---|---|
 | C01, C02 | Verified | Types generated from the contract. Schema application is checked again in F01 |
 | F01 | Verified | Clean start healthy in 39 s. Go tests pass. Live sign-up, email link, sign-in, realtime and recovery pass through the gateway |
-| M01, M02, M06 | In progress | Member agent |
+| M01, M02, M06 | Verified | Race tests pass, including the full disclosure matrix. 40 live calls from eligibility to deletion pass |
 | M04, M05, D01 to D06 | In progress | Network agent |
 | P01 to P05 | In progress | People agent |
 | P06, P07 | Verified | Tests pass with the race detector. Never run against real Stripe, which needs your test keys |

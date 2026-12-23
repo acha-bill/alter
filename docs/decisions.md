@@ -30,6 +30,8 @@ The following decisions require further design, technical or commercial explorat
 | Native application timeline | Following product validation |
 | External agent participation | Future opportunity |
 | Wording | Always "agent", never "companion", for the character that represents a member |
+| Chats after a deletion | A direct chat is erased for both people. Group messages stay without a name, and an owned group passes to the member who joined first |
+| Premium accessories | One of the four accessories of each avatar needs Premium. Every avatar and personality is free |
 | Data retention | Account data is erased within 30 days of a deletion request. Safety reports are kept for 12 months. Legal review needed before launch |
 | Categories at launch | All 15. Dating is one optional category and stays off until a member opts in |
 

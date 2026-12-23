@@ -205,6 +205,7 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getAgent"];
+        /** @description A Premium accessory on the Free plan returns 402 with error.code `premium_required`. */
         put: operations["saveAgent"];
         post?: never;
         delete?: never;
@@ -1811,7 +1812,7 @@ export interface components {
                 };
             };
         };
-        /** @description Plan limit. error.code is `limit_reached` */
+        /** @description Plan limit. error.code is `limit_reached`, or `premium_required` for something only Premium includes */
         LimitReached: {
             headers: {
                 [name: string]: unknown;
@@ -2206,6 +2207,7 @@ export interface operations {
         };
         responses: {
             200: components["responses"]["Agent"];
+            402: components["responses"]["LimitReached"];
         };
     };
     previewVoice: {

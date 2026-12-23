@@ -96,7 +96,8 @@ paths:
       tags: [agent]
       operationId: saveAgent
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/AgentInput'}}}}
-      responses: {'200': {$ref: '#/components/responses/Agent'}}
+      description: A Premium accessory on the Free plan returns 402 with error.code `premium_required`.
+      responses: {'200': {$ref: '#/components/responses/Agent'}, '402': {$ref: '#/components/responses/LimitReached'}}
   /v1/agent/preview:
     post:
       tags: [agent]
@@ -351,7 +352,7 @@ components:
     Group: {description: Group, content: {application/json: {schema: {$ref: '#/components/schemas/Group'}}}}
     NotificationPreferences: {description: Preferences, content: {application/json: {schema: {$ref: '#/components/schemas/NotificationPreferences'}}}}
     Redirect: {description: Go to this address, content: {application/json: {schema: {type: object, required: [url], properties: {url: {type: string}}}}}}
-    LimitReached: {description: 'Plan limit. error.code is `limit_reached`', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+    LimitReached: {description: 'Plan limit. error.code is `limit_reached`, or `premium_required` for something only Premium includes', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
     Conflict: {description: Not possible in the current state, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
   schemas:
     Error: {type: object, required: [error], properties: {error: {type: object, required: [code, message], properties: {code: {type: string}, message: {type: string}, allowance: {$ref: '#/components/schemas/Allowance'}}}}}
