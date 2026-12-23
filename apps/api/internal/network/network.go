@@ -132,13 +132,6 @@ func pairKey(a, b uuid.UUID, category string) string {
 	return x + ":" + y + ":" + category
 }
 
-func (s *Service) district(category string) string {
-	if c, ok := s.cat.Category(category); ok {
-		return c.DistrictID
-	}
-	return catalog.HomeDistrict
-}
-
 func (s *Service) categoryLabel(category string) string {
 	if c, ok := s.cat.Category(category); ok {
 		return c.Label

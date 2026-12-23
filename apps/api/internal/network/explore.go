@@ -123,7 +123,7 @@ func (s *Service) explore(ctx context.Context, in ExploreArgs, run int64) error 
 		if in.Only != nil && len(list) == 0 {
 			return nil // nothing happened that is worth telling
 		}
-		district, refs := s.district(w.Category), world.Refs{Intention: &w.ID}
+		district, refs := s.cat.Destination(w.Category, w.Objective), world.Refs{Intention: &w.ID}
 		if err := world.Record(ctx, tx, w.ProfileID, world.Event{Kind: world.SearchStarted, District: district, Refs: refs,
 			Text: "Looking for “" + w.Objective + "”.", Dedupe: fmt.Sprintf("explore/%s/%d/start", w.ID, run)}); err != nil {
 			return err
@@ -400,7 +400,13 @@ func (s *Service) wander(ctx context.Context, in WanderArgs) error {
 			}
 		}
 		sortByScore(list, func(u unexpected) float64 { return u.res.Score }, func(u unexpected) uuid.UUID { return u.ID })
-		if err := world.Record(ctx, tx, in.ProfileID, world.Event{Kind: world.SearchStarted, District: "plaza",
+		// Pick a setting for this real, scheduled search using only the
+		// owner's eligible topics. An unseen candidate never selects it.
+		district := "plaza"
+		if category := s.sharedCategory(ctx, topics, c.allowed, c.excluded); category != "" {
+			district = s.cat.Destination(category, strings.Join(topics, " "))
+		}
+		if err := world.Record(ctx, tx, in.ProfileID, world.Event{Kind: world.SearchStarted, District: district,
 			Text: "Looked around for something you might not expect.", Dedupe: "wander/" + in.Period}); err != nil {
 			return err
 		}

@@ -88,8 +88,9 @@ func build(t testing.TB, engine llm.Engine, log *slog.Logger) *Env {
 	e.Discovery = discovery.New(d, cat, e.Network, e.People, e.Chats, e.Plans, e.Memories, e.Notes, e.Events)
 	e.Intention = intention.New(d, cat, engine, rules, e.Network, e.Discovery, e.Plans, e.Events)
 	plans := plan.New(d, cat, e.Chats, e.Notes, e.Memories, engine, e.Events)
-	e.Use(e.People, e.Memories, e.Notes, e.Chats, e.Network, e.Discovery, e.Intention, plans, world.New(d, cat, e.People),
-		agentchat.New(d, engine, e.Memories, e.Intention, e.Discovery, plans, e.Plans, e.Events))
+	island := world.New(d, cat, e.People)
+	e.Use(e.People, e.Memories, e.Notes, e.Chats, e.Network, e.Discovery, e.Intention, plans, island,
+		agentchat.New(d, engine, e.Memories, e.Intention, e.Discovery, plans, e.Plans, e.Events, island))
 	return e
 }
 

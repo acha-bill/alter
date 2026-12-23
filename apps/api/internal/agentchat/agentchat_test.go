@@ -10,6 +10,7 @@ import (
 
 	"alter/internal/agentchat"
 	"alter/internal/llm"
+	"alter/internal/match"
 	"alter/internal/network/networktest"
 	"alter/internal/platform/testkit"
 )
@@ -145,6 +146,60 @@ func (s *spy) Name() string { return "openai" }
 func (s *spy) Converse(ctx context.Context, in llm.ConverseInput) (llm.ConverseResult, error) {
 	s.last = in
 	return s.Engine.Converse(ctx, in)
+}
+
+func TestLiveIslandCheckIn(t *testing.T) {
+	s := &spy{}
+	e := networktest.WithEngine(t, s)
+	s.Engine = e.Rules
+	ana, ben := e.Person(t, "Ana"), e.Person(t, "Ben")
+	e.Exec(t, "UPDATE agents SET paused_at = now() WHERE profile_id = $1", ben.ID)
+	place := func() string {
+		type snapshot struct{ Activity struct{ District string } }
+		at := testkit.Call[snapshot](t, e.Env, ana, "GET", "/v1/world", nil, 200)
+		d, ok := e.Cat.District(at.Activity.District)
+		if !ok {
+			t.Fatal("unknown landmark")
+		}
+		return d.Name + ", " + strings.TrimPrefix(d.Activity, "is ")
+	}
+	// A scheduled departure may fall between the two requests.
+	before := place()
+	answer := say(t, e, ana, "Where are you right now?")
+	if !strings.Contains(answer.Reply.Body, before) && !strings.Contains(answer.Reply.Body, place()) {
+		t.Fatal("the answer did not describe the current map stop")
+	}
+	if answer.Reply.Remember || answer.Message.Remember || answer.Reply.Card != nil {
+		t.Fatal("a transient position was remembered or created a card")
+	}
+	if r := say(t, e, ben, "What are you doing?"); !strings.Contains(r.Reply.Body, "resting at home") {
+		t.Fatal("a paused agent should answer from home")
+	}
+	e.Want(t, ana, match.Want{Category: "sports", Objective: "Find a basketball partner on Sunday"})
+	r := say(t, e, ana, "Hey, what are you up to? Don't remember this.")
+	if !strings.Contains(r.Reply.Body, "Basketball Court") || strings.Contains(r.Reply.Body, "Sunday") {
+		t.Fatal("expected the search venue without the private objective")
+	}
+	if s.last.Message != "" || e.Count(t, "SELECT count(*) FROM memories") != 0 || e.Count(t, "SELECT count(*) FROM world_events") != 0 {
+		t.Fatal("a check-in contacted the model or caused a side effect")
+	}
+	say(t, e, ana, "What are you doing with my data?")
+	if s.last.Message != "What are you doing with my data?" || len(s.last.Window) != 0 {
+		t.Fatal("an unrelated question was intercepted or a stale position reached the model")
+	}
+}
+
+func TestCheckInDoesNotIdentifyAnotherAgent(t *testing.T) {
+	e := networktest.New(t)
+	ana, ben := e.Person(t, "Ana"), e.Person(t, "Ben")
+	w := match.Want{Category: "sports", Topics: []string{"basketball"}, Objective: "Find a basketball partner"}
+	e.Want(t, ben, w)
+	w.Requirements = []match.Term{{Label: "Owns a ball"}}
+	e.Explore(t, e.Want(t, ana, w))
+	r := say(t, e, ana, "Where are you and what are you doing?")
+	if r.Reply.Body != "I'm at the Basketball Court, waiting for an answer from another agent." {
+		t.Fatal("the status should explain the wait without disclosing the partner, objective or checks")
+	}
 }
 
 func TestModelSeesOnlyWhatIsRelevant(t *testing.T) {

@@ -229,7 +229,13 @@ func (s *Service) talk(ctx context.Context, tx pgx.Tx, v investigation) (*presen
 		}
 		return nil, s.home(ctx, tx, v)
 	}
-	if err := world.Record(ctx, tx, v.Seeker, world.Event{Kind: world.InvestigationStarted, District: s.district(v.Category),
+	// Never let the other person's private objective determine this member's map.
+	var objective string
+	if w != nil {
+		objective = w.Objective
+	}
+	district := s.cat.Destination(v.Category, objective)
+	if err := world.Record(ctx, tx, v.Seeker, world.Event{Kind: world.InvestigationStarted, District: district,
 		Refs: world.Refs{Intention: v.SeekerWant, Investigation: &v.ID}, Text: "Talking to another agent.",
 		Dedupe: "investigation/" + v.ID.String() + "/start"}); err != nil {
 		return nil, err
@@ -264,7 +270,7 @@ func (s *Service) talk(ctx context.Context, tx pgx.Tx, v investigation) (*presen
 		return nil, err
 	}
 	if waiting {
-		if err := world.Record(ctx, tx, v.Seeker, world.Event{Kind: world.Waiting, District: s.district(v.Category),
+		if err := world.Record(ctx, tx, v.Seeker, world.Event{Kind: world.Waiting, District: district,
 			Refs: world.Refs{Intention: v.SeekerWant, Investigation: &v.ID}, Text: "Waiting for an answer.",
 			Dedupe: "investigation/" + v.ID.String() + "/waiting"}); err != nil {
 			return nil, err

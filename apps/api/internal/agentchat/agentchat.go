@@ -59,6 +59,9 @@ type (
 	Tracker interface {
 		Track(ctx context.Context, tx pgx.Tx, profile uuid.UUID, name string, props map[string]any) error
 	}
+	World interface {
+		Whereabouts(ctx context.Context) (string, error)
+	}
 )
 
 type Service struct {
@@ -70,10 +73,11 @@ type Service struct {
 	remind Reminders
 	plans  Plans
 	stats  Tracker
+	world  World
 }
 
-func New(d platform.Deps, engine llm.Engine, mem Memories, wants Intentions, found Discoveries, remind Reminders, plans Plans, stats Tracker) *Service {
-	return &Service{d, engine, mem, wants, found, remind, plans, stats}
+func New(d platform.Deps, engine llm.Engine, mem Memories, wants Intentions, found Discoveries, remind Reminders, plans Plans, stats Tracker, world World) *Service {
+	return &Service{d, engine, mem, wants, found, remind, plans, stats, world}
 }
 
 func (s *Service) Routes(r httpx.Router) {
@@ -190,6 +194,10 @@ type request struct {
 // offRecord finds the same wish typed instead of tapped.
 var offRecord = regexp.MustCompile(`(?i)\b(?:don'?t|do not) (?:remember|save|store|keep|write down) (?:this|that|it|any of (?:this|that))\b|\boff the record\b|\bjust between us\b`)
 
+// Answer only standalone check-ins. "What are you doing with my data?" and
+// requests to find someone should still go through the normal conversation.
+var checkIn = regexp.MustCompile(`(?i)^(?:hey[ ,]+)?(?:where (?:on the (?:island|map) )?are you(?: and what are you doing)?|what are you (?:doing|up to))(?: on the (?:island|map))?(?: (?:right )?now| at the moment)?$`)
+
 func (s *Service) send(ctx context.Context, r *http.Request) (any, error) {
 	in, err := httpx.Decode[request](r)
 	if err != nil {
@@ -222,11 +230,22 @@ func (s *Service) send(ctx context.Context, r *http.Request) (any, error) {
 	}
 
 	keep := (in.Remember == nil || *in.Remember) && !offRecord.MatchString(in.Body)
-	input, draft, err := s.context(ctx, me, in, keep)
-	if err != nil {
-		return nil, err
+	var input llm.ConverseInput
+	var draft *openDraft
+	var res llm.ConverseResult
+	question := strings.Trim(offRecord.ReplaceAllString(in.Body, ""), " \n\t.,?!")
+	if checkIn.MatchString(strings.Join(strings.Fields(question), " ")) {
+		// The place changes as the agent walks. Keep this exchange in the
+		// private transcript but out of later model context and memory.
+		keep = false
+		res.Reply, err = s.world.Whereabouts(ctx)
+	} else {
+		input, draft, err = s.context(ctx, me, in, keep)
+		if err != nil {
+			return nil, err
+		}
+		res, err = s.engine.Converse(ctx, input)
 	}
-	res, err := s.engine.Converse(ctx, input)
 	if errors.Is(err, llm.ErrInput) {
 		return nil, httpx.Invalid("Write a message in words.")
 	}

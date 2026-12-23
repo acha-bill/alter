@@ -40,6 +40,7 @@ type ConversationTurn struct {
 const historySQL = `
 WITH visible AS (
 	SELECT v.id, v.category, v.checks, v.seeker_id = $1 AS seeker,
+	       CASE WHEN si.profile_id = $1 THEN si.objective WHEN ci.profile_id = $1 THEN ci.objective ELSE '' END AS own_objective,
 	       a.name, a.avatar_id, a.accent, a.accessory, p.synthetic, d.id AS discovery_id,
 	       CASE WHEN d.status = 'connected' THEN 'connected'
 	            WHEN v.state = 'waiting_approval' OR d.status = 'investigating' OR req.pending THEN 'waiting'
@@ -76,7 +77,7 @@ WITH visible AS (
 	        AND (ci.id IS NULL OR (ci.status IN ('active','paused') AND (ci.expires_at IS NULL OR ci.expires_at > $2)))))
 	ORDER BY last.created_at DESC, v.id LIMIT 30
 )
-SELECT h.id, h.category, h.checks, h.seeker, h.name, h.avatar_id, h.accent, h.accessory,
+SELECT h.id, h.category, h.own_objective, h.checks, h.seeker, h.name, h.avatar_id, h.accent, h.accessory,
        h.synthetic, h.discovery_id, h.status, h.created_at, turns.exchange
 FROM visible h
 CROSS JOIN LATERAL (
@@ -118,17 +119,14 @@ func (s *Service) conversations(ctx context.Context, _ *http.Request) (any, erro
 		return nil, err
 	}
 	items, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (c Conversation, err error) {
-		var category string
+		var category, objective string
 		var seeker bool
 		p := &c.Partner
-		if err = row.Scan(&c.ID, &category, &c.Checks, &seeker, &p.Name, &p.AvatarID, &p.Accent, &p.Accessory,
+		if err = row.Scan(&c.ID, &category, &objective, &c.Checks, &seeker, &p.Name, &p.AvatarID, &p.Accent, &p.Accessory,
 			&p.TestMember, &c.DiscoveryID, &c.Status, &c.UpdatedAt, &c.Exchange); err != nil {
 			return c, err
 		}
-		c.District = "home"
-		if place, ok := s.cat.Category(category); ok {
-			c.District = place.DistrictID
-		}
+		c.District = s.cat.Destination(category, objective)
 		role := "candidate"
 		if seeker {
 			role = "seeker"

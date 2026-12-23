@@ -213,6 +213,10 @@ func TestSerendipity(t *testing.T) {
 			if n := e.Count(t, `SELECT count(*) FROM discoveries WHERE profile_id = $1`, ana.ID); n != c.want {
 				t.Errorf("%d cards, want %d", n, c.want)
 			}
+			if c.name == "allowed" && e.Count(t, `SELECT count(*) FROM world_events WHERE profile_id = $1
+				AND dedupe_key LIKE 'wander/%' AND district = 'tennis'`, ana.ID) != 1 {
+				t.Fatal("the spontaneous search did not visit the court for the owner's shared interest")
+			}
 		})
 	}
 }

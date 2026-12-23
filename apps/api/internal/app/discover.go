@@ -32,8 +32,9 @@ func discover(d platform.Deps, cat *catalog.Catalog, engine llm.Engine, people *
 	memories.Decided = search.Queue
 	found := discovery.New(d, cat, search, people, chats, plans, memories, notices, events)
 	wants := intention.New(d, cat, engine, rules, search, found, plans, events)
-	return []platform.Module{search, found, wants, world.New(d, cat, people),
-		agentchat.New(d, engine, memories, wants, found, activities, plans, events)}
+	island := world.New(d, cat, people)
+	return []platform.Module{search, found, wants, island,
+		agentchat.New(d, engine, memories, wants, found, activities, plans, events, island)}
 }
 
 // withTestMembers adds the development-only members, which act through the routes

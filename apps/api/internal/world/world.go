@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -31,10 +32,11 @@ type Service struct {
 	platform.Deps
 	cat    *catalog.Catalog
 	people People
+	walks  island
 }
 
 func New(d platform.Deps, cat *catalog.Catalog, people People) *Service {
-	return &Service{d, cat, people}
+	return &Service{d, cat, people, newIsland(cat)}
 }
 
 func (s *Service) Routes(r httpx.Router) {
@@ -151,6 +153,61 @@ const (
 	lately = 15 * time.Minute
 )
 
+// current serves both the map and the member's private status questions.
+// The profile always comes from the authenticated request.
+func (s *Service) current(ctx context.Context) (agent, activity, error) {
+	me := auth.Profile(ctx)
+	var a agent
+	err := s.DB.QueryRow(ctx, `SELECT id, name, avatar_id, personality_id, accent, accessory, home_theme, autonomy::text, paused_at IS NOT NULL
+		FROM agents WHERE profile_id = $1`, me.ID).Scan(&a.ID, &a.Name, &a.AvatarID, &a.PersonalityID, &a.Accent, &a.Accessory, &a.HomeTheme, &a.Autonomy, &a.Paused)
+	if err != nil {
+		return a, activity{}, err
+	}
+	at, err := s.activity(ctx, me.ID, a, me.Timezone)
+	return a, at, err
+}
+
+// Whereabouts replies only with public landmark names and activity phrases.
+// Neither the other agent's name nor a private objective belongs in this answer.
+func (s *Service) Whereabouts(ctx context.Context) (string, error) {
+	_, at, err := s.current(ctx)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", httpx.Conflict("agent_required", "Create your agent first.")
+	}
+	if err != nil {
+		return "", err
+	}
+	switch at.State {
+	case "paused":
+		return "I'm resting at home until you send me out again.", nil
+	case "returning":
+		return "I'm back home with a discovery for you.", nil
+	}
+	d, ok := s.cat.District(*at.District)
+	if !ok || d.ID == catalog.HomeDistrict {
+		return "I'm at home.", nil
+	}
+	where := "at the " + d.Name
+	switch d.ID {
+	case "plaza", "park":
+		where = "in " + d.Name
+	case "district", "residential", "garden":
+		where = "in the " + d.Name
+	case "trail", "pier", "boardwalk", "beach", "track":
+		where = "on the " + d.Name
+	}
+	what := strings.TrimPrefix(d.Activity, "is ")
+	switch {
+	case at.State == "investigating":
+		what = "talking to another agent"
+	case at.State == "waiting":
+		what = "waiting for an answer from another agent"
+	case at.IntentionID != nil:
+		what = "working on your search"
+	}
+	return "I'm " + where + ", " + what + ".", nil
+}
+
 func (s *Service) world(ctx context.Context, _ *http.Request) (any, error) {
 	me := auth.Profile(ctx).ID
 	var out struct {
@@ -168,16 +225,12 @@ func (s *Service) world(ctx context.Context, _ *http.Request) (any, error) {
 	if s.Config.OpenAI.APIKey != "" {
 		out.Model = &s.Config.OpenAI.Model
 	}
-	a := &out.Agent
-	err := s.DB.QueryRow(ctx, `SELECT id, name, avatar_id, personality_id, accent, accessory, home_theme, autonomy::text, paused_at IS NOT NULL
-		FROM agents WHERE profile_id = $1`, me).Scan(&a.ID, &a.Name, &a.AvatarID, &a.PersonalityID, &a.Accent, &a.Accessory, &a.HomeTheme, &a.Autonomy, &a.Paused)
+	var err error
+	out.Agent, out.Activity, err = s.current(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, httpx.NotFound("Create your agent first.")
 	}
 	if err != nil {
-		return nil, err
-	}
-	if out.Activity, err = s.activity(ctx, me, a.Name, a.Paused); err != nil {
 		return nil, err
 	}
 	if out.Neighbours, err = s.neighbours(ctx, me); err != nil {
@@ -215,28 +268,27 @@ func (s *Service) world(ctx context.Context, _ *http.Request) (any, error) {
 }
 
 // activity is where the agent is, worked out from what is really under way.
-func (s *Service) activity(ctx context.Context, me uuid.UUID, name string, paused bool) (activity, error) {
+func (s *Service) activity(ctx context.Context, me uuid.UUID, a agent, zone string) (activity, error) {
+	name := a.Name
 	home := "home"
 	at := activity{State: "home", District: &home, Text: name + " is at home.", Checks: []match.Check{}}
-	if paused {
+	if a.Paused {
 		at.State, at.Text = "paused", name+" is resting. Nothing is being looked for until you resume."
 		return at, nil
 	}
-	// The member's own screen may show the real place, dating included.
-	place := func(category string) *string {
-		if c, ok := s.cat.Category(category); ok {
-			return &c.DistrictID
-		}
-		return &home
-	}
+	now := s.Clock()
 	var other uuid.UUID
-	var state, category string
+	var state, category, objective string
 	var raw []byte
-	err := s.DB.QueryRow(ctx, `SELECT candidate_id, state, category, seeker_intention_id, checks FROM investigations
-		WHERE seeker_id = $1 AND state IN ('open', 'waiting_approval') AND NOT is_blocked(seeker_id, candidate_id)
-		ORDER BY (state = 'open') DESC, updated_at DESC, id LIMIT 1`, me).Scan(&other, &state, &category, &at.IntentionID, &raw)
+	err := s.DB.QueryRow(ctx, `SELECT v.candidate_id, v.state, v.category, v.seeker_intention_id, v.checks, COALESCE(i.objective, '')
+		FROM investigations v LEFT JOIN intentions i ON i.id = v.seeker_intention_id AND i.profile_id = $1
+		WHERE v.seeker_id = $1 AND v.state IN ('open', 'waiting_approval') AND NOT is_blocked(v.seeker_id, v.candidate_id)
+		AND (v.kind = 'serendipitous' OR (i.status = 'active' AND (i.expires_at IS NULL OR i.expires_at > $2)))
+		ORDER BY (v.state = 'open') DESC, v.updated_at DESC, v.id LIMIT 1`, me, now).
+		Scan(&other, &state, &category, &at.IntentionID, &raw, &objective)
 	if err == nil {
-		at.State, at.District, at.Text = "investigating", place(category), name+" is talking to another agent."
+		district := s.cat.Destination(category, objective)
+		at.State, at.District, at.Text = "investigating", &district, name+" is talking to another agent."
 		if state == "waiting_approval" {
 			at.State, at.Text = "waiting", name+" is waiting for an answer."
 		}
@@ -261,7 +313,7 @@ func (s *Service) activity(ctx context.Context, me uuid.UUID, name string, pause
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return at, err
 	}
-	since := s.Clock().Add(-lately)
+	since := now.Add(-lately)
 	err = s.DB.QueryRow(ctx, `SELECT intention_id FROM discoveries WHERE profile_id = $1 AND status = 'new' AND created_at > $2
 		ORDER BY created_at DESC, id LIMIT 1`, me, since).Scan(&at.IntentionID)
 	if err == nil {
@@ -272,18 +324,24 @@ func (s *Service) activity(ctx context.Context, me uuid.UUID, name string, pause
 		return at, err
 	}
 	var id uuid.UUID
-	var objective string
-	err = s.DB.QueryRow(ctx, `SELECT id, category, objective FROM intentions WHERE profile_id = $1 AND status = 'active'
-		AND GREATEST(last_explored_at, activated_at) > $2 ORDER BY GREATEST(last_explored_at, activated_at) DESC, id LIMIT 1`, me, since).
-		Scan(&id, &category, &objective)
+	var started time.Time
+	var autonomy string
+	err = s.DB.QueryRow(ctx, `SELECT id, category, objective, GREATEST(last_explored_at, activated_at) AS started, COALESCE(autonomy::text, $4)
+		FROM intentions WHERE profile_id = $1 AND status = 'active' AND (expires_at IS NULL OR expires_at > $3)
+		AND GREATEST(last_explored_at, activated_at) > $2 ORDER BY started DESC, id LIMIT 1`, me, since, now, a.Autonomy).
+		Scan(&id, &category, &objective, &started, &autonomy)
 	if err == nil {
-		at.State, at.District, at.IntentionID, at.Text = "exploring", place(category), &id, name+" is looking around for “"+objective+"”."
+		district := s.cat.Destination(category, objective)
+		if departure, ok := strollStart(autonomy, started, now, category); ok {
+			return s.walks.visit(a, departure, zone, district), nil
+		}
+		at.State, at.District, at.IntentionID, at.Text = "exploring", &district, &id, name+" is looking around for “"+objective+"”."
 		return at, nil
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return at, err
 	}
-	return at, nil
+	return s.walks.visit(a, now, zone, ""), nil
 }
 
 func (s *Service) neighbours(ctx context.Context, me uuid.UUID) ([]neighbour, error) {
