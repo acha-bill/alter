@@ -211,7 +211,7 @@ function Choose({ agent, categories, datingOn, onCategory, ...say }: SayProps & 
       <section aria-labelledby="kinds" className="mt-12">
         <h2 id="kinds" className="display text-[1.75rem]">Or start with what it is for</h2>
         <p className="mt-1.5 text-bark">Tap one to see examples.</p>
-        <ul className="mt-5 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+        <ul className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-3 sm:grid-cols-2 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
           {categories.map((category) => (
             <li key={category.id}>
               <button
@@ -219,7 +219,7 @@ function Choose({ agent, categories, datingOn, onCategory, ...say }: SayProps & 
                 onClick={() => onCategory(category.id)}
                 className="flex h-full w-full flex-col items-start gap-3 rounded-xl bg-paper p-4 text-left shadow-clay ring-1 ring-ink/8 transition-transform duration-200 ease-settle hover:-translate-y-0.5 hover:bg-white active:scale-[0.985]"
               >
-                <span className="flex w-full items-start justify-between gap-2">
+                <span className="flex w-full flex-wrap items-start justify-between gap-2">
                   <PlaceWindow district={category.district} size={64} />
                   {category.sensitive && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-oat px-2.5 py-1 text-[0.8125rem] leading-tight font-bold"><Icon name={datingOn ? 'check' : 'lock'} size={14} />{datingOn ? 'On' : 'Off'}</span>

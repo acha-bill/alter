@@ -172,7 +172,7 @@ export function OfflineBar() {
 /** Required beside the name of every synthetic member, on every surface. */
 export function TestMemberBadge({ className }: { className?: string }) {
   return (
-    <span className={cx('inline-flex items-center gap-1 rounded-full border-1.5 border-dashed border-ochre-700 bg-ochre-100 px-2.5 py-0.5 text-[0.8125rem] leading-tight font-bold whitespace-nowrap text-ochre-700', className)}>
+    <span className={cx('inline-flex items-center gap-1 rounded-full border-1.5 border-dashed border-ochre-700 bg-ochre-100 px-2.5 py-0.5 text-[0.8125rem] leading-tight font-bold text-ochre-700', className)}>
       Test member
       <span className="sr-only">, not a real person</span>
     </span>

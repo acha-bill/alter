@@ -148,14 +148,14 @@ function Tool({ onClick, children }: { onClick: () => void; children: ReactNode 
 function Header({ chat, onDetails }: { chat: Chat; onDetails: () => void }) {
   const person = chat.kind === 'direct' ? chat.members[0] : undefined
   return (
-    <header className="safe-top flex items-center gap-2 border-b border-ink/10 bg-paper px-2.5 pb-2.5 sm:px-5">
+    <header className="safe-top flex flex-wrap items-center gap-2 border-b border-ink/10 bg-paper px-2.5 pb-2.5 sm:px-5">
       <Link href="/chats" className="grid size-12 shrink-0 place-items-center rounded-full hover:bg-ink/7 lg:hidden"><Icon name="back" /><span className="sr-only">Back to your chats</span></Link>
       {person ? <PersonPicture person={person} size={46} /> : <PeoplePicture people={chat.members} size={46} />}
-      <div className="min-w-0 flex-1 pl-1.5 leading-tight">
+      <div className="min-w-[6rem] flex-1 pl-1.5 leading-tight">
         <h1 className="flex flex-wrap items-center gap-x-2 text-[1.125rem] font-bold"><span className="max-w-full truncate">{chat.title}</span>{person?.test_member && <TestMemberBadge />}</h1>
         {!person && <p className="truncate text-[0.9375rem] text-bark">{chat.members.length ? `You, ${chat.members.map(({ first_name }) => first_name).join(', ')}` : 'Only you'}</p>}
       </div>
-      <button type="button" onClick={onDetails} className="min-h-11 shrink-0 rounded-full px-3.5 font-bold ring-1 ring-ink/15 hover:bg-white xl:hidden">About<span className="sr-only"> this chat, plans and safety</span></button>
+      <button type="button" onClick={onDetails} className="ml-auto min-h-11 shrink-0 rounded-full px-3.5 font-bold ring-1 ring-ink/15 hover:bg-white xl:hidden">About<span className="sr-only"> this chat, plans and safety</span></button>
     </header>
   )
 }

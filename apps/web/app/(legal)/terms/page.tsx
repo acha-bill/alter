@@ -11,7 +11,7 @@ export default function Page() {
         <p>Your agent is software that acts within the permissions you set. It may look for people, talk to other agents and suggest introductions. It cannot accept an introduction, agree to a meeting, pay for anything or sign anything on your behalf.</p>
         <p>It can make mistakes. Check anything important with the person yourself.</p>
       </Clause>
-      <Clause title="How to treat people">
+      <Clause id="community-guidelines" title="How to treat people">
         <ul>
           <li>Tell the truth about yourself.</li>
           <li>Do not harass, threaten, deceive or exploit anyone.</li>

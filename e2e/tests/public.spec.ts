@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { expectAccessible } from '../support/axe'
 
-const pages = ['/', '/sign-up', '/sign-in', '/check-email', '/forgot-password', '/reset-password', '/auth/confirm', '/terms', '/privacy', '/kitchen-sink']
+const pages = ['/', '/sign-up', '/sign-in', '/check-email', '/forgot-password', '/reset-password', '/auth/confirm', '/terms', '/privacy', '/account-deleted', '/unsubscribe/example', '/kitchen-sink']
 
 for (const path of pages) {
   test(`${path} is accessible, fits and logs no errors`, async ({ page, request }) => {
@@ -21,6 +21,14 @@ for (const path of pages) {
     for (const width of [320, page.viewportSize()!.width]) {
       await page.setViewportSize({ width, height: 844 })
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `overflow at ${width}`).toBeLessThanOrEqual(0)
+    }
+    if (page.viewportSize()!.width === 390 && path !== '/kitchen-sink') {
+      await page.evaluate(async () => {
+        document.documentElement.style.fontSize = '200%'
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      })
+      await expect(page.locator('html')).toHaveCSS('font-size', '32px')
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 'overflow at 200% text').toBeLessThanOrEqual(0)
     }
     expect(errors).toEqual([])
   })

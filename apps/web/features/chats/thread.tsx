@@ -102,7 +102,7 @@ export function Thread({ chat, me, history, older, onOlder, outgoing, onRetry, o
   }, [visible, atBottom, lastSeq, chat.last_read_seq, update])
 
   return (
-    <div className="relative min-h-0 flex-1">
+    <div className="relative min-h-24 flex-1">
       <div
         ref={scroller}
         tabIndex={0}

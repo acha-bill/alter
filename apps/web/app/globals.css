@@ -77,7 +77,7 @@
     font-size: 1.0625rem;
     line-height: 1.55;
     min-height: 100dvh;
-    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
   }
   h1, h2, h3 { text-wrap: balance; }
   p { text-wrap: pretty; }

@@ -61,7 +61,7 @@ export function ConversationPanel({ agent, talk, context, about, onContextDone, 
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div ref={scroller} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-8">
+      <div ref={scroller} role="region" aria-label={`Messages with ${agent.name}`} tabIndex={0} className="relative min-h-32 flex-1 overflow-y-auto focus-visible:-outline-offset-3 px-5 py-5 sm:px-8">
         <div className="mx-auto flex min-h-full max-w-2xl flex-col justify-end">
           {history.isError && !history.data ? <ErrorState title="Your conversation did not load" error={history.error} onRetry={() => void history.refetch()} /> : !history.data ? (
             <Loading label="Loading your conversation" className="space-y-3"><Skeleton className="h-14 w-3/5" /><Skeleton className="ml-auto h-12 w-1/2" /><Skeleton className="h-20 w-2/3" /></Loading>

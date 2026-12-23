@@ -164,7 +164,7 @@ function Criteria({ intention, agent }: { intention: Intention; agent: MyAgent }
 function MayShare({ category }: { category: string }) {
   const preview = useDisclosurePreview(category)
   return (
-    <Section title="What I may share" action={<Link href="/settings/privacy" className="link inline-flex min-h-11 items-center font-bold">Change what I may share</Link>}>
+    <Section title="What I may share" action={<Link href="/agent?tab=memories" className="link inline-flex min-h-11 items-center font-bold">Change what I may share</Link>}>
       {preview.isPending ? (
         <Loading label="Loading what may be shared"><Skeleton className="h-24 rounded-lg" /></Loading>
       ) : !preview.data ? (

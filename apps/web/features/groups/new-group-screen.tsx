@@ -80,12 +80,12 @@ function Form({ connections }: { connections: NonNullable<ReturnType<typeof useC
         ) : catalog.isError ? <ErrorState title="The kinds of group did not load" error={catalog.error} onRetry={() => void catalog.refetch()} /> : <Loading label="Loading the kinds of group"><Skeleton className="h-28" /></Loading>}
       </div>
       <div data-part="cadence"><ChoiceGroup layout="wrap" legend="How often would you meet?" hint="This tells people what to expect. It does not put anything in a calendar." value={cadence} onChange={setCadence} error={show.cadence} options={cadences} /></div>
-      <fieldset>
+      <fieldset className="min-w-0">
         <legend className="font-bold">How many people at most?</legend>
         <p className="mt-1 mb-3 text-[0.9375rem] leading-snug text-bark">Counting you.</p>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-[min(1rem,3vw)]">
           <Step label="One fewer" disabled={size <= Math.max(SMALLEST, invited.length + 1)} onClick={() => setSize(size - 1)}>−</Step>
-          <output aria-live="polite" className="display min-w-32 text-center text-[1.75rem] whitespace-nowrap">{size} people</output>
+          <output aria-live="polite" className="display min-w-0 max-w-32 flex-1 text-center text-[1.75rem]">{size} people</output>
           <Step label="One more" disabled={size >= LARGEST} onClick={() => setSize(size + 1)}>+</Step>
         </div>
       </fieldset>
@@ -103,5 +103,5 @@ function Form({ connections }: { connections: NonNullable<ReturnType<typeof useC
 }
 
 function Step({ label, children, ...rest }: { label: string; disabled: boolean; onClick: () => void; children: string }) {
-  return <button type="button" aria-label={label} {...rest} className="display grid size-13 place-items-center rounded-full bg-paper text-[1.75rem] leading-none shadow-clay ring-1 ring-ink/12 hover:bg-white disabled:opacity-40">{children}</button>
+  return <button type="button" aria-label={label} {...rest} className="display grid size-[52px] shrink-0 place-items-center rounded-full bg-paper text-[1.75rem] leading-none shadow-clay ring-1 ring-ink/12 hover:bg-white disabled:opacity-40">{children}</button>
 }

@@ -46,7 +46,7 @@ export function SettingsScreen() {
         <Group title="You">{rows(['profile', 'area'])}</Group>
         <Group title="Who can reach you">
           {rows(['discoverability', 'dating', 'blocked'])}
-          <Row href="/agent" title="What your agent may share" icon={<Icon name="lock" />}>Your agent’s memories, looks and what it can tell others are on its own page</Row>
+          <Row href="/agent?tab=memories" title="What your agent may share" icon={<Icon name="lock" />}>Review memories and choose who can hear each one</Row>
         </Group>
         <Group title="What you hear about">{rows(['notifications'])}</Group>
         <Group title="Your account">
@@ -56,7 +56,7 @@ export function SettingsScreen() {
         {data.role === 'moderator' && <Group title="Moderator"><Row href="/moderation" title="Reports" icon={<Glyph name="flag" size={24} />}>Read what members reported and decide what to do</Row></Group>}
         <SignOutButton />
         <p className="flex flex-wrap gap-x-6 text-[0.9375rem]">
-          {[['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/guidelines', 'Community guidelines']].map(([href, name]) => <Link key={href} href={href!} className="link inline-flex min-h-11 items-center">{name}</Link>)}
+          {[['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/terms#community-guidelines', 'Community guidelines']].map(([href, name]) => <Link key={href} href={href!} className="link inline-flex min-h-11 min-w-11 items-center">{name}</Link>)}
         </p>
       </div>
     </Page>

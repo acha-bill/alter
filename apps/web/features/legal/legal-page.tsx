@@ -16,6 +16,6 @@ export function LegalPage({ title, summary, other, children }: { title: string; 
   )
 }
 
-export function Clause({ title, children }: { title: string; children: ReactNode }) {
-  return <section><h2>{title}</h2>{children}</section>
+export function Clause({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
+  return <section id={id}><h2>{title}</h2>{children}</section>
 }

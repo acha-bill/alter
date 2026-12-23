@@ -60,7 +60,7 @@ function Home({ agent }: { agent: Agent }) {
   const pending = requests.data?.items.filter(({ state }) => state === 'pending').length ?? 0
 
   return (
-    <div className={cx('flex min-w-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(21rem,5fr)_7fr]', tab === 'talk' && 'max-lg:h-[calc(100dvh-var(--shell-top)-var(--shell-bottom))] max-lg:flex-none')}>
+    <div className={cx('flex min-w-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(21rem,5fr)_7fr]', tab === 'talk' && 'max-lg:h-[calc(100dvh-var(--shell-top)-var(--shell-bottom))] max-lg:min-h-fit max-lg:flex-none')}>
       <Room agent={agent} preview={tab === 'look' ? edit : null} speaking={talk.fresh} small={tab === 'talk'} pinned={tab === 'look'} />
       <Tabs
         label={`${agent.name}’s home`}
@@ -117,7 +117,7 @@ function Room({ agent, preview, speaking, small, pinned }: { agent: Agent; previ
         <h1 className="display max-w-full text-[1.375rem] break-words lg:text-[2.5rem]">{agent.name}</h1>
         <p role="status" className={cx(small && 'max-lg:[@media(max-height:700px)]:line-clamp-1', 'mt-1 shrink-0 text-[0.9375rem] leading-snug lg:mt-2 lg:text-[1.0625rem]')}>{doing}</p>
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 lg:mt-4">
-          <Button variant="secondary" className="whitespace-nowrap max-lg:px-4 max-lg:text-[0.9375rem] max-[23rem]:px-2.5 max-[23rem]:text-[0.875rem]" busy={toggle.isPending} busyLabel={agent.paused ? 'Resuming' : 'Pausing'} onClick={() => toggle.mutate()}>{agent.paused ? 'Resume looking' : 'Pause all looking'}</Button>
+          <Button variant="secondary" className="max-w-full max-lg:px-4 max-lg:text-[0.9375rem] max-[23rem]:px-2.5 max-[23rem]:text-[0.875rem]" busy={toggle.isPending} busyLabel={agent.paused ? 'Resuming' : 'Pausing'} onClick={() => toggle.mutate()}>{agent.paused ? 'Resume looking' : 'Pause all looking'}</Button>
           {away && <ButtonLink href="/world" variant="quiet" className="max-lg:hidden">See it in the World</ButtonLink>}
         </div>
         <p className="mt-3 text-[0.9375rem] leading-snug text-bark max-lg:hidden">

@@ -54,7 +54,7 @@ function Count({ item, me, className }: { item: Destination; me?: Me; className?
 
 function PhoneHeader({ path, me, floating }: { path: string; me?: Me; floating: boolean }) {
   return (
-    <header className={cx('safe-top z-20 flex items-center justify-between px-5 pb-2 lg:hidden', floating && 'pointer-events-none fixed inset-x-0 top-0')}>
+    <header className={cx('safe-top z-20 flex items-center justify-between px-[min(1.25rem,5vw)] pb-2 lg:hidden', floating && 'pointer-events-none fixed inset-x-0 top-0')}>
       <Brand href="/world" className={cx('pointer-events-auto', floating && 'rounded-full bg-paper/92 px-4 shadow-clay')} />
       <nav aria-label="Account" className="pointer-events-auto flex gap-2">
         {[notifications, settings].map((item) => (
@@ -62,7 +62,7 @@ function PhoneHeader({ path, me, floating }: { path: string; me?: Me; floating: 
             key={item.href}
             href={item.href}
             aria-current={isActive(path, item) ? 'page' : undefined}
-            className={cx('relative grid size-12 place-items-center rounded-full shadow-clay ring-1 ring-ink/10', isActive(path, item) ? 'bg-moss-700 text-paper' : 'bg-paper')}
+            className={cx('relative grid size-[48px] place-items-center rounded-full shadow-clay ring-1 ring-ink/10', isActive(path, item) ? 'bg-moss-700 text-paper' : 'bg-paper')}
           >
             <Icon name={item.icon} />
             <span className="sr-only">{item.label}</span>
@@ -85,7 +85,7 @@ function PhoneBar({ path, me }: { path: string; me?: Me }) {
               <Link
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
-                className={cx('relative flex min-h-15 flex-col items-center justify-center gap-0.5 rounded-[1.375rem] text-[0.75rem] leading-tight font-bold transition-colors duration-200 max-[359px]:text-[0.6875rem]', active ? 'bg-moss-700 text-paper' : 'text-bark')}
+                className={cx('relative flex min-h-15 flex-col items-center justify-center gap-0.5 text-center rounded-[1.375rem] text-[0.75rem] leading-tight font-bold transition-colors duration-200 max-[359px]:text-[0.6875rem]', active ? 'bg-moss-700 text-paper' : 'text-bark')}
               >
                 <span>
                   <Icon name={item.icon} size={25} />
