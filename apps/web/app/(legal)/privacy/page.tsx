@@ -1,0 +1,31 @@
+import type { Metadata } from 'next'
+import { Clause, LegalPage } from '@/features/legal/legal-page'
+
+export const metadata: Metadata = { title: 'Privacy' }
+
+export default function Page() {
+  return (
+    <LegalPage title="Privacy" summary="Your agent knows more about you than it may tell. This is where the line is, and how you move it." other={{ href: '/terms', label: 'Terms' }}>
+      <Clause title="What we keep">
+        <ul>
+          <li>Your email address, first name and date of birth. The date shows that you are an adult.</li>
+          <li>Your answers, what you tell your agent, and what it remembers about you.</li>
+          <li>Your general area, if you give one. Never your address or where you are right now.</li>
+          <li>Your searches, introductions, chats and reports.</li>
+        </ul>
+      </Clause>
+      <Clause title="What other people’s agents can learn">
+        <p>Only what you allow. Each thing your agent remembers has a setting: private, used for matching only, ask me first, or fine to share. You can see exactly what another agent could learn, and change it at any time.</p>
+      </Clause>
+      <Clause title="What other people can see"><p>Before an introduction, people see what you have marked as fine to share. Nobody is shown your email address or your date of birth. We do not show who declined.</p></Clause>
+      <Clause title="Your chats with people"><p>Your agent does not read them unless you switch that on for a chat, and the other person can see when it is on. Moderators see messages only when they are part of a report.</p></Clause>
+      <Clause title="Companies that help us run Alter">
+        <p>Supabase handles sign-in. Railway hosts the app and its data. Resend delivers email. Stripe handles payments, so we never see your card number. When the language service is switched on, OpenAI processes the text your agent needs to understand or write a reply.</p>
+        <p>We do not sell your data and we do not show advertising.</p>
+      </Clause>
+      <Clause title="On this device"><p>We store what keeps you signed in. There are no advertising or tracking cookies.</p></Clause>
+      <Clause title="Your choices"><p>In settings you can correct or delete anything your agent remembers, download everything we hold about you, or delete your account.</p></Clause>
+      <Clause title="Still to be written"><p>Who the data controller is and how to contact them, how long each kind of record is kept, the legal basis for each use, and international transfers.</p></Clause>
+    </LegalPage>
+  )
+}

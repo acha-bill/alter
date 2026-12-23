@@ -1,0 +1,46 @@
+{
+  "name": "alter-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "npm run generate && next dev -p 3210",
+    "build": "npm run generate && next build",
+    "start": "node .next/standalone/server.js",
+    "generate": "node scripts/generate-api.mjs",
+    "lint": "eslint . --max-warnings 0",
+    "typecheck": "npm run generate && next typegen && tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.121.0",
+    "@tanstack/react-query": "^5.108.9",
+    "next": "^16.5.3",
+    "openapi-fetch": "^0.17.0",
+    "pixi.js": "^8.24.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.3",
+    "jsdom": "^27.4.0",
+    "openapi-typescript": "^7.13.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "5.9",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,106 @@
+import { expect, test } from '@playwright/test'
+import { expectAccessible } from '../support/axe'
+
+const pages = ['/', '/sign-up', '/sign-in', '/check-email', '/forgot-password', '/reset-password', '/auth/confirm', '/terms', '/privacy', '/kitchen-sink']
+
+for (const path of pages) {
+  test(`${path} is accessible, fits and logs no errors`, async ({ page, request }) => {
+    const noCatalog = (await request.get('/v1/catalog')).status() === 404
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    page.on('console', (message) => {
+      if (message.type() !== 'error') return
+      // The landing page works without names from the catalog, which the API does not serve yet.
+      if (noCatalog && message.location().url.endsWith('/v1/catalog')) return
+      errors.push(`${message.text()} ${message.location().url}`)
+    })
+    await page.goto(path)
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    await expectAccessible(page)
+    for (const width of [320, page.viewportSize()!.width]) {
+      await page.setViewportSize({ width, height: 844 })
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `overflow at ${width}`).toBeLessThanOrEqual(0)
+    }
+    expect(errors).toEqual([])
+  })
+}
+
+test('the landing map works from the keyboard', async ({ page }) => {
+  await page.goto('/')
+  const friends = page.getByRole('radio', { name: 'Friends' })
+  await friends.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByRole('radio', { name: 'Teammates' })).toBeChecked()
+  await expect(page.getByText('An example at the Arena')).toBeVisible()
+})
+
+test('signing up needs only the keyboard', async ({ page }) => {
+  await page.goto('/')
+  const reach = async (name: string | RegExp, role: 'link' | 'button' | 'textbox') => {
+    for (let i = 0; i < 25; i++) {
+      await page.keyboard.press('Tab')
+      const target = page.getByRole(role, { name }).filter({ visible: true }).first()
+      if (await target.evaluate((element) => element === document.activeElement)) {
+        const outline = await target.evaluate((element) => getComputedStyle(element).outlineStyle + getComputedStyle(element).boxShadow)
+        expect(outline).not.toBe('nonenone')
+        return
+      }
+    }
+    throw new Error(`Tab never reached ${name}`)
+  }
+  await reach('Create your account', 'link')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/sign-up$/)
+  await reach('Email', 'textbox')
+  await page.keyboard.type('sam@')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('That address is not complete')).toBeVisible()
+})
+
+test('a sheet holds focus, and Escape, Back and the close button all close it', async ({ page }) => {
+  await page.goto('/kitchen-sink')
+  const opener = page.getByRole('button', { name: 'Open sheet' })
+  const sheet = page.getByRole('dialog', { name: 'The Library' })
+  await opener.click()
+  await expect(sheet).toBeVisible()
+  for (let i = 0; i < 8; i++) {
+    await page.keyboard.press('Tab')
+    expect(await page.evaluate(() => document.activeElement === document.body || Boolean(document.activeElement?.closest('dialog')))).toBe(true)
+  }
+  await page.keyboard.press('Escape')
+  await expect(sheet).toBeHidden()
+  await expect(opener).toBeFocused()
+  await opener.click()
+  await page.goBack()
+  await expect(sheet).toBeHidden()
+  await expect(page).toHaveURL(/\/kitchen-sink$/)
+  await opener.click()
+  await sheet.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(sheet).toBeHidden()
+  // The extra history entry is removed just after closing. Then Back leaves the page.
+  await page.waitForFunction(() => !(history.state as { alterDialog?: string } | null)?.alterDialog)
+  await page.goto('/terms')
+  await page.goBack()
+  await expect(page).toHaveURL(/\/kitchen-sink$/)
+})
+
+test('losing the connection shows the offline page', async ({ page, context }) => {
+  await page.goto('/')
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await page.reload()
+  await context.setOffline(true)
+  await page.goto('/sign-in').catch(() => undefined)
+  await expect(page.getByRole('heading', { name: 'You are offline' })).toBeVisible()
+  await context.setOffline(false)
+})
+
+test('configuration and headers are safe', async ({ request }) => {
+  const config = (await (await request.get('/config.json')).json()) as object
+  expect(Object.keys(config).sort()).toEqual(['auth_anon_key', 'auth_url', 'billing_enabled', 'environment', 'test_members'])
+  const { 'content-security-policy': policy = '', ...headers } = (await request.get('/')).headers()
+  expect(policy).toMatch(/script-src 'self' 'nonce-[^']+' 'strict-dynamic';/)
+  expect(policy).toContain("frame-ancestors 'none'")
+  expect(headers['x-content-type-options']).toContain('nosniff')
+  expect(headers['x-powered-by']).toBeUndefined()
+})

@@ -1,0 +1,140 @@
+@import 'tailwindcss';
+
+/*
+ * Alter is moulded from the same things as its first character: moss, cream cloth,
+ * a stitched terracotta satchel, and the teal water around the island.
+ */
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-cream: #f8efdc;
+  --color-paper: #fffaef;
+  --color-oat: #ebdfc4;
+  --color-sand: #d8c8a4;
+  --color-ink: #222b1c;
+  --color-bark: #55593f;
+  --color-moss-50: #eff2e0;
+  --color-moss-100: #dde5c5;
+  --color-moss-200: #c0cd9c;
+  --color-moss-400: #8ba066;
+  --color-moss-500: #6b8049;
+  --color-moss-600: #526837;
+  --color-moss-700: #3f522b;
+  --color-moss-800: #2f3e21;
+  --color-moss-900: #212d18;
+  --color-clay-100: #f7ded0;
+  --color-clay-200: #edbfa6;
+  --color-clay-400: #cf7a5b;
+  --color-clay-500: #b05a3e;
+  --color-clay-600: #97472e;
+  --color-clay-700: #7a3622;
+  --color-ochre-100: #fbeabd;
+  --color-ochre-400: #e8b04a;
+  --color-ochre-700: #7d5510;
+  --color-sea-100: #d3ebe3;
+  --color-sea-300: #7fc6b8;
+  --color-sea-500: #21998c;
+  --color-sea-700: #0f665f;
+  --color-sea-900: #0a4440;
+
+  --font-*: initial;
+  --font-display: var(--font-caprasimo), 'Cooper Black', Georgia, serif;
+  --font-sans: var(--font-atkinson-ext), var(--font-atkinson), system-ui, sans-serif;
+
+  --radius-*: initial;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-xl: 32px;
+  --radius-full: 999px;
+
+  --shadow-*: initial;
+  --shadow-clay: inset 0 1.5px 0 #ffffffb8, inset 0 -3px 0 #22301b12, 0 1px 2px #22301b1a, 0 10px 22px -14px #22301b52;
+  --shadow-lift: inset 0 1.5px 0 #ffffffc4, 0 2px 4px #22301b14, 0 24px 48px -20px #22301b6b;
+  --shadow-press: inset 0 2px 5px #22301b33;
+
+  --ease-settle: cubic-bezier(0.2, 0.9, 0.25, 1.08);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-rise: rise 0.6s var(--ease-out) both;
+  --animate-sheet: sheet 0.42s var(--ease-out) both;
+  --animate-pop: pop 0.38s var(--ease-settle) both;
+  --animate-breathe: breathe 4.2s ease-in-out infinite;
+  --animate-shimmer: shimmer 1.6s ease-in-out infinite;
+  --animate-spin: spin 0.9s linear infinite;
+}
+
+@keyframes rise { from { opacity: 0; transform: translateY(18px) } }
+@keyframes sheet { from { opacity: 0; transform: translateY(40px) } }
+@keyframes pop { from { opacity: 0; transform: scale(0.92) translateY(6px) } }
+@keyframes breathe { 50% { transform: scale(1.014, 0.988) } }
+@keyframes shimmer { 50% { opacity: 0.45 } }
+@keyframes spin { to { transform: rotate(360deg) } }
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: 5rem; }
+  body {
+    @apply bg-cream font-sans text-ink antialiased;
+    font-size: 1.0625rem;
+    line-height: 1.55;
+    min-height: 100dvh;
+    overflow-wrap: break-word;
+  }
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+  button, label[data-choice] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 3px solid var(--color-sea-700); outline-offset: 3px; }
+  .on-dark :focus-visible, .on-dark:focus-visible { outline-color: var(--color-ochre-400); }
+  ::selection { background: var(--color-ochre-400); color: var(--color-ink); }
+  dialog { max-width: none; max-height: none; color: inherit; }
+  dialog::backdrop { background: #16211099; animation: fade 0.25s both; }
+  @keyframes fade { from { opacity: 0 } }
+}
+
+/* Caprasimo has one weight. Asking for bold would smear it. */
+@utility display {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-synthesis: none;
+  letter-spacing: -0.012em;
+  line-height: 1.04;
+}
+
+/* The satchel's seam. Reserved for the main action and for what someone has chosen. */
+@utility stitched {
+  position: relative;
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 5px;
+    border: 1.5px dashed currentColor;
+    border-radius: inherit;
+    opacity: 0.42;
+    pointer-events: none;
+  }
+}
+
+@utility link {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.22em;
+  text-decoration-color: var(--color-clay-400);
+  transition: text-decoration-color 0.2s;
+  &:hover { text-decoration-color: currentColor; }
+}
+
+@utility safe-bottom { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+@utility safe-top { padding-top: max(0.75rem, env(safe-area-inset-top)); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after, ::backdrop {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+@media (forced-colors: active) {
+  .stitched { border: 2px solid; }
+}
