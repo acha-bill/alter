@@ -29,6 +29,7 @@ The following decisions require further design, technical or commercial explorat
 | Remaining stack choices | See the [technical specification](technical.md) for proposed libraries and integrations |
 | Native application timeline | Following product validation |
 | External agent participation | Future opportunity |
+| Wording | Always "agent", never "companion", for the character that represents a member |
 | Data retention | Account data is erased within 30 days of a deletion request. Safety reports are kept for 12 months. Legal review needed before launch |
 | Categories at launch | All 15. Dating is one optional category and stays off until a member opts in |
 

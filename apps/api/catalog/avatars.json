@@ -1,0 +1,977 @@
+{
+  "version": 1,
+  "avatars": [
+    {
+      "id": "moss",
+      "name": "Moss",
+      "kind": "creature",
+      "description": "A pear-shaped woodland agent with leaf-shaped ears and a well-used satchel.",
+      "silhouette": "Pear-shaped body, widest at the hips, with two upright leaf-shaped ears and short sturdy legs.",
+      "read_at_48px": "Pear body with two leaf ears.",
+      "colors": {
+        "body": "#6F8A5B",
+        "secondary": "#F1E6CF",
+        "detail": "#B9654A"
+      },
+      "materials": [
+        "Dense, short moss-like fur",
+        "Smooth cream belly",
+        "Visible leaf veins inside the ears",
+        "Terracotta leather satchel with a stitched strap"
+      ],
+      "movement": "Walks with an easy, rolling step. The ears tilt towards whatever has its attention.",
+      "palettes": [
+        {
+          "id": "moss-woodland",
+          "name": "Woodland",
+          "primary": "#6F8A5B",
+          "secondary": "#F1E6CF",
+          "accent": "#B9654A"
+        },
+        {
+          "id": "moss-lichen",
+          "name": "Lichen",
+          "primary": "#9DAE8C",
+          "secondary": "#F4EEDD",
+          "accent": "#8A6A9B"
+        },
+        {
+          "id": "moss-juniper",
+          "name": "Juniper",
+          "primary": "#3F5F5A",
+          "secondary": "#E6E2D2",
+          "accent": "#D39B4A"
+        },
+        {
+          "id": "moss-heather",
+          "name": "Heather",
+          "primary": "#8B7A93",
+          "secondary": "#F0E7E4",
+          "accent": "#5E7A5A"
+        },
+        {
+          "id": "moss-autumn",
+          "name": "Autumn",
+          "primary": "#A8743F",
+          "secondary": "#F6E8CE",
+          "accent": "#5B6B3A"
+        }
+      ],
+      "default_palette": "moss-woodland",
+      "accessories": [
+        {
+          "id": "moss-satchel",
+          "name": "Satchel",
+          "description": "Terracotta leather satchel worn across the body."
+        },
+        {
+          "id": "moss-scarf",
+          "name": "Scarf",
+          "description": "Loose oat-coloured wool scarf with one long end."
+        },
+        {
+          "id": "moss-field-notebook",
+          "name": "Field notebook",
+          "description": "Small cloth-bound notebook tucked under one arm."
+        },
+        {
+          "id": "moss-rain-cape",
+          "name": "Rain cape",
+          "description": "Short waxed cape with a round collar."
+        }
+      ],
+      "default_accessory": "moss-satchel"
+    },
+    {
+      "id": "reed",
+      "name": "Reed",
+      "kind": "creature",
+      "description": "A tall, unhurried wading bird with a long curved neck and a coat of slate feathers.",
+      "silhouette": "Tall and narrow. A long S-shaped neck rises from a small teardrop body on two very thin legs, with a long straight beak.",
+      "read_at_48px": "Thin vertical S-curve on two stilts.",
+      "colors": {
+        "body": "#64798A",
+        "secondary": "#EEF0EA",
+        "detail": "#D98E4A"
+      },
+      "materials": [
+        "Layered matte feathers with soft edges",
+        "Pale throat with fine charcoal flecks",
+        "Warm ochre beak and legs with a satin finish",
+        "One loose plume behind the head"
+      ],
+      "movement": "Takes long, deliberate steps and pauses on one leg. The neck straightens when it notices something.",
+      "palettes": [
+        {
+          "id": "reed-estuary",
+          "name": "Estuary",
+          "primary": "#64798A",
+          "secondary": "#EEF0EA",
+          "accent": "#D98E4A"
+        },
+        {
+          "id": "reed-dawn",
+          "name": "Dawn",
+          "primary": "#C98F86",
+          "secondary": "#FAEDE4",
+          "accent": "#5D6F86"
+        },
+        {
+          "id": "reed-ink",
+          "name": "Ink",
+          "primary": "#2F3B4C",
+          "secondary": "#DDE2E4",
+          "accent": "#C9A24D"
+        },
+        {
+          "id": "reed-saltmarsh",
+          "name": "Saltmarsh",
+          "primary": "#8C9A78",
+          "secondary": "#F3F0E1",
+          "accent": "#B5583F"
+        },
+        {
+          "id": "reed-pearl",
+          "name": "Pearl",
+          "primary": "#C9C7C4",
+          "secondary": "#FAF8F3",
+          "accent": "#4F7F86"
+        }
+      ],
+      "default_palette": "reed-estuary",
+      "accessories": [
+        {
+          "id": "reed-neck-ribbon",
+          "name": "Neck ribbon",
+          "description": "Narrow rust silk ribbon tied low on the neck."
+        },
+        {
+          "id": "reed-spectacles",
+          "name": "Spectacles",
+          "description": "Small round brass spectacles resting on the beak."
+        },
+        {
+          "id": "reed-rolled-chart",
+          "name": "Rolled chart",
+          "description": "Paper chart carried in a slim tube on the back."
+        },
+        {
+          "id": "reed-reed-hat",
+          "name": "Reed hat",
+          "description": "Flat woven hat with a shallow brim."
+        }
+      ],
+      "default_accessory": "reed-neck-ribbon"
+    },
+    {
+      "id": "ember",
+      "name": "Ember",
+      "kind": "crafted being",
+      "description": "A walking paper lantern whose light brightens as it listens.",
+      "silhouette": "Upright barrel with ribbed sides, flat dark caps at top and bottom, a tall wire carrying loop overhead and two tiny feet.",
+      "read_at_48px": "Glowing ribbed barrel with a loop on top.",
+      "colors": {
+        "body": "#E9A24C",
+        "secondary": "#FFF1D2",
+        "detail": "#4A3730"
+      },
+      "materials": [
+        "Handmade paper with visible fibres",
+        "Fine bamboo ribs",
+        "Dark walnut end caps",
+        "Soft internal glow, brightest around the face"
+      ],
+      "movement": "Bobs gently as if carried by an unseen hand. The glow swells slowly when it has something to say.",
+      "palettes": [
+        {
+          "id": "ember-candlelight",
+          "name": "Candlelight",
+          "primary": "#E9A24C",
+          "secondary": "#FFF1D2",
+          "accent": "#4A3730"
+        },
+        {
+          "id": "ember-persimmon",
+          "name": "Persimmon",
+          "primary": "#D9653B",
+          "secondary": "#FFE3CC",
+          "accent": "#3E3A46"
+        },
+        {
+          "id": "ember-moonlit",
+          "name": "Moonlit",
+          "primary": "#A9BBD0",
+          "secondary": "#F3F6F8",
+          "accent": "#36455C"
+        },
+        {
+          "id": "ember-jade-paper",
+          "name": "Jade paper",
+          "primary": "#8DB59B",
+          "secondary": "#EFF6E8",
+          "accent": "#5A4632"
+        },
+        {
+          "id": "ember-plum-paper",
+          "name": "Plum paper",
+          "primary": "#94647F",
+          "secondary": "#F8E4E6",
+          "accent": "#D3A24F"
+        }
+      ],
+      "default_palette": "ember-candlelight",
+      "accessories": [
+        {
+          "id": "ember-silk-tassel",
+          "name": "Silk tassel",
+          "description": "Long dark tassel hanging from the base."
+        },
+        {
+          "id": "ember-paper-charm",
+          "name": "Paper charm",
+          "description": "Folded paper leaf hanging from the carrying loop."
+        },
+        {
+          "id": "ember-brass-bell",
+          "name": "Brass bell",
+          "description": "Small brass bell fixed below the top cap."
+        },
+        {
+          "id": "ember-travel-strap",
+          "name": "Travel strap",
+          "description": "Braided cord slung from cap to cap."
+        }
+      ],
+      "default_accessory": "ember-silk-tassel"
+    },
+    {
+      "id": "cairn",
+      "name": "Cairn",
+      "kind": "crafted being",
+      "description": "Three balanced river stones with a steady gaze and moss in the joins.",
+      "silhouette": "Three separate rounded stones stacked from large to small, slightly off-centre, with clear notches between them and no visible legs.",
+      "read_at_48px": "Three stacked blobs with gaps between them.",
+      "colors": {
+        "body": "#8E8C86",
+        "secondary": "#C9C3B6",
+        "detail": "#6F8456"
+      },
+      "materials": [
+        "River-worn stone with a matte surface",
+        "Thin quartz veins",
+        "Soft moss in the joins",
+        "Small polished-slate eyes on the top stone"
+      ],
+      "movement": "Glides slowly with a slight counter-sway between stones. The top stone turns first and the others follow.",
+      "palettes": [
+        {
+          "id": "cairn-riverbed",
+          "name": "Riverbed",
+          "primary": "#8E8C86",
+          "secondary": "#C9C3B6",
+          "accent": "#6F8456"
+        },
+        {
+          "id": "cairn-sandstone",
+          "name": "Sandstone",
+          "primary": "#C59A72",
+          "secondary": "#EAD6B8",
+          "accent": "#5F7F83"
+        },
+        {
+          "id": "cairn-basalt",
+          "name": "Basalt",
+          "primary": "#45484D",
+          "secondary": "#8B8F92",
+          "accent": "#D0A048"
+        },
+        {
+          "id": "cairn-rose-quartz",
+          "name": "Rose quartz",
+          "primary": "#C79A97",
+          "secondary": "#EFDAD5",
+          "accent": "#66755F"
+        },
+        {
+          "id": "cairn-blue-slate",
+          "name": "Blue slate",
+          "primary": "#5F7488",
+          "secondary": "#BAC6CC",
+          "accent": "#C77950"
+        }
+      ],
+      "default_palette": "cairn-riverbed",
+      "accessories": [
+        {
+          "id": "cairn-fern-sprig",
+          "name": "Fern sprig",
+          "description": "Single curled fern growing from the upper join."
+        },
+        {
+          "id": "cairn-copper-band",
+          "name": "Copper band",
+          "description": "Thin copper band around the middle stone."
+        },
+        {
+          "id": "cairn-wool-cap",
+          "name": "Wool cap",
+          "description": "Small rust wool cap on the top stone."
+        },
+        {
+          "id": "cairn-pebble-pendant",
+          "name": "Pebble pendant",
+          "description": "Smooth pale pebble on a dark cord."
+        }
+      ],
+      "default_accessory": "cairn-fern-sprig"
+    },
+    {
+      "id": "sprig",
+      "name": "Sprig",
+      "kind": "plant",
+      "description": "A lively plant in a glazed pot, with one broad fan of leaves for a crown.",
+      "silhouette": "Low, straight-sided pot on two stubby feet, topped by a very wide symmetrical fan of seven long leaves.",
+      "read_at_48px": "Wide leaf fan above a small square pot.",
+      "colors": {
+        "body": "#4F8A6B",
+        "secondary": "#D9E4C8",
+        "detail": "#C96F4F"
+      },
+      "materials": [
+        "Waxy leaves with lighter undersides",
+        "Hand-thrown pot with a slightly uneven glaze",
+        "Dark crumbly soil at the rim",
+        "Face painted into the front of the pot"
+      ],
+      "movement": "Walks with a quick shuffle. The leaves spread when interested and fold together at rest.",
+      "palettes": [
+        {
+          "id": "sprig-conservatory",
+          "name": "Conservatory",
+          "primary": "#4F8A6B",
+          "secondary": "#D9E4C8",
+          "accent": "#C96F4F"
+        },
+        {
+          "id": "sprig-citrus",
+          "name": "Citrus",
+          "primary": "#8FA83F",
+          "secondary": "#F2F0C9",
+          "accent": "#E0A030"
+        },
+        {
+          "id": "sprig-blue-glaze",
+          "name": "Blue glaze",
+          "primary": "#5C8F7B",
+          "secondary": "#DDEBE4",
+          "accent": "#3F6A94"
+        },
+        {
+          "id": "sprig-burgundy-leaf",
+          "name": "Burgundy leaf",
+          "primary": "#7C3F4E",
+          "secondary": "#E9CFCB",
+          "accent": "#D8C6A5"
+        },
+        {
+          "id": "sprig-silver-leaf",
+          "name": "Silver leaf",
+          "primary": "#93A79B",
+          "secondary": "#EEF1EA",
+          "accent": "#3E4A48"
+        }
+      ],
+      "default_palette": "sprig-conservatory",
+      "accessories": [
+        {
+          "id": "sprig-plant-label",
+          "name": "Plant label",
+          "description": "Slim wooden label with a blank face, set in the soil."
+        },
+        {
+          "id": "sprig-woven-sleeve",
+          "name": "Woven sleeve",
+          "description": "Natural rattan sleeve around the pot."
+        },
+        {
+          "id": "sprig-watering-can",
+          "name": "Watering can",
+          "description": "Tiny enamel watering can hung from one side."
+        },
+        {
+          "id": "sprig-trailing-vine",
+          "name": "Trailing vine",
+          "description": "Fine second vine spilling over the rim."
+        }
+      ],
+      "default_accessory": "sprig-plant-label"
+    },
+    {
+      "id": "quill",
+      "name": "Quill",
+      "kind": "creature",
+      "description": "A low, round hedgehog-like creature with a neat sweep of patterned spines.",
+      "silhouette": "Low half-dome, much wider than tall, with an even spiky edge from forehead to back and a small pointed snout at the front.",
+      "read_at_48px": "Low spiky half-circle with a pointed nose.",
+      "colors": {
+        "body": "#5A4A42",
+        "secondary": "#E8D3B5",
+        "detail": "#C9824A"
+      },
+      "materials": [
+        "Spines banded in cream and brown",
+        "Soft velvety face",
+        "Leathery nose",
+        "Small, neat paws"
+      ],
+      "movement": "Trots quickly in short bursts, then stops to look around. The spines settle in a wave when it relaxes.",
+      "palettes": [
+        {
+          "id": "quill-chestnut",
+          "name": "Chestnut",
+          "primary": "#5A4A42",
+          "secondary": "#E8D3B5",
+          "accent": "#C9824A"
+        },
+        {
+          "id": "quill-frost",
+          "name": "Frost",
+          "primary": "#8796A3",
+          "secondary": "#F0F3F4",
+          "accent": "#4B5C78"
+        },
+        {
+          "id": "quill-saffron",
+          "name": "Saffron",
+          "primary": "#C98A2B",
+          "secondary": "#F8E8C2",
+          "accent": "#6B4632"
+        },
+        {
+          "id": "quill-nightfall",
+          "name": "Nightfall",
+          "primary": "#383A55",
+          "secondary": "#D8D3E2",
+          "accent": "#D88C6A"
+        },
+        {
+          "id": "quill-thistle",
+          "name": "Thistle",
+          "primary": "#7C6A92",
+          "secondary": "#ECE4EE",
+          "accent": "#7E9A62"
+        }
+      ],
+      "default_palette": "quill-chestnut",
+      "accessories": [
+        {
+          "id": "quill-pocket-watch",
+          "name": "Pocket watch",
+          "description": "Brass pocket watch on a short chain."
+        },
+        {
+          "id": "quill-berry-pin",
+          "name": "Berry pin",
+          "description": "Single enamel berry pinned beside the ear."
+        },
+        {
+          "id": "quill-tool-roll",
+          "name": "Tool roll",
+          "description": "Canvas tool roll buckled across the back."
+        },
+        {
+          "id": "quill-linen-collar",
+          "name": "Linen collar",
+          "description": "Crisp cream collar with rounded points."
+        }
+      ],
+      "default_accessory": "quill-pocket-watch"
+    },
+    {
+      "id": "coil",
+      "name": "Coil",
+      "kind": "creature",
+      "description": "A graceful snail with a grand spiral shell and two attentive eye stalks.",
+      "silhouette": "Long flat foot along the ground, a large circular spiral shell set behind, and a raised head with two thin eye stalks.",
+      "read_at_48px": "Big spiral disc on a flat base with two stalks.",
+      "colors": {
+        "body": "#D8B48A",
+        "secondary": "#F3E6D3",
+        "detail": "#5E8C8A"
+      },
+      "materials": [
+        "Polished shell with fine growth lines",
+        "Pearly inner edge",
+        "Smooth, softly translucent body",
+        "Rounded eyes at the tips of the stalks"
+      ],
+      "movement": "Glides smoothly without steps. The eye stalks move independently and lean in together when curious.",
+      "palettes": [
+        {
+          "id": "coil-shoreline",
+          "name": "Shoreline",
+          "primary": "#D8B48A",
+          "secondary": "#F3E6D3",
+          "accent": "#5E8C8A"
+        },
+        {
+          "id": "coil-abalone",
+          "name": "Abalone",
+          "primary": "#6FA3A0",
+          "secondary": "#E6EFEA",
+          "accent": "#B07BA0"
+        },
+        {
+          "id": "coil-terracotta",
+          "name": "Terracotta",
+          "primary": "#BF6E50",
+          "secondary": "#F5DFCF",
+          "accent": "#3F5B66"
+        },
+        {
+          "id": "coil-ivory",
+          "name": "Ivory",
+          "primary": "#E4DCCB",
+          "secondary": "#FBF8F1",
+          "accent": "#8B6B45"
+        },
+        {
+          "id": "coil-midnight",
+          "name": "Midnight",
+          "primary": "#3B4C68",
+          "secondary": "#D3DAE4",
+          "accent": "#D9A75B"
+        }
+      ],
+      "default_palette": "coil-shoreline",
+      "accessories": [
+        {
+          "id": "coil-shell-garland",
+          "name": "Shell garland",
+          "description": "Fine string of dried flowers around the shell."
+        },
+        {
+          "id": "coil-tiny-signpost",
+          "name": "Tiny signpost",
+          "description": "Small blank wooden signpost mounted on the shell."
+        },
+        {
+          "id": "coil-gold-seam",
+          "name": "Gold seam",
+          "description": "Repaired gold seam following one shell line."
+        },
+        {
+          "id": "coil-travel-blanket",
+          "name": "Travel blanket",
+          "description": "Rolled striped blanket strapped behind the head."
+        }
+      ],
+      "default_accessory": "coil-shell-garland"
+    },
+    {
+      "id": "fold",
+      "name": "Fold",
+      "kind": "crafted being",
+      "description": "A folded-paper fox made of crisp planes, with a tail like a paper fan.",
+      "silhouette": "Seated triangle made of sharp facets, with two large pointed ears and a tall angular tail rising to one side.",
+      "read_at_48px": "Sharp triangle with two ear points and an angular tail.",
+      "colors": {
+        "body": "#D8734A",
+        "secondary": "#FAF3E6",
+        "detail": "#34485C"
+      },
+      "materials": [
+        "Heavy cotton paper with crisp creases",
+        "Fine printed pattern on the inner folds",
+        "Slightly worn white edges",
+        "Flat ink-drawn eyes"
+      ],
+      "movement": "Moves in quick, precise tilts, refolding slightly between poses. The tail opens like a fan when pleased.",
+      "palettes": [
+        {
+          "id": "fold-vermilion",
+          "name": "Vermilion",
+          "primary": "#D8734A",
+          "secondary": "#FAF3E6",
+          "accent": "#34485C"
+        },
+        {
+          "id": "fold-indigo-print",
+          "name": "Indigo print",
+          "primary": "#3F5686",
+          "secondary": "#EFF1F2",
+          "accent": "#D9A441"
+        },
+        {
+          "id": "fold-sage-sheet",
+          "name": "Sage sheet",
+          "primary": "#93A887",
+          "secondary": "#F7F5E9",
+          "accent": "#A4533F"
+        },
+        {
+          "id": "fold-newsprint",
+          "name": "Newsprint",
+          "primary": "#CFCBC0",
+          "secondary": "#FBFAF5",
+          "accent": "#33363A"
+        },
+        {
+          "id": "fold-marigold",
+          "name": "Marigold",
+          "primary": "#E2A93B",
+          "secondary": "#FFF6DC",
+          "accent": "#6A4A74"
+        }
+      ],
+      "default_palette": "fold-vermilion",
+      "accessories": [
+        {
+          "id": "fold-paper-crane",
+          "name": "Paper crane",
+          "description": "Small matching crane perched on one ear."
+        },
+        {
+          "id": "fold-wax-seal",
+          "name": "Wax seal",
+          "description": "Deep red wax seal at the chest."
+        },
+        {
+          "id": "fold-pinwheel",
+          "name": "Pinwheel",
+          "description": "Small paper pinwheel held beside the body."
+        },
+        {
+          "id": "fold-string-bow",
+          "name": "String bow",
+          "description": "Baker's twine bow around the neck."
+        }
+      ],
+      "default_accessory": "fold-paper-crane"
+    },
+    {
+      "id": "skein",
+      "name": "Skein",
+      "kind": "crafted being",
+      "description": "A soft ball of hand-dyed yarn that leaves a neat curl of thread behind.",
+      "silhouette": "Almost perfect circle wrapped in diagonal strands, with thin thread legs and one long loose strand curling out to the side.",
+      "read_at_48px": "Plain round ball with one long curling tail.",
+      "colors": {
+        "body": "#B65C6B",
+        "secondary": "#F2D9D3",
+        "detail": "#4F6D7A"
+      },
+      "materials": [
+        "Thick wool strands with a soft halo",
+        "Subtle hand-dyed colour changes",
+        "Stitched eyes in dark thread",
+        "Loose strand with a knotted end"
+      ],
+      "movement": "Rolls short distances, then pops up onto its thread legs. The loose strand sketches small loops as it thinks.",
+      "palettes": [
+        {
+          "id": "skein-madder",
+          "name": "Madder",
+          "primary": "#B65C6B",
+          "secondary": "#F2D9D3",
+          "accent": "#4F6D7A"
+        },
+        {
+          "id": "skein-oatmeal",
+          "name": "Oatmeal",
+          "primary": "#CDB99A",
+          "secondary": "#F7F0E3",
+          "accent": "#8C5A3C"
+        },
+        {
+          "id": "skein-loch",
+          "name": "Loch",
+          "primary": "#3F7480",
+          "secondary": "#D5E4E3",
+          "accent": "#E0A46A"
+        },
+        {
+          "id": "skein-moor",
+          "name": "Moor",
+          "primary": "#77698C",
+          "secondary": "#E6DFE9",
+          "accent": "#A9A24C"
+        },
+        {
+          "id": "skein-pine-wool",
+          "name": "Pine wool",
+          "primary": "#4B6B4F",
+          "secondary": "#DDE5D3",
+          "accent": "#C8694C"
+        }
+      ],
+      "default_palette": "skein-madder",
+      "accessories": [
+        {
+          "id": "skein-knitting-needles",
+          "name": "Knitting needles",
+          "description": "Two slim wooden needles crossed through the top."
+        },
+        {
+          "id": "skein-big-button",
+          "name": "Big button",
+          "description": "Large horn button sewn on one side."
+        },
+        {
+          "id": "skein-felt-patch",
+          "name": "Felt patch",
+          "description": "Hand-stitched felt patch in a contrasting colour."
+        },
+        {
+          "id": "skein-thimble-hat",
+          "name": "Thimble hat",
+          "description": "Polished silver thimble worn as a hat."
+        }
+      ],
+      "default_accessory": "skein-knitting-needles"
+    },
+    {
+      "id": "umber",
+      "name": "Umber",
+      "kind": "plant",
+      "description": "A sturdy mushroom with a sweeping cap and an air of quiet good sense.",
+      "silhouette": "Broad, shallow umbrella-shaped cap at least twice as wide as the thick column body, with short rounded feet.",
+      "read_at_48px": "Wide umbrella cap on a thick stem.",
+      "colors": {
+        "body": "#A65E3E",
+        "secondary": "#F0E2CC",
+        "detail": "#6B4C3B"
+      },
+      "materials": [
+        "Suede-like cap with pale freckles",
+        "Fine gills under the cap",
+        "Smooth fibrous stem",
+        "Small ruffled ring below the face"
+      ],
+      "movement": "Strolls evenly with its cap staying level. It tips the cap slightly in greeting.",
+      "palettes": [
+        {
+          "id": "umber-forest-floor",
+          "name": "Forest floor",
+          "primary": "#A65E3E",
+          "secondary": "#F0E2CC",
+          "accent": "#6B4C3B"
+        },
+        {
+          "id": "umber-chanterelle",
+          "name": "Chanterelle",
+          "primary": "#DDA043",
+          "secondary": "#FBEFD2",
+          "accent": "#7A5A3A"
+        },
+        {
+          "id": "umber-inkcap",
+          "name": "Inkcap",
+          "primary": "#4A4850",
+          "secondary": "#DEDAD6",
+          "accent": "#A9795B"
+        },
+        {
+          "id": "umber-lilac-cap",
+          "name": "Lilac cap",
+          "primary": "#9C86AE",
+          "secondary": "#F1EAF1",
+          "accent": "#5F7358"
+        },
+        {
+          "id": "umber-verdigris",
+          "name": "Verdigris",
+          "primary": "#5B8F84",
+          "secondary": "#E6EEE4",
+          "accent": "#B8743F"
+        }
+      ],
+      "default_palette": "umber-forest-floor",
+      "accessories": [
+        {
+          "id": "umber-walking-stick",
+          "name": "Walking stick",
+          "description": "Knotted twig with a smooth handle."
+        },
+        {
+          "id": "umber-cap-ribbon",
+          "name": "Cap ribbon",
+          "description": "Olive ribbon around the edge of the cap."
+        },
+        {
+          "id": "umber-lantern",
+          "name": "Lantern",
+          "description": "Tiny glass lantern hung under the cap."
+        },
+        {
+          "id": "umber-knitted-vest",
+          "name": "Knitted vest",
+          "description": "Cream cable-knit vest around the stem."
+        }
+      ],
+      "default_accessory": "umber-walking-stick"
+    },
+    {
+      "id": "dusk",
+      "name": "Dusk",
+      "kind": "creature",
+      "description": "A velvety moth with broad patterned wings and feathered antennae.",
+      "silhouette": "Very wide, shallow triangle formed by two open wings, with a slim furry body at the centre and two feathered antennae.",
+      "read_at_48px": "Wide wing triangle with two feathery antennae.",
+      "colors": {
+        "body": "#7B6A8E",
+        "secondary": "#E9DCE0",
+        "detail": "#D6A15C"
+      },
+      "materials": [
+        "Powder-soft wings with rounded eye markings",
+        "Thick fur collar",
+        "Feathery antennae",
+        "Slight sheen along the wing edges"
+      ],
+      "movement": "Hovers low with slow, quiet wingbeats and lands lightly. The wings half close while it listens.",
+      "palettes": [
+        {
+          "id": "dusk-twilight",
+          "name": "Twilight",
+          "primary": "#7B6A8E",
+          "secondary": "#E9DCE0",
+          "accent": "#D6A15C"
+        },
+        {
+          "id": "dusk-luna",
+          "name": "Luna",
+          "primary": "#A9C49A",
+          "secondary": "#F2F6E6",
+          "accent": "#8B6F9E"
+        },
+        {
+          "id": "dusk-tapestry",
+          "name": "Tapestry",
+          "primary": "#8C4B3F",
+          "secondary": "#EED9C0",
+          "accent": "#3E6468"
+        },
+        {
+          "id": "dusk-ash",
+          "name": "Ash",
+          "primary": "#8F8D8B",
+          "secondary": "#EFEDEA",
+          "accent": "#B4574A"
+        },
+        {
+          "id": "dusk-deep-water",
+          "name": "Deep water",
+          "primary": "#2F5668",
+          "secondary": "#D2E1E3",
+          "accent": "#E2A871"
+        }
+      ],
+      "default_palette": "dusk-twilight",
+      "accessories": [
+        {
+          "id": "dusk-fur-collar-clip",
+          "name": "Fur collar clip",
+          "description": "Small brass crescent clipped to the collar."
+        },
+        {
+          "id": "dusk-night-cloak",
+          "name": "Night cloak",
+          "description": "Short dark cloak falling between the wings."
+        },
+        {
+          "id": "dusk-letter-pouch",
+          "name": "Letter pouch",
+          "description": "Slim pouch for carrying folded notes."
+        },
+        {
+          "id": "dusk-star-thread",
+          "name": "Star thread",
+          "description": "Fine metallic embroidery along the wing edges."
+        }
+      ],
+      "default_accessory": "dusk-fur-collar-clip"
+    },
+    {
+      "id": "orbit",
+      "name": "Orbit",
+      "kind": "abstract being",
+      "description": "A floating brass ring with a small glowing face held at its centre.",
+      "silhouette": "Large open circle with a clear hollow space inside, a small sphere floating in the middle and a tilted thinner ring crossing it. No limbs.",
+      "read_at_48px": "Hollow ring with a dot in the middle.",
+      "colors": {
+        "body": "#C09A55",
+        "secondary": "#F5EBD3",
+        "detail": "#3C5A73"
+      },
+      "materials": [
+        "Brushed brass with softened edges",
+        "Fine engraved marks without numbers",
+        "Warm frosted-glass core carrying the face",
+        "Faint light where the rings cross"
+      ],
+      "movement": "Floats at a constant height while its rings turn at different speeds. The rings align when it reaches a decision.",
+      "palettes": [
+        {
+          "id": "orbit-observatory",
+          "name": "Observatory",
+          "primary": "#C09A55",
+          "secondary": "#F5EBD3",
+          "accent": "#3C5A73"
+        },
+        {
+          "id": "orbit-copper",
+          "name": "Copper",
+          "primary": "#B66E4B",
+          "secondary": "#F9E3D4",
+          "accent": "#3F7770"
+        },
+        {
+          "id": "orbit-silver",
+          "name": "Silver",
+          "primary": "#A7AFB5",
+          "secondary": "#F4F7F8",
+          "accent": "#6A5A8C"
+        },
+        {
+          "id": "orbit-black-steel",
+          "name": "Black steel",
+          "primary": "#3D4146",
+          "secondary": "#DCE0E1",
+          "accent": "#E0924A"
+        },
+        {
+          "id": "orbit-enamel",
+          "name": "Enamel",
+          "primary": "#3E7F8C",
+          "secondary": "#E4F0EE",
+          "accent": "#D66E57"
+        }
+      ],
+      "default_palette": "orbit-observatory",
+      "accessories": [
+        {
+          "id": "orbit-tiny-moon",
+          "name": "Tiny moon",
+          "description": "Pale stone moon travelling around the outer ring."
+        },
+        {
+          "id": "orbit-compass-needle",
+          "name": "Compass needle",
+          "description": "Slim blue needle turning behind the core."
+        },
+        {
+          "id": "orbit-ribbon-trail",
+          "name": "Ribbon trail",
+          "description": "Light silk ribbon tied to the outer ring."
+        },
+        {
+          "id": "orbit-glass-beads",
+          "name": "Glass beads",
+          "description": "Three coloured glass beads threaded on the thin ring."
+        }
+      ],
+      "default_accessory": "orbit-tiny-moon"
+    }
+  ]
+}

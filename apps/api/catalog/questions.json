@@ -1,0 +1,836 @@
+{
+  "version": 1,
+  "intro": {
+    "title": "First, a few questions about you",
+    "purpose": "Your answers help us suggest an agent that suits you. There are no right answers.",
+    "duration": "There are 8 to 10 questions and they take about 3 minutes.",
+    "minutes": 3,
+    "skipping": "You can skip any question. If you skip one, we won't guess the answer.",
+    "next": "Afterwards you'll see a short description of you, which you can edit, and three agent personalities we suggest. You can choose any of the 12.",
+    "privacy": "Your answers are private. Other people and their agents never see them.",
+    "start_label": "Start the questions",
+    "skip_label": "Skip this question"
+  },
+  "run": {
+    "min_questions": 8,
+    "max_questions": 10,
+    "target_confidence": 0.5,
+    "min_known_dimensions": 4
+  },
+  "dimensions": [
+    {
+      "id": "social_energy",
+      "label": "Social energy",
+      "low": "small, quiet company",
+      "high": "big, lively company",
+      "low_statement": "You lean towards small, quiet company.",
+      "high_statement": "You lean towards big, lively company.",
+      "middle_statement": "You enjoy both small and lively company."
+    },
+    {
+      "id": "initiative",
+      "label": "Initiative",
+      "low": "letting others make the first move",
+      "high": "making the first move",
+      "low_statement": "You tend to let others make the first move.",
+      "high_statement": "You tend to make the first move.",
+      "middle_statement": "Sometimes you make the first move and sometimes you leave it to others."
+    },
+    {
+      "id": "novelty",
+      "label": "Novelty",
+      "low": "familiar favourites",
+      "high": "new experiences",
+      "low_statement": "You lean towards familiar favourites.",
+      "high_statement": "You lean towards new experiences.",
+      "middle_statement": "You like a mix of the familiar and the new."
+    },
+    {
+      "id": "breadth",
+      "label": "Depth or breadth",
+      "low": "going deep on a few things",
+      "high": "exploring many things",
+      "low_statement": "You tend to go deep on a few things.",
+      "high_statement": "You tend to explore many things.",
+      "middle_statement": "You mix deep focus with wide curiosity."
+    },
+    {
+      "id": "planning",
+      "label": "Planning or spontaneity",
+      "low": "deciding on the day",
+      "high": "planning ahead",
+      "low_statement": "You tend to decide on the day.",
+      "high_statement": "You tend to plan ahead.",
+      "middle_statement": "You like some plan and some room to change it."
+    },
+    {
+      "id": "directness",
+      "label": "Directness",
+      "low": "saying things gently",
+      "high": "saying things plainly",
+      "low_statement": "You tend to say things gently.",
+      "high_statement": "You tend to say things plainly.",
+      "middle_statement": "You are sometimes plain and sometimes gentle, depending on the moment."
+    }
+  ],
+  "questions": [
+    {
+      "id": "dinner_guests",
+      "kind": "scored",
+      "dimension": "social_energy",
+      "text": "You're cooking on Friday and can invite anyone. How many places do you set?",
+      "choices": [
+        {
+          "id": "two",
+          "label": "Two. One friend and a long evening",
+          "reflection": "You'd rather give one friend a whole evening than fill the table.",
+          "weights": {
+            "social_energy": -2,
+            "breadth": -1
+          }
+        },
+        {
+          "id": "four",
+          "label": "Four. People who already know each other",
+          "reflection": "You'd rather have a small table of people who already know each other.",
+          "weights": {
+            "social_energy": -1,
+            "novelty": -1
+          }
+        },
+        {
+          "id": "eight",
+          "label": "Eight. Friends, plus a few people they bring",
+          "reflection": "You'd rather have a fuller table with a few new faces.",
+          "weights": {
+            "social_energy": 1,
+            "novelty": 1
+          }
+        },
+        {
+          "id": "crowd",
+          "label": "As many as will fit. Someone can sit on the stairs",
+          "reflection": "You'd rather have a full house than a neat table.",
+          "weights": {
+            "social_energy": 2,
+            "planning": -1
+          }
+        }
+      ]
+    },
+    {
+      "id": "after_long_week",
+      "kind": "scored",
+      "dimension": "social_energy",
+      "text": "It's six o'clock at the end of a demanding week. Which evening sounds best?",
+      "choices": [
+        {
+          "id": "alone",
+          "label": "Home, with my phone in another room",
+          "reflection": "You'd rather end a hard week with quiet time on your own.",
+          "weights": {
+            "social_energy": -2
+          }
+        },
+        {
+          "id": "one_friend",
+          "label": "A walk with one friend",
+          "reflection": "You'd rather end a hard week with one friend than with a group.",
+          "weights": {
+            "social_energy": -1,
+            "breadth": -1
+          }
+        },
+        {
+          "id": "group",
+          "label": "A noisy meal with a group of friends",
+          "reflection": "You'd rather end a hard week around a noisy table.",
+          "weights": {
+            "social_energy": 1
+          }
+        },
+        {
+          "id": "out",
+          "label": "Somewhere with music and plenty of people",
+          "reflection": "You'd rather end a hard week somewhere busy.",
+          "weights": {
+            "social_energy": 2,
+            "novelty": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "know_only_host",
+      "kind": "scored",
+      "dimension": "social_energy",
+      "text": "You arrive at a gathering and only know the host. Where are you half an hour later?",
+      "choices": [
+        {
+          "id": "corner",
+          "label": "In a corner, deep in conversation with one person",
+          "reflection": "You'd rather find one good conversation than meet the whole room.",
+          "weights": {
+            "social_energy": -2,
+            "breadth": -1
+          }
+        },
+        {
+          "id": "helping",
+          "label": "In the kitchen, helping the host",
+          "reflection": "You'd rather have a job to do than work your way round a room.",
+          "weights": {
+            "social_energy": -1,
+            "initiative": 1
+          }
+        },
+        {
+          "id": "moving",
+          "label": "On my fourth conversation",
+          "reflection": "You'd rather meet most of the room than settle in one corner.",
+          "weights": {
+            "social_energy": 2,
+            "breadth": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "no_date_set",
+      "kind": "scored",
+      "dimension": "initiative",
+      "text": "Your friends keep saying you should all go for a hike. Nobody has picked a day. What do you do?",
+      "choices": [
+        {
+          "id": "pick",
+          "label": "Suggest a day and a trail",
+          "reflection": "You'd rather suggest a day than wait for one to appear.",
+          "weights": {
+            "initiative": 2,
+            "planning": 1
+          }
+        },
+        {
+          "id": "ask",
+          "label": "Ask the group when everyone is free",
+          "reflection": "You'd rather get the group talking than let a plan drift.",
+          "weights": {
+            "initiative": 1
+          }
+        },
+        {
+          "id": "hint",
+          "label": "Say I'd love to go and see who takes it on",
+          "reflection": "You'd rather show you're keen and let someone else organise.",
+          "weights": {
+            "initiative": -1,
+            "directness": -1
+          }
+        },
+        {
+          "id": "wait",
+          "label": "Say yes as soon as someone sets it up",
+          "reflection": "You'd rather join a plan than be the one who makes it.",
+          "weights": {
+            "initiative": -2
+          }
+        }
+      ]
+    },
+    {
+      "id": "new_neighbour",
+      "kind": "scored",
+      "dimension": "initiative",
+      "text": "A new neighbour is moving in next door and you're both outside. What happens next?",
+      "choices": [
+        {
+          "id": "introduce",
+          "label": "I walk over and introduce myself",
+          "reflection": "You'd rather introduce yourself straight away.",
+          "weights": {
+            "initiative": 2,
+            "social_energy": 1
+          }
+        },
+        {
+          "id": "smile",
+          "label": "I say hello from where I am and see if they want to chat",
+          "reflection": "You'd rather offer a hello and let the other person decide.",
+          "weights": {
+            "initiative": -1,
+            "directness": -1
+          }
+        },
+        {
+          "id": "later",
+          "label": "I let them unpack. We'll meet soon enough",
+          "reflection": "You'd rather let a first meeting happen in its own time.",
+          "weights": {
+            "initiative": -2
+          }
+        }
+      ]
+    },
+    {
+      "id": "after_class",
+      "kind": "scored",
+      "dimension": "initiative",
+      "text": "You've enjoyed talking to someone at a weekly class. How do you get to know them better?",
+      "choices": [
+        {
+          "id": "coffee",
+          "label": "Ask if they'd like a coffee after the next one",
+          "reflection": "You'd rather ask someone for a coffee than hope it comes up.",
+          "weights": {
+            "initiative": 2,
+            "directness": 1
+          }
+        },
+        {
+          "id": "early",
+          "label": "Turn up early and keep the conversation going",
+          "reflection": "You'd rather create a chance to talk than leave it to luck.",
+          "weights": {
+            "initiative": 1,
+            "planning": 1
+          }
+        },
+        {
+          "id": "natural",
+          "label": "Keep going to the class and let it grow naturally",
+          "reflection": "You'd rather let a friendship grow at its own pace.",
+          "weights": {
+            "initiative": -1,
+            "novelty": -1
+          }
+        },
+        {
+          "id": "their_move",
+          "label": "Say yes if they suggest something",
+          "reflection": "You'd rather the other person suggested the next step.",
+          "weights": {
+            "initiative": -2
+          }
+        }
+      ]
+    },
+    {
+      "id": "free_evening",
+      "kind": "scored",
+      "dimension": "novelty",
+      "text": "You have a free evening and feel like eating out. Where do you go?",
+      "choices": [
+        {
+          "id": "usual",
+          "label": "My usual place, for my usual order",
+          "reflection": "You'd rather have a favourite you can count on.",
+          "weights": {
+            "novelty": -2
+          }
+        },
+        {
+          "id": "usual_new",
+          "label": "My usual place, but I try a different dish",
+          "reflection": "You'd rather try something new in a place you already like.",
+          "weights": {
+            "novelty": -1
+          }
+        },
+        {
+          "id": "recommended",
+          "label": "A place a friend keeps recommending",
+          "reflection": "You'd rather try somewhere new when a friend vouches for it.",
+          "weights": {
+            "novelty": 1
+          }
+        },
+        {
+          "id": "unknown",
+          "label": "A place I've never heard of that looks interesting",
+          "reflection": "You'd rather take a chance on a place you know nothing about.",
+          "weights": {
+            "novelty": 2,
+            "planning": -1
+          }
+        }
+      ]
+    },
+    {
+      "id": "week_away",
+      "kind": "scored",
+      "dimension": "novelty",
+      "text": "Someone offers you a week away, all paid for. Which trip do you take?",
+      "choices": [
+        {
+          "id": "return",
+          "label": "Back to a place I love",
+          "reflection": "You'd rather return to a place you love than tick off a new one.",
+          "weights": {
+            "novelty": -2
+          }
+        },
+        {
+          "id": "familiar_plus",
+          "label": "A place I know, with a few days somewhere new nearby",
+          "reflection": "You'd rather have a familiar base with a little that's new.",
+          "weights": {
+            "novelty": -1,
+            "planning": 1
+          }
+        },
+        {
+          "id": "new_country",
+          "label": "A country I've never visited",
+          "reflection": "You'd rather spend a week somewhere you've never been.",
+          "weights": {
+            "novelty": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "free_course",
+      "kind": "scored",
+      "dimension": "novelty",
+      "text": "You win a place on a free six-week course. What do you choose?",
+      "choices": [
+        {
+          "id": "improve",
+          "label": "Something I already do, so I get better at it",
+          "reflection": "You'd rather get better at something you already do.",
+          "weights": {
+            "novelty": -2,
+            "breadth": -1
+          }
+        },
+        {
+          "id": "next_to",
+          "label": "Something close to what I already know",
+          "reflection": "You'd rather build on what you know than start from zero.",
+          "weights": {
+            "novelty": -1
+          }
+        },
+        {
+          "id": "beginner",
+          "label": "Something I've never tried and might be terrible at",
+          "reflection": "You'd rather be a beginner at something completely new.",
+          "weights": {
+            "novelty": 2,
+            "breadth": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "new_interest",
+      "kind": "scored",
+      "dimension": "breadth",
+      "text": "A month ago you got hooked on a new subject. Where are you now?",
+      "choices": [
+        {
+          "id": "deeper",
+          "label": "Still on it, and further in than I expected",
+          "reflection": "You'd rather stay with one subject until you really know it.",
+          "weights": {
+            "breadth": -2
+          }
+        },
+        {
+          "id": "useful",
+          "label": "I learned the part I needed and I'm using it",
+          "reflection": "You'd rather learn what you need and put it to use.",
+          "weights": {
+            "breadth": -1,
+            "directness": 1
+          }
+        },
+        {
+          "id": "linked",
+          "label": "It led me to two related subjects",
+          "reflection": "You'd rather follow one interest into the next.",
+          "weights": {
+            "breadth": 1
+          }
+        },
+        {
+          "id": "moved_on",
+          "label": "I'm hooked on something else entirely",
+          "reflection": "You'd rather move on to the next interest while it's fresh.",
+          "weights": {
+            "breadth": 2,
+            "novelty": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "late_conversation",
+      "kind": "scored",
+      "dimension": "breadth",
+      "text": "Which conversation would keep you up past midnight?",
+      "choices": [
+        {
+          "id": "one_question",
+          "label": "One hard question, followed all the way down",
+          "reflection": "You'd rather follow one question all the way down.",
+          "weights": {
+            "breadth": -2
+          }
+        },
+        {
+          "id": "life_story",
+          "label": "One person telling me how they got here",
+          "reflection": "You'd rather hear one person's whole story.",
+          "weights": {
+            "breadth": -1,
+            "social_energy": -1
+          }
+        },
+        {
+          "id": "everyone",
+          "label": "Everyone sharing something the others don't know",
+          "reflection": "You'd rather hear a little from everyone.",
+          "weights": {
+            "breadth": 1,
+            "social_energy": 1
+          }
+        },
+        {
+          "id": "everything",
+          "label": "Twenty topics with no obvious link between them",
+          "reflection": "You'd rather let a conversation go everywhere.",
+          "weights": {
+            "breadth": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "big_museum",
+      "kind": "scored",
+      "dimension": "breadth",
+      "text": "You have two hours in an enormous museum. How do you spend them?",
+      "choices": [
+        {
+          "id": "one_room",
+          "label": "In one room, slowly",
+          "reflection": "You'd rather see one room properly than rush through ten.",
+          "weights": {
+            "breadth": -2
+          }
+        },
+        {
+          "id": "chosen",
+          "label": "In the three rooms I picked beforehand",
+          "reflection": "You'd rather choose a few things in advance and see them well.",
+          "weights": {
+            "breadth": -1,
+            "planning": 1
+          }
+        },
+        {
+          "id": "wander",
+          "label": "Wherever something catches my eye",
+          "reflection": "You'd rather wander and see what catches your eye.",
+          "weights": {
+            "breadth": 1,
+            "planning": -1
+          }
+        },
+        {
+          "id": "every_floor",
+          "label": "On every floor, so I get a feel for all of it",
+          "reflection": "You'd rather see a little of everything.",
+          "weights": {
+            "breadth": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "saturday",
+      "kind": "scored",
+      "dimension": "planning",
+      "text": "It's Thursday evening. What do you know about your Saturday?",
+      "choices": [
+        {
+          "id": "times",
+          "label": "What I'm doing, where and when",
+          "reflection": "You'd rather know what your weekend looks like by Thursday.",
+          "weights": {
+            "planning": 2
+          }
+        },
+        {
+          "id": "one_thing",
+          "label": "One fixed plan. The rest is open",
+          "reflection": "You'd rather have one fixed plan and leave the rest open.",
+          "weights": {
+            "planning": 1
+          }
+        },
+        {
+          "id": "ideas",
+          "label": "I have a few ideas and I'll choose on the day",
+          "reflection": "You'd rather keep a few ideas and choose on the day.",
+          "weights": {
+            "planning": -1
+          }
+        },
+        {
+          "id": "nothing",
+          "label": "Nothing at all, and I like it that way",
+          "reflection": "You'd rather wake up to an empty Saturday.",
+          "weights": {
+            "planning": -2
+          }
+        }
+      ]
+    },
+    {
+      "id": "day_trip",
+      "kind": "scored",
+      "dimension": "planning",
+      "text": "You and a friend are taking a train to another town for the day. What's sorted before you leave?",
+      "choices": [
+        {
+          "id": "everything",
+          "label": "Tickets, lunch and the train home",
+          "reflection": "You'd rather have the details sorted before you leave.",
+          "weights": {
+            "planning": 2
+          }
+        },
+        {
+          "id": "outline",
+          "label": "The train there and a short list of ideas",
+          "reflection": "You'd rather have an outline than a timetable.",
+          "weights": {
+            "planning": 1
+          }
+        },
+        {
+          "id": "station",
+          "label": "We meet at the station and take the next train",
+          "reflection": "You'd rather turn up and take the next train.",
+          "weights": {
+            "planning": -2,
+            "novelty": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "swap_plan",
+      "kind": "scored",
+      "dimension": "planning",
+      "text": "An hour before you meet, a friend suggests doing something completely different. What do you say?",
+      "choices": [
+        {
+          "id": "keep",
+          "label": "“Let's keep today's plan and do that next time”",
+          "reflection": "You'd rather keep today's plan and save the new idea.",
+          "weights": {
+            "planning": 2,
+            "directness": 1
+          }
+        },
+        {
+          "id": "same_time",
+          "label": "“Fine, if we still finish at the same time”",
+          "reflection": "You'd rather change the plan than change the timing.",
+          "weights": {
+            "planning": 1
+          }
+        },
+        {
+          "id": "sure",
+          "label": "“Sure, let's go”",
+          "reflection": "You'd rather follow a good idea than stick to the plan.",
+          "weights": {
+            "planning": -2
+          }
+        }
+      ]
+    },
+    {
+      "id": "friends_plan",
+      "kind": "scored",
+      "dimension": "directness",
+      "text": "A friend shows you a plan they're excited about. You can see a problem. What do you do first?",
+      "choices": [
+        {
+          "id": "say",
+          "label": "Point out the problem",
+          "reflection": "You'd rather point out a problem early.",
+          "weights": {
+            "directness": 2
+          }
+        },
+        {
+          "id": "good_then",
+          "label": "Say what works, then point out the problem",
+          "reflection": "You'd rather start with what works, then say what doesn't.",
+          "weights": {
+            "directness": 1
+          }
+        },
+        {
+          "id": "question",
+          "label": "Ask a question that might help them see it",
+          "reflection": "You'd rather ask a good question than point at the problem.",
+          "weights": {
+            "directness": -1,
+            "breadth": -1
+          }
+        },
+        {
+          "id": "another_day",
+          "label": "Enjoy it with them and raise it another day",
+          "reflection": "You'd rather choose a better moment to raise a problem.",
+          "weights": {
+            "directness": -2
+          }
+        }
+      ]
+    },
+    {
+      "id": "group_restaurant",
+      "kind": "scored",
+      "dimension": "directness",
+      "text": "Your group is about to book a restaurant you don't like. What do you do?",
+      "choices": [
+        {
+          "id": "suggest",
+          "label": "Say I don't like it and suggest another",
+          "reflection": "You'd rather speak up and suggest something else.",
+          "weights": {
+            "directness": 2,
+            "initiative": 1
+          }
+        },
+        {
+          "id": "mild",
+          "label": "Mention it, but say I'm happy either way",
+          "reflection": "You'd rather mention a preference than insist on it.",
+          "weights": {
+            "directness": -1
+          }
+        },
+        {
+          "id": "go_along",
+          "label": "Go along. I'm there for the people",
+          "reflection": "You'd rather enjoy the company than debate the menu.",
+          "weights": {
+            "directness": -2,
+            "initiative": -1
+          }
+        }
+      ]
+    },
+    {
+      "id": "not_for_me",
+      "kind": "scored",
+      "dimension": "directness",
+      "text": "You're invited to something you don't want to go to. What do you reply?",
+      "choices": [
+        {
+          "id": "plain_no",
+          "label": "“No thanks, it's not for me”",
+          "reflection": "You'd rather give a plain no than a polite maybe.",
+          "weights": {
+            "directness": 2
+          }
+        },
+        {
+          "id": "reason",
+          "label": "“Thank you, but no”, with the real reason",
+          "reflection": "You'd rather explain your no than leave people guessing.",
+          "weights": {
+            "directness": 1
+          }
+        },
+        {
+          "id": "cant",
+          "label": "“I can't make it, but have a great time”",
+          "reflection": "You'd rather keep a no short and friendly.",
+          "weights": {
+            "directness": -1
+          }
+        },
+        {
+          "id": "careful",
+          "label": "I take a day to find a kind way to say it",
+          "reflection": "You'd rather take time to find a kind way to say no.",
+          "weights": {
+            "directness": -2,
+            "planning": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "more_of",
+      "kind": "open",
+      "text": "What would you like more of over the next few months?",
+      "choices": [
+        {
+          "id": "people",
+          "label": "People I see regularly",
+          "reflection": "You'd like more people you see regularly.",
+          "tag": "company"
+        },
+        {
+          "id": "learning",
+          "label": "Learning and new ideas",
+          "reflection": "You'd like more learning and new ideas.",
+          "tag": "learning"
+        },
+        {
+          "id": "progress",
+          "label": "Progress on something I'm building or working towards",
+          "reflection": "You'd like more progress on something you're working towards.",
+          "tag": "progress"
+        },
+        {
+          "id": "experiences",
+          "label": "Days out, trips and new experiences",
+          "reflection": "You'd like more days out, trips and new experiences.",
+          "tag": "experiences"
+        }
+      ]
+    },
+    {
+      "id": "take_off_hands",
+      "kind": "open",
+      "text": "What would you most like an agent to take off your hands?",
+      "choices": [
+        {
+          "id": "first_step",
+          "label": "Making the first approach",
+          "reflection": "You'd like help making the first approach.",
+          "tag": "first_step"
+        },
+        {
+          "id": "follow_through",
+          "label": "Remembering dates and following up",
+          "reflection": "You'd like help remembering dates and following up.",
+          "tag": "follow_through"
+        },
+        {
+          "id": "spotting",
+          "label": "Spotting opportunities I'd miss",
+          "reflection": "You'd like help spotting opportunities you'd miss.",
+          "tag": "spotting"
+        },
+        {
+          "id": "sorting",
+          "label": "Narrowing many options down to a few good ones",
+          "reflection": "You'd like help narrowing many options down to a few good ones.",
+          "tag": "sorting"
+        }
+      ]
+    }
+  ]
+}

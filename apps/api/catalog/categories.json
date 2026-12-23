@@ -1,0 +1,5047 @@
+{
+  "version": 1,
+  "checks": [
+    {
+      "id": "dating_opt_in",
+      "label": "You turned on dating yourself"
+    },
+    {
+      "id": "age_18_or_over",
+      "label": "You are 18 or over"
+    },
+    {
+      "id": "verified_person",
+      "label": "You confirmed that you are a real person"
+    }
+  ],
+  "clarifiers": [
+    {
+      "id": "level",
+      "text": "What level should the other person be?",
+      "multiple": false,
+      "answers": [
+        {
+          "id": "beginner",
+          "label": "Beginner",
+          "set": {
+            "level": "beginner"
+          }
+        },
+        {
+          "id": "intermediate",
+          "label": "Intermediate",
+          "set": {
+            "level": "intermediate"
+          }
+        },
+        {
+          "id": "advanced",
+          "label": "Advanced",
+          "set": {
+            "level": "advanced"
+          }
+        },
+        {
+          "id": "any_level",
+          "label": "Any level",
+          "set": {
+            "level": "any"
+          }
+        }
+      ]
+    },
+    {
+      "id": "when",
+      "text": "When are you usually free? Choose all that apply.",
+      "multiple": true,
+      "answers": [
+        {
+          "id": "weekday_mornings",
+          "label": "Weekday mornings",
+          "set": {
+            "availability": [
+              "weekday_morning"
+            ]
+          }
+        },
+        {
+          "id": "weekday_afternoons",
+          "label": "Weekday afternoons",
+          "set": {
+            "availability": [
+              "weekday_afternoon"
+            ]
+          }
+        },
+        {
+          "id": "weekday_evenings",
+          "label": "Weekday evenings",
+          "set": {
+            "availability": [
+              "weekday_evening"
+            ]
+          }
+        },
+        {
+          "id": "saturday_mornings",
+          "label": "Saturday mornings",
+          "set": {
+            "availability": [
+              "sat_morning"
+            ]
+          }
+        },
+        {
+          "id": "saturday_afternoons",
+          "label": "Saturday afternoons",
+          "set": {
+            "availability": [
+              "sat_afternoon"
+            ]
+          }
+        },
+        {
+          "id": "saturday_evenings",
+          "label": "Saturday evenings",
+          "set": {
+            "availability": [
+              "sat_evening"
+            ]
+          }
+        },
+        {
+          "id": "sunday_mornings",
+          "label": "Sunday mornings",
+          "set": {
+            "availability": [
+              "sun_morning"
+            ]
+          }
+        },
+        {
+          "id": "sunday_afternoons",
+          "label": "Sunday afternoons",
+          "set": {
+            "availability": [
+              "sun_afternoon"
+            ]
+          }
+        },
+        {
+          "id": "sunday_evenings",
+          "label": "Sunday evenings",
+          "set": {
+            "availability": [
+              "sun_evening"
+            ]
+          }
+        },
+        {
+          "id": "my_times_are_flexible",
+          "label": "My times are flexible",
+          "set": {
+            "availability": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "where",
+      "text": "How far away can the other person be?",
+      "multiple": false,
+      "answers": [
+        {
+          "id": "within_5_km",
+          "label": "Within 5 km",
+          "set": {
+            "max_distance_km": 5,
+            "remote_ok": false
+          }
+        },
+        {
+          "id": "within_25_km",
+          "label": "Within 25 km",
+          "set": {
+            "max_distance_km": 25,
+            "remote_ok": false
+          }
+        },
+        {
+          "id": "within_100_km",
+          "label": "Within 100 km",
+          "set": {
+            "max_distance_km": 100,
+            "remote_ok": false
+          }
+        },
+        {
+          "id": "within_25_km_or_online_from_anywhere",
+          "label": "Within 25 km, or online from anywhere",
+          "set": {
+            "max_distance_km": 25,
+            "remote_ok": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "company",
+      "text": "Do you want to meet one person or a small group?",
+      "multiple": false,
+      "answers": [
+        {
+          "id": "one_person",
+          "label": "One person",
+          "set": {
+            "mode": "one_to_one"
+          }
+        },
+        {
+          "id": "a_group_of_about_4",
+          "label": "A group of about 4",
+          "set": {
+            "mode": "group",
+            "group_size": 4
+          }
+        },
+        {
+          "id": "a_group_of_about_8",
+          "label": "A group of about 8",
+          "set": {
+            "mode": "group",
+            "group_size": 8
+          }
+        }
+      ]
+    },
+    {
+      "id": "how_often",
+      "text": "Is this a one-time thing or something regular?",
+      "multiple": false,
+      "answers": [
+        {
+          "id": "one_time",
+          "label": "One time",
+          "set": {
+            "recurrence": "one_time"
+          }
+        },
+        {
+          "id": "regular",
+          "label": "Regular",
+          "set": {
+            "recurrence": "recurring"
+          }
+        }
+      ]
+    },
+    {
+      "id": "friend_style",
+      "text": "What would you mostly like to do with a new friend?",
+      "multiple": false,
+      "answers": [
+        {
+          "id": "talk_over_coffee_or_a_meal",
+          "label": "Talk over coffee or a meal",
+          "set": {
+            "preferences": [
+              {
+                "label": "Enjoys talking over coffee or a meal"
+              }
+            ]
+          }
+        },
+        {
+          "id": "do_an_activity_together",
+          "label": "Do an activity together",
+          "set": {
+            "preferences": [
+              {
+                "label": "Enjoys doing activities together"
+              }
+            ]
+          }
+        },
+        {
+          "id": "go_to_events_together",
+          "label": "Go to events together",
+          "set": {
+            "preferences": [
+              {
+                "label": "Enjoys going to events"
+              }
+            ]
+          }
+        },
+        {
+          "id": "no_preference",
+          "label": "No preference",
+          "set": {}
+        }
+      ]
+    },
+    {
+      "id": "dating_goal",
+      "text": "What are you looking for?",
+      "multiple": false,
+      "answers": [
+        {
+          "id": "a_long_term_relationship",
+          "label": "A long-term relationship",
+          "set": {
+            "preferences": [
+              {
+                "label": "Looking for a long-term relationship"
+              }
+            ]
+          }
+        },
+        {
+          "id": "dating_without_a_fixed_goal",
+          "label": "Dating, without a fixed goal",
+          "set": {
+            "preferences": [
+              {
+                "label": "Open to dating without a fixed goal"
+              }
+            ]
+          }
+        },
+        {
+          "id": "something_casual",
+          "label": "Something casual",
+          "set": {
+            "preferences": [
+              {
+                "label": "Looking for something casual"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "play_style",
+      "text": "How do you want to play?",
+      "multiple": false,
+      "answers": [
+        {
+          "id": "casually_for_fun",
+          "label": "Casually, for fun",
+          "set": {
+            "preferences": [
+              {
+                "label": "Prefers casual play"
+              }
+            ]
+          }
+        },
+        {
+          "id": "to_improve",
+          "label": "To improve",
+          "set": {
+            "preferences": [
+              {
+                "label": "Wants to improve"
+              }
+            ]
+          }
+        },
+        {
+          "id": "competitively",
+          "label": "Competitively",
+          "set": {
+            "preferences": [
+              {
+                "label": "Prefers competitive play"
+              }
+            ]
+          }
+        },
+        {
+          "id": "no_preference",
+          "label": "No preference",
+          "set": {}
+        }
+      ]
+    },
+    {
+      "id": "venture_role",
+      "text": "What should this person mainly bring?",
+      "multiple": false,
+      "answers": [
+        {
+          "id": "technical_skills",
+          "label": "Technical skills",
+          "set": {
+            "preferences": [
+              {
+                "label": "Has technical skills"
+              }
+            ]
+          }
+        },
+        {
+          "id": "sales_or_marketing",
+          "label": "Sales or marketing",
+          "set": {
+            "preferences": [
+              {
+                "label": "Has sales or marketing experience"
+              }
+            ]
+          }
+        },
+        {
+          "id": "industry_experience",
+          "label": "Industry experience",
+          "set": {
+            "preferences": [
+              {
+                "label": "Has experience in the industry"
+              }
+            ]
+          }
+        },
+        {
+          "id": "funding_knowledge",
+          "label": "Funding knowledge",
+          "set": {
+            "preferences": [
+              {
+                "label": "Knows how to raise funding"
+              }
+            ]
+          }
+        },
+        {
+          "id": "no_preference",
+          "label": "No preference",
+          "set": {}
+        }
+      ]
+    },
+    {
+      "id": "venture_stage",
+      "text": "How far along is your business?",
+      "multiple": false,
+      "answers": [
+        {
+          "id": "i_only_have_an_idea",
+          "label": "I only have an idea",
+          "set": {
+            "description": "Stage: idea."
+          }
+        },
+        {
+          "id": "i_m_building_the_first_version",
+          "label": "I'm building the first version",
+          "set": {
+            "description": "Stage: building the first version."
+          }
+        },
+        {
+          "id": "i_have_customers",
+          "label": "I have customers",
+          "set": {
+            "description": "Stage: has customers."
+          }
+        },
+        {
+          "id": "i_don_t_have_a_business_yet",
+          "label": "I don't have a business yet",
+          "set": {
+            "description": "Stage: no business yet."
+          }
+        }
+      ]
+    },
+    {
+      "id": "network_goal",
+      "text": "What do you want from the conversation?",
+      "multiple": false,
+      "answers": [
+        {
+          "id": "exchange_experience",
+          "label": "Exchange experience",
+          "set": {
+            "preferences": [
+              {
+                "label": "Wants to exchange experience"
+              }
+            ]
+          }
+        },
+        {
+          "id": "learn_about_their_job_or_company",
+          "label": "Learn about their job or company",
+          "set": {
+            "preferences": [
+              {
+                "label": "Happy to talk about their job or company"
+              }
+            ]
+          }
+        },
+        {
+          "id": "find_someone_to_work_with",
+          "label": "Find someone to work with",
+          "set": {
+            "preferences": [
+              {
+                "label": "Open to working together"
+              }
+            ]
+          }
+        },
+        {
+          "id": "no_preference",
+          "label": "No preference",
+          "set": {}
+        }
+      ]
+    },
+    {
+      "id": "mentor_side",
+      "text": "Which side of mentoring are you on?",
+      "multiple": false,
+      "answers": [
+        {
+          "id": "i_m_looking_for_a_mentor",
+          "label": "I'm looking for a mentor",
+          "set": {
+            "preferences": [
+              {
+                "label": "Willing to mentor"
+              }
+            ]
+          }
+        },
+        {
+          "id": "i_d_like_to_mentor_someone",
+          "label": "I'd like to mentor someone",
+          "set": {
+            "preferences": [
+              {
+                "label": "Looking for a mentor"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mentor_rhythm",
+      "text": "How much time do you have in mind?",
+      "multiple": false,
+      "answers": [
+        {
+          "id": "one_conversation",
+          "label": "One conversation",
+          "set": {
+            "recurrence": "one_time"
+          }
+        },
+        {
+          "id": "a_regular_conversation_about_once_a_month",
+          "label": "A regular conversation, about once a month",
+          "set": {
+            "recurrence": "recurring",
+            "description": "Rhythm: about once a month."
+          }
+        }
+      ]
+    },
+    {
+      "id": "travel_need",
+      "text": "Who do you want to meet?",
+      "multiple": false,
+      "answers": [
+        {
+          "id": "someone_to_travel_with",
+          "label": "Someone to travel with",
+          "set": {
+            "preferences": [
+              {
+                "label": "Wants a travel companion"
+              }
+            ]
+          }
+        },
+        {
+          "id": "someone_who_lives_there",
+          "label": "Someone who lives there",
+          "set": {
+            "preferences": [
+              {
+                "label": "Lives at the destination"
+              }
+            ]
+          }
+        },
+        {
+          "id": "another_traveller_there_at_the_same_time",
+          "label": "Another traveller there at the same time",
+          "set": {
+            "preferences": [
+              {
+                "label": "Visiting at the same time"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "travel_when",
+      "text": "When are you travelling?",
+      "multiple": false,
+      "answers": [
+        {
+          "id": "within_a_month",
+          "label": "Within a month",
+          "set": {
+            "description": "Travelling within a month."
+          }
+        },
+        {
+          "id": "in_1_to_3_months",
+          "label": "In 1 to 3 months",
+          "set": {
+            "description": "Travelling in 1 to 3 months."
+          }
+        },
+        {
+          "id": "more_than_3_months_from_now",
+          "label": "More than 3 months from now",
+          "set": {
+            "description": "Travelling more than 3 months from now."
+          }
+        },
+        {
+          "id": "i_haven_t_decided",
+          "label": "I haven't decided",
+          "set": {
+            "description": "Travel dates not decided."
+          }
+        }
+      ]
+    },
+    {
+      "id": "outing_kind",
+      "text": "What kind of outing do you want?",
+      "multiple": false,
+      "answers": [
+        {
+          "id": "live_music",
+          "label": "Live music",
+          "set": {
+            "preferences": [
+              {
+                "label": "Enjoys live music",
+                "topic": "live_music"
+              }
+            ]
+          }
+        },
+        {
+          "id": "film_or_theatre",
+          "label": "Film or theatre",
+          "set": {
+            "preferences": [
+              {
+                "label": "Enjoys film or theatre"
+              }
+            ]
+          }
+        },
+        {
+          "id": "food_and_drinks",
+          "label": "Food and drinks",
+          "set": {
+            "preferences": [
+              {
+                "label": "Enjoys eating out",
+                "topic": "eating_out"
+              }
+            ]
+          }
+        },
+        {
+          "id": "dancing",
+          "label": "Dancing",
+          "set": {
+            "preferences": [
+              {
+                "label": "Enjoys dancing",
+                "topic": "dance"
+              }
+            ]
+          }
+        },
+        {
+          "id": "no_preference",
+          "label": "No preference",
+          "set": {}
+        }
+      ]
+    },
+    {
+      "id": "community_kind",
+      "text": "What should you have in common?",
+      "multiple": false,
+      "answers": [
+        {
+          "id": "where_we_come_from",
+          "label": "Where we come from",
+          "set": {
+            "preferences": [
+              {
+                "label": "Shares my background"
+              }
+            ]
+          }
+        },
+        {
+          "id": "where_we_live_now",
+          "label": "Where we live now",
+          "set": {
+            "preferences": [
+              {
+                "label": "Lives in my area"
+              }
+            ]
+          }
+        },
+        {
+          "id": "an_interest",
+          "label": "An interest",
+          "set": {
+            "preferences": [
+              {
+                "label": "Shares my interest"
+              }
+            ]
+          }
+        },
+        {
+          "id": "a_language",
+          "label": "A language",
+          "set": {
+            "preferences": [
+              {
+                "label": "Speaks my language"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "learning_way",
+      "text": "How do you want to learn?",
+      "multiple": false,
+      "answers": [
+        {
+          "id": "practise_with_another_learner",
+          "label": "Practise with another learner",
+          "set": {
+            "preferences": [
+              {
+                "label": "Is also learning"
+              }
+            ]
+          }
+        },
+        {
+          "id": "learn_from_someone_experienced",
+          "label": "Learn from someone experienced",
+          "set": {
+            "preferences": [
+              {
+                "label": "Is experienced"
+              }
+            ]
+          }
+        },
+        {
+          "id": "exchange_skills_i_teach_they_teach",
+          "label": "Exchange skills: I teach, they teach",
+          "set": {
+            "preferences": [
+              {
+                "label": "Wants a skills exchange"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "child_age",
+      "text": "How old are your children? Choose all that apply.",
+      "multiple": true,
+      "answers": [
+        {
+          "id": "i_m_expecting",
+          "label": "I'm expecting",
+          "set": {
+            "preferences": [
+              {
+                "label": "Is expecting a child"
+              }
+            ]
+          }
+        },
+        {
+          "id": "under_2",
+          "label": "Under 2",
+          "set": {
+            "preferences": [
+              {
+                "label": "Has a child under 2"
+              }
+            ]
+          }
+        },
+        {
+          "id": "2_to_4",
+          "label": "2 to 4",
+          "set": {
+            "preferences": [
+              {
+                "label": "Has a child aged 2 to 4"
+              }
+            ]
+          }
+        },
+        {
+          "id": "5_to_11",
+          "label": "5 to 11",
+          "set": {
+            "preferences": [
+              {
+                "label": "Has a child aged 5 to 11"
+              }
+            ]
+          }
+        },
+        {
+          "id": "12_to_17",
+          "label": "12 to 17",
+          "set": {
+            "preferences": [
+              {
+                "label": "Has a child aged 12 to 17"
+              }
+            ]
+          }
+        },
+        {
+          "id": "i_d_rather_not_say",
+          "label": "I'd rather not say",
+          "set": {}
+        }
+      ]
+    },
+    {
+      "id": "parent_goal",
+      "text": "What would you like to do?",
+      "multiple": false,
+      "answers": [
+        {
+          "id": "meet_up_with_the_children",
+          "label": "Meet up with the children",
+          "set": {
+            "preferences": [
+              {
+                "label": "Wants to meet up with children"
+              }
+            ]
+          }
+        },
+        {
+          "id": "meet_parents_without_the_children",
+          "label": "Meet parents without the children",
+          "set": {
+            "preferences": [
+              {
+                "label": "Wants to meet without children"
+              }
+            ]
+          }
+        },
+        {
+          "id": "exchange_advice",
+          "label": "Exchange advice",
+          "set": {
+            "preferences": [
+              {
+                "label": "Wants to exchange parenting advice"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "creative_terms",
+      "text": "How will the project work?",
+      "multiple": false,
+      "answers": [
+        {
+          "id": "for_fun_unpaid",
+          "label": "For fun, unpaid",
+          "set": {
+            "preferences": [
+              {
+                "label": "Open to an unpaid project"
+              }
+            ]
+          }
+        },
+        {
+          "id": "shared_ownership",
+          "label": "Shared ownership",
+          "set": {
+            "preferences": [
+              {
+                "label": "Open to shared ownership"
+              }
+            ]
+          }
+        },
+        {
+          "id": "paid_work_we_ll_agree_the_terms_ourselves",
+          "label": "Paid work. We'll agree the terms ourselves",
+          "set": {
+            "preferences": [
+              {
+                "label": "Looking for paid creative work"
+              }
+            ]
+          }
+        },
+        {
+          "id": "not_decided",
+          "label": "Not decided",
+          "set": {}
+        }
+      ]
+    },
+    {
+      "id": "fitness_goal",
+      "text": "What do you want from training together?",
+      "multiple": false,
+      "answers": [
+        {
+          "id": "someone_to_keep_me_regular",
+          "label": "Someone to keep me regular",
+          "set": {
+            "preferences": [
+              {
+                "label": "Wants to train regularly"
+              }
+            ]
+          }
+        },
+        {
+          "id": "someone_to_push_me",
+          "label": "Someone to push me",
+          "set": {
+            "preferences": [
+              {
+                "label": "Wants to train hard"
+              }
+            ]
+          }
+        },
+        {
+          "id": "company_while_i_exercise",
+          "label": "Company while I exercise",
+          "set": {
+            "preferences": [
+              {
+                "label": "Enjoys company while exercising"
+              }
+            ]
+          }
+        },
+        {
+          "id": "no_preference",
+          "label": "No preference",
+          "set": {}
+        }
+      ]
+    },
+    {
+      "id": "volunteer_kind",
+      "text": "What kind of volunteering do you prefer?",
+      "multiple": false,
+      "answers": [
+        {
+          "id": "hands_on_work_outdoors",
+          "label": "Hands-on work outdoors",
+          "set": {
+            "preferences": [
+              {
+                "label": "Prefers hands-on outdoor work"
+              }
+            ]
+          }
+        },
+        {
+          "id": "working_with_people",
+          "label": "Working with people",
+          "set": {
+            "preferences": [
+              {
+                "label": "Prefers working with people"
+              }
+            ]
+          }
+        },
+        {
+          "id": "using_my_professional_skills",
+          "label": "Using my professional skills",
+          "set": {
+            "preferences": [
+              {
+                "label": "Wants to volunteer professional skills"
+              }
+            ]
+          }
+        },
+        {
+          "id": "organising",
+          "label": "Organising",
+          "set": {
+            "preferences": [
+              {
+                "label": "Enjoys organising"
+              }
+            ]
+          }
+        },
+        {
+          "id": "no_preference",
+          "label": "No preference",
+          "set": {}
+        }
+      ]
+    },
+    {
+      "id": "activity_ticket",
+      "text": "Do you already have a ticket or a booking?",
+      "multiple": false,
+      "answers": [
+        {
+          "id": "yes",
+          "label": "Yes",
+          "set": {
+            "description": "Already has a ticket or booking."
+          }
+        },
+        {
+          "id": "no",
+          "label": "No",
+          "set": {
+            "description": "Has no ticket or booking yet."
+          }
+        },
+        {
+          "id": "it_isn_t_needed",
+          "label": "It isn't needed",
+          "set": {
+            "description": "No ticket or booking needed."
+          }
+        }
+      ]
+    },
+    {
+      "id": "activity_after",
+      "text": "Do you only want company for this one event?",
+      "multiple": false,
+      "answers": [
+        {
+          "id": "yes_just_this_event",
+          "label": "Yes, just this event",
+          "set": {
+            "recurrence": "one_time"
+          }
+        },
+        {
+          "id": "i_d_like_people_for_future_events_too",
+          "label": "I'd like people for future events too",
+          "set": {
+            "recurrence": "recurring"
+          }
+        }
+      ]
+    },
+    {
+      "id": "general_kind",
+      "text": "What kind of help do you want?",
+      "multiple": false,
+      "answers": [
+        {
+          "id": "meet_someone_new",
+          "label": "Meet someone new",
+          "set": {
+            "preferences": [
+              {
+                "label": "Open to meeting new people"
+              }
+            ]
+          }
+        },
+        {
+          "id": "learn_something",
+          "label": "Learn something",
+          "set": {
+            "preferences": [
+              {
+                "label": "Can share knowledge"
+              }
+            ]
+          }
+        },
+        {
+          "id": "get_something_done_together",
+          "label": "Get something done together",
+          "set": {
+            "preferences": [
+              {
+                "label": "Wants to work on something together"
+              }
+            ]
+          }
+        },
+        {
+          "id": "find_people_for_an_activity",
+          "label": "Find people for an activity",
+          "set": {
+            "preferences": [
+              {
+                "label": "Wants to join an activity"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "categories": [
+    {
+      "id": "friendship",
+      "label": "Friendship",
+      "description": "Meet people you can spend time with regularly.",
+      "examples": [
+        "Find people I can regularly spend time with",
+        "Meet someone new in the city who likes long walks",
+        "Find two or three people for a monthly dinner"
+      ],
+      "district_id": "cafe",
+      "public_district_id": "cafe",
+      "sensitive": false,
+      "required_checks": [],
+      "clarifier_ids": [
+        "friend_style",
+        "company",
+        "when",
+        "where"
+      ],
+      "topic_groups": [
+        "hobbies",
+        "outdoors",
+        "food",
+        "games",
+        "entertainment"
+      ],
+      "signals": [
+        "friend",
+        "friends",
+        "friendship",
+        "friendships",
+        "make friends",
+        "new friends",
+        "hang out",
+        "social circle",
+        "people to spend time with",
+        "spend time with",
+        "meet someone new",
+        "monthly dinner",
+        "dinner together"
+      ],
+      "memory_categories": [
+        "interests",
+        "personality",
+        "availability",
+        "preferences",
+        "experiences"
+      ]
+    },
+    {
+      "id": "dating",
+      "label": "Dating",
+      "description": "Meet someone for a romantic relationship. This stays off until you turn it on.",
+      "examples": [
+        "Find someone interested in a serious relationship",
+        "Find a long-term relationship with someone who wants children",
+        "Find someone to date who loves cooking"
+      ],
+      "district_id": "garden",
+      "public_district_id": "home",
+      "sensitive": true,
+      "required_checks": [
+        "dating_opt_in",
+        "age_18_or_over",
+        "verified_person"
+      ],
+      "clarifier_ids": [
+        "dating_goal",
+        "when",
+        "where"
+      ],
+      "topic_groups": [
+        "hobbies",
+        "outdoors",
+        "food",
+        "entertainment"
+      ],
+      "signals": [
+        "dating",
+        "romantic",
+        "romantic partner",
+        "serious relationship",
+        "long-term relationship",
+        "girlfriend",
+        "boyfriend",
+        "life partner",
+        "someone to date",
+        "people to date",
+        "go on a date",
+        "go on dates"
+      ],
+      "memory_categories": [
+        "identity",
+        "interests",
+        "personality",
+        "objectives",
+        "availability",
+        "preferences",
+        "boundaries"
+      ],
+      "notice": "Dating is off until you turn it on. You must be 18 or over and have a confirmed email address. Only people who also turned on dating can be suggested. Other people and other agents never see you in The Garden. Accepting a friendship or work introduction never turns on dating."
+    },
+    {
+      "id": "sports",
+      "label": "Sports",
+      "description": "Find people to play a sport with, at your level.",
+      "examples": [
+        "Find a beginner tennis partner",
+        "Join a casual five-a-side football game on Sundays",
+        "Find a badminton doubles pair near me"
+      ],
+      "district_id": "arena",
+      "public_district_id": "arena",
+      "sensitive": false,
+      "required_checks": [],
+      "clarifier_ids": [
+        "level",
+        "play_style",
+        "when",
+        "where"
+      ],
+      "topic_groups": [
+        "sports"
+      ],
+      "signals": [
+        "sport",
+        "sports",
+        "tennis partner",
+        "playing partner",
+        "teammate",
+        "teammates",
+        "team",
+        "doubles",
+        "match",
+        "casual game"
+      ],
+      "memory_categories": [
+        "interests",
+        "availability",
+        "preferences",
+        "experiences"
+      ]
+    },
+    {
+      "id": "entrepreneurship",
+      "label": "Entrepreneurship",
+      "description": "Find co-founders, partners and people building businesses.",
+      "examples": [
+        "Find a co-founder with marketing experience",
+        "Meet other people opening a food business",
+        "Talk to someone who has raised a first round of funding"
+      ],
+      "district_id": "district",
+      "public_district_id": "district",
+      "sensitive": false,
+      "required_checks": [],
+      "clarifier_ids": [
+        "venture_role",
+        "venture_stage",
+        "where"
+      ],
+      "topic_groups": [
+        "business",
+        "professions",
+        "technology"
+      ],
+      "signals": [
+        "co-founder",
+        "cofounder",
+        "co founder",
+        "founder",
+        "founders",
+        "business partner",
+        "start a business",
+        "starting a business",
+        "startup",
+        "start-up",
+        "entrepreneur",
+        "entrepreneurs",
+        "investor",
+        "investors"
+      ],
+      "memory_categories": [
+        "background",
+        "objectives",
+        "experiences",
+        "interests"
+      ]
+    },
+    {
+      "id": "professional_networking",
+      "label": "Professional networking",
+      "description": "Meet people in your field, or in a field you want to know better.",
+      "examples": [
+        "Connect with engineers working on distributed systems",
+        "Meet nurses who moved into hospital management",
+        "Talk to someone who works in renewable energy"
+      ],
+      "district_id": "district",
+      "public_district_id": "district",
+      "sensitive": false,
+      "required_checks": [],
+      "clarifier_ids": [
+        "network_goal",
+        "where",
+        "when"
+      ],
+      "topic_groups": [
+        "professions",
+        "technology",
+        "business"
+      ],
+      "signals": [
+        "network",
+        "networking",
+        "professional",
+        "professionals",
+        "industry",
+        "colleague",
+        "colleagues",
+        "career",
+        "my field",
+        "work in",
+        "working on",
+        "works in"
+      ],
+      "memory_categories": [
+        "background",
+        "objectives",
+        "experiences"
+      ]
+    },
+    {
+      "id": "mentorship",
+      "label": "Mentorship",
+      "description": "Find someone to learn from, or someone to guide.",
+      "examples": [
+        "Find someone who has successfully built a SaaS business",
+        "Find a mentor who became a manager recently",
+        "Offer guidance to someone starting out in design"
+      ],
+      "district_id": "library",
+      "public_district_id": "library",
+      "sensitive": false,
+      "required_checks": [],
+      "clarifier_ids": [
+        "mentor_side",
+        "mentor_rhythm",
+        "where"
+      ],
+      "topic_groups": [
+        "professions",
+        "business",
+        "technology",
+        "learning_subjects"
+      ],
+      "signals": [
+        "mentor",
+        "mentors",
+        "mentoring",
+        "mentorship",
+        "mentee",
+        "guidance",
+        "advice from",
+        "coach me",
+        "someone who has successfully",
+        "learn from someone who"
+      ],
+      "memory_categories": [
+        "background",
+        "objectives",
+        "experiences",
+        "personality"
+      ]
+    },
+    {
+      "id": "travel",
+      "label": "Travel",
+      "description": "Find travel companions, or people who know the place you're visiting.",
+      "examples": [
+        "Find people visiting Japan around the same time as me",
+        "Meet someone who knows Lisbon well",
+        "Find an agent for a week of hiking in the Alps"
+      ],
+      "district_id": "harbour",
+      "public_district_id": "harbour",
+      "sensitive": false,
+      "required_checks": [],
+      "clarifier_ids": [
+        "travel_need",
+        "travel_when",
+        "company"
+      ],
+      "topic_groups": [
+        "travel",
+        "outdoors",
+        "languages"
+      ],
+      "signals": [
+        "travel",
+        "travelling",
+        "traveling",
+        "trip",
+        "visiting",
+        "travel companion",
+        "travel buddy",
+        "holiday",
+        "vacation",
+        "abroad",
+        "itinerary"
+      ],
+      "memory_categories": [
+        "interests",
+        "availability",
+        "preferences",
+        "experiences",
+        "background"
+      ]
+    },
+    {
+      "id": "entertainment",
+      "label": "Entertainment",
+      "description": "Find people to go out with.",
+      "examples": [
+        "Find people interested in going out this Friday",
+        "Find someone to see comedy shows with",
+        "Start a small film night group"
+      ],
+      "district_id": "pavilion",
+      "public_district_id": "pavilion",
+      "sensitive": false,
+      "required_checks": [],
+      "clarifier_ids": [
+        "outing_kind",
+        "company",
+        "when",
+        "where"
+      ],
+      "topic_groups": [
+        "entertainment",
+        "music",
+        "games",
+        "food"
+      ],
+      "signals": [
+        "going out",
+        "go out",
+        "night out",
+        "nightlife",
+        "this friday",
+        "this weekend",
+        "film night",
+        "movie night",
+        "game night",
+        "fun evening"
+      ],
+      "memory_categories": [
+        "interests",
+        "availability",
+        "preferences"
+      ]
+    },
+    {
+      "id": "community",
+      "label": "Community",
+      "description": "Meet people who share your background, language or neighbourhood.",
+      "examples": [
+        "Meet other Cameroonians living nearby",
+        "Find people who recently moved to my city",
+        "Meet other Portuguese speakers in my area"
+      ],
+      "district_id": "pavilion",
+      "public_district_id": "pavilion",
+      "sensitive": false,
+      "required_checks": [],
+      "clarifier_ids": [
+        "community_kind",
+        "company",
+        "when",
+        "where"
+      ],
+      "topic_groups": [
+        "communities",
+        "languages"
+      ],
+      "signals": [
+        "community",
+        "communities",
+        "neighbours",
+        "neighbors",
+        "neighbourhood",
+        "neighborhood",
+        "living nearby",
+        "people from",
+        "expats",
+        "local group",
+        "diaspora",
+        "speakers"
+      ],
+      "memory_categories": [
+        "identity",
+        "background",
+        "interests",
+        "relationships"
+      ]
+    },
+    {
+      "id": "learning",
+      "label": "Learning",
+      "description": "Find people to study or practise with.",
+      "examples": [
+        "Find someone to practise French with",
+        "Find a study partner for a data course",
+        "Learn to play the guitar with another beginner"
+      ],
+      "district_id": "library",
+      "public_district_id": "library",
+      "sensitive": false,
+      "required_checks": [],
+      "clarifier_ids": [
+        "learning_way",
+        "level",
+        "when",
+        "where"
+      ],
+      "topic_groups": [
+        "languages",
+        "learning_subjects",
+        "music",
+        "technology",
+        "creative_arts"
+      ],
+      "signals": [
+        "learn",
+        "learning",
+        "practise",
+        "practice",
+        "study",
+        "studying",
+        "study partner",
+        "study group",
+        "language exchange",
+        "conversation partner",
+        "lessons",
+        "tutor",
+        "course",
+        "exam"
+      ],
+      "memory_categories": [
+        "background",
+        "interests",
+        "objectives",
+        "availability"
+      ]
+    },
+    {
+      "id": "parenthood",
+      "label": "Parenthood",
+      "description": "Meet other parents and exchange experience.",
+      "examples": [
+        "Meet parents with children around the same age",
+        "Find other single parents for weekend outings",
+        "Talk to parents of twins"
+      ],
+      "district_id": "cafe",
+      "public_district_id": "cafe",
+      "sensitive": false,
+      "required_checks": [],
+      "clarifier_ids": [
+        "child_age",
+        "parent_goal",
+        "when",
+        "where"
+      ],
+      "topic_groups": [
+        "parenting"
+      ],
+      "signals": [
+        "parent",
+        "parents",
+        "parenthood",
+        "parenting",
+        "kids",
+        "children",
+        "mum",
+        "mums",
+        "mom",
+        "moms",
+        "dad",
+        "dads",
+        "baby",
+        "toddler",
+        "playdate"
+      ],
+      "memory_categories": [
+        "background",
+        "availability",
+        "preferences",
+        "experiences"
+      ],
+      "notice": "Share only a child's age range. Leave out names, schools and photos."
+    },
+    {
+      "id": "creative_collaboration",
+      "label": "Creative collaboration",
+      "description": "Find people to make something with.",
+      "examples": [
+        "Find a photographer interested in a creative project",
+        "Find an illustrator for a children's book",
+        "Start a band with other beginners"
+      ],
+      "district_id": "studio",
+      "public_district_id": "studio",
+      "sensitive": false,
+      "required_checks": [],
+      "clarifier_ids": [
+        "creative_terms",
+        "level",
+        "where"
+      ],
+      "topic_groups": [
+        "creative_arts",
+        "music"
+      ],
+      "signals": [
+        "creative project",
+        "collaborate",
+        "collaboration",
+        "collaborator",
+        "collaborators",
+        "short film",
+        "start a band",
+        "bandmate",
+        "bandmates",
+        "art project",
+        "make something",
+        "co-write"
+      ],
+      "memory_categories": [
+        "background",
+        "interests",
+        "experiences",
+        "objectives"
+      ]
+    },
+    {
+      "id": "fitness",
+      "label": "Fitness",
+      "description": "Find someone to exercise with regularly.",
+      "examples": [
+        "Find someone interested in regular gym sessions",
+        "Find a running partner for early mornings",
+        "Join a small yoga group near me"
+      ],
+      "district_id": "arena",
+      "public_district_id": "arena",
+      "sensitive": false,
+      "required_checks": [],
+      "clarifier_ids": [
+        "fitness_goal",
+        "level",
+        "when",
+        "where"
+      ],
+      "topic_groups": [
+        "fitness"
+      ],
+      "signals": [
+        "fitness",
+        "workout",
+        "work out",
+        "exercise",
+        "training partner",
+        "gym buddy",
+        "gym partner",
+        "get fit",
+        "running partner"
+      ],
+      "memory_categories": [
+        "interests",
+        "objectives",
+        "availability",
+        "preferences"
+      ]
+    },
+    {
+      "id": "volunteering",
+      "label": "Volunteering",
+      "description": "Find people and projects that help your community.",
+      "examples": [
+        "Find people participating in community projects",
+        "Join a group that plants trees",
+        "Help teach older people to use a computer"
+      ],
+      "district_id": "pavilion",
+      "public_district_id": "pavilion",
+      "sensitive": false,
+      "required_checks": [],
+      "clarifier_ids": [
+        "volunteer_kind",
+        "how_often",
+        "when",
+        "where"
+      ],
+      "topic_groups": [
+        "causes"
+      ],
+      "signals": [
+        "volunteer",
+        "volunteers",
+        "volunteering",
+        "community project",
+        "community projects",
+        "charity",
+        "give back",
+        "good cause",
+        "non-profit",
+        "nonprofit"
+      ],
+      "memory_categories": [
+        "interests",
+        "background",
+        "availability",
+        "preferences"
+      ]
+    },
+    {
+      "id": "shared_activities",
+      "label": "Shared activities",
+      "description": "Find company for a particular event or activity.",
+      "examples": [
+        "Find people interested in attending a particular concert",
+        "Find someone to go to the book fair with",
+        "Find a group for a pottery class on Saturday"
+      ],
+      "district_id": "pavilion",
+      "public_district_id": "pavilion",
+      "sensitive": false,
+      "required_checks": [],
+      "clarifier_ids": [
+        "activity_ticket",
+        "activity_after",
+        "company",
+        "when"
+      ],
+      "topic_groups": [
+        "entertainment",
+        "music",
+        "hobbies",
+        "creative_arts",
+        "food",
+        "outdoors"
+      ],
+      "signals": [
+        "attend",
+        "attending",
+        "go with me",
+        "go to a concert",
+        "concert",
+        "festival",
+        "exhibition",
+        "event",
+        "events",
+        "join me",
+        "someone to go with",
+        "someone to go to",
+        "find a group for",
+        "go together"
+      ],
+      "memory_categories": [
+        "interests",
+        "availability",
+        "preferences",
+        "experiences"
+      ]
+    },
+    {
+      "id": "general",
+      "label": "Something else",
+      "description": "For a request that doesn't fit the other categories.",
+      "examples": [
+        "Talk to someone who has lived on a boat",
+        "Find someone to share a workshop space with",
+        "Talk to someone who moved to the countryside"
+      ],
+      "district_id": "plaza",
+      "public_district_id": "plaza",
+      "sensitive": false,
+      "required_checks": [],
+      "clarifier_ids": [
+        "general_kind",
+        "company",
+        "when",
+        "where"
+      ],
+      "topic_groups": [
+        "hobbies",
+        "outdoors",
+        "learning_subjects",
+        "home_life"
+      ],
+      "signals": [],
+      "memory_categories": [
+        "interests",
+        "objectives",
+        "availability",
+        "preferences"
+      ]
+    }
+  ],
+  "topic_groups": [
+    {
+      "id": "sports",
+      "label": "Sports"
+    },
+    {
+      "id": "fitness",
+      "label": "Fitness"
+    },
+    {
+      "id": "outdoors",
+      "label": "Outdoors"
+    },
+    {
+      "id": "languages",
+      "label": "Languages"
+    },
+    {
+      "id": "professions",
+      "label": "Professions"
+    },
+    {
+      "id": "technology",
+      "label": "Technology"
+    },
+    {
+      "id": "business",
+      "label": "Business"
+    },
+    {
+      "id": "learning_subjects",
+      "label": "Subjects to learn"
+    },
+    {
+      "id": "music",
+      "label": "Music"
+    },
+    {
+      "id": "creative_arts",
+      "label": "Creative arts"
+    },
+    {
+      "id": "entertainment",
+      "label": "Entertainment"
+    },
+    {
+      "id": "games",
+      "label": "Games"
+    },
+    {
+      "id": "food",
+      "label": "Food and drink"
+    },
+    {
+      "id": "hobbies",
+      "label": "Hobbies"
+    },
+    {
+      "id": "travel",
+      "label": "Places and travel"
+    },
+    {
+      "id": "parenting",
+      "label": "Parenting"
+    },
+    {
+      "id": "causes",
+      "label": "Causes"
+    },
+    {
+      "id": "home_life",
+      "label": "Home life"
+    },
+    {
+      "id": "communities",
+      "label": "Communities"
+    }
+  ],
+  "topics": [
+    {
+      "id": "tennis",
+      "label": "Tennis",
+      "group": "sports",
+      "synonyms": [
+        "lawn tennis"
+      ]
+    },
+    {
+      "id": "padel",
+      "label": "Padel",
+      "group": "sports",
+      "synonyms": [
+        "paddle tennis",
+        "padel tennis"
+      ]
+    },
+    {
+      "id": "pickleball",
+      "label": "Pickleball",
+      "group": "sports",
+      "synonyms": []
+    },
+    {
+      "id": "badminton",
+      "label": "Badminton",
+      "group": "sports",
+      "synonyms": []
+    },
+    {
+      "id": "squash",
+      "label": "Squash",
+      "group": "sports",
+      "synonyms": []
+    },
+    {
+      "id": "table_tennis",
+      "label": "Table tennis",
+      "group": "sports",
+      "synonyms": [
+        "ping pong",
+        "ping-pong"
+      ]
+    },
+    {
+      "id": "football",
+      "label": "Football",
+      "group": "sports",
+      "synonyms": [
+        "soccer",
+        "five-a-side",
+        "5-a-side",
+        "futsal"
+      ]
+    },
+    {
+      "id": "american_football",
+      "label": "American football",
+      "group": "sports",
+      "synonyms": [
+        "gridiron",
+        "flag football"
+      ]
+    },
+    {
+      "id": "basketball",
+      "label": "Basketball",
+      "group": "sports",
+      "synonyms": [
+        "pickup basketball"
+      ]
+    },
+    {
+      "id": "volleyball",
+      "label": "Volleyball",
+      "group": "sports",
+      "synonyms": [
+        "beach volleyball"
+      ]
+    },
+    {
+      "id": "cricket",
+      "label": "Cricket",
+      "group": "sports",
+      "synonyms": []
+    },
+    {
+      "id": "rugby",
+      "label": "Rugby",
+      "group": "sports",
+      "synonyms": [
+        "touch rugby"
+      ]
+    },
+    {
+      "id": "baseball",
+      "label": "Baseball",
+      "group": "sports",
+      "synonyms": []
+    },
+    {
+      "id": "softball",
+      "label": "Softball",
+      "group": "sports",
+      "synonyms": []
+    },
+    {
+      "id": "ice_hockey",
+      "label": "Ice hockey",
+      "group": "sports",
+      "synonyms": []
+    },
+    {
+      "id": "field_hockey",
+      "label": "Field hockey",
+      "group": "sports",
+      "synonyms": []
+    },
+    {
+      "id": "golf",
+      "label": "Golf",
+      "group": "sports",
+      "synonyms": []
+    },
+    {
+      "id": "climbing",
+      "label": "Climbing",
+      "group": "sports",
+      "synonyms": [
+        "bouldering",
+        "rock climbing"
+      ]
+    },
+    {
+      "id": "martial_arts",
+      "label": "Martial arts",
+      "group": "sports",
+      "synonyms": [
+        "karate",
+        "judo",
+        "taekwondo",
+        "jiu jitsu",
+        "jiu-jitsu",
+        "bjj",
+        "kung fu",
+        "aikido"
+      ]
+    },
+    {
+      "id": "boxing",
+      "label": "Boxing",
+      "group": "sports",
+      "synonyms": [
+        "kickboxing",
+        "muay thai"
+      ]
+    },
+    {
+      "id": "fencing",
+      "label": "Fencing",
+      "group": "sports",
+      "synonyms": []
+    },
+    {
+      "id": "archery",
+      "label": "Archery",
+      "group": "sports",
+      "synonyms": []
+    },
+    {
+      "id": "skateboarding",
+      "label": "Skateboarding",
+      "group": "sports",
+      "synonyms": [
+        "skating",
+        "roller skating"
+      ]
+    },
+    {
+      "id": "ice_skating",
+      "label": "Ice skating",
+      "group": "sports",
+      "synonyms": [
+        "figure skating"
+      ]
+    },
+    {
+      "id": "skiing",
+      "label": "Skiing",
+      "group": "sports",
+      "synonyms": [
+        "ski",
+        "cross-country skiing"
+      ]
+    },
+    {
+      "id": "snowboarding",
+      "label": "Snowboarding",
+      "group": "sports",
+      "synonyms": []
+    },
+    {
+      "id": "surfing",
+      "label": "Surfing",
+      "group": "sports",
+      "synonyms": [
+        "surf"
+      ]
+    },
+    {
+      "id": "sailing",
+      "label": "Sailing",
+      "group": "sports",
+      "synonyms": []
+    },
+    {
+      "id": "rowing",
+      "label": "Rowing",
+      "group": "sports",
+      "synonyms": []
+    },
+    {
+      "id": "horse_riding",
+      "label": "Horse riding",
+      "group": "sports",
+      "synonyms": [
+        "horseback riding",
+        "equestrian"
+      ]
+    },
+    {
+      "id": "bowling",
+      "label": "Bowling",
+      "group": "sports",
+      "synonyms": [
+        "ten-pin bowling"
+      ]
+    },
+    {
+      "id": "ultimate_frisbee",
+      "label": "Ultimate frisbee",
+      "group": "sports",
+      "synonyms": [
+        "frisbee",
+        "disc golf"
+      ]
+    },
+    {
+      "id": "motorsport",
+      "label": "Motorsport",
+      "group": "sports",
+      "synonyms": [
+        "karting",
+        "go-karting",
+        "formula 1"
+      ]
+    },
+    {
+      "id": "gym",
+      "label": "Gym",
+      "group": "fitness",
+      "synonyms": [
+        "weight training",
+        "weightlifting",
+        "strength training",
+        "lifting weights",
+        "gym sessions"
+      ]
+    },
+    {
+      "id": "running",
+      "label": "Running",
+      "group": "fitness",
+      "synonyms": [
+        "jogging",
+        "run club",
+        "parkrun",
+        "half marathon",
+        "marathon"
+      ]
+    },
+    {
+      "id": "yoga",
+      "label": "Yoga",
+      "group": "fitness",
+      "synonyms": []
+    },
+    {
+      "id": "pilates",
+      "label": "Pilates",
+      "group": "fitness",
+      "synonyms": []
+    },
+    {
+      "id": "cycling",
+      "label": "Cycling",
+      "group": "fitness",
+      "synonyms": [
+        "bike rides",
+        "road cycling",
+        "biking"
+      ]
+    },
+    {
+      "id": "swimming",
+      "label": "Swimming",
+      "group": "fitness",
+      "synonyms": [
+        "swim",
+        "open water swimming"
+      ]
+    },
+    {
+      "id": "crossfit",
+      "label": "CrossFit",
+      "group": "fitness",
+      "synonyms": [
+        "hiit",
+        "circuit training"
+      ]
+    },
+    {
+      "id": "walking",
+      "label": "Walking",
+      "group": "fitness",
+      "synonyms": [
+        "walks",
+        "long walks",
+        "walking group"
+      ]
+    },
+    {
+      "id": "triathlon",
+      "label": "Triathlon",
+      "group": "fitness",
+      "synonyms": []
+    },
+    {
+      "id": "meditation",
+      "label": "Meditation",
+      "group": "fitness",
+      "synonyms": [
+        "mindfulness"
+      ]
+    },
+    {
+      "id": "hiking",
+      "label": "Hiking",
+      "group": "outdoors",
+      "synonyms": [
+        "hike",
+        "hikes",
+        "trekking",
+        "hillwalking",
+        "trail walking"
+      ]
+    },
+    {
+      "id": "camping",
+      "label": "Camping",
+      "group": "outdoors",
+      "synonyms": [
+        "wild camping"
+      ]
+    },
+    {
+      "id": "mountain_biking",
+      "label": "Mountain biking",
+      "group": "outdoors",
+      "synonyms": []
+    },
+    {
+      "id": "birdwatching",
+      "label": "Birdwatching",
+      "group": "outdoors",
+      "synonyms": [
+        "birding",
+        "bird watching"
+      ]
+    },
+    {
+      "id": "fishing",
+      "label": "Fishing",
+      "group": "outdoors",
+      "synonyms": [
+        "angling"
+      ]
+    },
+    {
+      "id": "gardening",
+      "label": "Gardening",
+      "group": "outdoors",
+      "synonyms": [
+        "allotment",
+        "growing vegetables"
+      ]
+    },
+    {
+      "id": "kayaking",
+      "label": "Kayaking",
+      "group": "outdoors",
+      "synonyms": [
+        "canoeing",
+        "paddleboarding"
+      ]
+    },
+    {
+      "id": "beekeeping",
+      "label": "Beekeeping",
+      "group": "outdoors",
+      "synonyms": [
+        "keep bees",
+        "bees"
+      ]
+    },
+    {
+      "id": "foraging",
+      "label": "Foraging",
+      "group": "outdoors",
+      "synonyms": []
+    },
+    {
+      "id": "stargazing",
+      "label": "Stargazing",
+      "group": "outdoors",
+      "synonyms": [
+        "astronomy"
+      ]
+    },
+    {
+      "id": "dog_walking",
+      "label": "Dog walking",
+      "group": "outdoors",
+      "synonyms": [
+        "dog walks",
+        "dog owners"
+      ]
+    },
+    {
+      "id": "nature",
+      "label": "Nature",
+      "group": "outdoors",
+      "synonyms": [
+        "wildlife"
+      ]
+    },
+    {
+      "id": "english",
+      "label": "English",
+      "group": "languages",
+      "synonyms": [
+        "english speaker",
+        "english speakers"
+      ]
+    },
+    {
+      "id": "french",
+      "label": "French",
+      "group": "languages",
+      "synonyms": [
+        "français",
+        "french speaker",
+        "french speakers"
+      ]
+    },
+    {
+      "id": "spanish",
+      "label": "Spanish",
+      "group": "languages",
+      "synonyms": [
+        "español",
+        "spanish speaker",
+        "spanish speakers"
+      ]
+    },
+    {
+      "id": "portuguese",
+      "label": "Portuguese",
+      "group": "languages",
+      "synonyms": [
+        "português",
+        "portuguese speaker",
+        "portuguese speakers"
+      ]
+    },
+    {
+      "id": "german",
+      "label": "German",
+      "group": "languages",
+      "synonyms": [
+        "deutsch"
+      ]
+    },
+    {
+      "id": "italian",
+      "label": "Italian",
+      "group": "languages",
+      "synonyms": [
+        "italiano"
+      ]
+    },
+    {
+      "id": "dutch",
+      "label": "Dutch",
+      "group": "languages",
+      "synonyms": []
+    },
+    {
+      "id": "arabic",
+      "label": "Arabic",
+      "group": "languages",
+      "synonyms": []
+    },
+    {
+      "id": "mandarin",
+      "label": "Mandarin",
+      "group": "languages",
+      "synonyms": [
+        "chinese",
+        "mandarin chinese",
+        "putonghua"
+      ]
+    },
+    {
+      "id": "cantonese",
+      "label": "Cantonese",
+      "group": "languages",
+      "synonyms": []
+    },
+    {
+      "id": "japanese",
+      "label": "Japanese",
+      "group": "languages",
+      "synonyms": []
+    },
+    {
+      "id": "korean",
+      "label": "Korean",
+      "group": "languages",
+      "synonyms": []
+    },
+    {
+      "id": "hindi",
+      "label": "Hindi",
+      "group": "languages",
+      "synonyms": []
+    },
+    {
+      "id": "urdu",
+      "label": "Urdu",
+      "group": "languages",
+      "synonyms": []
+    },
+    {
+      "id": "punjabi",
+      "label": "Punjabi",
+      "group": "languages",
+      "synonyms": []
+    },
+    {
+      "id": "bengali",
+      "label": "Bengali",
+      "group": "languages",
+      "synonyms": [
+        "bangla"
+      ]
+    },
+    {
+      "id": "tamil",
+      "label": "Tamil",
+      "group": "languages",
+      "synonyms": []
+    },
+    {
+      "id": "gujarati",
+      "label": "Gujarati",
+      "group": "languages",
+      "synonyms": []
+    },
+    {
+      "id": "persian",
+      "label": "Persian",
+      "group": "languages",
+      "synonyms": [
+        "farsi"
+      ]
+    },
+    {
+      "id": "turkish",
+      "label": "Turkish",
+      "group": "languages",
+      "synonyms": []
+    },
+    {
+      "id": "russian",
+      "label": "Russian",
+      "group": "languages",
+      "synonyms": []
+    },
+    {
+      "id": "ukrainian",
+      "label": "Ukrainian",
+      "group": "languages",
+      "synonyms": []
+    },
+    {
+      "id": "polish",
+      "label": "Polish",
+      "group": "languages",
+      "synonyms": []
+    },
+    {
+      "id": "greek",
+      "label": "Greek",
+      "group": "languages",
+      "synonyms": []
+    },
+    {
+      "id": "hebrew",
+      "label": "Hebrew",
+      "group": "languages",
+      "synonyms": []
+    },
+    {
+      "id": "swahili",
+      "label": "Swahili",
+      "group": "languages",
+      "synonyms": [
+        "kiswahili"
+      ]
+    },
+    {
+      "id": "yoruba",
+      "label": "Yoruba",
+      "group": "languages",
+      "synonyms": []
+    },
+    {
+      "id": "igbo",
+      "label": "Igbo",
+      "group": "languages",
+      "synonyms": []
+    },
+    {
+      "id": "hausa",
+      "label": "Hausa",
+      "group": "languages",
+      "synonyms": []
+    },
+    {
+      "id": "amharic",
+      "label": "Amharic",
+      "group": "languages",
+      "synonyms": []
+    },
+    {
+      "id": "zulu",
+      "label": "Zulu",
+      "group": "languages",
+      "synonyms": [
+        "isizulu"
+      ]
+    },
+    {
+      "id": "wolof",
+      "label": "Wolof",
+      "group": "languages",
+      "synonyms": []
+    },
+    {
+      "id": "vietnamese",
+      "label": "Vietnamese",
+      "group": "languages",
+      "synonyms": []
+    },
+    {
+      "id": "thai",
+      "label": "Thai",
+      "group": "languages",
+      "synonyms": []
+    },
+    {
+      "id": "indonesian",
+      "label": "Indonesian",
+      "group": "languages",
+      "synonyms": [
+        "bahasa indonesia"
+      ]
+    },
+    {
+      "id": "malay",
+      "label": "Malay",
+      "group": "languages",
+      "synonyms": []
+    },
+    {
+      "id": "tagalog",
+      "label": "Tagalog",
+      "group": "languages",
+      "synonyms": [
+        "filipino language"
+      ]
+    },
+    {
+      "id": "swedish",
+      "label": "Swedish",
+      "group": "languages",
+      "synonyms": []
+    },
+    {
+      "id": "norwegian",
+      "label": "Norwegian",
+      "group": "languages",
+      "synonyms": []
+    },
+    {
+      "id": "danish",
+      "label": "Danish",
+      "group": "languages",
+      "synonyms": []
+    },
+    {
+      "id": "finnish",
+      "label": "Finnish",
+      "group": "languages",
+      "synonyms": []
+    },
+    {
+      "id": "romanian",
+      "label": "Romanian",
+      "group": "languages",
+      "synonyms": []
+    },
+    {
+      "id": "czech",
+      "label": "Czech",
+      "group": "languages",
+      "synonyms": []
+    },
+    {
+      "id": "hungarian",
+      "label": "Hungarian",
+      "group": "languages",
+      "synonyms": []
+    },
+    {
+      "id": "pidgin_english",
+      "label": "Pidgin English",
+      "group": "languages",
+      "synonyms": [
+        "pidgin",
+        "naija pidgin"
+      ]
+    },
+    {
+      "id": "sign_language",
+      "label": "Sign language",
+      "group": "languages",
+      "synonyms": [
+        "asl",
+        "bsl"
+      ]
+    },
+    {
+      "id": "software_engineering",
+      "label": "Software engineering",
+      "group": "professions",
+      "synonyms": [
+        "software engineer",
+        "software engineers",
+        "software developer",
+        "software developers",
+        "programmer",
+        "programmers",
+        "web developer"
+      ]
+    },
+    {
+      "id": "data_science",
+      "label": "Data science",
+      "group": "professions",
+      "synonyms": [
+        "data scientist",
+        "data scientists",
+        "data analyst",
+        "data analysis"
+      ]
+    },
+    {
+      "id": "product_management",
+      "label": "Product management",
+      "group": "professions",
+      "synonyms": [
+        "product manager",
+        "product managers"
+      ]
+    },
+    {
+      "id": "design_work",
+      "label": "Design work",
+      "group": "professions",
+      "synonyms": [
+        "designer",
+        "designers",
+        "ux designer",
+        "ui designer",
+        "product design",
+        "graphic designer"
+      ]
+    },
+    {
+      "id": "marketing",
+      "label": "Marketing",
+      "group": "professions",
+      "synonyms": [
+        "marketer",
+        "marketers",
+        "digital marketing",
+        "growth marketing"
+      ]
+    },
+    {
+      "id": "sales",
+      "label": "Sales",
+      "group": "professions",
+      "synonyms": [
+        "salesperson",
+        "account executive"
+      ]
+    },
+    {
+      "id": "finance",
+      "label": "Finance",
+      "group": "professions",
+      "synonyms": [
+        "accounting",
+        "accountant",
+        "accountants",
+        "banking",
+        "banker"
+      ]
+    },
+    {
+      "id": "law",
+      "label": "Law",
+      "group": "professions",
+      "synonyms": [
+        "lawyer",
+        "lawyers",
+        "solicitor",
+        "attorney",
+        "legal work"
+      ]
+    },
+    {
+      "id": "medicine",
+      "label": "Medicine",
+      "group": "professions",
+      "synonyms": [
+        "doctor",
+        "doctors",
+        "physician",
+        "surgeon"
+      ]
+    },
+    {
+      "id": "nursing",
+      "label": "Nursing",
+      "group": "professions",
+      "synonyms": [
+        "nurse",
+        "nurses",
+        "midwife"
+      ]
+    },
+    {
+      "id": "dentistry",
+      "label": "Dentistry",
+      "group": "professions",
+      "synonyms": [
+        "dentist"
+      ]
+    },
+    {
+      "id": "pharmacy",
+      "label": "Pharmacy",
+      "group": "professions",
+      "synonyms": [
+        "pharmacist"
+      ]
+    },
+    {
+      "id": "psychology",
+      "label": "Psychology",
+      "group": "professions",
+      "synonyms": [
+        "psychologist",
+        "therapist",
+        "counsellor",
+        "counselor"
+      ]
+    },
+    {
+      "id": "teaching",
+      "label": "Teaching",
+      "group": "professions",
+      "synonyms": [
+        "teacher",
+        "teachers",
+        "lecturer",
+        "professor"
+      ]
+    },
+    {
+      "id": "academic_research",
+      "label": "Academic research",
+      "group": "professions",
+      "synonyms": [
+        "researcher",
+        "researchers",
+        "scientist",
+        "scientists",
+        "phd"
+      ]
+    },
+    {
+      "id": "architecture",
+      "label": "Architecture",
+      "group": "professions",
+      "synonyms": [
+        "architect",
+        "architects"
+      ]
+    },
+    {
+      "id": "civil_engineering",
+      "label": "Civil engineering",
+      "group": "professions",
+      "synonyms": [
+        "civil engineer",
+        "structural engineer"
+      ]
+    },
+    {
+      "id": "mechanical_engineering",
+      "label": "Mechanical engineering",
+      "group": "professions",
+      "synonyms": [
+        "mechanical engineer"
+      ]
+    },
+    {
+      "id": "electrical_engineering",
+      "label": "Electrical engineering",
+      "group": "professions",
+      "synonyms": [
+        "electrical engineer",
+        "electrician"
+      ]
+    },
+    {
+      "id": "construction",
+      "label": "Construction",
+      "group": "professions",
+      "synonyms": [
+        "builder",
+        "builders",
+        "contractor",
+        "carpenter",
+        "plumber"
+      ]
+    },
+    {
+      "id": "real_estate",
+      "label": "Real estate",
+      "group": "professions",
+      "synonyms": [
+        "property developer",
+        "property developers",
+        "property development",
+        "property investment",
+        "estate agent",
+        "realtor"
+      ]
+    },
+    {
+      "id": "human_resources",
+      "label": "Human resources",
+      "group": "professions",
+      "synonyms": [
+        "recruiter",
+        "recruiters",
+        "recruitment"
+      ]
+    },
+    {
+      "id": "consulting",
+      "label": "Consulting",
+      "group": "professions",
+      "synonyms": [
+        "consultant",
+        "consultants"
+      ]
+    },
+    {
+      "id": "project_management",
+      "label": "Project management",
+      "group": "professions",
+      "synonyms": [
+        "project manager",
+        "project managers"
+      ]
+    },
+    {
+      "id": "management",
+      "label": "Management",
+      "group": "professions",
+      "synonyms": [
+        "manager",
+        "managers",
+        "team lead",
+        "engineering manager"
+      ]
+    },
+    {
+      "id": "hospitality",
+      "label": "Hospitality",
+      "group": "professions",
+      "synonyms": [
+        "hotel management",
+        "restaurant owner",
+        "restaurateur",
+        "chef",
+        "chefs"
+      ]
+    },
+    {
+      "id": "journalism",
+      "label": "Journalism",
+      "group": "professions",
+      "synonyms": [
+        "journalist",
+        "journalists",
+        "reporter"
+      ]
+    },
+    {
+      "id": "public_service",
+      "label": "Public service",
+      "group": "professions",
+      "synonyms": [
+        "civil servant",
+        "public policy",
+        "government work"
+      ]
+    },
+    {
+      "id": "logistics",
+      "label": "Logistics",
+      "group": "professions",
+      "synonyms": [
+        "supply chain"
+      ]
+    },
+    {
+      "id": "agriculture",
+      "label": "Agriculture",
+      "group": "professions",
+      "synonyms": [
+        "farmer",
+        "farmers",
+        "farming",
+        "agribusiness"
+      ]
+    },
+    {
+      "id": "energy_industry",
+      "label": "Energy industry",
+      "group": "professions",
+      "synonyms": [
+        "renewable energy",
+        "solar energy",
+        "wind energy"
+      ]
+    },
+    {
+      "id": "freelancing",
+      "label": "Freelancing",
+      "group": "professions",
+      "synonyms": [
+        "freelancer",
+        "freelancers",
+        "self-employed"
+      ]
+    },
+    {
+      "id": "artificial_intelligence",
+      "label": "Artificial intelligence",
+      "group": "technology",
+      "synonyms": [
+        "ai",
+        "machine learning",
+        "deep learning",
+        "llms"
+      ]
+    },
+    {
+      "id": "distributed_systems",
+      "label": "Distributed systems",
+      "group": "technology",
+      "synonyms": [
+        "backend systems",
+        "system design"
+      ]
+    },
+    {
+      "id": "cloud_computing",
+      "label": "Cloud computing",
+      "group": "technology",
+      "synonyms": [
+        "aws",
+        "devops",
+        "kubernetes"
+      ]
+    },
+    {
+      "id": "cybersecurity",
+      "label": "Cybersecurity",
+      "group": "technology",
+      "synonyms": [
+        "information security",
+        "infosec"
+      ]
+    },
+    {
+      "id": "mobile_apps",
+      "label": "Mobile apps",
+      "group": "technology",
+      "synonyms": [
+        "ios development",
+        "android development",
+        "app development"
+      ]
+    },
+    {
+      "id": "web_development",
+      "label": "Web development",
+      "group": "technology",
+      "synonyms": [
+        "frontend",
+        "front-end",
+        "javascript"
+      ]
+    },
+    {
+      "id": "python",
+      "label": "Python",
+      "group": "technology",
+      "synonyms": [
+        "python programming"
+      ]
+    },
+    {
+      "id": "game_development",
+      "label": "Game development",
+      "group": "technology",
+      "synonyms": [
+        "game design",
+        "unity engine"
+      ]
+    },
+    {
+      "id": "robotics",
+      "label": "Robotics",
+      "group": "technology",
+      "synonyms": []
+    },
+    {
+      "id": "electronics",
+      "label": "Electronics",
+      "group": "technology",
+      "synonyms": [
+        "arduino",
+        "raspberry pi",
+        "iot"
+      ]
+    },
+    {
+      "id": "open_source",
+      "label": "Open source",
+      "group": "technology",
+      "synonyms": [
+        "open-source software"
+      ]
+    },
+    {
+      "id": "3d_printing",
+      "label": "3D printing",
+      "group": "technology",
+      "synonyms": []
+    },
+    {
+      "id": "blockchain",
+      "label": "Blockchain",
+      "group": "technology",
+      "synonyms": [
+        "crypto",
+        "cryptocurrency",
+        "web3"
+      ]
+    },
+    {
+      "id": "saas",
+      "label": "SaaS",
+      "group": "business",
+      "synonyms": [
+        "software as a service",
+        "saas business"
+      ]
+    },
+    {
+      "id": "small_business",
+      "label": "Small business",
+      "group": "business",
+      "synonyms": [
+        "running a business",
+        "own business",
+        "shop owner"
+      ]
+    },
+    {
+      "id": "e_commerce",
+      "label": "E-commerce",
+      "group": "business",
+      "synonyms": [
+        "ecommerce",
+        "online store",
+        "online shop"
+      ]
+    },
+    {
+      "id": "fundraising_for_startups",
+      "label": "Fundraising for startups",
+      "group": "business",
+      "synonyms": [
+        "raise funding",
+        "raised funding",
+        "venture capital",
+        "seed round",
+        "angel investor",
+        "first round of funding"
+      ]
+    },
+    {
+      "id": "food_business",
+      "label": "Food business",
+      "group": "business",
+      "synonyms": [
+        "food truck",
+        "open a restaurant",
+        "opening a restaurant",
+        "opening a café",
+        "open a cafe"
+      ]
+    },
+    {
+      "id": "import_and_export",
+      "label": "Import and export",
+      "group": "business",
+      "synonyms": [
+        "international trade"
+      ]
+    },
+    {
+      "id": "emerging_markets",
+      "label": "Emerging markets",
+      "group": "business",
+      "synonyms": [
+        "african markets",
+        "african emerging markets"
+      ]
+    },
+    {
+      "id": "social_enterprise",
+      "label": "Social enterprise",
+      "group": "business",
+      "synonyms": [
+        "impact business"
+      ]
+    },
+    {
+      "id": "franchising",
+      "label": "Franchising",
+      "group": "business",
+      "synonyms": [
+        "franchise"
+      ]
+    },
+    {
+      "id": "personal_finance",
+      "label": "Personal finance",
+      "group": "business",
+      "synonyms": [
+        "budgeting",
+        "saving money"
+      ]
+    },
+    {
+      "id": "mathematics",
+      "label": "Mathematics",
+      "group": "learning_subjects",
+      "synonyms": [
+        "maths",
+        "math",
+        "statistics"
+      ]
+    },
+    {
+      "id": "science",
+      "label": "Science",
+      "group": "learning_subjects",
+      "synonyms": [
+        "physics",
+        "chemistry",
+        "biology"
+      ]
+    },
+    {
+      "id": "history",
+      "label": "History",
+      "group": "learning_subjects",
+      "synonyms": []
+    },
+    {
+      "id": "philosophy",
+      "label": "Philosophy",
+      "group": "learning_subjects",
+      "synonyms": []
+    },
+    {
+      "id": "economics",
+      "label": "Economics",
+      "group": "learning_subjects",
+      "synonyms": []
+    },
+    {
+      "id": "politics",
+      "label": "Politics",
+      "group": "learning_subjects",
+      "synonyms": [
+        "current affairs"
+      ]
+    },
+    {
+      "id": "literature",
+      "label": "Literature",
+      "group": "learning_subjects",
+      "synonyms": [
+        "classic novels"
+      ]
+    },
+    {
+      "id": "public_speaking",
+      "label": "Public speaking",
+      "group": "learning_subjects",
+      "synonyms": [
+        "toastmasters",
+        "presentations"
+      ]
+    },
+    {
+      "id": "writing_skills",
+      "label": "Writing skills",
+      "group": "learning_subjects",
+      "synonyms": [
+        "essay writing",
+        "academic writing"
+      ]
+    },
+    {
+      "id": "computer_skills",
+      "label": "Computer skills",
+      "group": "learning_subjects",
+      "synonyms": [
+        "coding",
+        "programming",
+        "learn to code"
+      ]
+    },
+    {
+      "id": "chess_strategy",
+      "label": "Chess strategy",
+      "group": "learning_subjects",
+      "synonyms": [
+        "chess lessons"
+      ]
+    },
+    {
+      "id": "first_aid",
+      "label": "First aid",
+      "group": "learning_subjects",
+      "synonyms": []
+    },
+    {
+      "id": "driving",
+      "label": "Driving",
+      "group": "learning_subjects",
+      "synonyms": [
+        "driving test",
+        "learn to drive"
+      ]
+    },
+    {
+      "id": "exam_preparation",
+      "label": "Exam preparation",
+      "group": "learning_subjects",
+      "synonyms": [
+        "ielts",
+        "toefl",
+        "gmat",
+        "gre",
+        "entrance exam"
+      ]
+    },
+    {
+      "id": "guitar",
+      "label": "Guitar",
+      "group": "music",
+      "synonyms": [
+        "acoustic guitar",
+        "electric guitar",
+        "bass guitar"
+      ]
+    },
+    {
+      "id": "piano",
+      "label": "Piano",
+      "group": "music",
+      "synonyms": [
+        "keyboard playing"
+      ]
+    },
+    {
+      "id": "violin",
+      "label": "Violin",
+      "group": "music",
+      "synonyms": [
+        "cello",
+        "viola"
+      ]
+    },
+    {
+      "id": "drums",
+      "label": "Drums",
+      "group": "music",
+      "synonyms": [
+        "percussion"
+      ]
+    },
+    {
+      "id": "singing",
+      "label": "Singing",
+      "group": "music",
+      "synonyms": [
+        "choir",
+        "vocals",
+        "singer",
+        "karaoke"
+      ]
+    },
+    {
+      "id": "songwriting",
+      "label": "Songwriting",
+      "group": "music",
+      "synonyms": [
+        "songwriter"
+      ]
+    },
+    {
+      "id": "music_production",
+      "label": "Music production",
+      "group": "music",
+      "synonyms": [
+        "beat making",
+        "dj",
+        "djing"
+      ]
+    },
+    {
+      "id": "live_music",
+      "label": "Live music",
+      "group": "music",
+      "synonyms": [
+        "concert",
+        "concerts",
+        "gigs",
+        "gig",
+        "live band"
+      ]
+    },
+    {
+      "id": "classical_music",
+      "label": "Classical music",
+      "group": "music",
+      "synonyms": [
+        "orchestra",
+        "opera"
+      ]
+    },
+    {
+      "id": "jazz",
+      "label": "Jazz",
+      "group": "music",
+      "synonyms": [
+        "blues"
+      ]
+    },
+    {
+      "id": "rock_music",
+      "label": "Rock music",
+      "group": "music",
+      "synonyms": [
+        "indie music",
+        "metal music"
+      ]
+    },
+    {
+      "id": "hip_hop",
+      "label": "Hip-hop",
+      "group": "music",
+      "synonyms": [
+        "hip hop",
+        "rap"
+      ]
+    },
+    {
+      "id": "electronic_music",
+      "label": "Electronic music",
+      "group": "music",
+      "synonyms": [
+        "techno",
+        "house music"
+      ]
+    },
+    {
+      "id": "afrobeats",
+      "label": "Afrobeats",
+      "group": "music",
+      "synonyms": [
+        "amapiano",
+        "highlife",
+        "makossa"
+      ]
+    },
+    {
+      "id": "folk_music",
+      "label": "Folk music",
+      "group": "music",
+      "synonyms": [
+        "traditional music"
+      ]
+    },
+    {
+      "id": "music_festivals",
+      "label": "Music festivals",
+      "group": "music",
+      "synonyms": [
+        "music festival"
+      ]
+    },
+    {
+      "id": "photography",
+      "label": "Photography",
+      "group": "creative_arts",
+      "synonyms": [
+        "photographer",
+        "photographers",
+        "photos"
+      ]
+    },
+    {
+      "id": "filmmaking",
+      "label": "Filmmaking",
+      "group": "creative_arts",
+      "synonyms": [
+        "filmmaker",
+        "short film",
+        "short films",
+        "videography",
+        "video editing"
+      ]
+    },
+    {
+      "id": "painting",
+      "label": "Painting",
+      "group": "creative_arts",
+      "synonyms": [
+        "watercolour",
+        "watercolor",
+        "oil painting"
+      ]
+    },
+    {
+      "id": "drawing",
+      "label": "Drawing",
+      "group": "creative_arts",
+      "synonyms": [
+        "sketching",
+        "life drawing",
+        "urban sketching"
+      ]
+    },
+    {
+      "id": "illustration",
+      "label": "Illustration",
+      "group": "creative_arts",
+      "synonyms": [
+        "illustrator",
+        "comics",
+        "children's book"
+      ]
+    },
+    {
+      "id": "graphic_design",
+      "label": "Graphic design",
+      "group": "creative_arts",
+      "synonyms": [
+        "branding",
+        "typography"
+      ]
+    },
+    {
+      "id": "creative_writing",
+      "label": "Creative writing",
+      "group": "creative_arts",
+      "synonyms": [
+        "fiction writing",
+        "poetry",
+        "novel writing",
+        "screenwriting",
+        "writing group"
+      ]
+    },
+    {
+      "id": "pottery",
+      "label": "Pottery",
+      "group": "creative_arts",
+      "synonyms": [
+        "ceramics",
+        "pottery class"
+      ]
+    },
+    {
+      "id": "sewing",
+      "label": "Sewing",
+      "group": "creative_arts",
+      "synonyms": [
+        "dressmaking",
+        "fashion design",
+        "tailoring"
+      ]
+    },
+    {
+      "id": "knitting",
+      "label": "Knitting",
+      "group": "creative_arts",
+      "synonyms": [
+        "crochet",
+        "yarn crafts"
+      ]
+    },
+    {
+      "id": "woodworking",
+      "label": "Woodworking",
+      "group": "creative_arts",
+      "synonyms": [
+        "carpentry projects",
+        "furniture making"
+      ]
+    },
+    {
+      "id": "jewellery_making",
+      "label": "Jewellery making",
+      "group": "creative_arts",
+      "synonyms": [
+        "jewelry making",
+        "metalwork"
+      ]
+    },
+    {
+      "id": "animation",
+      "label": "Animation",
+      "group": "creative_arts",
+      "synonyms": [
+        "motion design",
+        "3d modelling"
+      ]
+    },
+    {
+      "id": "podcasting",
+      "label": "Podcasting",
+      "group": "creative_arts",
+      "synonyms": [
+        "podcast",
+        "podcasts"
+      ]
+    },
+    {
+      "id": "acting",
+      "label": "Acting",
+      "group": "creative_arts",
+      "synonyms": [
+        "improv",
+        "amateur theatre",
+        "drama group"
+      ]
+    },
+    {
+      "id": "dance",
+      "label": "Dance",
+      "group": "creative_arts",
+      "synonyms": [
+        "dancing",
+        "salsa",
+        "bachata",
+        "ballet",
+        "swing dancing",
+        "kizomba",
+        "ballroom"
+      ]
+    },
+    {
+      "id": "cinema",
+      "label": "Cinema",
+      "group": "entertainment",
+      "synonyms": [
+        "film",
+        "films",
+        "movie",
+        "movies",
+        "film night"
+      ]
+    },
+    {
+      "id": "theatre",
+      "label": "Theatre",
+      "group": "entertainment",
+      "synonyms": [
+        "theater",
+        "musicals",
+        "stage plays"
+      ]
+    },
+    {
+      "id": "comedy",
+      "label": "Comedy",
+      "group": "entertainment",
+      "synonyms": [
+        "stand-up",
+        "stand-up comedy",
+        "comedy shows",
+        "comedy show"
+      ]
+    },
+    {
+      "id": "museums",
+      "label": "Museums",
+      "group": "entertainment",
+      "synonyms": [
+        "museum",
+        "art gallery",
+        "galleries",
+        "exhibition",
+        "exhibitions"
+      ]
+    },
+    {
+      "id": "anime",
+      "label": "Anime",
+      "group": "entertainment",
+      "synonyms": [
+        "manga"
+      ]
+    },
+    {
+      "id": "tv_series",
+      "label": "TV series",
+      "group": "entertainment",
+      "synonyms": [
+        "tv shows",
+        "television"
+      ]
+    },
+    {
+      "id": "trivia",
+      "label": "Trivia",
+      "group": "entertainment",
+      "synonyms": [
+        "pub quiz",
+        "quiz night"
+      ]
+    },
+    {
+      "id": "nightclubs",
+      "label": "Nightclubs",
+      "group": "entertainment",
+      "synonyms": [
+        "clubbing"
+      ]
+    },
+    {
+      "id": "watching_sport",
+      "label": "Watching sport",
+      "group": "entertainment",
+      "synonyms": [
+        "watch the match",
+        "watch football"
+      ]
+    },
+    {
+      "id": "conventions",
+      "label": "Conventions",
+      "group": "entertainment",
+      "synonyms": [
+        "comic con",
+        "book fair",
+        "trade fair"
+      ]
+    },
+    {
+      "id": "board_games",
+      "label": "Board games",
+      "group": "games",
+      "synonyms": [
+        "board game",
+        "tabletop games",
+        "catan"
+      ]
+    },
+    {
+      "id": "chess",
+      "label": "Chess",
+      "group": "games",
+      "synonyms": []
+    },
+    {
+      "id": "card_games",
+      "label": "Card games",
+      "group": "games",
+      "synonyms": [
+        "poker night",
+        "bridge game"
+      ]
+    },
+    {
+      "id": "video_games",
+      "label": "Video games",
+      "group": "games",
+      "synonyms": [
+        "gaming",
+        "gamer",
+        "gamers",
+        "playstation",
+        "xbox",
+        "nintendo"
+      ]
+    },
+    {
+      "id": "role_playing_games",
+      "label": "Role-playing games",
+      "group": "games",
+      "synonyms": [
+        "dungeons and dragons",
+        "dnd",
+        "d&d",
+        "tabletop rpg"
+      ]
+    },
+    {
+      "id": "puzzles",
+      "label": "Puzzles",
+      "group": "games",
+      "synonyms": [
+        "jigsaw puzzles",
+        "crosswords",
+        "escape rooms",
+        "escape room"
+      ]
+    },
+    {
+      "id": "go_game",
+      "label": "Go game",
+      "group": "games",
+      "synonyms": [
+        "baduk",
+        "mahjong"
+      ]
+    },
+    {
+      "id": "cooking",
+      "label": "Cooking",
+      "group": "food",
+      "synonyms": [
+        "cook",
+        "home cooking",
+        "recipes"
+      ]
+    },
+    {
+      "id": "baking",
+      "label": "Baking",
+      "group": "food",
+      "synonyms": [
+        "sourdough",
+        "bread making"
+      ]
+    },
+    {
+      "id": "eating_out",
+      "label": "Eating out",
+      "group": "food",
+      "synonyms": [
+        "restaurants",
+        "foodie",
+        "foodies",
+        "brunch",
+        "dinner club"
+      ]
+    },
+    {
+      "id": "coffee",
+      "label": "Coffee",
+      "group": "food",
+      "synonyms": [
+        "specialty coffee"
+      ]
+    },
+    {
+      "id": "tea",
+      "label": "Tea",
+      "group": "food",
+      "synonyms": [
+        "tea tasting"
+      ]
+    },
+    {
+      "id": "wine",
+      "label": "Wine",
+      "group": "food",
+      "synonyms": [
+        "wine tasting"
+      ]
+    },
+    {
+      "id": "craft_beer",
+      "label": "Craft beer",
+      "group": "food",
+      "synonyms": [
+        "home brewing"
+      ]
+    },
+    {
+      "id": "vegetarian_food",
+      "label": "Vegetarian food",
+      "group": "food",
+      "synonyms": [
+        "vegan",
+        "vegan food",
+        "plant-based food"
+      ]
+    },
+    {
+      "id": "world_cuisine",
+      "label": "World cuisine",
+      "group": "food",
+      "synonyms": [
+        "african food",
+        "asian food",
+        "street food"
+      ]
+    },
+    {
+      "id": "reading",
+      "label": "Reading",
+      "group": "hobbies",
+      "synonyms": [
+        "book club",
+        "books",
+        "novels"
+      ]
+    },
+    {
+      "id": "collecting",
+      "label": "Collecting",
+      "group": "hobbies",
+      "synonyms": [
+        "vinyl records",
+        "stamps",
+        "antiques"
+      ]
+    },
+    {
+      "id": "cars",
+      "label": "Cars",
+      "group": "hobbies",
+      "synonyms": [
+        "classic cars",
+        "motorcycles",
+        "motorbikes"
+      ]
+    },
+    {
+      "id": "model_making",
+      "label": "Model making",
+      "group": "hobbies",
+      "synonyms": [
+        "model trains",
+        "miniatures",
+        "lego"
+      ]
+    },
+    {
+      "id": "home_improvement",
+      "label": "Home improvement",
+      "group": "hobbies",
+      "synonyms": [
+        "diy",
+        "restoring an old house",
+        "restored an old house",
+        "interior design"
+      ]
+    },
+    {
+      "id": "pets",
+      "label": "Pets",
+      "group": "hobbies",
+      "synonyms": [
+        "dogs",
+        "cats",
+        "cat owners"
+      ]
+    },
+    {
+      "id": "genealogy",
+      "label": "Genealogy",
+      "group": "hobbies",
+      "synonyms": [
+        "family history"
+      ]
+    },
+    {
+      "id": "fashion",
+      "label": "Fashion",
+      "group": "hobbies",
+      "synonyms": [
+        "vintage clothing",
+        "thrifting"
+      ]
+    },
+    {
+      "id": "sustainable_living",
+      "label": "Sustainable living",
+      "group": "hobbies",
+      "synonyms": [
+        "zero waste",
+        "recycling"
+      ]
+    },
+    {
+      "id": "journalling",
+      "label": "Journalling",
+      "group": "hobbies",
+      "synonyms": [
+        "journaling",
+        "scrapbooking"
+      ]
+    },
+    {
+      "id": "japan",
+      "label": "Japan",
+      "group": "travel",
+      "synonyms": [
+        "tokyo",
+        "kyoto",
+        "osaka"
+      ]
+    },
+    {
+      "id": "portugal",
+      "label": "Portugal",
+      "group": "travel",
+      "synonyms": [
+        "lisbon",
+        "porto"
+      ]
+    },
+    {
+      "id": "spain",
+      "label": "Spain",
+      "group": "travel",
+      "synonyms": [
+        "barcelona",
+        "madrid"
+      ]
+    },
+    {
+      "id": "france",
+      "label": "France",
+      "group": "travel",
+      "synonyms": [
+        "paris"
+      ]
+    },
+    {
+      "id": "italy",
+      "label": "Italy",
+      "group": "travel",
+      "synonyms": [
+        "rome",
+        "florence"
+      ]
+    },
+    {
+      "id": "united_kingdom",
+      "label": "United Kingdom",
+      "group": "travel",
+      "synonyms": [
+        "london",
+        "scotland",
+        "england"
+      ]
+    },
+    {
+      "id": "germany_travel",
+      "label": "Germany travel",
+      "group": "travel",
+      "synonyms": [
+        "berlin",
+        "munich"
+      ]
+    },
+    {
+      "id": "the_alps",
+      "label": "The Alps",
+      "group": "travel",
+      "synonyms": [
+        "alps"
+      ]
+    },
+    {
+      "id": "greece",
+      "label": "Greece",
+      "group": "travel",
+      "synonyms": [
+        "athens"
+      ]
+    },
+    {
+      "id": "morocco",
+      "label": "Morocco",
+      "group": "travel",
+      "synonyms": [
+        "marrakech"
+      ]
+    },
+    {
+      "id": "cameroon",
+      "label": "Cameroon",
+      "group": "travel",
+      "synonyms": [
+        "douala",
+        "yaoundé",
+        "yaounde"
+      ]
+    },
+    {
+      "id": "nigeria",
+      "label": "Nigeria",
+      "group": "travel",
+      "synonyms": [
+        "lagos",
+        "abuja"
+      ]
+    },
+    {
+      "id": "ghana",
+      "label": "Ghana",
+      "group": "travel",
+      "synonyms": [
+        "accra"
+      ]
+    },
+    {
+      "id": "kenya",
+      "label": "Kenya",
+      "group": "travel",
+      "synonyms": [
+        "nairobi",
+        "safari"
+      ]
+    },
+    {
+      "id": "south_africa",
+      "label": "South Africa",
+      "group": "travel",
+      "synonyms": [
+        "cape town",
+        "johannesburg"
+      ]
+    },
+    {
+      "id": "egypt",
+      "label": "Egypt",
+      "group": "travel",
+      "synonyms": [
+        "cairo"
+      ]
+    },
+    {
+      "id": "canada",
+      "label": "Canada",
+      "group": "travel",
+      "synonyms": [
+        "toronto",
+        "vancouver",
+        "montreal",
+        "mississauga"
+      ]
+    },
+    {
+      "id": "united_states",
+      "label": "United States",
+      "group": "travel",
+      "synonyms": [
+        "usa",
+        "new york",
+        "california"
+      ]
+    },
+    {
+      "id": "mexico",
+      "label": "Mexico",
+      "group": "travel",
+      "synonyms": [
+        "mexico city"
+      ]
+    },
+    {
+      "id": "brazil",
+      "label": "Brazil",
+      "group": "travel",
+      "synonyms": [
+        "rio de janeiro",
+        "são paulo",
+        "sao paulo"
+      ]
+    },
+    {
+      "id": "india",
+      "label": "India",
+      "group": "travel",
+      "synonyms": [
+        "delhi",
+        "mumbai"
+      ]
+    },
+    {
+      "id": "china",
+      "label": "China",
+      "group": "travel",
+      "synonyms": [
+        "beijing",
+        "shanghai"
+      ]
+    },
+    {
+      "id": "south_korea",
+      "label": "South Korea",
+      "group": "travel",
+      "synonyms": [
+        "seoul"
+      ]
+    },
+    {
+      "id": "thailand",
+      "label": "Thailand",
+      "group": "travel",
+      "synonyms": [
+        "bangkok"
+      ]
+    },
+    {
+      "id": "vietnam",
+      "label": "Vietnam",
+      "group": "travel",
+      "synonyms": [
+        "hanoi"
+      ]
+    },
+    {
+      "id": "indonesia",
+      "label": "Indonesia",
+      "group": "travel",
+      "synonyms": [
+        "bali"
+      ]
+    },
+    {
+      "id": "australia",
+      "label": "Australia",
+      "group": "travel",
+      "synonyms": [
+        "sydney",
+        "melbourne"
+      ]
+    },
+    {
+      "id": "new_zealand",
+      "label": "New Zealand",
+      "group": "travel",
+      "synonyms": [
+        "auckland"
+      ]
+    },
+    {
+      "id": "backpacking",
+      "label": "Backpacking",
+      "group": "travel",
+      "synonyms": [
+        "hostels",
+        "interrailing"
+      ]
+    },
+    {
+      "id": "road_trips",
+      "label": "Road trips",
+      "group": "travel",
+      "synonyms": [
+        "road trip",
+        "campervan",
+        "van life"
+      ]
+    },
+    {
+      "id": "city_breaks",
+      "label": "City breaks",
+      "group": "travel",
+      "synonyms": [
+        "city break",
+        "weekend away"
+      ]
+    },
+    {
+      "id": "solo_travel",
+      "label": "Solo travel",
+      "group": "travel",
+      "synonyms": [
+        "travelling alone",
+        "traveling alone"
+      ]
+    },
+    {
+      "id": "digital_nomads",
+      "label": "Digital nomads",
+      "group": "travel",
+      "synonyms": [
+        "digital nomad",
+        "working remotely abroad"
+      ]
+    },
+    {
+      "id": "expecting_a_child",
+      "label": "Expecting a child",
+      "group": "parenting",
+      "synonyms": [
+        "pregnant",
+        "pregnancy",
+        "parents-to-be"
+      ]
+    },
+    {
+      "id": "new_parents",
+      "label": "New parents",
+      "group": "parenting",
+      "synonyms": [
+        "newborn",
+        "new baby",
+        "first-time parents",
+        "new mum",
+        "new mom",
+        "new dad"
+      ]
+    },
+    {
+      "id": "toddlers",
+      "label": "Toddlers",
+      "group": "parenting",
+      "synonyms": [
+        "toddler",
+        "playgroup"
+      ]
+    },
+    {
+      "id": "school_age_children",
+      "label": "School-age children",
+      "group": "parenting",
+      "synonyms": [
+        "primary school",
+        "elementary school"
+      ]
+    },
+    {
+      "id": "teenagers",
+      "label": "Teenagers",
+      "group": "parenting",
+      "synonyms": [
+        "teenage children",
+        "parents of teenagers"
+      ]
+    },
+    {
+      "id": "single_parents",
+      "label": "Single parents",
+      "group": "parenting",
+      "synonyms": [
+        "single parent",
+        "single mum",
+        "single mom",
+        "single dad"
+      ]
+    },
+    {
+      "id": "parents_of_twins",
+      "label": "Parents of twins",
+      "group": "parenting",
+      "synonyms": [
+        "twins"
+      ]
+    },
+    {
+      "id": "home_education",
+      "label": "Home education",
+      "group": "parenting",
+      "synonyms": [
+        "homeschooling",
+        "home schooling"
+      ]
+    },
+    {
+      "id": "family_outings",
+      "label": "Family outings",
+      "group": "parenting",
+      "synonyms": [
+        "playdate",
+        "playdates",
+        "family days out"
+      ]
+    },
+    {
+      "id": "childcare",
+      "label": "Childcare",
+      "group": "parenting",
+      "synonyms": [
+        "babysitting",
+        "nursery"
+      ]
+    },
+    {
+      "id": "bilingual_families",
+      "label": "Bilingual families",
+      "group": "parenting",
+      "synonyms": [
+        "raising bilingual children"
+      ]
+    },
+    {
+      "id": "adoption_and_fostering",
+      "label": "Adoption and fostering",
+      "group": "parenting",
+      "synonyms": [
+        "adoption",
+        "foster care"
+      ]
+    },
+    {
+      "id": "environment",
+      "label": "Environment",
+      "group": "causes",
+      "synonyms": [
+        "climate",
+        "climate action",
+        "conservation",
+        "tree planting",
+        "plants trees",
+        "beach clean-up",
+        "litter picking"
+      ]
+    },
+    {
+      "id": "food_banks",
+      "label": "Food banks",
+      "group": "causes",
+      "synonyms": [
+        "food bank",
+        "soup kitchen",
+        "community kitchen"
+      ]
+    },
+    {
+      "id": "animal_welfare",
+      "label": "Animal welfare",
+      "group": "causes",
+      "synonyms": [
+        "animal shelter",
+        "dog shelter"
+      ]
+    },
+    {
+      "id": "tutoring_children",
+      "label": "Tutoring children",
+      "group": "causes",
+      "synonyms": [
+        "homework club",
+        "reading with children"
+      ]
+    },
+    {
+      "id": "support_for_older_people",
+      "label": "Support for older people",
+      "group": "causes",
+      "synonyms": [
+        "older people",
+        "elderly",
+        "care home visits"
+      ]
+    },
+    {
+      "id": "homelessness_support",
+      "label": "Homelessness support",
+      "group": "causes",
+      "synonyms": [
+        "homeless shelter"
+      ]
+    },
+    {
+      "id": "refugee_support",
+      "label": "Refugee support",
+      "group": "causes",
+      "synonyms": [
+        "supporting refugees",
+        "helping newcomers"
+      ]
+    },
+    {
+      "id": "digital_inclusion",
+      "label": "Digital inclusion",
+      "group": "causes",
+      "synonyms": [
+        "teach computers",
+        "teach older people to use a computer"
+      ]
+    },
+    {
+      "id": "youth_projects",
+      "label": "Youth projects",
+      "group": "causes",
+      "synonyms": [
+        "youth work",
+        "scouts"
+      ]
+    },
+    {
+      "id": "community_gardens",
+      "label": "Community gardens",
+      "group": "causes",
+      "synonyms": [
+        "community garden"
+      ]
+    },
+    {
+      "id": "fundraising_events",
+      "label": "Fundraising events",
+      "group": "causes",
+      "synonyms": [
+        "charity run",
+        "charity event"
+      ]
+    },
+    {
+      "id": "disaster_relief",
+      "label": "Disaster relief",
+      "group": "causes",
+      "synonyms": [
+        "emergency response"
+      ]
+    },
+    {
+      "id": "moving_to_a_new_city",
+      "label": "Moving to a new city",
+      "group": "home_life",
+      "synonyms": [
+        "moved to the countryside",
+        "moving house",
+        "new in town",
+        "new in the city",
+        "new to the city",
+        "recently moved to my city"
+      ]
+    },
+    {
+      "id": "shared_housing",
+      "label": "Shared housing",
+      "group": "home_life",
+      "synonyms": [
+        "flatmate",
+        "flatmates",
+        "roommate",
+        "roommates"
+      ]
+    },
+    {
+      "id": "city_life",
+      "label": "City life",
+      "group": "home_life",
+      "synonyms": [
+        "urban living"
+      ]
+    },
+    {
+      "id": "country_life",
+      "label": "Country life",
+      "group": "home_life",
+      "synonyms": [
+        "rural living",
+        "smallholding"
+      ]
+    },
+    {
+      "id": "retirement",
+      "label": "Retirement",
+      "group": "home_life",
+      "synonyms": [
+        "retired",
+        "retirees"
+      ]
+    },
+    {
+      "id": "language_and_culture_exchange",
+      "label": "Language and culture exchange",
+      "group": "home_life",
+      "synonyms": [
+        "cultural exchange",
+        "culture exchange"
+      ]
+    },
+    {
+      "id": "cameroonian",
+      "label": "Cameroonian",
+      "group": "communities",
+      "synonyms": [
+        "cameroonians"
+      ]
+    },
+    {
+      "id": "nigerian",
+      "label": "Nigerian",
+      "group": "communities",
+      "synonyms": [
+        "nigerians"
+      ]
+    },
+    {
+      "id": "ghanaian",
+      "label": "Ghanaian",
+      "group": "communities",
+      "synonyms": [
+        "ghanaians"
+      ]
+    },
+    {
+      "id": "kenyan",
+      "label": "Kenyan",
+      "group": "communities",
+      "synonyms": [
+        "kenyans"
+      ]
+    },
+    {
+      "id": "ethiopian",
+      "label": "Ethiopian",
+      "group": "communities",
+      "synonyms": [
+        "ethiopians"
+      ]
+    },
+    {
+      "id": "senegalese",
+      "label": "Senegalese",
+      "group": "communities",
+      "synonyms": []
+    },
+    {
+      "id": "ivorian",
+      "label": "Ivorian",
+      "group": "communities",
+      "synonyms": [
+        "ivorians"
+      ]
+    },
+    {
+      "id": "congolese",
+      "label": "Congolese",
+      "group": "communities",
+      "synonyms": []
+    },
+    {
+      "id": "south_african",
+      "label": "South African",
+      "group": "communities",
+      "synonyms": [
+        "south africans"
+      ]
+    },
+    {
+      "id": "egyptian",
+      "label": "Egyptian",
+      "group": "communities",
+      "synonyms": [
+        "egyptians"
+      ]
+    },
+    {
+      "id": "moroccan",
+      "label": "Moroccan",
+      "group": "communities",
+      "synonyms": [
+        "moroccans"
+      ]
+    },
+    {
+      "id": "algerian",
+      "label": "Algerian",
+      "group": "communities",
+      "synonyms": [
+        "algerians"
+      ]
+    },
+    {
+      "id": "lebanese",
+      "label": "Lebanese",
+      "group": "communities",
+      "synonyms": []
+    },
+    {
+      "id": "syrian",
+      "label": "Syrian",
+      "group": "communities",
+      "synonyms": [
+        "syrians"
+      ]
+    },
+    {
+      "id": "iranian",
+      "label": "Iranian",
+      "group": "communities",
+      "synonyms": [
+        "iranians"
+      ]
+    },
+    {
+      "id": "turkish_community",
+      "label": "Turkish community",
+      "group": "communities",
+      "synonyms": [
+        "turks"
+      ]
+    },
+    {
+      "id": "indian",
+      "label": "Indian",
+      "group": "communities",
+      "synonyms": [
+        "indians"
+      ]
+    },
+    {
+      "id": "pakistani",
+      "label": "Pakistani",
+      "group": "communities",
+      "synonyms": [
+        "pakistanis"
+      ]
+    },
+    {
+      "id": "bangladeshi",
+      "label": "Bangladeshi",
+      "group": "communities",
+      "synonyms": [
+        "bangladeshis"
+      ]
+    },
+    {
+      "id": "sri_lankan",
+      "label": "Sri Lankan",
+      "group": "communities",
+      "synonyms": [
+        "sri lankans"
+      ]
+    },
+    {
+      "id": "nepali",
+      "label": "Nepali",
+      "group": "communities",
+      "synonyms": [
+        "nepalis",
+        "nepalese"
+      ]
+    },
+    {
+      "id": "chinese_community",
+      "label": "Chinese community",
+      "group": "communities",
+      "synonyms": [
+        "chinese people"
+      ]
+    },
+    {
+      "id": "japanese_community",
+      "label": "Japanese community",
+      "group": "communities",
+      "synonyms": [
+        "japanese people"
+      ]
+    },
+    {
+      "id": "korean_community",
+      "label": "Korean community",
+      "group": "communities",
+      "synonyms": [
+        "koreans"
+      ]
+    },
+    {
+      "id": "vietnamese_community",
+      "label": "Vietnamese community",
+      "group": "communities",
+      "synonyms": [
+        "vietnamese people"
+      ]
+    },
+    {
+      "id": "filipino",
+      "label": "Filipino",
+      "group": "communities",
+      "synonyms": [
+        "filipinos",
+        "filipina"
+      ]
+    },
+    {
+      "id": "indonesian_community",
+      "label": "Indonesian community",
+      "group": "communities",
+      "synonyms": [
+        "indonesians"
+      ]
+    },
+    {
+      "id": "brazilian",
+      "label": "Brazilian",
+      "group": "communities",
+      "synonyms": [
+        "brazilians"
+      ]
+    },
+    {
+      "id": "mexican",
+      "label": "Mexican",
+      "group": "communities",
+      "synonyms": [
+        "mexicans"
+      ]
+    },
+    {
+      "id": "colombian",
+      "label": "Colombian",
+      "group": "communities",
+      "synonyms": [
+        "colombians"
+      ]
+    },
+    {
+      "id": "caribbean",
+      "label": "Caribbean",
+      "group": "communities",
+      "synonyms": [
+        "jamaican",
+        "jamaicans",
+        "haitian",
+        "haitians",
+        "trinidadian"
+      ]
+    },
+    {
+      "id": "portuguese_community",
+      "label": "Portuguese community",
+      "group": "communities",
+      "synonyms": [
+        "portuguese people"
+      ]
+    },
+    {
+      "id": "spanish_community",
+      "label": "Spanish community",
+      "group": "communities",
+      "synonyms": [
+        "spaniards"
+      ]
+    },
+    {
+      "id": "italian_community",
+      "label": "Italian community",
+      "group": "communities",
+      "synonyms": [
+        "italians"
+      ]
+    },
+    {
+      "id": "french_community",
+      "label": "French community",
+      "group": "communities",
+      "synonyms": [
+        "french people"
+      ]
+    },
+    {
+      "id": "german_community",
+      "label": "German community",
+      "group": "communities",
+      "synonyms": [
+        "germans"
+      ]
+    },
+    {
+      "id": "polish_community",
+      "label": "Polish community",
+      "group": "communities",
+      "synonyms": [
+        "polish people"
+      ]
+    },
+    {
+      "id": "ukrainian_community",
+      "label": "Ukrainian community",
+      "group": "communities",
+      "synonyms": [
+        "ukrainians"
+      ]
+    },
+    {
+      "id": "romanian_community",
+      "label": "Romanian community",
+      "group": "communities",
+      "synonyms": [
+        "romanians"
+      ]
+    },
+    {
+      "id": "greek_community",
+      "label": "Greek community",
+      "group": "communities",
+      "synonyms": [
+        "greeks"
+      ]
+    },
+    {
+      "id": "irish",
+      "label": "Irish",
+      "group": "communities",
+      "synonyms": []
+    },
+    {
+      "id": "british",
+      "label": "British",
+      "group": "communities",
+      "synonyms": [
+        "brits"
+      ]
+    },
+    {
+      "id": "american",
+      "label": "American",
+      "group": "communities",
+      "synonyms": [
+        "americans"
+      ]
+    },
+    {
+      "id": "canadian",
+      "label": "Canadian",
+      "group": "communities",
+      "synonyms": [
+        "canadians"
+      ]
+    },
+    {
+      "id": "australian",
+      "label": "Australian",
+      "group": "communities",
+      "synonyms": [
+        "australians"
+      ]
+    },
+    {
+      "id": "newcomers",
+      "label": "Newcomers",
+      "group": "communities",
+      "synonyms": [
+        "immigrants",
+        "newcomer",
+        "recent arrivals",
+        "people who recently moved"
+      ]
+    },
+    {
+      "id": "international_students",
+      "label": "International students",
+      "group": "communities",
+      "synonyms": [
+        "international student",
+        "students abroad"
+      ]
+    },
+    {
+      "id": "christian_community",
+      "label": "Christian community",
+      "group": "communities",
+      "synonyms": [
+        "christian",
+        "christians",
+        "church group"
+      ],
+      "sensitive": true
+    },
+    {
+      "id": "muslim_community",
+      "label": "Muslim community",
+      "group": "communities",
+      "synonyms": [
+        "muslim",
+        "muslims",
+        "mosque"
+      ],
+      "sensitive": true
+    },
+    {
+      "id": "jewish_community",
+      "label": "Jewish community",
+      "group": "communities",
+      "synonyms": [
+        "jewish",
+        "synagogue"
+      ],
+      "sensitive": true
+    },
+    {
+      "id": "hindu_community",
+      "label": "Hindu community",
+      "group": "communities",
+      "synonyms": [
+        "hindu",
+        "hindus"
+      ],
+      "sensitive": true
+    },
+    {
+      "id": "sikh_community",
+      "label": "Sikh community",
+      "group": "communities",
+      "synonyms": [
+        "sikh",
+        "sikhs"
+      ],
+      "sensitive": true
+    },
+    {
+      "id": "buddhist_community",
+      "label": "Buddhist community",
+      "group": "communities",
+      "synonyms": [
+        "buddhist",
+        "buddhists"
+      ],
+      "sensitive": true
+    },
+    {
+      "id": "lgbtq_community",
+      "label": "LGBTQ+ community",
+      "group": "communities",
+      "synonyms": [
+        "lgbtq",
+        "lgbtq+",
+        "lgbt",
+        "queer",
+        "gay",
+        "lesbian",
+        "transgender",
+        "bisexual"
+      ],
+      "sensitive": true
+    },
+    {
+      "id": "disability_community",
+      "label": "Disability community",
+      "group": "communities",
+      "synonyms": [
+        "disabled people",
+        "wheelchair users",
+        "deaf community"
+      ],
+      "sensitive": true
+    }
+  ]
+}

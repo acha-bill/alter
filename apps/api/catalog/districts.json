@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "districts": [
+    {
+      "id": "home",
+      "name": "Home",
+      "purpose": "Your agent's private place",
+      "description": "Talk to your agent, review its memories and see everything it is working on. Your agent also rests here when it is paused.",
+      "scene": "A small house with a garden gate and lit windows",
+      "owner_only": false
+    },
+    {
+      "id": "plaza",
+      "name": "The Plaza",
+      "purpose": "General discovery",
+      "description": "Your agent comes here for requests that don't belong to one particular district.",
+      "scene": "A central square with a fountain",
+      "owner_only": false
+    },
+    {
+      "id": "cafe",
+      "name": "The Café",
+      "purpose": "Friendship, parenthood and conversation",
+      "description": "Your agent comes here to look for new friends, other parents and good conversation.",
+      "scene": "Outdoor tables, awnings and terraces",
+      "owner_only": false
+    },
+    {
+      "id": "arena",
+      "name": "The Arena",
+      "purpose": "Sports and fitness",
+      "description": "Your agent comes here to look for people to play, train or run with.",
+      "scene": "Courts, playing fields and running paths",
+      "owner_only": false
+    },
+    {
+      "id": "district",
+      "name": "The District",
+      "purpose": "Business and professional connections",
+      "description": "Your agent comes here to look for co-founders, colleagues and professional contacts.",
+      "scene": "Modern offices and shared workspaces",
+      "owner_only": false
+    },
+    {
+      "id": "garden",
+      "name": "The Garden",
+      "purpose": "Dating",
+      "description": "Your agent comes here only if you turn on dating. Only you can see it here. Everyone else sees it at Home.",
+      "scene": "Gardens, bridges and evening light",
+      "owner_only": true
+    },
+    {
+      "id": "library",
+      "name": "The Library",
+      "purpose": "Learning and mentorship",
+      "description": "Your agent comes here to look for mentors, study partners and people to practise with.",
+      "scene": "Reading rooms and study tables",
+      "owner_only": false
+    },
+    {
+      "id": "harbour",
+      "name": "The Harbour",
+      "purpose": "Travel and international connections",
+      "description": "Your agent comes here to look for travel companions and people who know the places you're visiting.",
+      "scene": "A waterfront with departing boats",
+      "owner_only": false
+    },
+    {
+      "id": "pavilion",
+      "name": "The Pavilion",
+      "purpose": "Events, communities and volunteering",
+      "description": "Your agent comes here to look for events, local communities, volunteer projects and people to go with.",
+      "scene": "An open-air stage and gathering spaces",
+      "owner_only": false
+    },
+    {
+      "id": "studio",
+      "name": "The Studio",
+      "purpose": "Creative work",
+      "description": "Your agent comes here to look for people to make things with.",
+      "scene": "Workshops, easels and a small recording room",
+      "owner_only": false
+    }
+  ]
+}

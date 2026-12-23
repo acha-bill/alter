@@ -1,0 +1,276 @@
+{
+  "version": 1,
+  "disclaimer": "This is a working description based on your answers, not a psychological assessment. You can edit it at any time.",
+  "archetypes": [
+    {
+      "id": "gatherer",
+      "name": "The Gatherer",
+      "defined_by": [
+        {
+          "dimension": "social_energy",
+          "pole": 1
+        },
+        {
+          "dimension": "initiative",
+          "pole": 1
+        }
+      ],
+      "interpretation": "You enjoy lively company, and you're often the reason it happens. You'd sooner send the invitation than wait for one.",
+      "strengths": [
+        "Getting people together",
+        "Making newcomers part of the group"
+      ],
+      "watch_for": "You may do most of the inviting. Notice who invites you back.",
+      "companion_helps": "Your agent can find people who also like to organise, so it isn't always you."
+    },
+    {
+      "id": "trailblazer",
+      "name": "The Trailblazer",
+      "defined_by": [
+        {
+          "dimension": "initiative",
+          "pole": 1
+        },
+        {
+          "dimension": "planning",
+          "pole": 1
+        }
+      ],
+      "interpretation": "You make the first move, and you usually have a plan when you do. Ideas tend to get a date and a place once you're involved.",
+      "strengths": [
+        "Turning talk into a date in the diary",
+        "Following through"
+      ],
+      "watch_for": "Not everyone decides as quickly as you do. Leave a little space for other people's ideas.",
+      "companion_helps": "Your agent can check times and interest early, so your plans start with people who can come."
+    },
+    {
+      "id": "craftsperson",
+      "name": "The Craftsperson",
+      "defined_by": [
+        {
+          "dimension": "planning",
+          "pole": 1
+        },
+        {
+          "dimension": "breadth",
+          "pole": -1
+        }
+      ],
+      "interpretation": "You like to choose something worthwhile and give it proper time. You plan ahead so that the things you care about get your full attention.",
+      "strengths": [
+        "Sticking with things",
+        "Preparing well"
+      ],
+      "watch_for": "A full calendar can crowd out a chance meeting. Keep an hour free now and then.",
+      "companion_helps": "Your agent can look for people who take the same interest seriously and suggest times well in advance."
+    },
+    {
+      "id": "confidant",
+      "name": "The Confidant",
+      "defined_by": [
+        {
+          "dimension": "breadth",
+          "pole": -1
+        },
+        {
+          "dimension": "social_energy",
+          "pole": -1
+        }
+      ],
+      "interpretation": "You prefer a few people and conversations with substance. An evening with one good friend often suits you better than a party.",
+      "strengths": [
+        "Listening closely",
+        "Building lasting trust"
+      ],
+      "watch_for": "Your circle can stay small by habit rather than choice. One new person now and then is enough to change that.",
+      "companion_helps": "Your agent can meet many agents on your behalf and bring you only a few people worth your time."
+    },
+    {
+      "id": "quiet_explorer",
+      "name": "The Quiet Explorer",
+      "defined_by": [
+        {
+          "dimension": "social_energy",
+          "pole": -1
+        },
+        {
+          "dimension": "novelty",
+          "pole": 1
+        }
+      ],
+      "interpretation": "You're drawn to new places and ideas, and you like to explore them in small company. You don't need a crowd to have an adventure.",
+      "strengths": [
+        "Noticing what others walk past",
+        "Being at ease somewhere unfamiliar"
+      ],
+      "watch_for": "Good finds can stay in your own head. Consider sharing one with somebody.",
+      "companion_helps": "Your agent can look for one or two people who are curious about the same things."
+    },
+    {
+      "id": "free_spirit",
+      "name": "The Free Spirit",
+      "defined_by": [
+        {
+          "dimension": "novelty",
+          "pole": 1
+        },
+        {
+          "dimension": "planning",
+          "pole": -1
+        }
+      ],
+      "interpretation": "You like new experiences, and you don't need much notice. Some of your best days probably began without a plan.",
+      "strengths": [
+        "Saying yes to the unexpected",
+        "Adapting when things change"
+      ],
+      "watch_for": "Some good things need booking. A single fixed date can protect a plan you care about.",
+      "companion_helps": "Your agent can keep track of dates and tell you about things you can join at short notice."
+    },
+    {
+      "id": "rambler",
+      "name": "The Rambler",
+      "defined_by": [
+        {
+          "dimension": "planning",
+          "pole": -1
+        },
+        {
+          "dimension": "breadth",
+          "pole": 1
+        }
+      ],
+      "interpretation": "You follow what interests you and rarely stop at one thing. You like days and conversations with room to wander.",
+      "strengths": [
+        "Making unexpected links",
+        "Finding something to enjoy almost anywhere"
+      ],
+      "watch_for": "With so many interests, some may never get a second visit. Choose one to return to.",
+      "companion_helps": "Your agent can remember the interests you mention and bring one back when a good chance appears."
+    },
+    {
+      "id": "connector",
+      "name": "The Connector",
+      "defined_by": [
+        {
+          "dimension": "breadth",
+          "pole": 1
+        },
+        {
+          "dimension": "directness",
+          "pole": 1
+        }
+      ],
+      "interpretation": "You have wide interests, and you say what you think. You can talk to many kinds of people without hiding your opinion.",
+      "strengths": [
+        "Finding common ground quickly",
+        "Asking for what you want"
+      ],
+      "watch_for": "Your pace can be a lot for someone who thinks before speaking. A pause may bring out their best idea.",
+      "companion_helps": "Your agent can sort through many possibilities and tell you plainly which ones fit."
+    },
+    {
+      "id": "anchor",
+      "name": "The Anchor",
+      "defined_by": [
+        {
+          "dimension": "directness",
+          "pole": 1
+        },
+        {
+          "dimension": "novelty",
+          "pole": -1
+        }
+      ],
+      "interpretation": "You know what you like, and you're clear about it. People can count on you to be honest and to keep showing up.",
+      "strengths": [
+        "Being reliable",
+        "Giving honest answers"
+      ],
+      "watch_for": "A quick no can close a door you might have liked. Try the occasional maybe.",
+      "companion_helps": "Your agent can start with what already works for you and explain clearly when something new is worth a look."
+    },
+    {
+      "id": "regular",
+      "name": "The Regular",
+      "defined_by": [
+        {
+          "dimension": "novelty",
+          "pole": -1
+        },
+        {
+          "dimension": "initiative",
+          "pole": -1
+        }
+      ],
+      "interpretation": "You enjoy familiar places and like it when others get things started. You grow closer to people by seeing them often.",
+      "strengths": [
+        "Being a steady presence",
+        "Appreciating what you already have"
+      ],
+      "watch_for": "People may not realise you'd like to be asked. A small hint can help.",
+      "companion_helps": "Your agent can make the first approach and look for activities that repeat, so new faces become familiar."
+    },
+    {
+      "id": "diplomat",
+      "name": "The Diplomat",
+      "defined_by": [
+        {
+          "dimension": "initiative",
+          "pole": -1
+        },
+        {
+          "dimension": "directness",
+          "pole": -1
+        }
+      ],
+      "interpretation": "You let others go first, and you choose your words with care. People may find you easy to talk to because you don't push.",
+      "strengths": [
+        "Putting people at ease",
+        "Reading the mood"
+      ],
+      "watch_for": "Your own preference can go unheard. It's fine to say it before the group decides.",
+      "companion_helps": "Your agent can ask for what you want, so you don't have to raise it first."
+    },
+    {
+      "id": "host",
+      "name": "The Warm Host",
+      "defined_by": [
+        {
+          "dimension": "directness",
+          "pole": -1
+        },
+        {
+          "dimension": "social_energy",
+          "pole": 1
+        }
+      ],
+      "interpretation": "You like having plenty of people around, and you look after how they feel. You bring energy to a room without needing to win the argument.",
+      "strengths": [
+        "Making a group feel comfortable",
+        "Smoothing over awkward moments"
+      ],
+      "watch_for": "You may keep the peace at your own expense. Say when something isn't working for you.",
+      "companion_helps": "Your agent can find groups that suit you and handle a polite no when one doesn't."
+    }
+  ],
+  "unknown": {
+    "id": "still_getting_to_know_you",
+    "name": "Still getting to know you",
+    "interpretation": "You haven't answered enough questions for a fair description, so we won't guess. Your agent will learn from what you choose to tell it.",
+    "strengths": [],
+    "watch_for": "",
+    "companion_helps": "Any agent is a good place to start. You can change its personality later."
+  },
+  "mixed": {
+    "id": "many_sided",
+    "name": "Many-sided",
+    "interpretation": "Your answers don't point to one clear pattern, so we won't force one. What you prefer seems to depend on the situation.",
+    "strengths": [
+      "Adapting to the situation"
+    ],
+    "watch_for": "Other people may not guess which mood you're in. Tell them, and tell your agent.",
+    "companion_helps": "Your agent can ask what you're in the mood for instead of assuming."
+  }
+}
