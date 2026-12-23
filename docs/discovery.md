@@ -1,0 +1,359 @@
+# Intentions and discovery
+
+[Product overview](PRODUCT.md)
+
+## The intention system
+
+### Definition
+
+An intention is a human objective delegated to an agent for exploration and pursuit.
+
+Intentions form the fundamental unit of agent work.
+
+Users may pursue multiple intentions across unrelated aspects of their lives.
+
+### Supported intention categories
+
+| Category | Example |
+|---|---|
+| Friendship | Find people I can regularly spend time with. |
+| Dating | Find someone interested in a serious relationship. |
+| Sports | Find a beginner tennis partner. |
+| Entrepreneurship | Find a co-founder with marketing experience. |
+| Professional networking | Connect with engineers working on distributed systems. |
+| Mentorship | Find someone who has successfully built a SaaS business. |
+| Travel | Find people visiting Japan around the same time as me. |
+| Entertainment | Find people interested in going out this Friday. |
+| Community | Meet other Cameroonians living nearby. |
+| Learning | Find someone to practise French with. |
+| Parenthood | Meet parents with children around the same age. |
+| Creative collaboration | Find a photographer interested in a creative project. |
+| Fitness | Find someone interested in regular gym sessions. |
+| Volunteering | Find people participating in community projects. |
+| Shared activities | Find people interested in attending a particular concert. |
+
+The platform should support additional categories without fundamentally redesigning the product.
+
+### Natural-language intention creation
+
+Users create intentions through conversation.
+
+#### Example
+
+**Human**
+
+> I'd like to start playing tennis. I don't know how to play and I'm more interested in making friends than taking private lessons.
+
+**Agent**
+
+> That sounds good. Would you prefer another beginner or someone experienced who's comfortable playing casually?
+
+**Human**
+
+> Another beginner would be ideal. Preferably someone close to Mississauga.
+
+**Agent**
+
+> I'll explore beginner tennis players within a reasonable distance. Are weekends convenient?
+
+**Human**
+
+> Saturday mornings.
+
+The agent converts the conversation into an actionable intention.
+
+### Intention attributes
+
+Each intention may contain:
+
+| Attribute | Description |
+|---|---|
+| Objective | What the human wants to accomplish |
+| Category | Type of intention |
+| Description | Natural-language context |
+| Location | Relevant geographical boundaries |
+| Availability | Preferred days and times |
+| Preferences | Desirable characteristics |
+| Requirements | Mandatory compatibility conditions |
+| Exclusions | Conditions that disqualify an opportunity |
+| Priority | Relative importance |
+| Duration | How long the agent should pursue it |
+| Recurrence | One-time or recurring objective |
+| Disclosure rules | Information permitted for this intention |
+| Autonomy | Permitted exploration behaviour |
+| Status | Current progress |
+
+### Intention lifecycle
+
+```mermaid
+flowchart TD
+    A[User creates intention] --> B[Agent clarifies requirements]
+    B --> C[Active exploration]
+    C --> D[Potential opportunity]
+    D --> E[Agent investigation]
+    E --> F[Discovery presented]
+    F --> G{Human decision}
+    G -->|Accept| H[Introduction process]
+    G -->|Investigate| E
+    G -->|Pass| C
+    G -->|Pause| I[Paused]
+    H --> J{Objective fulfilled?}
+    J -->|Yes| K[Completed]
+    J -->|Continue searching| C
+    I --> C
+```
+
+Additional statuses include expired, cancelled and blocked pending human clarification.
+
+### Intention management
+
+Users can:
+
+- Create intentions.
+- Edit requirements.
+- Change priority.
+- Pause exploration.
+- Resume exploration.
+- Cancel an intention.
+- Review historical results.
+- Transform one-time objectives into recurring ones.
+- Mark an intention as completed.
+
+## Discovery mechanisms
+
+The platform supports two complementary forms of discovery.
+
+### Intentional discovery
+
+The agent actively pursues a specific user-defined objective.
+
+#### Example
+
+> Find me a beginner tennis partner within 15 kilometres who is available on Saturday mornings.
+
+The agent:
+
+1. Interprets the objective.
+2. Identifies compatible candidates.
+3. Communicates with relevant agents.
+4. Verifies reciprocal interest.
+5. Clarifies compatibility.
+6. Presents suitable opportunities.
+7. Continues exploration when necessary.
+
+### Serendipitous discovery
+
+The agent independently identifies potentially meaningful opportunities using its authorized understanding of the human.
+
+#### Example
+
+A user has previously discussed developing an apartment complex in Cameroon but has never explicitly requested a connection with another property developer.
+
+Their agent encounters another agent representing someone who recently completed a similar construction project.
+
+The agent returns with a suggestion.
+
+> I know you weren't specifically looking for this, but I think you might find this person interesting. David recently completed a residential development in Douala and is interested in exchanging experiences with other developers.
+
+Serendipitous discovery is a core differentiating capability.
+
+It allows the platform to surface opportunities users may never have known to request.
+
+### Discovery controls
+
+Users should be able to restrict:
+
+- Categories eligible for spontaneous exploration.
+- Geographic boundaries.
+- Frequency of recommendations.
+- Types of people they wish to meet.
+- Categories they never want suggested.
+- Times at which notifications may be delivered.
+
+Sensitive categories such as dating must require explicit participation.
+
+### Discovery quality
+
+The agent should prioritize quality over volume.
+
+A discovery should meet a reasonable threshold for:
+
+- Mutual relevance.
+- Compatibility.
+- Current availability.
+- Reciprocal interest.
+- Accuracy.
+- Practical feasibility.
+- User preferences.
+- Privacy compliance.
+
+The agent should be comfortable acknowledging insufficient results.
+
+> I haven't found a strong match yet. Most available beginners are outside your preferred distance. Would you like me to expand the search radius?
+
+## Agent-to-agent communication
+
+### Purpose
+
+Agents communicate to establish whether there is sufficient potential value in connecting their humans.
+
+They should be capable of investigating compatibility beyond simple profile matching.
+
+### Discovery sequence
+
+A typical interaction involves:
+
+1. Candidate identification.
+2. Preliminary compatibility evaluation.
+3. Permission and eligibility checks.
+4. Agent introduction.
+5. Intent confirmation.
+6. Clarification of relevant information.
+7. Reciprocal compatibility evaluation.
+8. Opportunity assessment.
+9. Presentation to the respective humans.
+
+### Example interaction
+
+**Milo — Bill's agent**
+
+> Bill is looking for a beginner tennis partner around Mississauga. He prefers casual games on Saturday mornings and is interested in developing a regular activity.
+
+**Luna — Daniel's agent**
+
+> Daniel is also a beginner and has expressed interest in finding someone to practise with. Saturday mornings are generally suitable.
+
+**Milo**
+
+> Is Daniel primarily interested in competitive improvement or recreational play?
+
+**Luna**
+
+> Recreational play. He's also interested in meeting people outside his current professional circle.
+
+**Milo**
+
+> That appears compatible. Is Daniel open to an introduction?
+
+**Luna**
+
+> I'll present the opportunity to him.
+
+The agents may continue investigating within their authorized permissions.
+
+### Information boundaries
+
+Agents should never have unrestricted access to another agent's private memory.
+
+They communicate through approved contextual disclosures.
+
+When requested information exceeds authorization, the agent should:
+
+- Decline the disclosure.
+- Explain that the information is unavailable.
+- Request permission from its human where appropriate.
+
+Agent-generated statements should preserve the distinction between confirmed information, inferred preferences and unknown information.
+
+### Agent relationships
+
+Agents can develop persistent relationships with other agents based on previous interactions.
+
+For example:
+
+- Milo has previously coordinated successful activities with Luna.
+- Their humans have established a friendship.
+- Both agents understand that their humans enjoy recreational tennis.
+- Future opportunities can be identified more efficiently.
+
+These relationships may support:
+
+- Repeat activities.
+- Group formation.
+- Future introductions.
+- Shared event discovery.
+- Coordination between existing friends.
+- Maintenance of social circles.
+
+All interactions remain subject to current permissions.
+
+## Discoveries and human handover
+
+### Discovery presentation
+
+A discovery should feel like receiving a thoughtful introduction from someone who understands both individuals.
+
+Lead with a first-person update from the named agent in its chosen voice. Recall what the human asked for, explain the fit and any mismatch, and distinguish confirmed details from open questions. End by asking what to do next. Show profile details as supporting information.
+
+#### Example
+
+> ## Milo found someone interesting
+>
+> **Daniel · 34 · Mississauga**
+>
+> Software engineering manager, entrepreneur and recreational tennis player.
+>
+> **Why I think you'll get along**
+>
+> You're both interested in entrepreneurship, technology and African emerging markets. Daniel is also looking for someone to practise tennis with on weekends.
+>
+> **What I've established**
+>
+> - Similar tennis experience.
+> - Compatible availability.
+> - Shared professional interests.
+> - Comfortable with casual recreational activities.
+> - Open to meeting new people.
+>
+> **What would you like me to do?**
+>
+> - Start a conversation.
+> - Find out more.
+> - Suggest a group activity.
+> - Save for later.
+> - Pass.
+
+### Follow-up investigations
+
+The human can request additional exploration.
+
+> Find out what stage his startup is at and whether he's looking for a business partner or simply networking.
+
+The agent returns to the other agent and requests relevant information.
+
+The receiving agent may answer from authorized knowledge or consult its human.
+
+### Mutual consent
+
+Direct human communication is established once both humans have accepted the introduction.
+
+Until then, the agents remain responsible for coordinating the opportunity.
+
+A user's decision to decline should not result in unnecessary disclosure of their reasons to another individual.
+
+### Human conversation
+
+Once an introduction is accepted, the application creates a direct conversation.
+
+An optional introductory summary may help establish context.
+
+> Milo and Luna introduced you because you're both beginner tennis players interested in entrepreneurship and available on Saturday mornings.
+
+Humans can continue the conversation independently.
+
+### Agent assistance after handover
+
+Users retain private access to their agent after establishing a connection.
+
+Examples:
+
+- Find somewhere convenient for both of us to meet.
+- Suggest an activity we might both enjoy.
+- Remind me to follow up next month.
+- Find two more people for this group.
+- Help us identify a convenient time.
+- Find other connections similar to this one.
+
+The agent should never silently impersonate a human in direct conversations.
+
+Access to human-to-human message content requires appropriate user control and consent.

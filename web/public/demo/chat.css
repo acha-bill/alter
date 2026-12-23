@@ -1,0 +1,68 @@
+/* Agent tab chat. The card fits between the header and the fixed navigation;
+   messages scroll inside it. On very short screens the page scrolls instead. */
+.agent-chat {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 620px);
+  height: calc(100svh - 100px - var(--demo-nav-space));
+  min-height: 390px;
+  max-height: 760px;
+  padding: clamp(14px, 3vw, 26px);
+  text-align: left;
+}
+.chat-head { display: flex; align-items: center; gap: 12px; }
+.chat-head svg { width: 58px; flex: none; }
+.chat-head > div { min-width: 0; }
+.chat-head h2 { font-size: 30px; }
+.chat-settings { margin: 0 0 14px; padding: 6px 14px; font-size: 13px; }
+.chat-head small { display: block; letter-spacing: 1.2px; }
+.agent-chat .chat-note { margin: 0 2px 12px; font-size: 13px; line-height: 1.4; }
+
+#agent-chat-scroll {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin-top: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 4px;
+  border-block: 1px solid #1a304620;
+}
+#agent-chat-scroll:focus-visible { outline: 3px solid #cd631d; outline-offset: 0; }
+#agent-chat-log { display: flex; flex-direction: column; gap: 8px; }
+#agent-chat-log p {
+  align-self: flex-start;
+  max-width: 88%;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 18px 18px 18px 5px;
+  background: #ffe9c2;
+  font-size: 15px;
+  line-height: 1.42;
+}
+#agent-chat-log .mine {
+  align-self: flex-end;
+  border-radius: 18px 18px 5px;
+  background: var(--ink);
+  color: var(--paper);
+}
+.chat-sender {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+#agent-chat-choices { display: flex; flex-wrap: wrap; gap: 7px; margin: 14px 0 0; }
+#agent-chat-choices legend { font-size: 13px; }
+#agent-chat-choices button { padding: 8px 14px; font-size: 14px; line-height: 1.25; }
+
+#agent-chat-form { display: flex; gap: 8px; margin-top: 12px; }
+#agent-chat-form input { flex: 1; padding: 10px 16px; border-radius: 26px; font-size: 16px; text-align: left; }
+#agent-chat-form button { flex: none; background: var(--ink); color: var(--paper); }
+#agent-chat-form button:hover:enabled { background: #ffdfa4; color: var(--ink); }
+
+@media (max-width: 360px) {
+  #agent-chat-log p { max-width: 96%; padding: 9px 12px; font-size: 14px; }
+}

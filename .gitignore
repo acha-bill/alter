@@ -1,0 +1,53 @@
+# Local credentials and service configuration
+.env
+.env.*
+!.env.example
+!.env.*.example
+!.env.template
+*.key
+*.p12
+*.pfx
+*.local.pem
+.mcp.local.json
+.railway/
+supabase/.temp/
+supabase/.branches/
+
+# Next.js, Node.js and TypeScript
+node_modules/
+.next/
+out/
+dist/
+.turbo/
+.pnpm-store/
+next-env.d.ts
+*.tsbuildinfo
+.eslintcache
+
+# Go executables and test output
+/bin/
+*.test
+*.exe
+coverage.out
+*.prof
+
+# Playwright and coverage
+.playwright-mcp/
+playwright-report/
+blob-report/
+test-results/
+playwright/.cache/
+playwright/.auth/
+coverage/
+
+# Local asset processing and logs
+/.asset-cache/
+/tmp/
+*.log
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*.local.json
+*.swp
