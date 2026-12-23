@@ -89,6 +89,7 @@ func build(t testing.TB, engine llm.Engine, log *slog.Logger) *Env {
 	e.Intention = intention.New(d, cat, engine, rules, e.Network, e.Discovery, e.Plans, e.Events)
 	plans := plan.New(d, cat, e.Chats, e.Notes, e.Memories, engine, e.Events)
 	island := world.New(d, cat, e.People)
+	e.Network.Island = island
 	e.Use(e.People, e.Memories, e.Notes, e.Chats, e.Network, e.Discovery, e.Intention, plans, island,
 		agentchat.New(d, engine, e.Memories, e.Intention, e.Discovery, plans, e.Plans, e.Events, island))
 	return e

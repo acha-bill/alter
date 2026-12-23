@@ -61,6 +61,7 @@ type (
 	}
 	World interface {
 		Whereabouts(ctx context.Context) (string, error)
+		MeetingRecaps(ctx context.Context, q db.Querier, times []time.Time) ([]string, error)
 	}
 )
 
@@ -103,11 +104,13 @@ type Message struct {
 	CreatedAt   time.Time    `json:"created_at"`
 
 	draft *llm.Draft
+	recap bool
 }
 
 // stored is the card column. A draft too thin to be an intention yet waits here
 // for the next answer and never reaches the client.
 type stored struct {
+	Recap bool       `json:"recap,omitempty"`
 	Type  string     `json:"type,omitempty"`
 	ID    *uuid.UUID `json:"id,omitempty"`
 	Draft *llm.Draft `json:"draft,omitempty"`
@@ -134,11 +137,35 @@ func scan(row pgx.CollectableRow) (Message, error) {
 	if err := json.Unmarshal(card, &c); err != nil {
 		return m, err
 	}
-	m.draft = c.Draft
+	m.draft, m.recap = c.Draft, c.Recap
 	if c.Type != "" && c.ID != nil {
 		m.Card = &Card{c.Type, *c.ID}
 	}
 	return m, nil
+}
+
+// Resolve visible meetings on read so a block also removes the name from
+// previous replies. The private transcript stores only the generic fallback.
+func (s *Service) resolveRecaps(ctx context.Context, q db.Querier, messages []Message) error {
+	var times []time.Time
+	for _, m := range messages {
+		if m.recap {
+			times = append(times, m.CreatedAt)
+		}
+	}
+	if len(times) == 0 {
+		return nil
+	}
+	replies, err := s.world.MeetingRecaps(ctx, q, times)
+	if err != nil {
+		return err
+	}
+	for i := range messages {
+		if messages[i].recap {
+			messages[i].Body, replies = replies[0], replies[1:]
+		}
+	}
+	return nil
 }
 
 type cursor struct {
@@ -160,6 +187,9 @@ func (s *Service) list(ctx context.Context, r *http.Request) (any, error) {
 	}
 	all, err := pgx.CollectRows(rows, scan)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.resolveRecaps(ctx, s.DB, all); err != nil {
 		return nil, err
 	}
 	usage, err := s.plans.Allowance(ctx, s.DB, me, entitlement.AgentMessage)
@@ -198,6 +228,8 @@ var offRecord = regexp.MustCompile(`(?i)\b(?:don'?t|do not) (?:remember|save|sto
 // requests to find someone should still go through the normal conversation.
 var checkIn = regexp.MustCompile(`(?i)^(?:hey[ ,]+)?(?:where (?:on the (?:island|map) )?are you(?: and what are you doing)?|what are you (?:doing|up to))(?: on the (?:island|map))?(?: (?:right )?now| at the moment)?$`)
 
+var meetingQuestion = regexp.MustCompile(`(?i)^(?:hey[ ,]+)?(?:who(?: did you| have you|['’]ve you) (?:meet|met|talk(?:ed)? to|chat(?:ted)? with|run into)|(?:did you|have you) (?:meet|met|talk(?:ed)? to|chat(?:ted)? with|run into) anyone(?: new)?)(?: on the island)?(?: today| so far today)?$`)
+
 func (s *Service) send(ctx context.Context, r *http.Request) (any, error) {
 	in, err := httpx.Decode[request](r)
 	if err != nil {
@@ -219,13 +251,12 @@ func (s *Service) send(ctx context.Context, r *http.Request) (any, error) {
 	}
 	// Refuse before any words are written, and undo the count until the reply exists.
 	errUndo := errors.New("undo")
-	err = db.Tx(ctx, s.DB, func(tx pgx.Tx) error {
+	if err := db.Tx(ctx, s.DB, func(tx pgx.Tx) error {
 		if err := s.plans.Consume(ctx, tx, me, entitlement.AgentMessage, in.ClientID.String()); err != nil {
 			return err
 		}
 		return errUndo
-	})
-	if !errors.Is(err, errUndo) {
+	}); !errors.Is(err, errUndo) {
 		return nil, err
 	}
 
@@ -234,12 +265,18 @@ func (s *Service) send(ctx context.Context, r *http.Request) (any, error) {
 	var draft *openDraft
 	var res llm.ConverseResult
 	question := strings.Trim(offRecord.ReplaceAllString(in.Body, ""), " \n\t.,?!")
-	if checkIn.MatchString(strings.Join(strings.Fields(question), " ")) {
+	question = strings.Join(strings.Fields(question), " ")
+	recap := meetingQuestion.MatchString(question)
+	switch {
+	case recap:
+		keep = false
+		res.Reply = "You can see my island chats in Discoveries."
+	case checkIn.MatchString(question):
 		// The place changes as the agent walks. Keep this exchange in the
 		// private transcript but out of later model context and memory.
 		keep = false
 		res.Reply, err = s.world.Whereabouts(ctx)
-	} else {
+	default:
 		input, draft, err = s.context(ctx, me, in, keep)
 		if err != nil {
 			return nil, err
@@ -284,6 +321,9 @@ func (s *Service) send(ctx context.Context, r *http.Request) (any, error) {
 			about = a.card.ID
 		}
 		var card *stored
+		if recap {
+			a.card.Recap = true
+		}
 		if a.card != (stored{}) {
 			card = &a.card
 		}
@@ -326,6 +366,13 @@ func (s *Service) earlier(ctx context.Context, q db.Querier, me, client uuid.UUI
 	}
 	if out.Reply, err = one(`id = $2`, uuid.NewSHA1(out.Message.ID, []byte("reply"))); err != nil {
 		return out, false, err
+	}
+	if out.Reply.recap {
+		reply := []Message{out.Reply}
+		if err := s.resolveRecaps(ctx, q, reply); err != nil {
+			return out, false, err
+		}
+		out.Reply = reply[0]
 	}
 	out.Usage, err = s.plans.Allowance(ctx, q, me, entitlement.AgentMessage)
 	return out, true, err

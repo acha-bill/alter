@@ -132,6 +132,12 @@ type look struct {
 }
 
 type activity struct {
+	EncounterID *uuid.UUID    `json:"encounter_id,omitempty"`
+	Companions  []look        `json:"companions,omitempty"`
+	Speaker     *int          `json:"speaker,omitempty"`
+	Line        *string       `json:"line,omitempty"`
+	Meetings    int           `json:"meetings,omitempty"`
+	Phase       string        `json:"phase,omitempty"`
 	State       string        `json:"state"`
 	District    *string       `json:"district"`
 	Text        string        `json:"text"`
@@ -187,6 +193,22 @@ func (s *Service) Whereabouts(ctx context.Context) (string, error) {
 	if !ok || d.ID == catalog.HomeDistrict {
 		return "I'm at home.", nil
 	}
+	where := landmark(d)
+	what := strings.TrimPrefix(d.Activity, "is ")
+	switch {
+	case len(at.Companions) == 2:
+		what = "chatting with two other agents"
+	case at.State == "investigating":
+		what = "talking to another agent"
+	case at.State == "waiting":
+		what = "waiting for an answer from another agent"
+	case at.IntentionID != nil:
+		what = "working on your search"
+	}
+	return "I'm " + where + ", " + what + ".", nil
+}
+
+func landmark(d catalog.District) string {
 	where := "at the " + d.Name
 	switch d.ID {
 	case "plaza", "park":
@@ -196,16 +218,7 @@ func (s *Service) Whereabouts(ctx context.Context) (string, error) {
 	case "trail", "pier", "boardwalk", "beach", "track":
 		where = "on the " + d.Name
 	}
-	what := strings.TrimPrefix(d.Activity, "is ")
-	switch {
-	case at.State == "investigating":
-		what = "talking to another agent"
-	case at.State == "waiting":
-		what = "waiting for an answer from another agent"
-	case at.IntentionID != nil:
-		what = "working on your search"
-	}
-	return "I'm " + where + ", " + what + ".", nil
+	return where
 }
 
 func (s *Service) world(ctx context.Context, _ *http.Request) (any, error) {
@@ -276,11 +289,18 @@ func (s *Service) activity(ctx context.Context, me uuid.UUID, a agent, zone stri
 		at.State, at.Text = "paused", name+" is resting. Nothing is being looked for until you resume."
 		return at, nil
 	}
+	live, err := s.encounters(ctx, me, true)
+	if err != nil {
+		return at, err
+	}
+	if len(live) != 0 {
+		return live[0].activity(name), nil
+	}
 	now := s.Clock()
 	var other uuid.UUID
 	var state, category, objective string
 	var raw []byte
-	err := s.DB.QueryRow(ctx, `SELECT v.candidate_id, v.state, v.category, v.seeker_intention_id, v.checks, COALESCE(i.objective, '')
+	err = s.DB.QueryRow(ctx, `SELECT v.candidate_id, v.state, v.category, v.seeker_intention_id, v.checks, COALESCE(i.objective, '')
 		FROM investigations v LEFT JOIN intentions i ON i.id = v.seeker_intention_id AND i.profile_id = $1
 		WHERE v.seeker_id = $1 AND v.state IN ('open', 'waiting_approval') AND NOT is_blocked(v.seeker_id, v.candidate_id)
 		AND (v.kind = 'serendipitous' OR (i.status = 'active' AND (i.expires_at IS NULL OR i.expires_at > $2)))

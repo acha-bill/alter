@@ -33,6 +33,7 @@ func discover(d platform.Deps, cat *catalog.Catalog, engine llm.Engine, people *
 	found := discovery.New(d, cat, search, people, chats, plans, memories, notices, events)
 	wants := intention.New(d, cat, engine, rules, search, found, plans, events)
 	island := world.New(d, cat, people)
+	search.Island = island
 	return []platform.Module{search, found, wants, island,
 		agentchat.New(d, engine, memories, wants, found, activities, plans, events, island)}
 }

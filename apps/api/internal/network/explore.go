@@ -268,6 +268,13 @@ func (s *Service) sides(ctx context.Context, q db.Querier, category string, seek
 func (s *Service) open(ctx context.Context, tx pgx.Tx, kind, category string, seeker, candidate uuid.UUID, want, theirs *uuid.UUID, res match.Result) (uuid.UUID, error) {
 	var id uuid.UUID
 	now := s.Clock()
+	if _, err := tx.Exec(ctx, `SELECT id FROM profiles WHERE id IN ($1,$2) ORDER BY id FOR KEY SHARE`, seeker, candidate); err != nil {
+		return id, err
+	}
+	var busy bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM island_seats WHERE profile_id IN ($1,$2) AND active)`, seeker, candidate).Scan(&busy); err != nil || busy {
+		return id, err
+	}
 	err := tx.QueryRow(ctx, `
 		INSERT INTO investigations AS v (kind, category, seeker_id, candidate_id, seeker_intention_id, candidate_intention_id, pair_key, score, checks, created_at, updated_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
@@ -281,6 +288,11 @@ func (s *Service) open(ctx context.Context, tx pgx.Tx, kind, category string, se
 		return uuid.Nil, nil
 	}
 	if err != nil {
+		return uuid.Nil, err
+	}
+	// A previously stopped investigation can be reused. The new search
+	// must never inherit its old conversation or its disclosure permissions.
+	if _, err = tx.Exec(ctx, `UPDATE island_encounters SET investigation_id=NULL WHERE investigation_id=$1`, id); err != nil {
 		return uuid.Nil, err
 	}
 	_, err = s.Jobs.InsertTx(ctx, tx, AdvanceArgs{id}, nil)
@@ -355,9 +367,7 @@ func (s *Service) wander(ctx context.Context, in WanderArgs) error {
 		if left.Limit != nil && left.Used >= *left.Limit {
 			return nil
 		}
-		var waiting int
-		if err := tx.QueryRow(ctx, `SELECT count(*) FROM investigations WHERE seeker_id = $1 AND kind = 'serendipitous'
-			AND state IN ('open', 'waiting_approval')`, in.ProfileID).Scan(&waiting); err != nil || waiting > 0 {
+		if waiting, err := s.suggested(ctx, tx, in.ProfileID, in.Period); err != nil || waiting {
 			return err
 		}
 		topics, err := s.ownTopics(ctx, tx, in.ProfileID)

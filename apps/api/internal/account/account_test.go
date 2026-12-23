@@ -461,18 +461,27 @@ func TestExportIsCompleteAndPrivate(t *testing.T) {
 	maya, noah := e.MemberWithAgent(t, "Maya", "Pip"), e.MemberWithAgent(t, "Noah", "Bo")
 	subscribe(t, e, maya)
 	live(t, e, s, maya, noah)
+	guest := e.MemberWithAgent(t, "Ivy", "Sol")
+	e.Exec(t, `WITH chat AS (
+ INSERT INTO island_encounters(district,category,state,started_at,updated_at,next_at,expires_at)
+ VALUES('market','friendship','closed',now(),now(),now(),now()) RETURNING id),
+ seats AS (INSERT INTO island_seats(encounter_id,profile_id,seat,active)
+ SELECT id,$1::uuid,0,false FROM chat UNION ALL SELECT id,$2::uuid,1,false FROM chat RETURNING encounter_id,profile_id,seat)
+ INSERT INTO island_turns(encounter_id,speaker_id,ordinal,body,published_at)
+ SELECT encounter_id,profile_id,seat,CASE WHEN seat=0 THEN 'mine-walk' ELSE 'theirs-walk' END,now() FROM seats
+ UNION ALL SELECT encounter_id,profile_id,2,'unpublished-walk',NULL FROM seats WHERE seat=0`, maya.ID, guest.ID)
 	res := e.Do(t, maya, "GET", "/v1/me/export", nil)
 	if res.Status != 200 {
 		t.Fatalf("%d %s", res.Status, res.Body)
 	}
 	text := string(res.Body)
-	for _, want := range []string{"mine-summary", "mine-memory", "mine-intention", "mine-chat", "mine-notice", "mine-event", "mine-said", "mine-question",
+	for _, want := range []string{"mine-walk", "mine-summary", "mine-memory", "mine-intention", "mine-chat", "mine-notice", "mine-event", "mine-said", "mine-question",
 		"mine-card", "mine-reminder", "mine-group", "mine-message", "mine-plan", "mine-report", "mine-note", "Noah", "photo_url", maya.Email} {
 		if !strings.Contains(text, want) {
 			t.Errorf("missing %s", want)
 		}
 	}
-	for _, private := range []string{"theirs-", noah.ID.String(), noah.Email} {
+	for _, private := range []string{"unpublished-walk", guest.ID.String(), "theirs-", noah.ID.String(), noah.Email} {
 		if strings.Contains(text, private) {
 			t.Errorf("another member's %s is in the export", private)
 		}

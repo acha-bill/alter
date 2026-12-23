@@ -14,8 +14,37 @@ import (
 // introduction between two members. It joins the caller's transaction, is safe to
 // repeat, and says nothing to either side about why.
 func EndContact(ctx context.Context, tx pgx.Tx, a, b uuid.UUID) error {
+	// A block ends the entire shared conversation, including in a trio.
+	rows, err := tx.Query(ctx, `UPDATE island_encounters e SET state='cancelled' WHERE e.id IN (
+ SELECT x.encounter_id FROM island_seats x JOIN island_seats y USING(encounter_id) WHERE x.profile_id=$1 AND y.profile_id=$2)
+ RETURNING e.id`, a, b)
+	if err != nil {
+		return err
+	}
+	encounters, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		return err
+	}
+	for _, id := range encounters {
+		rows, err = tx.Query(ctx, `UPDATE island_seats SET active=false WHERE encounter_id=$1 RETURNING profile_id`, id)
+		if err != nil {
+			return err
+		}
+		viewers, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+		if err != nil {
+			return err
+		}
+		if _, err = tx.Exec(ctx, `DELETE FROM island_turns WHERE encounter_id=$1 AND published_at IS NULL`, id); err != nil {
+			return err
+		}
+		for _, p := range viewers {
+			if err = (realtime.Publisher{}).Publish(ctx, tx, p, realtime.WorldEvent, realtime.Payload{"id": id}); err != nil {
+				return err
+			}
+		}
+	}
 	// Lock in a fixed order, the same as every other writer, so none deadlocks.
-	rows, err := tx.Query(ctx, `SELECT id FROM investigations
+	rows, err = tx.Query(ctx, `SELECT id FROM investigations
 		WHERE (seeker_id = $1 AND candidate_id = $2) OR (seeker_id = $2 AND candidate_id = $1)
 		ORDER BY id FOR UPDATE`, a, b)
 	if err != nil {

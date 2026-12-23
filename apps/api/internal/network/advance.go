@@ -141,8 +141,12 @@ func (s *Service) Advance(ctx context.Context, id uuid.UUID) error {
 		return err
 	}
 	// Wording may call a model, so it happens with no transaction open.
+	composer := s.engine
+	if p.island {
+		composer = s.rules
+	}
 	for i := range p.cards {
-		if p.cards[i].text, err = s.engine.ComposeDiscovery(ctx, p.cards[i].input); err != nil {
+		if p.cards[i].text, err = composer.ComposeDiscovery(ctx, p.cards[i].input); err != nil {
 			return err
 		}
 	}
@@ -222,12 +226,39 @@ func (s *Service) talk(ctx context.Context, tx pgx.Tx, v investigation) (*presen
 	if err != nil {
 		return nil, err
 	}
+	var island bool
+	if v.Kind == "serendipitous" {
+		var permitted bool
+		err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM island_encounters WHERE investigation_id=$1),
+ EXISTS(SELECT 1 FROM visible_island_encounters e WHERE e.investigation_id=$1 AND NOT EXISTS(
+ SELECT 1 FROM island_seats x JOIN agents ag ON ag.profile_id=x.profile_id LEFT JOIN discovery_controls c ON c.profile_id=x.profile_id
+ WHERE x.encounter_id=e.id AND (ag.autonomy='selective' OR NOT COALESCE(c.spontaneous_enabled,true) OR NOT COALESCE(c.serendipity_enabled,true))))`, v.ID).Scan(&island, &permitted)
+		if err != nil {
+			return nil, err
+		}
+		if island {
+			if !permitted {
+				return nil, s.stop(ctx, tx, v)
+			}
+			if err = s.meetingFacts(ctx, tx, &a, &b); err != nil {
+				return nil, err
+			}
+		}
+	}
 	res := s.matcher.Compare(v.Category, a, b, metres)
 	if !res.OK {
 		if err := s.touch(ctx, tx, v.ID, "rejected"); err != nil {
 			return nil, err
 		}
 		return nil, s.home(ctx, tx, v)
+	}
+	// The two agents already spoke on the island. Keep their real exchange.
+	if island {
+		p, err := s.prepare(ctx, tx, v, a, b, res)
+		if err == nil {
+			p.island = true
+		}
+		return p, err
 	}
 	// Never let the other person's private objective determine this member's map.
 	var objective string
@@ -579,8 +610,9 @@ func (s *Service) answered(ctx context.Context, tx pgx.Tx, v investigation, q as
 
 // presentation is what both people are about to see.
 type presentation struct {
-	res   match.Result
-	cards [2]card
+	island bool
+	res    match.Result
+	cards  [2]card
 }
 
 type card struct {

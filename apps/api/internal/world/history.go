@@ -15,18 +15,23 @@ import (
 
 // Conversation is the member's view of an agent exchange, never a human chat.
 type Conversation struct {
-	ID          uuid.UUID          `json:"id"`
-	District    string             `json:"district"`
-	Partner     look               `json:"partner"`
-	Status      string             `json:"status"`
-	DiscoveryID *uuid.UUID         `json:"discovery_id"`
-	UpdatedAt   time.Time          `json:"updated_at"`
-	Checks      []match.Check      `json:"checks"`
-	Exchange    []ConversationTurn `json:"exchange"`
+	Spontaneous      bool               `json:"spontaneous,omitempty"`
+	Meetings         int                `json:"meetings,omitempty"`
+	PreviousDistrict *string            `json:"previous_district,omitempty"`
+	Participants     []look             `json:"participants,omitempty"`
+	ID               uuid.UUID          `json:"id"`
+	District         string             `json:"district"`
+	Partner          look               `json:"partner"`
+	Status           string             `json:"status"`
+	DiscoveryID      *uuid.UUID         `json:"discovery_id"`
+	UpdatedAt        time.Time          `json:"updated_at"`
+	Checks           []match.Check      `json:"checks"`
+	Exchange         []ConversationTurn `json:"exchange"`
 }
 
 // A nil body permits showing the action only. Never reconstruct it from a profile.
 type ConversationTurn struct {
+	Speaker   string    `json:"speaker,omitempty"`
 	From      string    `json:"from"`
 	Kind      string    `json:"kind"`
 	Body      *string   `json:"body"`
@@ -149,6 +154,20 @@ func (s *Service) conversations(ctx context.Context, _ *http.Request) (any, erro
 	if err != nil {
 		return nil, err
 	}
+	walks, err := s.encounters(ctx, auth.Profile(ctx).ID, false)
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range walks {
+		items = append(items, e.Conversation)
+	}
+	slices.SortFunc(items, func(a, b Conversation) int {
+		if a.UpdatedAt.Equal(b.UpdatedAt) {
+			return slices.Compare(a.ID[:], b.ID[:])
+		}
+		return b.UpdatedAt.Compare(a.UpdatedAt)
+	})
+	items = items[:min(30, len(items))]
 	if items == nil {
 		items = []Conversation{}
 	}

@@ -102,7 +102,8 @@ func (s *Service) eraseData(ctx context.Context, id uuid.UUID) error {
 					UNION ALL SELECT id FROM reminders WHERE profile_id = $1
 					UNION ALL SELECT id FROM notifications WHERE profile_id = $1
 					UNION ALL SELECT id FROM discoveries WHERE profile_id = $1 OR other_id = $1
-					UNION ALL SELECT id FROM investigations WHERE seeker_id = $1 OR candidate_id = $1) x
+					UNION ALL SELECT encounter_id FROM island_seats WHERE profile_id = $1
+ UNION ALL SELECT id FROM investigations WHERE seeker_id = $1 OR candidate_id = $1) x
 				WHERE strpos(j.args::text, x.id::text) > 0)`,
 			// A group outlives its owner: the member who joined first takes over.
 			`UPDATE groups g SET owner_id = m.profile_id FROM (
@@ -113,6 +114,7 @@ func (s *Service) eraseData(ctx context.Context, id uuid.UUID) error {
 				WHERE g.owner_id = $1 AND m.group_id = g.id`,
 			// Reports stay for their retention period without saying whom they were about.
 			`UPDATE reports SET subject_ref = NULL WHERE subject_id = $1 OR reporter_id = $1 OR subject_ref = $1`,
+			`DELETE FROM island_encounters WHERE id IN (SELECT encounter_id FROM island_seats WHERE profile_id=$1)`,
 			// Everything else goes with this row. Group messages stay without a sender.
 			`DELETE FROM profiles WHERE id = $1`,
 		} {
@@ -132,7 +134,9 @@ func (s *Service) tellOthers(ctx context.Context, tx pgx.Tx, id uuid.UUID) error
 		SELECT o.profile_id, 'conversation.updated', 'conversation_id', o.conversation_id
 		FROM conversation_members m JOIN conversation_members o USING (conversation_id)
 		WHERE m.profile_id = $1 AND o.profile_id <> $1 AND o.left_at IS NULL
-		UNION SELECT o.profile_id, 'group.updated', 'id', o.group_id
+		UNION SELECT o.profile_id,'world.event','id',o.encounter_id FROM island_seats m JOIN island_seats o USING(encounter_id)
+ WHERE m.profile_id=$1 AND o.profile_id<>$1
+ UNION SELECT o.profile_id, 'group.updated', 'id', o.group_id
 		FROM group_members m JOIN group_members o USING (group_id)
 		WHERE m.profile_id = $1 AND o.profile_id <> $1 AND o.state IN ('joined', 'invited')
 		UNION SELECT profile_id, 'discovery.updated', 'id', id FROM discoveries WHERE other_id = $1`, id)

@@ -16,6 +16,8 @@ import (
 
 // Controls is the contract's DiscoveryControls.
 type Controls struct {
+	SpontaneousEnabled    *bool    `json:"spontaneous_enabled,omitempty"`
+	SocialMode            string   `json:"social_mode,omitempty"`
 	SerendipityEnabled    bool     `json:"serendipity_enabled"`
 	SerendipityCategories []string `json:"serendipity_categories"` // empty means every kind but sensitive ones
 	ExcludedCategories    []string `json:"excluded_categories"`
@@ -26,10 +28,11 @@ type Controls struct {
 
 // Controls reads what the member allows.
 func (s *Service) Controls(ctx context.Context, q db.Querier, me uuid.UUID) (Controls, error) {
-	c := Controls{true, []string{}, []string{}, []string{}, 25, "weekly"}
-	err := q.QueryRow(ctx, `SELECT serendipity_enabled, serendipity_categories, excluded_categories, excluded_topics, max_distance_km, frequency
+	enabled := true
+	c := Controls{&enabled, "balanced", true, []string{}, []string{}, []string{}, 25, "weekly"}
+	err := q.QueryRow(ctx, `SELECT spontaneous_enabled,social_mode,serendipity_enabled, serendipity_categories, excluded_categories, excluded_topics, max_distance_km, frequency
 		FROM discovery_controls WHERE profile_id = $1`, me).
-		Scan(&c.SerendipityEnabled, &c.SerendipityCategories, &c.ExcludedCategories, &c.ExcludedTopics, &c.MaxDistanceKM, &c.Frequency)
+		Scan(&c.SpontaneousEnabled, &c.SocialMode, &c.SerendipityEnabled, &c.SerendipityCategories, &c.ExcludedCategories, &c.ExcludedTopics, &c.MaxDistanceKM, &c.Frequency)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = nil
 	}
@@ -58,15 +61,20 @@ func (s *Service) SetControls(ctx context.Context, tx pgx.Tx, me uuid.UUID, c Co
 	if c.MaxDistanceKM < 1 || c.MaxDistanceKM > 20000 {
 		return c, httpx.Invalid("Choose a distance from 1 to 20,000 km.")
 	}
+	if c.SocialMode != "" && c.SocialMode != "reserved" && c.SocialMode != "balanced" && c.SocialMode != "outgoing" {
+		return c, httpx.Invalid("Choose Reserved, Balanced or Outgoing.")
+	}
 	if c.Frequency != "daily" && c.Frequency != "weekly" && c.Frequency != "monthly" {
 		return c, httpx.Invalid("Choose daily, weekly or monthly.")
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO discovery_controls (profile_id, serendipity_enabled, serendipity_categories, excluded_categories,
-			excluded_topics, max_distance_km, frequency) VALUES ($1, $2, $3, $4, $5, $6, $7)
+	if err := tx.QueryRow(ctx, `INSERT INTO discovery_controls (profile_id, serendipity_enabled, serendipity_categories, excluded_categories,
+			excluded_topics, max_distance_km, frequency,spontaneous_enabled,social_mode) VALUES ($1, $2, $3, $4, $5, $6, $7,COALESCE($8,true),COALESCE(NULLIF($9,''),'balanced'))
 		ON CONFLICT (profile_id) DO UPDATE SET serendipity_enabled = EXCLUDED.serendipity_enabled, serendipity_categories = EXCLUDED.serendipity_categories,
 			excluded_categories = EXCLUDED.excluded_categories, excluded_topics = EXCLUDED.excluded_topics,
-			max_distance_km = EXCLUDED.max_distance_km, frequency = EXCLUDED.frequency`,
-		me, c.SerendipityEnabled, c.SerendipityCategories, c.ExcludedCategories, c.ExcludedTopics, c.MaxDistanceKM, c.Frequency); err != nil {
+			max_distance_km = EXCLUDED.max_distance_km, frequency = EXCLUDED.frequency,
+ spontaneous_enabled=COALESCE($8,discovery_controls.spontaneous_enabled),social_mode=COALESCE(NULLIF($9,''),discovery_controls.social_mode)
+ RETURNING spontaneous_enabled,social_mode`,
+		me, c.SerendipityEnabled, c.SerendipityCategories, c.ExcludedCategories, c.ExcludedTopics, c.MaxDistanceKM, c.Frequency, c.SpontaneousEnabled, c.SocialMode).Scan(&c.SpontaneousEnabled, &c.SocialMode); err != nil {
 		return c, err
 	}
 	return c, s.Realtime.Publish(ctx, tx, me, realtime.MeUpdated, nil)

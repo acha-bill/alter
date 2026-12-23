@@ -47,6 +47,9 @@ type (
 // language engine only words what policy has already cleared.
 type Service struct {
 	platform.Deps
+	Island interface {
+		WalkStop(uuid.UUID, string, string, time.Time) string
+	}
 	cat     *catalog.Catalog
 	matcher *match.Matcher
 	engine  llm.Engine
@@ -96,6 +99,7 @@ func (NewcomerArgs) Kind() string { return "network.newcomer" }
 func (SweepArgs) Kind() string    { return "network.sweep" }
 
 func (s *Service) Workers(w *river.Workers) {
+	s.islandWorkers(w)
 	river.AddWorker(w, river.WorkFunc(func(ctx context.Context, j *river.Job[ExploreArgs]) error {
 		return s.explore(ctx, j.Args, j.ID)
 	}))
@@ -108,7 +112,7 @@ func (s *Service) Workers(w *river.Workers) {
 }
 
 func (s *Service) Schedules() []*river.PeriodicJob {
-	return []*river.PeriodicJob{jobs.Every(15*time.Second, SweepArgs{})}
+	return []*river.PeriodicJob{jobs.Every(15*time.Second, SweepArgs{}), jobs.Every(20*time.Second, MeetArgs{}), jobs.Every(5*time.Second, SpeakArgs{})}
 }
 
 // Explore queues a search in the transaction that made the intention searchable.

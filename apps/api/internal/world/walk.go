@@ -9,6 +9,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/google/uuid"
+
 	"alter/internal/catalog"
 	"alter/internal/match"
 )
@@ -129,6 +131,11 @@ func (walks island) visit(a agent, now time.Time, zone, origin string) activity 
 		recent[i%4] = origin
 	}
 	return activity{State: "exploring", District: &origin, Text: a.Name + " " + selected.Activity + ".", Checks: []match.Check{}}
+}
+
+// WalkStop locates an idle agent on the same itinerary used by the map.
+func (s *Service) WalkStop(agentID uuid.UUID, personalityID, zone string, now time.Time) string {
+	return *s.walks.visit(agent{ID: agentID, PersonalityID: personalityID}, now, zone, "").District
 }
 
 // Give the search the first few minutes, then take occasional one-minute

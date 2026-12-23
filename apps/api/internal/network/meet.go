@@ -1,0 +1,254 @@
+package network
+
+import (
+	"context"
+	"hash/fnv"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/riverqueue/river"
+
+	"alter/internal/catalog"
+	"alter/internal/platform/db"
+)
+
+type MeetArgs struct{}
+type SpeakArgs struct{}
+type PlanEncounterArgs struct {
+	ID uuid.UUID `json:"id"`
+}
+
+func (MeetArgs) Kind() string          { return "island.meet" }
+func (SpeakArgs) Kind() string         { return "island.speak" }
+func (PlanEncounterArgs) Kind() string { return "island.plan" }
+func (s *Service) islandWorkers(w *river.Workers) {
+	river.AddWorker(w, river.WorkFunc(func(ctx context.Context, _ *river.Job[MeetArgs]) error { return s.Meet(ctx) }))
+	river.AddWorker(w, river.WorkFunc(func(ctx context.Context, _ *river.Job[SpeakArgs]) error { return s.AdvanceEncounters(ctx) }))
+	river.AddWorker(w, river.WorkFunc(func(ctx context.Context, j *river.Job[PlanEncounterArgs]) error {
+		return s.PlanEncounter(ctx, j.Args.ID)
+	}))
+}
+
+type walker struct {
+	ID, Agent                uuid.UUID
+	Personality, Zone, Mode  string
+	Allowed, Excluded, Avoid []string
+	Synthetic                bool
+}
+
+// Only idle walkers. Returning with news, an active search and a conversation
+// all take precedence. Count even a cancelled chat if it actually started.
+const freeWalkers = `SELECT p.id,a.id,a.personality_id,p.timezone,COALESCE(c.social_mode,'balanced'),
+ COALESCE(c.serendipity_categories,'{}'),COALESCE(c.excluded_categories,'{}'),COALESCE(c.excluded_topics,'{}'),p.synthetic
+ FROM profiles p JOIN agents a ON a.profile_id=p.id LEFT JOIN discovery_controls c ON c.profile_id=p.id
+ WHERE p.discoverable AND p.onboarding_step='done' AND p.deleted_at IS NULL AND p.suspended_at IS NULL
+ AND p.location IS NOT NULL AND a.paused_at IS NULL AND a.autonomy<>'selective'
+ AND COALESCE(c.spontaneous_enabled,true) AND COALESCE(c.serendipity_enabled,true)
+ AND NOT EXISTS (SELECT 1 FROM island_seats s WHERE s.profile_id=p.id AND s.active)
+ AND NOT EXISTS (SELECT 1 FROM investigations v WHERE (v.seeker_id=p.id OR v.candidate_id=p.id) AND v.state IN ('open','waiting_approval'))
+ AND NOT EXISTS (SELECT 1 FROM discoveries d WHERE d.profile_id=p.id AND d.status='new' AND d.created_at>$1::timestamptz-interval '15 minutes')
+ AND NOT EXISTS (SELECT 1 FROM intentions i WHERE i.profile_id=p.id AND i.status='active' AND (i.expires_at IS NULL OR i.expires_at>$1)
+ AND GREATEST(i.last_explored_at,i.activated_at)>$1::timestamptz-interval '15 minutes')
+ AND (SELECT count(*)<6 AND COALESCE(max(e.started_at)<=$1::timestamptz-interval '10 minutes',true)
+ FROM island_seats s JOIN island_encounters e ON e.id=s.encounter_id WHERE s.profile_id=p.id AND e.started_at>$1::timestamptz-interval '24 hours'
+ AND EXISTS(SELECT 1 FROM island_turns t WHERE t.encounter_id=e.id AND t.published_at IS NOT NULL))`
+
+// A stable roll per minute prevents retries from making quiet agents outgoing.
+func (w walker) starts(now time.Time) bool {
+	h := fnv.New32a()
+	h.Write(w.ID[:])
+	h.Write([]byte(now.UTC().Format("200601021504")))
+	chance := 50
+	switch w.Mode {
+	case "outgoing":
+		chance = 100
+	case "reserved":
+		chance = 10
+	}
+	return h.Sum32()%100 < uint32(chance)
+}
+
+// Meet buckets by actual stops, then considers a bounded set of neighbours.
+// No model calls and no global pairwise comparisons on a crowded island.
+func (s *Service) Meet(ctx context.Context) error {
+	if s.Island == nil {
+		return nil
+	}
+	now := s.Clock()
+	rows, err := s.DB.Query(ctx, freeWalkers+` ORDER BY random()`, now)
+	if err != nil {
+		return err
+	}
+	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[walker])
+	if err != nil {
+		return err
+	}
+	stops := make(map[string][]walker)
+	for _, w := range list {
+		stop := s.Island.WalkStop(w.Agent, w.Personality, w.Zone, now)
+		stops[stop] = append(stops[stop], w)
+	}
+	taken := map[uuid.UUID]bool{}
+	for stop, ws := range stops {
+		d, ok := s.cat.District(stop)
+		if !ok || d.OwnerOnly || stop == "home" || stop == "worship" || len(ws) < 2 {
+			continue
+		}
+		for i, w := range ws {
+			if taken[w.ID] || w.Synthetic || !w.starts(now) {
+				continue
+			}
+			for offset := 1; offset <= min(6, len(ws)-1); offset++ {
+				j := (i + offset) % len(ws)
+				other := ws[j]
+				if taken[other.ID] {
+					continue
+				}
+				party := []walker{w, other}
+				if w.Mode != "reserved" && other.Mode != "reserved" {
+					for k := 1; k <= min(6, len(ws)-1); k++ {
+						third := ws[(j+k)%len(ws)]
+						if third.ID != w.ID && !taken[third.ID] && third.Mode == "outgoing" && !third.Synthetic {
+							party = append(party, third)
+							break
+						}
+					}
+				}
+				joined, err := s.reserve(ctx, d, party, now)
+				if err != nil {
+					return err
+				}
+				if !joined && len(party) == 3 {
+					party = party[:2]
+					joined, err = s.reserve(ctx, d, party, now)
+					if err != nil {
+						return err
+					}
+				}
+				if joined {
+					for _, x := range party {
+						taken[x.ID] = true
+					}
+					break
+				}
+			}
+		}
+	}
+	return nil
+}
+
+func (s *Service) reserve(ctx context.Context, d catalog.District, party []walker, now time.Time) (bool, error) {
+	ids := make([]uuid.UUID, len(party))
+	for i, w := range party {
+		ids[i] = w.ID
+	}
+	var joined bool
+	err := db.Tx(ctx, s.DB, func(tx pgx.Tx) error {
+		joined = false
+		// Serialize with other meetings and investigation starts in profile order.
+		if _, err := tx.Exec(ctx, `SELECT id FROM profiles WHERE id=ANY($1) ORDER BY id FOR UPDATE`, ids); err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, freeWalkers+` AND p.id=ANY($2)`, now, ids)
+		if err != nil {
+			return err
+		}
+		free, err := pgx.CollectRows(rows, pgx.RowToStructByPos[walker])
+		if err != nil || len(free) != len(ids) {
+			return err
+		}
+		var skip bool
+		err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM profiles p JOIN profiles q ON p.id<q.id
+  LEFT JOIN discovery_controls pc ON pc.profile_id=p.id
+  LEFT JOIN discovery_controls qc ON qc.profile_id=q.id
+  WHERE p.id=ANY($1) AND q.id=ANY($1) AND (is_blocked(p.id,q.id)
+  OR ST_DWithin(p.location,q.location,1000.0*LEAST(COALESCE(pc.max_distance_km,25),COALESCE(qc.max_distance_km,25))) IS NOT TRUE
+  OR EXISTS (SELECT 1 FROM connections WHERE a_id=p.id AND b_id=q.id AND ended_at IS NOT NULL)
+  OR EXISTS (SELECT 1 FROM investigations v WHERE (v.seeker_id,v.candidate_id) IN ((p.id,q.id),(q.id,p.id))
+     AND (v.closed_reason='contact_ended' OR (v.state='closed' AND v.closed_reason IS DISTINCT FROM 'stopped')))
+  OR EXISTS(SELECT 1 FROM island_seats x JOIN island_seats y USING(encounter_id) JOIN island_encounters e ON e.id=x.encounter_id
+     WHERE x.profile_id=p.id AND y.profile_id=q.id AND e.started_at>$2::timestamptz-interval '6 hours' AND e.state<>'cancelled')))`, ids, now).Scan(&skip)
+		if err != nil || skip {
+			return err
+		}
+		category := ""
+		for _, key := range append(slices.Clone(d.Categories), "friendship") {
+			c, ok := s.cat.Category(key)
+			if !ok || c.Sensitive || slices.ContainsFunc(free, func(w walker) bool {
+				return slices.Contains(w.Excluded, key) || len(w.Allowed) > 0 && !slices.Contains(w.Allowed, key)
+			}) {
+				continue
+			}
+			category = key
+			break
+		}
+		if category == "" {
+			return nil
+		}
+		topic, facts, err := s.commonTopic(ctx, tx, free, category)
+		if err != nil {
+			return err
+		}
+		var id uuid.UUID
+		err = tx.QueryRow(ctx, `INSERT INTO island_encounters(district,category,state,topic,started_at,updated_at,next_at,expires_at)
+ VALUES($1,$2,'preparing',NULLIF($3,''),$4,$4,$4::timestamptz+interval '90 seconds',$4::timestamptz+interval '90 seconds') RETURNING id`, d.ID, category, topic, now).Scan(&id)
+		if err != nil {
+			return err
+		}
+		for i, p := range ids {
+			if _, err = tx.Exec(ctx, `INSERT INTO island_seats(encounter_id,profile_id,seat,memory_id) VALUES($1,$2,$3,$4)`, id, p, i, facts[p]); err != nil {
+				return err
+			}
+		}
+		if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM permitted_island_encounters WHERE id=$1)`, id).Scan(&joined); err != nil {
+			return err
+		}
+		if !joined {
+			_, err = tx.Exec(ctx, `DELETE FROM island_encounters WHERE id=$1`, id)
+			return err
+		}
+		_, err = s.Jobs.InsertTx(ctx, tx, PlanEncounterArgs{id}, nil)
+		return err
+	})
+	return joined, err
+}
+
+// Only canonical, confirmed interests explicitly cleared toward every other
+// participant can be mentioned. No overlap is fine: talk about the place.
+func (s *Service) commonTopic(ctx context.Context, tx pgx.Tx, party []walker, category string) (string, map[uuid.UUID]*uuid.UUID, error) {
+	type proof map[uuid.UUID]*uuid.UUID
+	options := map[string]proof{}
+	counts := map[string]int{}
+	for _, a := range party {
+		for _, b := range party {
+			if a.ID == b.ID {
+				continue
+			}
+			facts, err := s.mem.Cleared(ctx, tx, a.ID, b.ID, uuid.Nil, category)
+			if err != nil {
+				return "", nil, err
+			}
+			for _, f := range facts.Shareable {
+				key, ok := strings.CutPrefix(f.Key, "interest.")
+				t, known := s.cat.Topic(key)
+				if !ok || !known || f.Category != "interests" || f.Certainty != "confirmed" || t.Sensitive || t.Group == "communities" || t.Group == "parenting" || slices.Contains(a.Avoid, key) {
+					continue
+				}
+				if options[key] == nil {
+					options[key] = proof{}
+				}
+				options[key][a.ID] = &f.ID
+				counts[key]++
+			}
+		}
+	}
+	for key, refs := range options {
+		if len(refs) == len(party) && counts[key] == len(party)*(len(party)-1) {
+			return key, refs, nil
+		}
+	}
+	return "", nil, nil
+}

@@ -374,3 +374,57 @@ func TestValidationErrorsStayOutOfTheConversation(t *testing.T) {
 		}
 	}
 }
+
+func TestPrivateMeetingRecap(t *testing.T) {
+	s := &spy{}
+	e := networktest.WithEngine(t, s)
+	s.Engine = e.Rules
+	ana, ben, cy := e.Person(t, "Ana"), e.Person(t, "Ben"), e.Person(t, "Cy")
+	id := uuid.New()
+	e.Exec(t, "UPDATE profiles SET synthetic = true WHERE id = $1", ben.ID)
+	e.Exec(t, `INSERT INTO island_encounters (id,district,category,state,started_at,updated_at,next_at,expires_at)
+		VALUES ($1,'pier','community','talking',now(),now(),now(),now()+interval '1 hour')`, id)
+	e.Exec(t, `INSERT INTO island_seats (encounter_id,profile_id,seat) VALUES ($1,$2,0), ($1,$3,1)`, id, ana.ID, ben.ID)
+	e.Exec(t, `INSERT INTO island_turns (encounter_id,ordinal,speaker_id,body)
+		VALUES ($1,0,$2,gen_random_uuid()::text), ($1,1,$3,gen_random_uuid()::text)`, id, ana.ID, ben.ID)
+	before := say(t, e, ana, "Who did you meet today?")
+	if strings.Contains(before.Reply.Body, "Benbot") {
+		t.Fatal("an unpublished chat was reported as a meeting")
+	}
+	e.Exec(t, "UPDATE island_turns SET published_at=now() WHERE encounter_id=$1 AND ordinal=0", id)
+	clientID := uuid.New()
+	ask := func() sent { return say(t, e, ana, "Who did you meet today?", body{"client_id": clientID}) }
+	r := ask()
+	d, _ := e.Cat.District("pier")
+	if !strings.Contains(r.Reply.Body, "Benbot (test agent)") || !strings.Contains(r.Reply.Body, d.Name) ||
+		r.Reply.Remember || r.Message.Remember || r.Reply.Card != nil || r.Reply.Body != ask().Reply.Body {
+		t.Fatal("expected a private, idempotent recap of the agent and place")
+	}
+	if a := say(t, e, ana, "Where are you?"); !strings.Contains(a.Reply.Body, d.Name) || strings.Contains(a.Reply.Body, "Benbot") {
+		t.Fatal("a location check-in should give the live place only")
+	}
+	if a := say(t, e, cy, "Have you met anyone today?"); strings.Contains(a.Reply.Body, "Benbot") || s.last.Message != "" {
+		t.Fatal("a bystander saw the meeting or a check-in reached the model")
+	}
+	transcript := func() map[uuid.UUID]string {
+		type page struct{ Items []agentchat.Message }
+		got := testkit.Call[page](t, e.Env, ana, "GET", "/v1/agent/messages", nil, 200)
+		bodies := map[uuid.UUID]string{}
+		for _, m := range got.Items {
+			bodies[m.ID] = m.Body
+		}
+		return bodies
+	}
+	if got := transcript(); got[before.Reply.ID] != before.Reply.Body || got[r.Reply.ID] != r.Reply.Body {
+		t.Fatal("replaying recaps changed the time frame")
+	}
+	e.Exec(t, "INSERT INTO blocks (blocker_id,blocked_id) VALUES ($1,$2)", ben.ID, ana.ID)
+	if strings.Contains(ask().Reply.Body, "Benbot") || strings.Contains(transcript()[r.Reply.ID], "Benbot") ||
+		e.Count(t, "SELECT count(*) FROM agent_messages WHERE body LIKE '%Benbot%'") != 0 {
+		t.Fatal("a block left a private recap identifying the other agent")
+	}
+	say(t, e, ana, "Who did you meet today for my project?")
+	if s.last.Message == "" || len(s.last.Window) != 0 {
+		t.Fatal("an unrelated request was intercepted or a recap reached the model")
+	}
+}

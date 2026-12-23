@@ -1367,6 +1367,9 @@ export interface components {
             } | null;
         };
         DiscoveryControls: {
+            spontaneous_enabled?: boolean;
+            /** @enum {unknown} */
+            social_mode?: "reserved" | "balanced" | "outgoing";
             serendipity_enabled: boolean;
             serendipity_categories: components["schemas"]["Lines"];
             excluded_categories: components["schemas"]["Lines"];
@@ -1397,6 +1400,10 @@ export interface components {
             /** Format: uuid */
             id: string;
             district: string;
+            spontaneous?: boolean;
+            meetings?: number;
+            previous_district?: string | null;
+            participants?: components["schemas"]["AgentLook"][];
             partner: components["schemas"]["AgentLook"];
             /** @enum {unknown} */
             status: "talking" | "waiting" | "ready" | "connected" | "closed";
@@ -1406,6 +1413,7 @@ export interface components {
             updated_at: string;
             checks: components["schemas"]["Check"][];
             exchange: {
+                speaker?: string;
                 /** @enum {unknown} */
                 from: "mine" | "theirs";
                 /** @enum {unknown} */
@@ -1423,6 +1431,14 @@ export interface components {
             model?: string | null;
             agent: components["schemas"]["Agent"];
             activity: {
+                /** Format: uuid */
+                encounter_id?: string;
+                companions?: components["schemas"]["AgentLook"][];
+                speaker?: number;
+                line?: string | null;
+                meetings?: number;
+                /** @enum {unknown} */
+                phase?: "greeting" | "talking" | "goodbye";
                 /** @enum {unknown} */
                 state: "home" | "paused" | "exploring" | "investigating" | "waiting" | "returning";
                 district?: string | null;
