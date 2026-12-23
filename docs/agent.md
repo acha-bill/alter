@@ -47,7 +47,7 @@ The agent's personality may complement its human's personality.
 
 Users should remain able to influence their agent's communication style and behaviour.
 
-The prototype offers six communication styles for every appearance. Let users preview the same discovery in each voice and change their choice later.
+Offer 12 communication styles for every appearance, including these six. Let users preview the same discovery in each voice and change their choice later.
 
 - Warm encourager offers reassurance.
 - Quiet observer highlights one telling detail.

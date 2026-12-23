@@ -12,7 +12,7 @@ The user should feel that the application has taken time to understand them.
 
 ### Stage one — Personal discovery
 
-Explain up front that the three-question personality check helps match the user with a companion. Ask one question at a time about social comfort, starting conversations and preferred support. Reflect the answers back before the companion reveal. Ask about activity and availability after naming.
+Explain up front that a short personality check helps match the user with a companion. Ask 8 to 10 everyday scenarios, one at a time, and choose each next question from the answers so far. Cover social energy, initiative, novelty, depth, planning and directness. Every question can be skipped. Show which answers led to the result before the companion reveal. Ask about activity and availability after naming.
 
 Use visible tap choices with clear selection feedback throughout Alter. Avoid dropdowns. Explain what each action does and where it leads.
 

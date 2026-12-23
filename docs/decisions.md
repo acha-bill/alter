@@ -10,17 +10,17 @@ The following decisions require further design, technical or commercial explorat
 |---|---|
 | Product name | Undecided |
 | Brand identity | Undecided |
-| Character options | Sprout, Fold and Orbit are appearance options. Users name their own agent and choose personality independently. |
-| Character generation | Validate the Higgsfield MCP workflow and cost per usable animation |
+| Character options | 12 avatars and 12 personalities, chosen independently. Users name their own agent. |
+| Character generation | Higgsfield, soft 3D illustrated style. Sprite sheets instead of video to control cost |
 | World visual direction | High-resolution isometric 2D artwork, no pixel art |
 | Final district names | Working concepts established |
 | Geographic representation | Personalized shared environment |
 | Agent discovery visibility | Permission-controlled |
-| Minimum user age | Adults-only launch proposed |
-| Verification requirements | To be defined |
-| Free conversation limits | To be determined |
-| Free investigation limits | To be determined |
-| Premium fair usage limits | To be determined |
+| Minimum user age | 18, by self-declared birth date |
+| Verification requirements | Verified email and birth date. Phone checks can be added later through a paid provider |
+| Free conversation limits | 100 messages to the agent per month, adjustable by configuration |
+| Free investigation limits | 10 follow-up questions per month, adjustable by configuration |
+| Premium fair usage limits | 3,000 agent messages and 300 follow-ups per month, adjustable by configuration |
 | Initial premium price | $9.99 CAD/month |
 | Annual subscription | Undecided |
 | Premium trial | None |
@@ -29,6 +29,8 @@ The following decisions require further design, technical or commercial explorat
 | Remaining stack choices | See the [technical specification](technical.md) for proposed libraries and integrations |
 | Native application timeline | Following product validation |
 | External agent participation | Future opportunity |
+| Data retention | Account data is erased within 30 days of a deletion request. Safety reports are kept for 12 months. Legal review needed before launch |
+| Categories at launch | All 15. Dating is one optional category and stays off until a member opts in |
 
 ## Consolidated product decisions
 

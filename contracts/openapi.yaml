@@ -1,0 +1,513 @@
+openapi: 3.1.0
+info:
+  title: Alter API
+  version: 1.0.0
+  description: |
+    Every path needs a Supabase access token (`Authorization: Bearer`) unless marked public.
+    The caller is always the token's profile. Another member's resource returns 404.
+    Errors: {"error": {"code", "message"}}. Lists: {"items": [], "next_cursor": null}.
+servers: [{url: /}]
+security: [{bearer: []}]
+tags:
+  - {name: system}
+  - {name: profile}
+  - {name: agent}
+  - {name: memory}
+  - {name: intentions}
+  - {name: world}
+  - {name: discoveries}
+  - {name: connections}
+  - {name: chats}
+  - {name: groups}
+  - {name: safety}
+  - {name: notifications}
+  - {name: billing}
+
+paths:
+  /healthz: {get: {tags: [system], operationId: healthz, security: [], responses: {'200': {description: Process is up}}}}
+  /readyz: {get: {tags: [system], operationId: readyz, security: [], responses: {'200': {description: Dependencies are up}}}}
+  /v1/config: {get: {tags: [system], operationId: getConfig, security: [], responses: {'200': {$ref: '#/components/responses/Config'}}}}
+  /v1/catalog: {get: {tags: [system], operationId: getCatalog, security: [], description: 'Personalities, avatars, categories, districts and archetype names. Never scoring weights.', responses: {'200': {$ref: '#/components/responses/Catalog'}}}}
+  /v1/realtime: {get: {tags: [system], operationId: realtime, security: [], description: 'WebSocket. First client message {"type":"auth","token":"..."}. Server sends {"type","payload"}: see RealtimeEvent.', responses: {'101': {description: Switching protocols}}}}
+
+  /v1/me:
+    get: {tags: [profile], operationId: getMe, responses: {'200': {$ref: '#/components/responses/Me'}}}
+    patch:
+      tags: [profile]
+      operationId: updateMe
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/MeUpdate'}}}}
+      responses: {'200': {$ref: '#/components/responses/Me'}}
+    delete:
+      tags: [profile]
+      operationId: deleteAccount
+      description: Irreversible. Ends access at once, then erases Auth, data, files and queued work. Safe to repeat.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [confirm], properties: {confirm: {const: DELETE}}}}}}
+      responses: {'202': {description: Deletion started}}
+  /v1/me/eligibility:
+    post:
+      tags: [profile]
+      operationId: confirmEligibility
+      description: Adults only. Requires a verified email. Under 18 returns 403 `under_age` and stores no birth date.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [first_name, birth_date], properties: {first_name: {type: string, minLength: 1, maxLength: 40}, birth_date: {type: string, format: date}}}}}}
+      responses: {'200': {$ref: '#/components/responses/Me'}}
+  /v1/me/onboarding:
+    post:
+      tags: [profile]
+      operationId: completeOnboardingStep
+      description: Marks the current step complete and returns the next. Steps cannot be skipped ahead of their required data.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [step], properties: {step: {$ref: '#/components/schemas/OnboardingStep'}}}}}}
+      responses: {'200': {$ref: '#/components/responses/Me'}}
+  /v1/me/photo:
+    post:
+      tags: [profile]
+      operationId: createPhotoUpload
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [content_type, size], properties: {content_type: {enum: [image/jpeg, image/png, image/webp]}, size: {type: integer, maximum: 5242880}}}}}}
+      responses: {'200': {description: Short-lived upload, content: {application/json: {schema: {type: object, required: [url, headers, key], properties: {url: {type: string}, key: {type: string}, headers: {type: object, additionalProperties: {type: string}}}}}}}}
+    put:
+      tags: [profile]
+      operationId: confirmPhoto
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [key], properties: {key: {type: string}}}}}}
+      responses: {'200': {$ref: '#/components/responses/Me'}}
+    delete: {tags: [profile], operationId: deletePhoto, responses: {'204': {description: Removed}}}
+  /v1/me/export: {get: {tags: [profile], operationId: exportAccount, responses: {'200': {description: Everything stored about the caller, content: {application/json: {schema: {type: object, additionalProperties: true}}}}}}}
+
+  /v1/personality/next:
+    post:
+      tags: [agent]
+      operationId: nextQuestion
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [answers], properties: {answers: {$ref: '#/components/schemas/Answers'}}}}}}
+      responses: {'200': {description: 'The next question, or null when the run is complete', content: {application/json: {schema: {type: object, required: [question, answered, expected_total], properties: {question: {oneOf: [{$ref: '#/components/schemas/Question'}, {type: 'null'}]}, answered: {type: integer}, expected_total: {type: integer}}}}}}}
+  /v1/personality:
+    get: {tags: [agent], operationId: getPersonality, responses: {'200': {$ref: '#/components/responses/Personality'}}}
+    put:
+      tags: [agent]
+      operationId: savePersonality
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [answers], properties: {answers: {$ref: '#/components/schemas/Answers'}}}}}}
+      responses: {'200': {$ref: '#/components/responses/Personality'}}
+    patch:
+      tags: [agent]
+      operationId: editPersonalitySummary
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [summary], properties: {summary: {type: [string, 'null'], maxLength: 600}}}}}}
+      responses: {'200': {$ref: '#/components/responses/Personality'}}
+
+  /v1/agent:
+    get: {tags: [agent], operationId: getAgent, responses: {'200': {$ref: '#/components/responses/Agent'}}}
+    put:
+      tags: [agent]
+      operationId: saveAgent
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/AgentInput'}}}}
+      responses: {'200': {$ref: '#/components/responses/Agent'}}
+  /v1/agent/preview:
+    post:
+      tags: [agent]
+      operationId: previewVoice
+      description: The same example update in a chosen voice. Clearly an example, never a real discovery.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [personality_id], properties: {personality_id: {type: string}, name: {type: string}}}}}}
+      responses: {'200': {description: Preview, content: {application/json: {schema: {type: object, required: [text], properties: {text: {type: string}}}}}}}
+  /v1/agent/pause: {post: {tags: [agent], operationId: pauseAgent, description: Stops all exploration and outreach at once., responses: {'200': {$ref: '#/components/responses/Agent'}}}}
+  /v1/agent/resume: {post: {tags: [agent], operationId: resumeAgent, responses: {'200': {$ref: '#/components/responses/Agent'}}}}
+  /v1/agent/messages:
+    get: {tags: [agent], operationId: listAgentMessages, parameters: [{$ref: '#/components/parameters/Cursor'}, {$ref: '#/components/parameters/Limit'}], responses: {'200': {description: Newest first, content: {application/json: {schema: {$ref: '#/components/schemas/AgentMessagePage'}}}}}}
+    post:
+      tags: [agent]
+      operationId: sendAgentMessage
+      description: The agent's reply is returned here. Drafted intentions are never activated without confirmation.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [client_id, body], properties: {client_id: {type: string, format: uuid}, body: {type: string, minLength: 1, maxLength: 2000}, remember: {type: boolean, default: true}, about: {type: object, description: 'Optional context', properties: {kind: {enum: [discovery, connection, intention]}, id: {type: string, format: uuid}}}}}}}}
+      responses: {'200': {description: Both messages, content: {application/json: {schema: {type: object, required: [message, reply, usage], properties: {message: {$ref: '#/components/schemas/AgentMessage'}, reply: {$ref: '#/components/schemas/AgentMessage'}, usage: {$ref: '#/components/schemas/Allowance'}}}}}}, '402': {$ref: '#/components/responses/LimitReached'}}
+    delete: {tags: [agent], operationId: clearAgentMessages, responses: {'204': {description: Conversation erased}}}
+
+  /v1/memories:
+    get: {tags: [memory], operationId: listMemories, responses: {'200': {description: All memories, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Memory'}}}}}}}}}
+    post:
+      tags: [memory]
+      operationId: addMemory
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/MemoryInput'}}}}
+      responses: {'201': {$ref: '#/components/responses/Memory'}}
+  /v1/memories/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    patch:
+      tags: [memory]
+      operationId: updateMemory
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {body: {type: string, maxLength: 500}, visibility: {$ref: '#/components/schemas/Visibility'}, confirm: {type: boolean, description: 'Turns an inferred or outdated memory into a confirmed one'}}}}}}
+      responses: {'200': {$ref: '#/components/responses/Memory'}}
+    delete: {tags: [memory], operationId: deleteMemory, responses: {'204': {description: Deleted and unusable from now on}}}
+  /v1/disclosure:
+    get: {tags: [memory], operationId: getDisclosure, responses: {'200': {$ref: '#/components/responses/Disclosure'}}}
+    put:
+      tags: [memory]
+      operationId: saveDisclosure
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Disclosure'}}}}
+      responses: {'200': {$ref: '#/components/responses/Disclosure'}}
+  /v1/disclosure/preview:
+    get:
+      tags: [memory]
+      operationId: previewDisclosure
+      description: Exactly what another agent could learn for this category right now.
+      parameters: [{name: category, in: query, required: true, schema: {type: string}}]
+      responses: {'200': {description: Preview, content: {application/json: {schema: {type: object, required: [shared, used_for_matching, asked_first, never], properties: {shared: {$ref: '#/components/schemas/Lines'}, used_for_matching: {$ref: '#/components/schemas/Lines'}, asked_first: {$ref: '#/components/schemas/Lines'}, never: {$ref: '#/components/schemas/Lines'}}}}}}}
+  /v1/disclosure/requests: {get: {tags: [memory], operationId: listDisclosureRequests, responses: {'200': {description: Pending and recent, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/DisclosureRequest'}}}}}}}}}}
+  /v1/disclosure/requests/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      tags: [memory]
+      operationId: decideDisclosure
+      description: Applies to this fact, this recipient and this purpose only. An approval can be revoked until it has been shared.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [decision], properties: {decision: {enum: [approve, deny, revoke]}, answer: {type: string, maxLength: 500}}}}}}
+      responses: {'200': {description: Updated, content: {application/json: {schema: {$ref: '#/components/schemas/DisclosureRequest'}}}}}
+
+  /v1/intentions:
+    get: {tags: [intentions], operationId: listIntentions, responses: {'200': {description: All of the caller's intentions with plan capacity, content: {application/json: {schema: {type: object, required: [items, capacity], properties: {items: {type: array, items: {$ref: '#/components/schemas/Intention'}}, capacity: {$ref: '#/components/schemas/Allowance'}}}}}}}}
+    post:
+      tags: [intentions]
+      operationId: createIntention
+      description: Always creates a draft.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/IntentionInput'}}}}
+      responses: {'201': {$ref: '#/components/responses/Intention'}}
+  /v1/intentions/parse:
+    post:
+      tags: [intentions]
+      operationId: parseIntention
+      description: Turns a sentence into a draft and at most one clarifying question. Nothing is searched.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [text], properties: {text: {type: string, maxLength: 1000}, draft: {$ref: '#/components/schemas/IntentionInput'}}}}}}
+      responses: {'200': {description: Draft and question, content: {application/json: {schema: {$ref: '#/components/schemas/ParsedIntention'}}}}}
+  /v1/intentions/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get: {tags: [intentions], operationId: getIntention, responses: {'200': {$ref: '#/components/responses/Intention'}}}
+    patch:
+      tags: [intentions]
+      operationId: updateIntention
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/IntentionInput'}}}}
+      responses: {'200': {$ref: '#/components/responses/Intention'}}
+  /v1/intentions/{id}/{action}:
+    parameters: [{$ref: '#/components/parameters/Id'}, {name: action, in: path, required: true, schema: {enum: [activate, pause, resume, complete, cancel]}}]
+    post: {tags: [intentions], operationId: changeIntention, description: 'Invalid transitions return 409. Activating past the plan limit returns 402. Dating needs opt-in first (403 `dating_opt_in_required`).', responses: {'200': {$ref: '#/components/responses/Intention'}, '402': {$ref: '#/components/responses/LimitReached'}, '409': {$ref: '#/components/responses/Conflict'}}}
+  /v1/intentions/{id}/history: {parameters: [{$ref: '#/components/parameters/Id'}], get: {tags: [intentions], operationId: intentionHistory, responses: {'200': {description: Real events and discoveries for this intention, content: {application/json: {schema: {type: object, required: [events, discoveries], properties: {events: {type: array, items: {$ref: '#/components/schemas/WorldEvent'}}, discoveries: {type: array, items: {$ref: '#/components/schemas/DiscoverySummary'}}}}}}}}}}
+  /v1/discovery-controls:
+    get: {tags: [intentions], operationId: getDiscoveryControls, responses: {'200': {$ref: '#/components/responses/DiscoveryControls'}}}
+    put:
+      tags: [intentions]
+      operationId: saveDiscoveryControls
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/DiscoveryControls'}}}}
+      responses: {'200': {$ref: '#/components/responses/DiscoveryControls'}}
+
+  /v1/world:
+    get: {tags: [world], operationId: getWorld, description: 'Current state for the caller only: agent, activity, visible connected agents and privacy-safe totals.', responses: {'200': {description: World, content: {application/json: {schema: {$ref: '#/components/schemas/World'}}}}}}
+  /v1/world/events:
+    get: {tags: [world], operationId: listWorldEvents, description: Oldest first after `after`. Used for catch-up and replay., parameters: [{name: after, in: query, schema: {type: integer, format: int64}}, {$ref: '#/components/parameters/Limit'}], responses: {'200': {description: Events, content: {application/json: {schema: {type: object, required: [items, last_seq], properties: {items: {type: array, items: {$ref: '#/components/schemas/WorldEvent'}}, last_seq: {type: integer, format: int64}}}}}}}}
+
+  /v1/discoveries:
+    get: {tags: [discoveries], operationId: listDiscoveries, parameters: [{name: view, in: query, schema: {enum: [new, incoming, saved, history], default: new}}, {$ref: '#/components/parameters/Cursor'}, {$ref: '#/components/parameters/Limit'}], responses: {'200': {description: Page, content: {application/json: {schema: {type: object, required: [items, next_cursor, counts, allowance], properties: {items: {type: array, items: {$ref: '#/components/schemas/DiscoverySummary'}}, next_cursor: {type: [string, 'null']}, counts: {type: object, additionalProperties: {type: integer}}, allowance: {$ref: '#/components/schemas/Allowance'}}}}}}}}
+  /v1/discoveries/{id}: {parameters: [{$ref: '#/components/parameters/Id'}], get: {tags: [discoveries], operationId: getDiscovery, responses: {'200': {$ref: '#/components/responses/Discovery'}}}}
+  /v1/discoveries/{id}/{action}:
+    parameters: [{$ref: '#/components/parameters/Id'}, {name: action, in: path, required: true, schema: {enum: [save, unsave, pass, undo_pass, accept, withdraw]}}]
+    post: {tags: [discoveries], operationId: actOnDiscovery, description: 'A pass or withdrawal never reveals who or why. Chat opens only when both accept.', responses: {'200': {$ref: '#/components/responses/Discovery'}, '409': {$ref: '#/components/responses/Conflict'}}}
+  /v1/discoveries/{id}/questions:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      tags: [discoveries]
+      operationId: askFollowUp
+      description: Answered from what the other agent may share, otherwise the other person is asked. The question is passed on; the asker's private context is not.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [question], properties: {question: {type: string, minLength: 3, maxLength: 300}}}}}}
+      responses: {'200': {$ref: '#/components/responses/Discovery'}, '402': {$ref: '#/components/responses/LimitReached'}}
+  /v1/discoveries/{id}/feedback:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      tags: [discoveries]
+      operationId: giveFeedback
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [reasons], properties: {reasons: {type: array, items: {enum: [too_far, wrong_level, wrong_time, not_my_kind_of_person, wrong_topic, already_know_them, other]}}, note: {type: string, maxLength: 300}}}}}}
+      responses: {'204': {description: 'Kept private, used for later searches'}}
+
+  /v1/connections: {get: {tags: [connections], operationId: listConnections, responses: {'200': {description: Connected people, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Connection'}}}}}}}}}}
+  /v1/connections/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get: {tags: [connections], operationId: getConnection, responses: {'200': {description: Connection, content: {application/json: {schema: {$ref: '#/components/schemas/Connection'}}}}}}
+    delete: {tags: [connections], operationId: endConnection, responses: {'204': {description: Contact ended for both}}}
+  /v1/reminders:
+    get: {tags: [connections], operationId: listReminders, responses: {'200': {description: Reminders, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Reminder'}}}}}}}}}
+    post:
+      tags: [connections]
+      operationId: createReminder
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [body, due_at], properties: {connection_id: {type: string, format: uuid}, body: {type: string, maxLength: 200}, due_at: {type: string, format: date-time}}}}}}
+      responses: {'201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/Reminder'}}}}}
+  /v1/reminders/{id}: {parameters: [{$ref: '#/components/parameters/Id'}], delete: {tags: [connections], operationId: deleteReminder, responses: {'204': {description: Deleted}}}}
+
+  /v1/conversations: {get: {tags: [chats], operationId: listConversations, responses: {'200': {description: Direct and group chats, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Conversation'}}}}}}}}}}
+  /v1/conversations/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get: {tags: [chats], operationId: getConversation, responses: {'200': {description: Conversation, content: {application/json: {schema: {$ref: '#/components/schemas/Conversation'}}}}}}
+    patch:
+      tags: [chats]
+      operationId: updateConversation
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {last_read_seq: {type: integer, format: int64}, agent_access: {type: boolean, description: "Lets only the caller's own agent read this chat. Off by default. The others are told while it is on."}}}}}}
+      responses: {'200': {description: Conversation, content: {application/json: {schema: {$ref: '#/components/schemas/Conversation'}}}}}
+  /v1/conversations/{id}/messages:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get: {tags: [chats], operationId: listMessages, description: '`before` pages back, `after` catches up. Oldest first.', parameters: [{name: before, in: query, schema: {type: integer, format: int64}}, {name: after, in: query, schema: {type: integer, format: int64}}, {$ref: '#/components/parameters/Limit'}], responses: {'200': {description: Messages, content: {application/json: {schema: {type: object, required: [items, has_more], properties: {items: {type: array, items: {$ref: '#/components/schemas/Message'}}, has_more: {type: boolean}}}}}}}}
+    post:
+      tags: [chats]
+      operationId: sendMessage
+      description: Free on every plan. The same client_id never sends twice.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [client_id, body], properties: {client_id: {type: string, format: uuid}, body: {type: string, minLength: 1, maxLength: 4000}}}}}}
+      responses: {'201': {description: Sent, content: {application/json: {schema: {$ref: '#/components/schemas/Message'}}}}}
+  /v1/conversations/{id}/activities:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get: {tags: [chats], operationId: listActivities, responses: {'200': {description: Plans, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Activity'}}}}}}}}}
+    post:
+      tags: [chats]
+      operationId: proposeActivity
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [title, starts_at], properties: {title: {type: string, maxLength: 100}, place: {type: string, maxLength: 200}, starts_at: {type: string, format: date-time}}}}}}
+      responses: {'201': {$ref: '#/components/responses/Activity'}}
+  /v1/activities/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      tags: [chats]
+      operationId: respondToActivity
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {response: {enum: ['yes', 'no', maybe]}, feedback: {enum: [great, okay, not_for_me, did_not_happen]}, cancel: {type: boolean}}}}}}
+      responses: {'200': {$ref: '#/components/responses/Activity'}}
+  /v1/conversations/{id}/suggestions: {parameters: [{$ref: '#/components/parameters/Id'}], post: {tags: [chats], operationId: suggestForConversation, description: "The caller's own agent suggests activities and times from facts both sides already share. Private to the caller. Reads chat text only if agent_access is on.", responses: {'200': {description: Suggestions, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {type: object, required: [title, why], properties: {title: {type: string}, why: {type: string}, starts_at: {type: [string, 'null'], format: date-time}}}}}}}}}}}}
+
+  /v1/groups:
+    get: {tags: [groups], operationId: listGroups, responses: {'200': {description: Groups and invitations, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Group'}}}}}}}}}
+    post:
+      tags: [groups]
+      operationId: createGroup
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [name, purpose, category, target_size], properties: {name: {type: string, maxLength: 60}, purpose: {type: string, maxLength: 300}, category: {type: string}, cadence: {enum: [once, weekly, fortnightly, monthly]}, target_size: {type: integer, minimum: 3, maximum: 12}, intention_id: {type: string, format: uuid}, invite_connection_ids: {type: array, items: {type: string, format: uuid}}}}}}}
+      responses: {'201': {$ref: '#/components/responses/Group'}}
+  /v1/groups/{id}: {parameters: [{$ref: '#/components/parameters/Id'}], get: {tags: [groups], operationId: getGroup, responses: {'200': {$ref: '#/components/responses/Group'}}}}
+  /v1/groups/{id}/invitations:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      tags: [groups]
+      operationId: inviteToGroup
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [connection_ids], properties: {connection_ids: {type: array, maxItems: 11, items: {type: string, format: uuid}}}}}}}
+      responses: {'200': {$ref: '#/components/responses/Group'}}
+  /v1/groups/{id}/{action}:
+    parameters: [{$ref: '#/components/parameters/Id'}, {name: action, in: path, required: true, schema: {enum: [join, decline, leave, close]}}]
+    post: {tags: [groups], operationId: actOnGroup, description: Leaving removes access to live messages and history., responses: {'200': {$ref: '#/components/responses/Group'}, '409': {$ref: '#/components/responses/Conflict'}}}
+
+  /v1/blocks:
+    get: {tags: [safety], operationId: listBlocks, responses: {'200': {description: Blocked people, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Person'}}}}}}}}}
+    post:
+      tags: [safety]
+      operationId: blockPerson
+      description: Immediate everywhere. The other person is not told.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Subject'}}}}
+      responses: {'204': {description: Blocked}}
+  /v1/blocks/{id}: {parameters: [{$ref: '#/components/parameters/Id'}], delete: {tags: [safety], operationId: unblockPerson, responses: {'204': {description: Unblocked. Past introductions stay closed}}}}
+  /v1/reports:
+    post:
+      tags: [safety]
+      operationId: reportPerson
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [subject, reason], properties: {subject: {$ref: '#/components/schemas/Subject'}, reason: {enum: [harassment, fake_profile, unsafe_meeting, inappropriate, underage, spam, other]}, details: {type: string, maxLength: 2000}, also_block: {type: boolean, default: true}}}}}}
+      responses: {'201': {description: Received, content: {application/json: {schema: {type: object, required: [id], properties: {id: {type: string, format: uuid}}}}}}}
+  /v1/moderation/reports: {get: {tags: [safety], operationId: listReports, description: Moderators only. Others get 404., parameters: [{name: state, in: query, schema: {enum: [open, reviewing, actioned, dismissed]}}], responses: {'200': {description: Queue, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Report'}}}}}}}}}}
+  /v1/moderation/reports/{id}/actions:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      tags: [safety]
+      operationId: moderate
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [action, note], properties: {action: {enum: [review, dismiss, warn, suspend, reinstate]}, note: {type: string, minLength: 3, maxLength: 1000}}}}}}
+      responses: {'200': {description: Report, content: {application/json: {schema: {$ref: '#/components/schemas/Report'}}}}}
+
+  /v1/notifications: {get: {tags: [notifications], operationId: listNotifications, parameters: [{$ref: '#/components/parameters/Cursor'}, {$ref: '#/components/parameters/Limit'}], responses: {'200': {description: Inbox, content: {application/json: {schema: {type: object, required: [items, next_cursor, unread], properties: {items: {type: array, items: {$ref: '#/components/schemas/Notification'}}, next_cursor: {type: [string, 'null']}, unread: {type: integer}}}}}}}}}
+  /v1/notifications/read:
+    post:
+      tags: [notifications]
+      operationId: markNotificationsRead
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {ids: {type: array, items: {type: string, format: uuid}}, all: {type: boolean}}}}}}
+      responses: {'204': {description: Marked}}
+  /v1/notifications/preferences:
+    get: {tags: [notifications], operationId: getNotificationPreferences, responses: {'200': {$ref: '#/components/responses/NotificationPreferences'}}}
+    put:
+      tags: [notifications]
+      operationId: saveNotificationPreferences
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/NotificationPreferences'}}}}
+      responses: {'200': {$ref: '#/components/responses/NotificationPreferences'}}
+  /v1/unsubscribe/{token}: {post: {tags: [notifications], operationId: unsubscribe, security: [], parameters: [{name: token, in: path, required: true, schema: {type: string, format: uuid}}], responses: {'204': {description: Emails stopped}}}}
+
+  /v1/billing: {get: {tags: [billing], operationId: getBilling, responses: {'200': {description: Plan and usage, content: {application/json: {schema: {$ref: '#/components/schemas/Billing'}}}}}}}
+  /v1/billing/checkout: {post: {tags: [billing], operationId: startCheckout, description: The price is fixed on the server. 503 `billing_disabled` when Stripe is not configured., responses: {'200': {$ref: '#/components/responses/Redirect'}}}}
+  /v1/billing/portal: {post: {tags: [billing], operationId: openPortal, responses: {'200': {$ref: '#/components/responses/Redirect'}}}}
+  /v1/billing/webhook: {post: {tags: [billing], operationId: stripeWebhook, security: [], description: Signature required., responses: {'200': {description: Accepted}}}}
+
+components:
+  securitySchemes: {bearer: {type: http, scheme: bearer, bearerFormat: JWT}}
+  parameters:
+    Id: {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    Cursor: {name: cursor, in: query, schema: {type: string}}
+    Limit: {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+  responses:
+    Config: {description: Public runtime facts, content: {application/json: {schema: {type: object, required: [env, agent_engine, billing_enabled, test_members], properties: {env: {type: string}, agent_engine: {enum: [openai, rules]}, billing_enabled: {type: boolean}, test_members: {type: boolean}}}}}}
+    Catalog: {description: Catalog, content: {application/json: {schema: {$ref: '#/components/schemas/Catalog'}}}}
+    Me: {description: The caller, content: {application/json: {schema: {$ref: '#/components/schemas/Me'}}}}
+    Personality: {description: Result, content: {application/json: {schema: {$ref: '#/components/schemas/Personality'}}}}
+    Agent: {description: Agent, content: {application/json: {schema: {$ref: '#/components/schemas/Agent'}}}}
+    Memory: {description: Memory, content: {application/json: {schema: {$ref: '#/components/schemas/Memory'}}}}
+    Disclosure: {description: Overrides, content: {application/json: {schema: {$ref: '#/components/schemas/Disclosure'}}}}
+    Intention: {description: Intention, content: {application/json: {schema: {$ref: '#/components/schemas/Intention'}}}}
+    DiscoveryControls: {description: Controls, content: {application/json: {schema: {$ref: '#/components/schemas/DiscoveryControls'}}}}
+    Discovery: {description: Discovery, content: {application/json: {schema: {$ref: '#/components/schemas/Discovery'}}}}
+    Activity: {description: Activity, content: {application/json: {schema: {$ref: '#/components/schemas/Activity'}}}}
+    Group: {description: Group, content: {application/json: {schema: {$ref: '#/components/schemas/Group'}}}}
+    NotificationPreferences: {description: Preferences, content: {application/json: {schema: {$ref: '#/components/schemas/NotificationPreferences'}}}}
+    Redirect: {description: Go to this address, content: {application/json: {schema: {type: object, required: [url], properties: {url: {type: string}}}}}}
+    LimitReached: {description: 'Plan limit. error.code is `limit_reached`', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+    Conflict: {description: Not possible in the current state, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  schemas:
+    Error: {type: object, required: [error], properties: {error: {type: object, required: [code, message], properties: {code: {type: string}, message: {type: string}, allowance: {$ref: '#/components/schemas/Allowance'}}}}}
+    Lines: {type: array, items: {type: string}}
+    Visibility: {enum: [private, matching, ask, shareable, restricted]}
+    Autonomy: {enum: [selective, balanced, exploratory]}
+    OnboardingStep: {enum: [eligibility, personality, agent, about, privacy, intention, done]}
+    MemoryCategory: {enum: [identity, background, interests, personality, objectives, availability, relationships, experiences, preferences, boundaries, feedback]}
+    AvailabilitySlot: {enum: [weekday_morning, weekday_afternoon, weekday_evening, sat_morning, sat_afternoon, sat_evening, sun_morning, sun_afternoon, sun_evening]}
+    Allowance: {type: object, required: [used, limit, resets_at], properties: {used: {type: integer}, limit: {type: [integer, 'null'], description: null means no fixed limit}, resets_at: {type: [string, 'null'], format: date-time}}}
+    Me:
+      type: object
+      required: [id, email, email_verified, first_name, headline, area_label, timezone, languages, photo_url, onboarding_step, discoverable, dating_opt_in, role, plan, test_member, unread]
+      properties:
+        id: {type: string, format: uuid}
+        email: {type: string}
+        email_verified: {type: boolean}
+        first_name: {type: string}
+        birth_date: {type: [string, 'null'], format: date}
+        headline: {type: string}
+        area_label: {type: string}
+        has_location: {type: boolean}
+        timezone: {type: string}
+        languages: {$ref: '#/components/schemas/Lines'}
+        photo_url: {type: [string, 'null']}
+        onboarding_step: {$ref: '#/components/schemas/OnboardingStep'}
+        discoverable: {type: boolean}
+        dating_opt_in: {type: boolean}
+        role: {enum: [member, moderator]}
+        plan: {enum: [free, premium]}
+        test_member: {type: boolean}
+        unread: {type: object, required: [discoveries, chats, notifications, approvals], properties: {discoveries: {type: integer}, chats: {type: integer}, notifications: {type: integer}, approvals: {type: integer}}}
+    MeUpdate:
+      type: object
+      properties:
+        first_name: {type: string, minLength: 1, maxLength: 40}
+        headline: {type: string, maxLength: 120}
+        area_label: {type: string, maxLength: 80}
+        location: {type: [object, 'null'], description: Rounded to about 1 km before it is stored, required: [lat, lng], properties: {lat: {type: number}, lng: {type: number}}}
+        timezone: {type: string}
+        languages: {$ref: '#/components/schemas/Lines'}
+        discoverable: {type: boolean}
+        dating_opt_in: {type: boolean}
+    Answers: {type: array, maxItems: 12, items: {type: object, required: [question, choice], properties: {question: {type: string}, choice: {type: [string, 'null'], description: null means skipped}}}}
+    Question: {type: object, required: [id, prompt, choices], properties: {id: {type: string}, prompt: {type: string}, helper: {type: string}, choices: {type: array, items: {type: object, required: [id, label], properties: {id: {type: string}, label: {type: string}}}}}}
+    Personality:
+      type: object
+      required: [archetype_id, name, summary, edited, strengths, evidence, dimensions, recommendations, enough_information]
+      properties:
+        archetype_id: {type: string}
+        name: {type: string}
+        summary: {type: string}
+        edited: {type: boolean}
+        strengths: {$ref: '#/components/schemas/Lines'}
+        watch_for: {type: string}
+        companion_help: {type: string}
+        enough_information: {type: boolean}
+        evidence: {type: array, items: {type: object, required: [question, reflection], properties: {question: {type: string}, reflection: {type: string}}}}
+        dimensions: {type: array, items: {type: object, required: [id, low, high, score, confidence], properties: {id: {type: string}, low: {type: string}, high: {type: string}, score: {type: number}, confidence: {type: number}}}}
+        recommendations: {type: array, items: {type: object, required: [personality_id, reason], properties: {personality_id: {type: string}, reason: {type: string}}}}
+        answers: {$ref: '#/components/schemas/Answers'}
+    AgentInput:
+      type: object
+      required: [name, avatar_id, personality_id]
+      properties: {name: {type: string, minLength: 1, maxLength: 24}, avatar_id: {type: string}, personality_id: {type: string}, accent: {type: string}, accessory: {type: string}, home_theme: {type: string}, autonomy: {$ref: '#/components/schemas/Autonomy'}}
+    AgentLook: {type: object, required: [name, avatar_id, accent, accessory], properties: {name: {type: string}, avatar_id: {type: string}, accent: {type: string}, accessory: {type: string}}}
+    Agent:
+      allOf:
+        - {$ref: '#/components/schemas/AgentInput'}
+        - {type: object, required: [id, accent, accessory, home_theme, autonomy, paused], properties: {id: {type: string, format: uuid}, paused: {type: boolean}}}
+    AgentMessage:
+      type: object
+      required: [id, role, body, suggestions, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        role: {enum: [human, agent]}
+        body: {type: string}
+        remember: {type: boolean}
+        suggestions: {type: array, items: {type: object, required: [label, value], properties: {label: {type: string}, value: {type: string}}}}
+        card: {type: [object, 'null'], required: [type, id], properties: {type: {enum: [intention_draft, intention, discovery, memory, reminder, group]}, id: {type: string, format: uuid}}}
+        created_at: {type: string, format: date-time}
+    AgentMessagePage: {type: object, required: [items, next_cursor, usage], properties: {items: {type: array, items: {$ref: '#/components/schemas/AgentMessage'}}, next_cursor: {type: [string, 'null']}, usage: {$ref: '#/components/schemas/Allowance'}}}
+    MemoryInput: {type: object, required: [category, body], properties: {category: {$ref: '#/components/schemas/MemoryCategory'}, body: {type: string, minLength: 1, maxLength: 500}, visibility: {$ref: '#/components/schemas/Visibility'}}}
+    Memory:
+      allOf:
+        - {$ref: '#/components/schemas/MemoryInput'}
+        - {type: object, required: [id, key, visibility, certainty, source, needs_review, updated_at], properties: {id: {type: string, format: uuid}, key: {type: string}, certainty: {enum: [confirmed, inferred]}, source: {enum: [onboarding, chat, intention, feedback, manual]}, source_text: {type: string, description: 'Plain origin, e.g. "You said this in chat on 3 March"'}, needs_review: {type: boolean}, updated_at: {type: string, format: date-time}}}
+    Disclosure: {type: object, required: [overrides], properties: {overrides: {type: array, items: {type: object, required: [intention_category, memory_category, visibility], properties: {intention_category: {type: string}, memory_category: {$ref: '#/components/schemas/MemoryCategory'}, visibility: {$ref: '#/components/schemas/Visibility'}}}}}}
+    DisclosureRequest: {type: object, required: [id, question, purpose, recipient, state, expires_at], properties: {id: {type: string, format: uuid}, question: {type: string}, purpose: {type: string}, fact: {type: [string, 'null'], description: The exact words that would be shared}, recipient: {$ref: '#/components/schemas/Person'}, state: {enum: [pending, approved, denied, expired, revoked]}, expires_at: {type: string, format: date-time}}}
+    Term: {type: object, required: [label], properties: {label: {type: string, maxLength: 120}, topic: {type: [string, 'null']}}}
+    IntentionInput:
+      type: object
+      properties:
+        category: {type: string}
+        objective: {type: string, maxLength: 200}
+        description: {type: string, maxLength: 2000}
+        mode: {enum: [one_to_one, group]}
+        group_size: {type: [integer, 'null'], minimum: 3, maximum: 12}
+        topics: {$ref: '#/components/schemas/Lines'}
+        level: {enum: [beginner, intermediate, advanced, any, null]}
+        remote_ok: {type: boolean}
+        max_distance_km: {type: integer, minimum: 1, maximum: 20000}
+        availability: {type: array, items: {$ref: '#/components/schemas/AvailabilitySlot'}}
+        requirements: {type: array, maxItems: 10, items: {$ref: '#/components/schemas/Term'}}
+        preferences: {type: array, maxItems: 10, items: {$ref: '#/components/schemas/Term'}}
+        exclusions: {type: array, maxItems: 10, items: {$ref: '#/components/schemas/Term'}}
+        priority: {type: integer, minimum: 1, maximum: 3}
+        recurrence: {enum: [one_time, recurring]}
+        autonomy: {oneOf: [{$ref: '#/components/schemas/Autonomy'}, {type: 'null'}]}
+        expires_at: {type: [string, 'null'], format: date-time}
+    Intention:
+      allOf:
+        - {$ref: '#/components/schemas/IntentionInput'}
+        - {type: object, required: [id, category, objective, status, progress, created_at], properties: {id: {type: string, format: uuid}, status: {enum: [draft, active, paused, needs_input, completed, cancelled, expired]}, status_reason: {type: [string, 'null']}, last_explored_at: {type: [string, 'null'], format: date-time}, next_explore_at: {type: [string, 'null'], format: date-time}, progress: {type: object, required: [considered, investigating, discoveries], properties: {considered: {type: integer}, investigating: {type: integer}, discoveries: {type: integer}, note: {type: string, description: 'Honest state, e.g. "Most beginners are farther than 15 km"'}}}, created_at: {type: string, format: date-time}}}
+    ParsedIntention: {type: object, required: [draft, question, understood], properties: {draft: {$ref: '#/components/schemas/IntentionInput'}, understood: {type: boolean}, question: {type: [object, 'null'], required: [field, text, choices], properties: {field: {type: string}, text: {type: string}, choices: {type: array, items: {type: object, required: [label, value], properties: {label: {type: string}, value: {type: string}}}}}}}}
+    DiscoveryControls: {type: object, required: [serendipity_enabled, serendipity_categories, excluded_categories, excluded_topics, max_distance_km, frequency], properties: {serendipity_enabled: {type: boolean}, serendipity_categories: {$ref: '#/components/schemas/Lines'}, excluded_categories: {$ref: '#/components/schemas/Lines'}, excluded_topics: {$ref: '#/components/schemas/Lines'}, max_distance_km: {type: integer}, frequency: {enum: [daily, weekly, monthly]}}}
+    WorldEvent: {type: object, required: [seq, id, kind, text, refs, created_at], properties: {seq: {type: integer, format: int64}, id: {type: string, format: uuid}, kind: {enum: [intention_activated, search_started, candidate_found, investigation_started, waiting, discovery_ready, introduction_accepted, search_finished, paused, resumed, returned_home, group_forming]}, district: {type: [string, 'null']}, text: {type: string}, refs: {type: object, properties: {intention: {type: string}, investigation: {type: string}, discovery: {type: string}, group: {type: string}}}, created_at: {type: string, format: date-time}}}
+    World:
+      type: object
+      required: [agent, activity, neighbours, totals, last_seq]
+      properties:
+        agent: {$ref: '#/components/schemas/Agent'}
+        activity: {type: object, required: [state, text], properties: {state: {enum: [home, paused, exploring, investigating, waiting, returning]}, district: {type: [string, 'null']}, text: {type: string}, intention_id: {type: [string, 'null']}, partner: {oneOf: [{$ref: '#/components/schemas/AgentLook'}, {type: 'null'}]}, checks: {type: array, items: {$ref: '#/components/schemas/Check'}}}}
+        neighbours: {type: array, description: Agents of connected people only, items: {type: object, required: [connection_id, look], properties: {connection_id: {type: string, format: uuid}, look: {$ref: '#/components/schemas/AgentLook'}}}}
+        totals: {type: object, required: [exploring_now], properties: {exploring_now: {type: [integer, 'null'], description: null when too few to report without identifying anyone}}}
+        last_seq: {type: integer, format: int64}
+    Check: {type: object, required: [key, label, state], properties: {key: {type: string}, label: {type: string}, state: {enum: [met, unmet, unknown]}}}
+    Person: {type: object, required: [id, first_name, agent, test_member], properties: {id: {type: string, format: uuid}, first_name: {type: string}, age_range: {type: [string, 'null']}, headline: {type: [string, 'null']}, area_label: {type: [string, 'null']}, distance_band: {type: [string, 'null'], description: 'e.g. "Within 10 km". Never exact'}, photo_url: {type: [string, 'null'], description: Only after both accept}, verified: {type: boolean}, test_member: {type: boolean}, agent: {$ref: '#/components/schemas/AgentLook'}}}
+    DiscoverySummary: {type: object, required: [id, kind, direction, category, status, headline, person, created_at], properties: {id: {type: string, format: uuid}, kind: {enum: [intentional, serendipitous]}, direction: {enum: [outgoing, incoming]}, category: {type: string}, status: {enum: [new, seen, saved, investigating, accepted, passed, connected, closed]}, headline: {type: string}, person: {$ref: '#/components/schemas/Person'}, intention_id: {type: [string, 'null']}, created_at: {type: string, format: date-time}}}
+    Discovery:
+      allOf:
+        - {$ref: '#/components/schemas/DiscoverySummary'}
+        - {type: object, required: [message, reasons, open_questions, mismatches, checks, exchange, my_decision, next_step], properties: {message: {type: string}, reasons: {type: array, items: {type: object, required: [label, certainty], properties: {label: {type: string}, certainty: {enum: [confirmed, inferred]}}}}, open_questions: {$ref: '#/components/schemas/Lines'}, mismatches: {$ref: '#/components/schemas/Lines'}, checks: {type: array, items: {$ref: '#/components/schemas/Check'}}, exchange: {type: array, description: What the two agents actually told each other, items: {type: object, required: [from, kind, body, certainty, created_at], properties: {from: {enum: [mine, theirs]}, kind: {enum: [statement, question, answer, declined]}, body: {type: string}, certainty: {enum: [confirmed, inferred, unknown]}, created_at: {type: string, format: date-time}}}}, my_decision: {enum: [pending, accepted, declined, withdrawn]}, conversation_id: {type: [string, 'null']}, next_step: {type: string, description: Plain sentence saying what happens next}}}
+    Connection: {type: object, required: [id, person, category, summary, connected_at, conversation_id], properties: {id: {type: string, format: uuid}, person: {$ref: '#/components/schemas/Person'}, category: {type: string}, summary: {type: string}, connected_at: {type: string, format: date-time}, conversation_id: {type: string, format: uuid}, last_activity: {oneOf: [{$ref: '#/components/schemas/Activity'}, {type: 'null'}]}}}
+    Reminder: {type: object, required: [id, body, due_at, sent], properties: {id: {type: string, format: uuid}, connection_id: {type: [string, 'null']}, body: {type: string}, due_at: {type: string, format: date-time}, sent: {type: boolean}}}
+    Conversation: {type: object, required: [id, kind, title, context, members, unread, last_read_seq, agent_access, agents_reading, can_send], properties: {id: {type: string, format: uuid}, kind: {enum: [direct, group]}, title: {type: string}, context: {type: string}, members: {type: array, items: {$ref: '#/components/schemas/Person'}}, connection_id: {type: [string, 'null']}, group_id: {type: [string, 'null']}, last_message: {oneOf: [{$ref: '#/components/schemas/Message'}, {type: 'null'}]}, unread: {type: integer}, last_read_seq: {type: integer, format: int64}, agent_access: {type: boolean}, agents_reading: {type: array, description: Profile ids of members whose agent may read this chat, items: {type: string}}, can_send: {type: boolean}}}
+    Message: {type: object, required: [seq, id, conversation_id, sender_id, client_id, body, created_at], properties: {seq: {type: integer, format: int64}, id: {type: string, format: uuid}, conversation_id: {type: string, format: uuid}, sender_id: {type: [string, 'null'], description: null after the sender deleted their account}, client_id: {type: string, format: uuid}, body: {type: string}, created_at: {type: string, format: date-time}}}
+    Activity: {type: object, required: [id, conversation_id, title, place, starts_at, state, proposed_by, responses], properties: {id: {type: string, format: uuid}, conversation_id: {type: string, format: uuid}, title: {type: string}, place: {type: string}, starts_at: {type: string, format: date-time}, state: {enum: [proposed, confirmed, cancelled, done]}, proposed_by: {type: string, format: uuid}, responses: {type: array, items: {type: object, required: [profile_id, response], properties: {profile_id: {type: string}, response: {enum: ['yes', 'no', maybe]}}}}, my_feedback: {type: [string, 'null']}}}
+    Group: {type: object, required: [id, name, purpose, category, cadence, target_size, state, my_state, is_owner, members, conversation_id], properties: {id: {type: string, format: uuid}, name: {type: string}, purpose: {type: string}, category: {type: string}, cadence: {enum: [once, weekly, fortnightly, monthly]}, target_size: {type: integer}, state: {enum: [forming, active, closed]}, my_state: {enum: [invited, joined, declined, left, removed]}, is_owner: {type: boolean}, reason: {type: string}, joined_count: {type: integer}, pending_count: {type: integer, description: 'Never says who declined'}, members: {type: array, description: Joined members only, items: {$ref: '#/components/schemas/Person'}}, conversation_id: {type: [string, 'null']}}}
+    Subject: {type: object, required: [kind, id], description: A discovery or conversation id identifies the other person without exposing profile ids, properties: {kind: {enum: [discovery, conversation, group, profile]}, id: {type: string, format: uuid}, profile_id: {type: string, format: uuid, description: Required for groups}}}
+    Report: {type: object, required: [id, reason, details, state, subject, created_at, actions], properties: {id: {type: string, format: uuid}, reason: {type: string}, details: {type: string}, state: {enum: [open, reviewing, actioned, dismissed]}, subject: {oneOf: [{$ref: '#/components/schemas/Person'}, {type: 'null'}]}, subject_suspended: {type: boolean}, previous_reports: {type: integer}, created_at: {type: string, format: date-time}, actions: {type: array, items: {type: object, required: [action, note, created_at], properties: {action: {type: string}, note: {type: string}, moderator: {type: string}, created_at: {type: string, format: date-time}}}}}}
+    Notification: {type: object, required: [id, kind, title, body, link, read, created_at], properties: {id: {type: string, format: uuid}, kind: {enum: [discovery, introduction, investigation, clarification, group, activity, follow_up, intention, summary, billing, safety]}, title: {type: string}, body: {type: string}, link: {type: string}, read: {type: boolean}, created_at: {type: string, format: date-time}}}
+    NotificationPreferences: {type: object, required: [email_enabled, email_mode, muted_kinds, quiet_start, quiet_end, hide_content], properties: {email_enabled: {type: boolean}, email_mode: {enum: [immediate, summary]}, muted_kinds: {$ref: '#/components/schemas/Lines'}, quiet_start: {type: [string, 'null'], description: HH:MM in the member's timezone}, quiet_end: {type: [string, 'null']}, hide_content: {type: boolean}}}
+    Billing: {type: object, required: [plan, enabled, price, renews_at, cancels_at_period_end, usage], properties: {plan: {enum: [free, premium]}, enabled: {type: boolean}, status: {type: string}, price: {type: object, required: [amount, currency, interval], properties: {amount: {type: integer, description: Cents}, currency: {type: string}, interval: {const: month}}}, renews_at: {type: [string, 'null'], format: date-time}, cancels_at_period_end: {type: boolean}, usage: {type: object, required: [intentions, discoveries, messages, investigations], properties: {intentions: {$ref: '#/components/schemas/Allowance'}, discoveries: {$ref: '#/components/schemas/Allowance'}, messages: {$ref: '#/components/schemas/Allowance'}, investigations: {$ref: '#/components/schemas/Allowance'}}}}}
+    RealtimeEvent:
+      type: object
+      required: [type, payload]
+      properties:
+        type: {enum: [ready, world.event, discovery.updated, conversation.updated, message.created, group.updated, notification.created, disclosure.requested, intention.updated, agent.message, me.updated, error]}
+        payload: {type: object, additionalProperties: true, description: 'Ids and sequence numbers only; fetch content over REST'}
+    Catalog:
+      type: object
+      required: [personality_check, personalities, avatars, categories, districts]
+      properties:
+        personality_check: {type: object, required: [title, intro, minutes, next], properties: {title: {type: string}, intro: {type: string}, minutes: {type: integer}, next: {type: string}}}
+        personalities: {type: array, items: {type: object, required: [id, name, promise], properties: {id: {type: string}, name: {type: string}, promise: {type: string}, sample: {type: string}}}}
+        avatars: {type: array, items: {type: object, required: [id, name, description, accents, accessories], properties: {id: {type: string}, name: {type: string}, description: {type: string}, accents: {type: array, items: {type: object, required: [id, name, colour], properties: {id: {type: string}, name: {type: string}, colour: {type: string}}}}, accessories: {type: array, items: {type: object, required: [id, name], properties: {id: {type: string}, name: {type: string}, premium: {type: boolean}}}}}}}
+        categories: {type: array, items: {type: object, required: [id, label, description, examples, district, sensitive], properties: {id: {type: string}, label: {type: string}, description: {type: string}, examples: {$ref: '#/components/schemas/Lines'}, district: {type: string}, sensitive: {type: boolean}}}}
+        districts: {type: array, items: {type: object, required: [id, name, purpose], properties: {id: {type: string}, name: {type: string}, purpose: {type: string}}}}

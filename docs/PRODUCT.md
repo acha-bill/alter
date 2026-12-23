@@ -10,7 +10,9 @@ Each person has an AI agent that looks for compatible people on their behalf. Us
 
 ## Documentation
 
-[Implementation tasks](tasks.md) — Dependency order, worker assignments, verification and human approvals.
+[Implementation tasks](tasks.md) — Dependency order, assignments and verification.
+
+[Architecture](architecture.md) — Services, ownership and conventions.
 
 [Post-MVP features](post-mvp-tasks.md)
 
