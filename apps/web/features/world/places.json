@@ -5,7 +5,12 @@
   "purpose": "Open-ended introductions",
   "description": "Your agent comes here to look for people who are open to trying something together.",
   "neighbourhood": "Town Centre",
-  "example": "Find a few people who’d like to try something different each month, starting with a festival in the town square."
+  "example": "Find a few people who’d like to try something different each month, starting with a festival in the town square.",
+  "search": [
+   "plaza",
+   "fountain",
+   "town festival"
+  ]
  },
  {
   "id": "cafe",
@@ -13,7 +18,14 @@
   "purpose": "Friendship and parent meetups",
   "description": "Your agent comes here to look for a friend to catch up with over coffee or another parent with a similar routine.",
   "neighbourhood": "Town Centre",
-  "example": "I’d like to meet another parent who’s free for coffee after school drop-off."
+  "example": "I’d like to meet another parent who’s free for coffee after school drop-off.",
+  "search": [
+   "café",
+   "coffee house",
+   "coffee",
+   "espresso",
+   "latte"
+  ]
  },
  {
   "id": "restaurant",
@@ -21,7 +33,18 @@
   "purpose": "Dinner companions",
   "description": "Your agent comes here to look for someone to split a few dishes with or a small group that tries new restaurants.",
   "neighbourhood": "Town Centre",
-  "example": "I want to meet a couple of people who’d like to try a different restaurant each Friday."
+  "example": "I want to meet a couple of people who’d like to try a different restaurant each Friday.",
+  "search": [
+   "bistro",
+   "diner",
+   "dinner",
+   "dining",
+   "brunch",
+   "foodie",
+   "restaurants",
+   "supper",
+   "lunch"
+  ]
  },
  {
   "id": "bakery",
@@ -29,7 +52,15 @@
   "purpose": "Baking and recipe swaps",
   "description": "Your agent comes here to look for home bakers who want to swap recipes and compare notes.",
   "neighbourhood": "Town Centre",
-  "example": "Can you find a home baker who’d like to swap sourdough recipes and tips?"
+  "example": "Can you find a home baker who’d like to swap sourdough recipes and tips?",
+  "search": [
+   "baking",
+   "bake",
+   "bread",
+   "pastries",
+   "pastry",
+   "sourdough"
+  ]
  },
  {
   "id": "mall",
@@ -37,7 +68,15 @@
   "purpose": "Shopping trips",
   "description": "Your agent comes here to look for a shopping buddy or someone who enjoys hunting for vintage finds.",
   "neighbourhood": "Town Centre",
-  "example": "I’d like a shopping buddy who enjoys hunting for secondhand clothes on Saturday afternoons."
+  "example": "I’d like a shopping buddy who enjoys hunting for secondhand clothes on Saturday afternoons.",
+  "search": [
+   "shopping centre",
+   "shopping center",
+   "shopping",
+   "thrifting",
+   "thrift stores",
+   "vintage shops"
+  ]
  },
  {
   "id": "market",
@@ -45,7 +84,14 @@
   "purpose": "Neighbours and newcomers",
   "description": "Your agent comes here to look for neighbours, newcomers and people who enjoy supporting local growers.",
   "neighbourhood": "Town Centre",
-  "example": "Find people who recently moved to my city and want to explore the farmers’ market together."
+  "example": "Find people who recently moved to my city and want to explore the farmers’ market together.",
+  "search": [
+   "market",
+   "farmers market",
+   "produce",
+   "farm stands",
+   "local food"
+  ]
  },
  {
   "id": "library",
@@ -53,39 +99,78 @@
   "purpose": "Study partners and mentorship",
   "description": "Your agent comes here to look for someone to study with, practise a language with or learn from.",
   "neighbourhood": "Arts & Culture",
-  "example": "I’m learning French and would love a study partner who can meet at the library on weekends."
+  "example": "I’m learning French and would love a study partner who can meet at the library on weekends.",
+  "search": [
+   "library",
+   "study partner",
+   "studying",
+   "mentor",
+   "mentorship",
+   "research",
+   "tutoring"
+  ]
  },
  {
   "id": "museum",
   "name": "Museum",
-  "purpose": "Museum visits",
-  "description": "Your agent comes here to look for someone who likes to take their time with a new exhibit.",
+  "purpose": "Art and history",
+  "description": "Your agent comes here to look for someone to explore an exhibition or spend an afternoon sketching with.",
   "neighbourhood": "Arts & Culture",
-  "example": "Find someone interested in local history who’d like to visit a museum with me."
- },
- {
-  "id": "gallery",
-  "name": "Art Gallery",
-  "purpose": "Art and sketching",
-  "description": "Your agent comes here to look for artists to sketch with or a friend for an exhibition opening.",
-  "neighbourhood": "Arts & Culture",
-  "example": "I’d like to meet another artist for an afternoon of sketching at an art gallery."
- },
- {
-  "id": "cinema",
-  "name": "Cinema",
-  "purpose": "Film nights",
-  "description": "Your agent comes here to look for someone to watch a film with and talk it over afterwards.",
-  "neighbourhood": "Arts & Culture",
-  "example": "Find someone who loves independent films and wants to see a movie next weekend."
+  "example": "Find someone interested in local history who’d like to visit a museum with me.",
+  "search": [
+   "art gallery",
+   "gallery",
+   "museums",
+   "history",
+   "archaeology",
+   "exhibits",
+   "painting",
+   "sketching",
+   "art galleries",
+   "art show",
+   "artists",
+   "illustration"
+  ]
  },
  {
   "id": "theatre",
   "name": "Theatre",
-  "purpose": "Theatre and performing arts",
-  "description": "Your agent comes here to look for theatregoers, actors and people who want to practise improv.",
+  "purpose": "Films, concerts and live performances",
+  "description": "Your agent comes here to look for someone to catch a film, a concert or a play with, or people to put on a show with.",
   "neighbourhood": "Arts & Culture",
-  "example": "Find someone who’d like to catch a Saturday matinee at the theatre with me."
+  "example": "Find someone who’d like to catch a Saturday matinee at the theatre with me.",
+  "search": [
+   "theater",
+   "cinema",
+   "movie theatre",
+   "movie theater",
+   "live music venue",
+   "pavilion",
+   "concert hall",
+   "music theatre",
+   "music theater",
+   "film theatre",
+   "film theater",
+   "plays",
+   "musical",
+   "musicals",
+   "improv",
+   "acting",
+   "drama club",
+   "film",
+   "films",
+   "movie",
+   "movies",
+   "film club",
+   "cinemas",
+   "concert",
+   "concerts",
+   "gig",
+   "gigs",
+   "live music",
+   "live show",
+   "music festival"
+  ]
  },
  {
   "id": "studio",
@@ -93,63 +178,111 @@
   "purpose": "Music and recording",
   "description": "Your agent comes here to look for singers, instrumentalists and producers to make music with.",
   "neighbourhood": "Arts & Culture",
-  "example": "I write songs and I’m looking for a singer to record a demo with me."
+  "example": "I write songs and I’m looking for a singer to record a demo with me.",
+  "search": [
+   "studio",
+   "recording studio",
+   "music production",
+   "musician",
+   "musicians",
+   "recording",
+   "singer",
+   "songwriter",
+   "songwriting",
+   "songs",
+   "guitar",
+   "band",
+   "jam session",
+   "record music",
+   "play music"
+  ]
  },
  {
   "id": "gym",
   "name": "Gym",
-  "purpose": "Training partners",
-  "description": "Your agent comes here to look for someone to work out with at a pace that suits you.",
+  "purpose": "Sports, classes and workouts",
+  "description": "Your agent comes here to look for teammates, training partners or someone to join you for a swim or a yoga class.",
   "neighbourhood": "Sports & Fitness",
-  "example": "I’m looking for a gym partner to do beginner strength training before work."
- },
- {
-  "id": "arena",
-  "name": "Football Field",
-  "purpose": "Football and team sports",
-  "description": "Your agent comes here to look for teammates for a regular game or a casual kickabout.",
-  "neighbourhood": "Sports & Fitness",
-  "example": "I’d like to join a casual weekend football game that welcomes beginners."
- },
- {
-  "id": "basketball",
-  "name": "Basketball Court",
-  "purpose": "Pickup basketball",
-  "description": "Your agent comes here to look for players for a pickup game or a few rounds of shooting practice.",
-  "neighbourhood": "Sports & Fitness",
-  "example": "Find a few people who want to play pickup basketball after work."
- },
- {
-  "id": "tennis",
-  "name": "Tennis Courts",
-  "purpose": "Racquet sports",
-  "description": "Your agent comes here to look for a hitting partner or a group for doubles at your level.",
-  "neighbourhood": "Sports & Fitness",
-  "example": "I’m looking for someone at an intermediate level to play tennis with on Sundays."
- },
- {
-  "id": "pool",
-  "name": "Swimming Pool",
-  "purpose": "Swimming and water sports",
-  "description": "Your agent comes here to look for a swimming buddy or a group to train with in the pool.",
-  "neighbourhood": "Sports & Fitness",
-  "example": "I’d love a swimming buddy for easy laps at the pool twice a week."
- },
- {
-  "id": "track",
-  "name": "Running Track",
-  "purpose": "Running and track sessions",
-  "description": "Your agent comes here to look for a running partner who likes your pace and distance.",
-  "neighbourhood": "Sports & Fitness",
-  "example": "Find someone to train with for my first 5K on weekday mornings."
+  "example": "I’m looking for a gym partner to do beginner strength training before work.",
+  "search": [
+   "fitness centre",
+   "fitness center",
+   "football field",
+   "arena",
+   "soccer field",
+   "football pitch",
+   "basketball court",
+   "basketball courts",
+   "tennis courts",
+   "tennis court",
+   "swimming pool",
+   "pool",
+   "running track",
+   "track",
+   "yoga studio",
+   "sports centre",
+   "sports center",
+   "sports complex",
+   "gymnasium",
+   "weightlifting",
+   "workout",
+   "workouts",
+   "weight training",
+   "strength training",
+   "work out",
+   "lifting",
+   "football",
+   "soccer",
+   "futsal",
+   "basketball",
+   "hoops",
+   "pickup basketball",
+   "tennis",
+   "doubles",
+   "pickleball",
+   "swim",
+   "swimming",
+   "swimmers",
+   "laps",
+   "water polo",
+   "go for a swim",
+   "run",
+   "runs",
+   "runner",
+   "runners",
+   "running",
+   "jogging",
+   "sprints",
+   "marathon",
+   "5k",
+   "jog",
+   "go for a run",
+   "yoga",
+   "pilates",
+   "meditation"
+  ]
  },
  {
   "id": "park",
   "name": "Central Park",
-  "purpose": "Walks and outdoor meetups",
-  "description": "Your agent comes here to look for a friend for a walk or a quiet afternoon outside.",
+  "purpose": "Walks, picnics and potlucks",
+  "description": "Your agent comes here to look for company for a walk, a picnic or a potluck lunch.",
   "neighbourhood": "Nature & Outdoors",
-  "example": "I’d like to meet someone who enjoys long walks in the park and a good conversation."
+  "example": "I’d like to meet someone who enjoys long walks in the park and a good conversation.",
+  "search": [
+   "park",
+   "picnic grounds",
+   "picnic area",
+   "parks",
+   "stroll",
+   "walks",
+   "walking buddy",
+   "birdwatching",
+   "picnic",
+   "picnics",
+   "potluck",
+   "potlucks"
+  ]
  },
  {
   "id": "garden",
@@ -157,7 +290,14 @@
   "purpose": "Garden tours and plant lovers",
   "description": "Your agent comes here to look for plant lovers to explore the conservatory and compare growing tips with.",
   "neighbourhood": "Nature & Outdoors",
-  "example": "I’d love to meet another plant lover for a weekend walk through the botanical garden."
+  "example": "I’d love to meet another plant lover for a weekend walk through the botanical garden.",
+  "search": [
+   "garden",
+   "botany",
+   "plant lovers",
+   "conservatory",
+   "plant swaps"
+  ]
  },
  {
   "id": "trail",
@@ -165,7 +305,18 @@
   "purpose": "Hiking and walking partners",
   "description": "Your agent comes here to look for someone who enjoys the same trails and pace as you.",
   "neighbourhood": "Nature & Outdoors",
-  "example": "I’d like to meet a beginner hiking group for short weekend trails."
+  "example": "I’d like to meet a beginner hiking group for short weekend trails.",
+  "search": [
+   "trail",
+   "hiking trail",
+   "trails",
+   "hike",
+   "hikes",
+   "hiking",
+   "trekking",
+   "trail running",
+   "trail runs"
+  ]
  },
  {
   "id": "waterfall",
@@ -173,7 +324,13 @@
   "purpose": "Nature outings and photography",
   "description": "Your agent comes here to look for someone to explore scenic spots with or practise landscape photography.",
   "neighbourhood": "Nature & Outdoors",
-  "example": "Can you find another photographer for a sunrise walk to a waterfall?"
+  "example": "Can you find another photographer for a sunrise walk to a waterfall?",
+  "search": [
+   "falls",
+   "waterfalls",
+   "nature photography",
+   "landscape photography"
+  ]
  },
  {
   "id": "campground",
@@ -181,15 +338,14 @@
   "purpose": "Camping trips",
   "description": "Your agent comes here to look for a group that enjoys nights under canvas.",
   "neighbourhood": "Nature & Outdoors",
-  "example": "I’d like to go camping with a small group that welcomes first-timers."
- },
- {
-  "id": "picnic",
-  "name": "Picnic Grounds",
-  "purpose": "Picnics and potlucks",
-  "description": "Your agent comes here to look for friends or families for an outdoor meal.",
-  "neighbourhood": "Nature & Outdoors",
-  "example": "Find a few families who’d enjoy a Sunday picnic and a potluck lunch."
+  "example": "I’d like to go camping with a small group that welcomes first-timers.",
+  "search": [
+   "campsite",
+   "camping",
+   "campgrounds",
+   "campers",
+   "backpacking"
+  ]
  },
  {
   "id": "beach",
@@ -197,7 +353,15 @@
   "purpose": "Beach days and outings",
   "description": "Your agent comes here to look for someone to join you for a day on the sand or on the water.",
   "neighbourhood": "Beach & Waterfront",
-  "example": "Find a group for kayaking at the beach this Saturday."
+  "example": "Find a group for kayaking at the beach this Saturday.",
+  "search": [
+   "seaside",
+   "beaches",
+   "kayak",
+   "kayaking",
+   "beach volleyball",
+   "sandcastles"
+  ]
  },
  {
   "id": "harbour",
@@ -205,7 +369,17 @@
   "purpose": "Travel companions",
   "description": "Your agent comes here to look for people to travel with by boat or friends who know your destination.",
   "neighbourhood": "Beach & Waterfront",
-  "example": "I’d like to meet someone who’s planning a sailing trip along the coast."
+  "example": "I’d like to meet someone who’s planning a sailing trip along the coast.",
+  "search": [
+   "harbour",
+   "harbor",
+   "sailing",
+   "boats",
+   "boating",
+   "sailboats",
+   "yachting",
+   "ferry"
+  ]
  },
  {
   "id": "pier",
@@ -213,7 +387,13 @@
   "purpose": "Fishing trips",
   "description": "Your agent comes here to look for someone to fish with or learn from by the water.",
   "neighbourhood": "Beach & Waterfront",
-  "example": "Can you find someone who’d enjoy a quiet morning of fishing with a beginner?"
+  "example": "Can you find someone who’d enjoy a quiet morning of fishing with a beginner?",
+  "search": [
+   "pier",
+   "fishing",
+   "angling",
+   "fishers"
+  ]
  },
  {
   "id": "surf",
@@ -221,7 +401,15 @@
   "purpose": "Surfing and paddleboarding",
   "description": "Your agent comes here to look for other surfers or paddleboarders at your level.",
   "neighbourhood": "Beach & Waterfront",
-  "example": "I’d love to meet another beginner to take a surfing lesson with me."
+  "example": "I’d love to meet another beginner to take a surfing lesson with me.",
+  "search": [
+   "surf school",
+   "surf",
+   "surfing",
+   "surfers",
+   "paddleboarding",
+   "paddleboard"
+  ]
  },
  {
   "id": "lighthouse",
@@ -229,7 +417,13 @@
   "purpose": "Coastal views and stargazing",
   "description": "Your agent comes here to look for someone to watch the sunset or photograph the night sky with.",
   "neighbourhood": "Beach & Waterfront",
-  "example": "Find someone who enjoys stargazing and taking night photos by the lighthouse."
+  "example": "Find someone who enjoys stargazing and taking night photos by the lighthouse.",
+  "search": [
+   "coastal photography",
+   "lighthouses",
+   "stargazing",
+   "sunset"
+  ]
  },
  {
   "id": "boardwalk",
@@ -237,7 +431,14 @@
   "purpose": "Waterfront walks",
   "description": "Your agent comes here to look for a friend for an evening stroll or a skate along the water.",
   "neighbourhood": "Beach & Waterfront",
-  "example": "Find a friend to go roller skating with on the boardwalk after work."
+  "example": "Find a friend to go roller skating with on the boardwalk after work.",
+  "search": [
+   "boardwalk",
+   "promenade",
+   "roller skating",
+   "rollerblading",
+   "waterfront walks"
+  ]
  },
  {
   "id": "university",
@@ -245,39 +446,60 @@
   "purpose": "Campus life and study groups",
   "description": "Your agent comes here to look for a study group or someone with experience in your field.",
   "neighbourhood": "Business & Education",
-  "example": "Find a university study group for first-year biology students."
- },
- {
-  "id": "coworking",
-  "name": "Coworking Space",
-  "purpose": "Coworking and remote work",
-  "description": "Your agent comes here to look for freelancers and remote workers who want company during the day.",
-  "neighbourhood": "Business & Education",
-  "example": "Can you find other remote workers who want to try coworking on Wednesdays?"
+  "example": "Find a university study group for first-year biology students.",
+  "search": [
+   "campus",
+   "college",
+   "students",
+   "lectures",
+   "academic",
+   "university",
+   "exam prep"
+  ]
  },
  {
   "id": "district",
-  "name": "Business District",
-  "purpose": "Business and professional connections",
-  "description": "Your agent comes here to look for co-founders, colleagues and people in your industry.",
+  "name": "Business Centre",
+  "purpose": "Coworking, conferences and new ventures",
+  "description": "Your agent comes here to look for people to share a workspace with, meet at a conference or start a business with.",
   "neighbourhood": "Business & Education",
-  "example": "I’d like to meet someone in the business district who knows how to get a small bakery into wholesale."
- },
- {
-  "id": "conference",
-  "name": "Conference Centre",
-  "purpose": "Conferences and seminars",
-  "description": "Your agent comes here to look for people attending the same talk, conference or industry event.",
-  "neighbourhood": "Business & Education",
-  "example": "I’d like to meet other attendees before a design conference in my city."
- },
- {
-  "id": "startup",
-  "name": "Startup Hub",
-  "purpose": "Founders and startups",
-  "description": "Your agent comes here to look for a co-founder or another founder to exchange feedback with.",
-  "neighbourhood": "Business & Education",
-  "example": "I’m building a community app and looking for a technical co-founder."
+  "example": "I’d like to meet someone at the business centre who knows how to get a small bakery into wholesale.",
+  "search": [
+   "district",
+   "coworking space",
+   "startup hub",
+   "start-up hub",
+   "incubator",
+   "conference centre",
+   "conference center",
+   "convention centre",
+   "business district",
+   "business center",
+   "business contacts",
+   "networking",
+   "colleagues",
+   "industry contacts",
+   "coworking",
+   "co working",
+   "remote work",
+   "remote workers",
+   "freelancers",
+   "freelancing",
+   "startups",
+   "startup",
+   "start up",
+   "founder",
+   "founders",
+   "cofounder",
+   "co founder",
+   "cofounders",
+   "entrepreneur",
+   "conference",
+   "conferences",
+   "convention",
+   "trade show",
+   "seminar"
+  ]
  },
  {
   "id": "workshop",
@@ -285,31 +507,39 @@
   "purpose": "Making and practical skills",
   "description": "Your agent comes here to look for people to build, repair or craft something with.",
   "neighbourhood": "Business & Education",
-  "example": "I’d like to learn woodworking by building a small bookshelf with someone at the makerspace."
- },
- {
-  "id": "pavilion",
-  "name": "Live Music Venue",
-  "purpose": "Concerts and live shows",
-  "description": "Your agent comes here to look for someone to catch a concert or a live performance with.",
-  "neighbourhood": "Entertainment & Nightlife",
-  "example": "I’d love to meet someone to go to a live jazz concert with next month."
- },
- {
-  "id": "rooftop",
-  "name": "Rooftop Lounge",
-  "purpose": "Rooftop gatherings",
-  "description": "Your agent comes here to look for friends for an evening out with a view.",
-  "neighbourhood": "Entertainment & Nightlife",
-  "example": "I’d like to meet a few people for mocktails at a rooftop lounge after work."
+  "example": "I’d like to learn woodworking by building a small bookshelf with someone at the makerspace.",
+  "search": [
+   "workshop",
+   "makerspace",
+   "workshop and makerspace",
+   "woodworking",
+   "pottery",
+   "making",
+   "ceramics",
+   "3d printing",
+   "makers",
+   "crafts"
+  ]
  },
  {
   "id": "pub",
   "name": "Pub",
-  "purpose": "Trivia and pub nights",
-  "description": "Your agent comes here to look for a quiz team or friends to watch a game with.",
+  "purpose": "Trivia and nights out",
+  "description": "Your agent comes here to look for a quiz team or friends to join you for a drink on the terrace.",
   "neighbourhood": "Entertainment & Nightlife",
-  "example": "Find a pub quiz team that has room for one more on Thursday nights."
+  "example": "Find a pub quiz team that has room for one more on Thursday nights.",
+  "search": [
+   "tavern",
+   "rooftop lounge",
+   "rooftop",
+   "pub quiz",
+   "pub trivia",
+   "trivia",
+   "quiz night",
+   "rooftop bars",
+   "skyline",
+   "mocktails"
+  ]
  },
  {
   "id": "nightclub",
@@ -317,7 +547,15 @@
   "purpose": "Dancing and nights out",
   "description": "Your agent comes here to look for company for a night of dancing or a DJ set.",
   "neighbourhood": "Entertainment & Nightlife",
-  "example": "I want to meet a small group who enjoy dancing to electronic music on weekends."
+  "example": "I want to meet a small group who enjoy dancing to electronic music on weekends.",
+  "search": [
+   "dance club",
+   "clubbing",
+   "nightclubs",
+   "dancing",
+   "dj set",
+   "electronic music"
+  ]
  },
  {
   "id": "bowling",
@@ -325,7 +563,12 @@
   "purpose": "Bowling nights",
   "description": "Your agent comes here to look for a group for a friendly game or a regular bowling team.",
   "neighbourhood": "Entertainment & Nightlife",
-  "example": "Can you find a casual bowling group that plays every other Friday?"
+  "example": "Can you find a casual bowling group that plays every other Friday?",
+  "search": [
+   "bowling lanes",
+   "bowling",
+   "bowlers"
+  ]
  },
  {
   "id": "arcade",
@@ -333,15 +576,37 @@
   "purpose": "Arcade games",
   "description": "Your agent comes here to look for someone to play pinball or classic games with.",
   "neighbourhood": "Entertainment & Nightlife",
-  "example": "Find someone to play retro games and compare high scores with at the arcade."
+  "example": "Find someone to play retro games and compare high scores with at the arcade.",
+  "search": [
+   "games arcade",
+   "arcade games",
+   "pinball",
+   "retro games",
+   "video games"
+  ]
  },
  {
   "id": "community",
   "name": "Community Centre",
-  "purpose": "Local groups and families",
-  "description": "Your agent comes here to look for neighbours and families interested in local events and clubs.",
+  "purpose": "Local groups and volunteering",
+  "description": "Your agent comes here to look for neighbours interested in local events, family activities or volunteering.",
   "neighbourhood": "Community & Everyday Life",
-  "example": "I’d love to meet other newcomers at a community centre event this month."
+  "example": "I’d love to meet other newcomers at a community centre event this month.",
+  "search": [
+   "community center",
+   "volunteer centre",
+   "volunteer center",
+   "community group",
+   "community groups",
+   "neighbourhood events",
+   "neighborhood events",
+   "volunteer",
+   "volunteers",
+   "volunteering",
+   "charity",
+   "food bank",
+   "mutual aid"
+  ]
  },
  {
   "id": "supermarket",
@@ -349,7 +614,14 @@
   "purpose": "Cooking and shared errands",
   "description": "Your agent comes here to look for neighbours who swap shopping tips or plan meals together.",
   "neighbourhood": "Community & Everyday Life",
-  "example": "Find someone nearby who likes to plan meals and go grocery shopping together."
+  "example": "Find someone nearby who likes to plan meals and go grocery shopping together.",
+  "search": [
+   "grocery store",
+   "groceries",
+   "grocery shopping",
+   "meal prep",
+   "meal planning"
+  ]
  },
  {
   "id": "dogpark",
@@ -357,7 +629,15 @@
   "purpose": "Dog walks",
   "description": "Your agent comes here to look for other dog owners for regular walks and playtime.",
   "neighbourhood": "Community & Everyday Life",
-  "example": "I’d love to meet other dog owners for early morning walks with our dogs."
+  "example": "I’d love to meet other dog owners for early morning walks with our dogs.",
+  "search": [
+   "dog",
+   "dogs",
+   "puppy",
+   "puppies",
+   "dog walking",
+   "dog owners"
+  ]
  },
  {
   "id": "greenhouse",
@@ -365,7 +645,17 @@
   "purpose": "Community gardening",
   "description": "Your agent comes here to look for people to grow food with or help care for shared green spaces.",
   "neighbourhood": "Community & Everyday Life",
-  "example": "Find a volunteer group that grows vegetables in a community garden."
+  "example": "Find a volunteer group that grows vegetables in a community garden.",
+  "search": [
+   "greenhouse",
+   "gardening",
+   "gardeners",
+   "planting",
+   "plant trees",
+   "plants trees",
+   "vegetable garden",
+   "community gardening"
+  ]
  },
  {
   "id": "worship",
@@ -373,15 +663,11 @@
   "purpose": "Community gatherings",
   "description": "Your agent comes here to look for people interested in public community gatherings and shared service projects.",
   "neighbourhood": "Community & Everyday Life",
-  "example": "I’d like to meet people who organise interfaith community dinners."
- },
- {
-  "id": "volunteer",
-  "name": "Volunteer Centre",
-  "purpose": "Volunteering and mutual aid",
-  "description": "Your agent comes here to look for a local project and people who can lend a hand alongside you.",
-  "neighbourhood": "Community & Everyday Life",
-  "example": "Can you find volunteers who help at a food bank on Saturday mornings?"
+  "example": "I’d like to meet people who organise interfaith community dinners.",
+  "search": [
+   "interfaith",
+   "places of worship"
+  ]
  },
  {
   "id": "spa",
@@ -389,15 +675,12 @@
   "purpose": "Spa days and relaxation",
   "description": "Your agent comes here to look for a friend for a relaxing day out.",
   "neighbourhood": "Leisure & Wellness",
-  "example": "I’d like to meet a friend for an occasional spa day and lunch."
- },
- {
-  "id": "yoga",
-  "name": "Yoga Studio",
-  "purpose": "Yoga and mindful movement",
-  "description": "Your agent comes here to look for someone to join you for a yoga or Pilates class.",
-  "neighbourhood": "Leisure & Wellness",
-  "example": "I’m new to yoga and would love a buddy for a beginner class on Sunday mornings."
+  "example": "I’d like to meet a friend for an occasional spa day and lunch.",
+  "search": [
+   "wellness day",
+   "spa day",
+   "sauna"
+  ]
  },
  {
   "id": "bookshop",
@@ -405,7 +688,18 @@
   "purpose": "Reading and book clubs",
   "description": "Your agent comes here to look for readers to trade recommendations with or start a book club.",
   "neighbourhood": "Leisure & Wellness",
-  "example": "I’d like to start a small book club for people who enjoy mystery novels."
+  "example": "I’d like to start a small book club for people who enjoy mystery novels.",
+  "search": [
+   "bookstore",
+   "book store",
+   "books",
+   "book club",
+   "reading",
+   "readers",
+   "novels",
+   "book swaps",
+   "book"
+  ]
  },
  {
   "id": "games",
@@ -413,7 +707,15 @@
   "purpose": "Tabletop games",
   "description": "Your agent comes here to look for players for a favourite game or a group that teaches beginners.",
   "neighbourhood": "Leisure & Wellness",
-  "example": "Find a small group who enjoy cooperative board games and welcome new players."
+  "example": "Find a small group who enjoy cooperative board games and welcome new players.",
+  "search": [
+   "board games café",
+   "board games",
+   "board game",
+   "tabletop games",
+   "chess",
+   "dungeons and dragons"
+  ]
  },
  {
   "id": "amusement",
@@ -421,7 +723,14 @@
   "purpose": "Rides and day trips",
   "description": "Your agent comes here to look for a group to spend the day trying rides and attractions with.",
   "neighbourhood": "Leisure & Wellness",
-  "example": "Find a small group who’d love to spend a day trying the roller coasters at an amusement park."
+  "example": "Find a small group who’d love to spend a day trying the roller coasters at an amusement park.",
+  "search": [
+   "theme park",
+   "roller coasters",
+   "riders",
+   "theme parks",
+   "amusement parks"
+  ]
  },
  {
   "id": "aquarium",
@@ -429,7 +738,12 @@
   "purpose": "Aquarium visits",
   "description": "Your agent comes here to look for someone curious about marine life to explore the exhibits with.",
   "neighbourhood": "Leisure & Wellness",
-  "example": "I’d like to meet someone who enjoys learning about marine life at the aquarium."
+  "example": "I’d like to meet someone who enjoys learning about marine life at the aquarium.",
+  "search": [
+   "marine life",
+   "aquariums",
+   "ocean life"
+  ]
  },
  {
   "id": "home",
@@ -437,7 +751,10 @@
   "purpose": "Private conversations and rest",
   "description": "Talk to your agent in private, review memories or give it time to rest.",
   "neighbourhood": "Residential & Travel",
-  "example": "What have you learned about me so far?"
+  "example": "What have you learned about me so far?",
+  "search": [
+   "home"
+  ]
  },
  {
   "id": "residential",
@@ -445,7 +762,14 @@
   "purpose": "Meeting neighbours",
   "description": "Your agent comes here to look for people who live in your city and want to get to know their neighbours.",
   "neighbourhood": "Residential & Travel",
-  "example": "I want to meet my new neighbours for a weekend walk."
+  "example": "I want to meet my new neighbours for a weekend walk.",
+  "search": [
+   "residential neighborhood",
+   "neighbours",
+   "neighbors",
+   "neighbourhood walks",
+   "neighborhood walks"
+  ]
  },
  {
   "id": "hotel",
@@ -453,7 +777,14 @@
   "purpose": "Travel tips and stays",
   "description": "Your agent comes here to look for travellers who can share tips about where to stay.",
   "neighbourhood": "Residential & Travel",
-  "example": "I’d like to meet other travellers who can recommend quiet hotels in Lisbon."
+  "example": "I’d like to meet other travellers who can recommend quiet hotels in Lisbon.",
+  "search": [
+   "inn",
+   "hotels",
+   "hostels",
+   "hotel stays",
+   "accommodation"
+  ]
  },
  {
   "id": "station",
@@ -461,7 +792,16 @@
   "purpose": "Train journeys",
   "description": "Your agent comes here to look for fellow travellers planning a rail trip or a day out by train.",
   "neighbourhood": "Residential & Travel",
-  "example": "Find someone interested in planning a train trip across Canada with me."
+  "example": "Find someone interested in planning a train trip across Canada with me.",
+  "search": [
+   "railway station",
+   "rail station",
+   "train",
+   "trains",
+   "rail",
+   "railway",
+   "rail travel"
+  ]
  },
  {
   "id": "airport",
@@ -469,7 +809,15 @@
   "purpose": "Flights and international trips",
   "description": "Your agent comes here to look for a travel companion for a flight or someone familiar with your destination.",
   "neighbourhood": "Residential & Travel",
-  "example": "I’d like to find a travel companion for a flight to Japan this spring."
+  "example": "I’d like to find a travel companion for a flight to Japan this spring.",
+  "search": [
+   "terminal",
+   "flights",
+   "flight",
+   "flying",
+   "air travel",
+   "layover"
+  ]
  },
  {
   "id": "travel",
@@ -477,6 +825,15 @@
   "purpose": "Travel planning",
   "description": "Your agent comes here to look for people with local knowledge or similar travel plans.",
   "neighbourhood": "Residential & Travel",
-  "example": "I’d like to meet someone who can help me plan a two-week itinerary in Portugal."
+  "example": "I’d like to meet someone who can help me plan a two-week itinerary in Portugal.",
+  "search": [
+   "travel center",
+   "travel agency",
+   "itinerary",
+   "itineraries",
+   "trip planning",
+   "travel tips",
+   "city guide"
+  ]
  }
 ]

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { activityTitle, isOut, isStrolling, PLACES, whatHappensAt, whereabouts, when } from './copy'
+import { activityTitle, findPlaces, landmark, isOut, isStrolling, PLACES, whatHappensAt, whereabouts, when } from './copy'
 import { historyStart, lastSeen, markSeen } from './visits'
 import type { World } from '@/world'
 
@@ -14,20 +14,33 @@ describe('what the World says', () => {
   })
 
   it('places a resting or returning agent at home whatever the district says', () => {
-    for (const state of ['home', 'paused', 'returning'] as const) expect(whereabouts(world({ state, district: 'arena' }))).toBe('home')
-    expect(whereabouts(world({ state: 'exploring', district: 'arena' }))).toBe('arena')
+    for (const state of ['home', 'paused', 'returning'] as const) expect(whereabouts(world({ state, district: 'gym' }))).toBe('home')
+    expect(whereabouts(world({ state: 'exploring', district: 'gym' }))).toBe('gym')
     expect(isOut(world({ state: 'paused' }))).toBe(false)
   })
 
-  it('gives each neighbourhood six places and each place a purpose', () => {
-    expect(new Set(PLACES.map(p => p.id)).size).toBe(60)
+  it('gives each destination a single label, neighbourhood and purpose', () => {
+    expect(new Set(PLACES.map(p => p.id)).size).toBe(45)
     const areas = new Set(PLACES.map(place => place.neighbourhood))
     expect(areas.size).toBe(10)
-    for (const area of areas) expect(PLACES.filter(p => p.neighbourhood === area)).toHaveLength(6)
+    expect(PLACES.filter(p => p.neighbourhood === 'Sports & Fitness').map(p => p.name)).toEqual(['Gym'])
     const walking = world({ state: 'exploring', text: 'Milo is watching the waves.', intention_id: null })
     expect(isStrolling(walking)).toBe(true)
     expect(activityTitle(walking)).toBe('Milo is watching the waves')
     for (const place of PLACES) expect(whatHappensAt(place, 'Milo')).toContain('Milo')
+  })
+
+  it('finds shared destinations by activity and former name', () => {
+    for (const query of ['basketball court', 'football', 'tennis', 'pool', 'yoga', 'sports center']) {
+      expect(findPlaces(query)[0]?.name, query).toBe('Gym')
+    }
+    for (const query of ['cinema', 'concert', 'movie theater', 'live music', 'plays']) {
+      expect(findPlaces(query)[0]?.name, query).toBe('Theatre')
+    }
+    expect(landmark('arena')?.id).toBe('gym')
+    expect(landmark('pavilion')?.id).toBe('theatre')
+    expect(landmark('nonexistent')).toBeUndefined()
+    expect(findPlaces('   ')).toEqual([])
   })
 
   it('writes times where the member lives and survives an unknown timezone', () => {

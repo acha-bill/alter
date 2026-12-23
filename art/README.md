@@ -60,7 +60,7 @@ Characters are drawn facing right. Mirror them to walk left. `celebrate` and `re
 
 Run `npm ci --prefix art/build` once, then `python art/build/build.py world scenes` with the Python requirements installed. The six transparent WebP atlases in `originals/island-*.webp` hold five sheets of twelve landmarks and one scenery sheet. The earlier island paintings are retained as source history.
 
-The 5796 × 6624 street plan in `world.json` positions each landmark once. The build uses the same paths for painting and walking. The day and night plates each have three overviews and 56 zoom tiles. The compiler also regenerates `apps/api/internal/world/coordinates.json` and `apps/web/features/world/places.json` from that plan and `apps/api/catalog/districts.json`. Rebuild after moving a building or changing a place's copy. Onboarding uses a closer crop of the same town centre.
+The 5796 × 6624 street plan in `world.json` positions each landmark once. The build uses the same paths for painting and walking. The day and night plates each have three overviews and 56 zoom tiles. The compiler also regenerates `apps/api/internal/world/coordinates.json` and `apps/web/features/world/places.json` from that plan and `apps/api/catalog/districts.json`. Rebuild the artwork after moving a building. For venue names, activities and shared destinations, run `node art/build/streets.mjs` to refresh the coordinates, redirects, manifest and place search data without repainting the island. Onboarding uses a closer crop of the same town centre.
 
 ## Add an avatar
 

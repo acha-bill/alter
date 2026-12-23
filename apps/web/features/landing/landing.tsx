@@ -12,7 +12,7 @@ export function Landing() {
         <Hero />
         <section aria-labelledby="map" className="mx-auto max-w-6xl px-5 pt-14 pb-20 sm:px-8 lg:pt-20 lg:pb-28">
           <h2 id="map" className="display max-w-3xl text-[2.5rem] sm:text-[3.5rem]">Who would you like to meet?</h2>
-          <p className="mt-4 mb-9 max-w-xl text-[1.1875rem] text-bark">Your agent can explore 60 places across the island. Tap a neighbourhood to see how a search might start.</p>
+          <p className="mt-4 mb-9 max-w-xl text-[1.1875rem] text-bark">Your agent can explore the island and meet people along the way. Tap a neighbourhood to see how a search might start.</p>
           <IslandMap />
         </section>
         <Cast />

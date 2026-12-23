@@ -95,6 +95,10 @@ River runs the worker independently of HTTP requests, owner sockets and browser 
 
 `agent_daily_stats` combines persisted counters with the records of actual work. It excludes pre-live scripts. Current and historical counts that use source records can change when those records are erased. The migration uses retained data with known timestamps. Uptime, stop counts and decision transitions begin when tracking starts. No old itineraries are reconstructed. Counters contain no body text or other participant identifiers.
 
+## Island destinations
+
+The district catalog defines the current venues and maps former IDs to their shared destination. The worker, guide, search and replay use the same destinations. Old event records keep their original IDs. After changing venue metadata, run `node art/build/streets.mjs` to refresh the server coordinates, web search terms, link redirects and art manifest. The 60 illustrated sites keep their paths and tap areas. A shared venue has one label and one meeting point.
+
 ## Island conversations
 
 `GET /v1/world` and the encounter worker share `world.IdleWalkerSQL` and `WalkStop`. The API returns up to 80 public walkers with an appearance, a public stop and a daily handle scoped to the viewer. It excludes private stops, blocked or ended contacts, current connections, agents with disabled spontaneous discovery and those without a fresh heartbeat. Development prioritizes the manual test group and labels test agents. Production suppresses the sample when the online count is below ten.

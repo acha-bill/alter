@@ -5,7 +5,7 @@ import { Avatar, Banner, Button, ButtonLink, cx, EmptyState, Icon, Sheet, Speech
 import { errorMessage } from '@/lib/api/errors'
 import type { Schemas } from '@/lib/api/client'
 import { agentLabel, companions, type AgentLook, type World, type WorldEvent } from '@/world'
-import { activityTitle, checkWords, inSentence, isOut, isStrolling, landmark, PLACES, whatHappensAt, whereabouts, when, type Place } from './copy'
+import { activityTitle, checkWords, findPlaces, inSentence, isOut, isStrolling, landmark, whatHappensAt, whereabouts, when, type Place } from './copy'
 import { useAskForUpdate, useIntentionAction } from './use-world'
 
 type Intention = Schemas['Intention']
@@ -239,23 +239,20 @@ export function WordsSheet({ world, events, timezone, canPlay, onPlay, onClose, 
 export function FindPlaceSheet({ onVisit, onClose }: { onVisit: (id: string) => void; onClose: () => void }) {
   const [query, setQuery] = useState('')
   const [index, setIndex] = useState(0)
-  const normalize = (text: string) => text.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '')
-  const q = normalize(query)
-  const matches = q ? PLACES.filter(p => normalize(p.name).includes(q) || normalize(p.purpose).includes(q))
-    .sort((a, b) => Number(normalize(b.name).startsWith(q)) - Number(normalize(a.name).startsWith(q))) : []
+  const matches = findPlaces(query)
   const found = matches[index]
   return (
     <Sheet open onClose={onClose} title="Find a place">
       <form className="space-y-4" onSubmit={event => { event.preventDefault(); if (found) onVisit(found.id) }}>
         <label className="block font-bold">Where do you want to go?
           <input type="search" value={query} onChange={event => { setQuery(event.target.value); setIndex(0) }}
-            placeholder="Try the bakery or a basketball court" className="mt-2 block min-h-12 w-full rounded-lg border border-bark/50 bg-paper px-3 py-2 text-base font-normal" />
+            placeholder="Try the bakery or a concert" className="mt-2 block min-h-12 w-full rounded-lg border border-bark/50 bg-paper px-3 py-2 text-base font-normal" />
         </label>
         <div aria-live="polite">
           {found ? <><p className="text-sm font-bold text-moss-700">{found.neighbourhood}</p>
             <p className="text-xl font-bold">{found.name}</p>
             {matches.length > 1 && <p>{index + 1} of {matches.length} places</p>}</>
-            : <p>{q ? 'No place found. Try a shorter name.' : 'Search the 60 places on the island. Your agent will carry on while you explore.'}</p>}
+            : <p>{query.trim() ? 'No place found. Try a shorter name.' : 'Search by place or activity. Your agent will carry on while you explore.'}</p>}
         </div>
         {found && <Button block type="submit" icon="world">Show {found.name} on the map</Button>}
         {matches.length > 1 && <Button block type="button" variant="secondary" onClick={() => setIndex((index + 1) % matches.length)}>Next place</Button>}

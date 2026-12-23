@@ -1,10 +1,30 @@
 import type { World } from '@/world'
 
+import redirects from '@/lib/district-redirects.json'
 import landmarks from './places.json'
 
 export const PLACES = landmarks
 export type Place = Pick<(typeof PLACES)[number], 'id' | 'name' | 'purpose'>
-export const landmark = (id: string) => PLACES.find(place => place.id === id)
+const formerPlaces = new Map(Object.entries(redirects))
+export const landmark = (id: string) => PLACES.find(place => place.id === (formerPlaces.get(id) ?? id))
+
+const normalize = (text: string) => text.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '')
+
+/** Search names first, then facilities and activities at each destination. */
+export function findPlaces(query: string) {
+  const q = normalize(query)
+  if (!q) return []
+  function score(p: (typeof PLACES)[number]) {
+    const name = normalize(p.name)
+    if (name === q) return 5
+    if (name.startsWith(q)) return 4
+    if (name.includes(q)) return 3
+    if (p.search.some(text => normalize(text) === q)) return 2
+    return Number(p.search.some(text => normalize(text).includes(q)) || normalize(p.purpose).includes(q))
+  }
+  return PLACES.map(place => ({ place, rank: score(place) })).filter(item => item.rank > 0)
+    .sort((a, b) => b.rank - a.rank).map(item => item.place)
+}
 
 export function whatHappensAt(place: Place, name: string) {
   if (place.id === 'home') return `This is where ${name} lives. Talk in private, review memories or give ${name} a rest.`

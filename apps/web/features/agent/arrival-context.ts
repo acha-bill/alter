@@ -13,11 +13,9 @@ export type Context = { key: string; note: string; draft: string }
 
 /** A place on the island, with an example of what is looked for there. Home and unknown places have none. */
 export function placeContext(id: string | null, catalog: Catalog, agent: string): Context | undefined {
-  const place = catalog.districts.find((district) => district.id === id)
-  if (!place || !id || id === 'home') return undefined
-  const site = landmark(id)
-  if (!site?.example) return undefined
-  return { key: `district/${id}`, note: `You picked ${site.name}. Edit this example or tell ${agent} who you’d like to meet.`, draft: site.example }
+  const site = id && landmark(id)
+  if (!site || !site.example || site.id === 'home' || !catalog.districts.some(place => place.id === site.id)) return undefined
+  return { key: `district/${site.id}`, note: `You picked ${site.name}. Edit this example or tell ${agent} who you’d like to meet.`, draft: site.example }
 }
 
 /**

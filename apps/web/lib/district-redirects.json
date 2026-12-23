@@ -1,0 +1,17 @@
+{
+ "arena": "gym",
+ "basketball": "gym",
+ "tennis": "gym",
+ "pool": "gym",
+ "track": "gym",
+ "yoga": "gym",
+ "cinema": "theatre",
+ "pavilion": "theatre",
+ "coworking": "district",
+ "startup": "district",
+ "conference": "district",
+ "volunteer": "community",
+ "rooftop": "pub",
+ "gallery": "museum",
+ "picnic": "park"
+}
