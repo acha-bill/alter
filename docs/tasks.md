@@ -19,7 +19,7 @@ Goal: the complete product, running end to end with `docker compose up --build`.
 
 | ID | Needs | Deliverable | Verify |
 |---|---|---|---|
-| [x] M01 | F01, F02 | Profile, 18+ eligibility, onboarding steps, personality, agent and photo endpoints | Two members cannot read or change each other. Under 18 is refused |
+| [x] M01 | F01, F02 | Profile, verified email and first name, onboarding steps, personality, agent and photo endpoints | Two members cannot read or change each other. No birth date is requested |
 | [x] M02 | F01 | Memories, disclosure rules by category, preview and ask-first approvals | Matrix of every visibility, category, recipient, revocation and expiry |
 | [x] M03 | F01 | Language model layer: OpenAI and the no-key rules engine, with budgets and redaction | Malformed output, timeout and exhausted budget cause no side effects |
 | [x] M04 | M02, M03 | Private agent conversation that remembers, corrects, drafts intentions and takes instructions | Another member cannot read it. "Do not remember" is honoured |
@@ -54,7 +54,7 @@ Goal: the complete product, running end to end with `docker compose up --build`.
 | ID | Needs | Deliverable | Verify |
 |---|---|---|---|
 | [x] W01 | F03, F04 | World renderer: one map, drag, pinch, walking, real events, replay and an accessible text alternative | Smooth on a phone viewport. All ten districts reachable |
-| [x] W02 | F03, M01, M02 | Onboarding from eligibility to first intention | Skip, correct, go back and reload at every step |
+| [x] W02 | F03, M01, M02 | Onboarding from the first idea to the first search | Skip, correct, go back and reload at every step |
 | [x] W03 | F03, M04, M02 | Agent home, conversation, memories, privacy, look and voice | Edits persist. Every privacy level is explained |
 | [x] W04 | F03, M05, D03 | Intentions and discoveries | All categories. Follow-up, save, pass, accept, withdraw |
 | [x] W05 | F03, P01, P02, P03 | Chats, groups, plans and safety controls | Two browsers stay consistent through reconnect |
@@ -69,6 +69,7 @@ Goal: the complete product, running end to end with `docker compose up --build`.
 | [x] V03 | all above | Accessibility, performance and copy review | Keyboard and screen-reader names, phone performance, nothing ambiguous |
 | [x] V05 | V02 | Preserve bucket URL style during backup and restore | Restore to a bucket with a different addressing style |
 | [x] V04 | V01 | Backup and restore, observability and production configuration guide | Restore into an empty database and compare counts |
+| [x] V06 | V01 | Mobile-first, agent-led onboarding and location privacy | Check the short and personalized paths, city-only location, mobile animation and sharing controls |
 
 ## Needs from the user
 
@@ -110,5 +111,6 @@ Nothing here blocks local building. Each item is needed only before real people 
 | V03 | Verified locally | Keyboard, axe, 320 px, 200% text and reduced motion. World replay, resume, offline and test labels. Browser frame intervals at 4× CPU slowdown were 16.7 ms median and p95. Physical phone and screen reader still untested |
 | V04 | Verified locally | Production settings, gateway, status and restore drill passed. Hosted bucket and Supabase checks remain on the staging checklist in operations.md |
 | Combined checks | Passed | Go formatting, vet, normal and race tests, web lint, web and browser types, 148 unit tests, 7 smoke checks and real storage test. Playwright passed 196 cases with two intentional phone skips covered by desktop |
+| V06 | Verified locally | First idea to approved plan, optional questions, early finish, device suggestions and broad areas. Browser suite passed 202 cases on the first run. All four failed cases passed on focused reruns, plus two new animation checks at 320, 390, 768 and 1440 px. Two intentional phone skips ran on desktop. The final city directory passed the three phone onboarding paths and server checks for rejected districts. Go formatting, vet and all Go tests passed. Web lint and types, 149 unit tests, seven smoke checks, storage and restore passed. Physical devices remain untested |
 
 The earlier three-screen prototype and its evidence are preserved in commit `b0bf897`.
