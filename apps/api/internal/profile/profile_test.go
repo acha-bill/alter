@@ -160,6 +160,8 @@ func TestOnlyDirectoryCitiesHaveCoordinates(t *testing.T) {
 		t.Fatal("wrong centre")
 	}
 	for _, body := range []string{`{"location":{"lat":43.58,"lng":-79.63}}`, `{"area_label":"Port Credit, Mississauga"}`, `{"location":{"lat":1}}`, `{"area_label":"12 Elm Street"}`,
+		`{"area_label":"Brooklyn, New York, United States"}`, `{"area_label":"Camden Town, England, United Kingdom"}`,
+		`{"area_label":"Montréal-Nord, Quebec, Canada"}`, `{"area_label":"Paris 15 Vaugirard, Île-de-France, France"}`,
 		`{"area_label":"L5B 3C2"}`, `{"headline":"Text me on +1 416 555 0199"}`, `{"timezone":"Mars/Base"}`, `{"languages":[""]}`} {
 		if res := e.Do(t, m, "PATCH", "/v1/me", body); res.Status != 422 {
 			t.Errorf("%s: %d", body, res.Status)

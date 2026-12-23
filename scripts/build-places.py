@@ -16,17 +16,53 @@ def table(filename, column):
 
 countries = table('countryInfo.txt', 4)
 regions = table('admin1CodesASCII.txt', 1)
+# First-level divisions in these city-states and territories are districts.
+city_states = {'HK', 'MO', 'SG', 'MC', 'VA'}
 places = {country: [] for country in countries.values()}
 for key, region in regions.items():
-    if key[:2] in countries:
+    if key[:2] in countries and key[:2] not in city_states:
         places[region + ', ' + countries[key[:2]]] = []
+
+# GeoNames also marks some district seats as ordinary populated places.
+# Collapse records within municipal boundaries. Never merge by proximity,
+# which would turn neighbouring independent cities into the same city.
+city_regions = {
+    'AR.07': 'Buenos Aires', 'CN.22': 'Beijing', 'CN.23': 'Shanghai',
+    'CO.34': 'Bogotá', 'KR.11': 'Seoul', 'MX.09': 'Mexico City',
+    'TR.34': 'Istanbul', 'US.DC': 'Washington',
+}
+
+
+def municipality(row):
+    country, state, county, third, fourth = row[8], *row[10:14]
+    region = country + '.' + state
+    if country in city_states:
+        return row[7] == 'PPLC'
+    if region in city_regions:
+        return row[1] == city_regions[region]
+    if region == 'US.NY' and county in {'005', '047', '061', '081', '085'}:
+        return row[1] == 'New York City'
+    if region == 'GB.ENG' and county == 'GLA':
+        return row[1] == 'London'
+    if region == 'CA.08' and county == '3520':
+        return row[1] == 'Toronto'
+    if region == 'CA.10' and third == '66023':
+        return row[1] == 'Montréal'
+    if country == 'FR' and fourth in {'75056', '13055', '69123'}:
+        return row[1] in {'Paris', 'Marseille', 'Lyon'}
+    if region == 'IN.07':
+        return row[1] in {'New Delhi', 'Delhi'}
+    return True
+
 
 with ZipFile(src / 'cities15000.zip') as z:
     rows = [line.decode().split('\t') for line in z.open('cities15000.txt')]
 for row in sorted(rows, key=lambda r: -int(r[14])):
     if row[7] not in {'PPL', 'PPLA', 'PPLA2', 'PPLA3', 'PPLA4', 'PPLA5', 'PPLC'} or row[8] not in countries:
         continue
-    region = regions.get(row[8] + '.' + row[10])
+    if not municipality(row):
+        continue
+    region = None if row[8] in city_states else regions.get(row[8] + '.' + row[10])
     label = ', '.join(filter(None, [row[1], region, countries[row[8]]]))
     # Some former municipalities are still classified as populated places.
     if label in {'Etobicoke, Ontario, Canada', 'North York, Ontario, Canada',
