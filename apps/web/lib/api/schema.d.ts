@@ -231,6 +231,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/agent/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Activity for the signed-in member’s agent. Totals cover all retained history. The daily series runs through today in UTC. */
+        get: operations["getAgentStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/agent/preview": {
         parameters: {
             query?: never;
@@ -1258,6 +1275,25 @@ export interface components {
             id: string;
             paused: boolean;
         };
+        /** @description Numeric counters keyed by metric. Missing counters are zero. Model cost is in millionths of a US dollar. */
+        AgentCounts: {
+            [key: string]: number;
+        };
+        AgentStats: {
+            running: boolean;
+            paused: boolean;
+            /** Format: date-time */
+            last_tick: string | null;
+            /** Format: date-time */
+            running_since: string | null;
+            current: components["schemas"]["AgentCounts"];
+            totals: components["schemas"]["AgentCounts"];
+            daily: {
+                /** Format: date */
+                date: string;
+                counts: components["schemas"]["AgentCounts"];
+            }[];
+        };
         AgentMessage: {
             /** Format: uuid */
             id: string;
@@ -1477,9 +1513,9 @@ export interface components {
             totals: {
                 /** @description Agents that went out in the last 24 hours. Null when too few to report. */
                 exploring_now: number | null;
-                /** @description Active agents with a connected owner. Null below the privacy threshold in production. */
+                /** @description Visible agents with a current worker heartbeat even when their owners are away. Null below the privacy threshold in production. */
                 online_now?: number | null;
-                /** @description Connected test members counted separately in development. */
+                /** @description Running test agents counted separately in development. */
                 test_online?: number;
             };
             /** Format: int64 */
@@ -2335,6 +2371,42 @@ export interface operations {
         responses: {
             200: components["responses"]["Agent"];
             402: components["responses"]["LimitReached"];
+        };
+    };
+    getAgentStats: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Agent activity and current counts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentStats"];
+                };
+            };
+            /** @description No agent yet */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid number of days */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     previewVoice: {

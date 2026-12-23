@@ -152,6 +152,9 @@ type neighbour struct {
 }
 
 const (
+	// AgentHeartbeatTTL allows three missed 20-second worker ticks before
+	// the agent drops out of the World count.
+	AgentHeartbeatTTL = 75 * time.Second
 	// tooFew is the smallest crowd that is counted out loud.
 	tooFew = 10
 	// lately is how long after a search an agent is shown out exploring, and how
@@ -261,15 +264,14 @@ func (s *Service) world(ctx context.Context, _ *http.Request) (any, error) {
 	if n >= tooFew {
 		out.Totals.ExploringNow = &n
 	}
-	// A profile can be connected on several devices. Count eligible agents
-	// across all servers, regardless of which neighbours the map can show.
+	// Each agent has one worker heartbeat, regardless of connected devices.
+	// Check eligibility again so a pause or block takes effect immediately.
 	var online, testOnline int
-	if err := s.DB.QueryRow(ctx, `SELECT count(DISTINCT r.profile_id) FILTER (WHERE NOT p.synthetic),
-			count(DISTINCT r.profile_id) FILTER (WHERE p.synthetic)
-		FROM realtime_presence r JOIN profiles p ON p.id = r.profile_id JOIN agents a ON a.profile_id = p.id
-		WHERE r.expires_at > $1 AND p.onboarding_step = 'done' AND p.discoverable
+	if err := s.DB.QueryRow(ctx, `SELECT count(*) FILTER (WHERE NOT p.synthetic), count(*) FILTER (WHERE p.synthetic)
+		FROM agent_runtime r JOIN agents a ON a.id = r.agent_id JOIN profiles p ON p.id = a.profile_id
+		WHERE r.last_tick > $1 AND p.onboarding_step = 'done' AND p.discoverable
 		  AND p.suspended_at IS NULL AND p.deleted_at IS NULL AND a.paused_at IS NULL
-		  AND NOT is_blocked($2, p.id)`, s.Clock(), me).Scan(&online, &testOnline); err != nil {
+		  AND NOT is_blocked($2, p.id)`, s.Clock().Add(-AgentHeartbeatTTL), me).Scan(&online, &testOnline); err != nil {
 		return nil, err
 	}
 	if online >= tooFew || s.Config.Env == config.Development {

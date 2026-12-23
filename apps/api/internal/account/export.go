@@ -22,6 +22,7 @@ var sections = []struct{ name, sql string }{
 		FROM personality_results WHERE profile_id = $1`},
 	{"agent", `SELECT name, avatar_id, personality_id, accent, accessory, home_theme, autonomy, paused_at, created_at, updated_at, w.walk_day, w.stops AS island_stops
 		FROM agents a LEFT JOIN island_walks w ON w.agent_id=a.id WHERE profile_id = $1`},
+	{"agent_statistics", `SELECT day,metric,amount FROM agent_daily_stats($1) ORDER BY day,metric`},
 	{"discovery_controls", `SELECT serendipity_enabled, serendipity_categories, excluded_categories, excluded_topics,
 		max_distance_km, frequency, spontaneous_enabled, social_mode FROM discovery_controls WHERE profile_id = $1`},
 	{"memories", `SELECT id, category, key, body, visibility, certainty, source, source_ref, review_after, created_at, updated_at

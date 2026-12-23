@@ -53,21 +53,23 @@ type chatState struct {
 
 func (s *Service) lockChat(ctx context.Context, tx pgx.Tx, id uuid.UUID) (c chatState, err error) {
 	c.ID = id
-	err = tx.QueryRow(ctx, `SELECT state,district,category,COALESCE(topic,''),next_at,expires_at,ending,lease,lease_until,attempts
- FROM island_encounters WHERE id=$1 AND live AND state IN ('preparing','talking') FOR UPDATE`, id).
-		Scan(&c.State, &c.Place, &c.Category, &c.Topic, &c.Next, &c.Expires, &c.Ending, &c.Lease, &c.Until, &c.Attempts)
-	if missing(err) {
-		return c, nil
-	}
-	if err != nil {
-		return c, err
-	}
+	// Pause locks the profile before cancelling an encounter. Take the
+	// same locks in the same order to avoid deadlocking a late reply.
 	rows, err := tx.Query(ctx, `SELECT p.id FROM island_seats x JOIN profiles p ON x.profile_id=p.id
  WHERE x.encounter_id=$1 ORDER BY x.seat FOR KEY SHARE OF p`, id)
 	if err != nil {
 		return c, err
 	}
 	c.Participants, err = pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		return c, err
+	}
+	err = tx.QueryRow(ctx, `SELECT state,district,category,COALESCE(topic,''),next_at,expires_at,ending,lease,lease_until,attempts
+ FROM island_encounters WHERE id=$1 AND live AND state IN ('preparing','talking') FOR UPDATE`, id).
+		Scan(&c.State, &c.Place, &c.Category, &c.Topic, &c.Next, &c.Expires, &c.Ending, &c.Lease, &c.Until, &c.Attempts)
+	if missing(err) {
+		return c, nil
+	}
 	if err != nil {
 		return c, err
 	}

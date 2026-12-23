@@ -3,6 +3,7 @@ package app
 import (
 	"os"
 
+	"alter/internal/agentstats"
 	"alter/internal/analytics"
 	"alter/internal/billing"
 	"alter/internal/catalog"
@@ -39,6 +40,7 @@ func Modules(d platform.Deps) []platform.Module {
 	groups := group.New(d, cat, people, chats, notices, events)
 	activities := plan.New(d, cat, chats, notices, memories, engine, events)
 	return withTestMembers(d, append([]platform.Module{
+		agentstats.New(d),
 		plans,
 		events,
 		bills,

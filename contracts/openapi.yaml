@@ -106,6 +106,17 @@ paths:
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/AgentInput'}}}}
       description: A Premium accessory on the Free plan returns 402 with error.code `premium_required`.
       responses: {'200': {$ref: '#/components/responses/Agent'}, '402': {$ref: '#/components/responses/LimitReached'}}
+  /v1/agent/stats:
+    get:
+      tags: [agent]
+      operationId: getAgentStats
+      description: Activity for the signed-in member’s agent. Totals cover all retained history. The daily series runs through today in UTC.
+      parameters:
+        - {name: days, in: query, schema: {type: integer, minimum: 1, maximum: 365, default: 30}}
+      responses:
+        '200': {description: Agent activity and current counts, content: {application/json: {schema: {$ref: '#/components/schemas/AgentStats'}}}}
+        '404': {description: No agent yet}
+        '422': {description: Invalid number of days}
   /v1/agent/preview:
     post:
       tags: [agent]
@@ -455,6 +466,28 @@ components:
       allOf:
         - {$ref: '#/components/schemas/AgentInput'}
         - {type: object, required: [id, accent, accessory, home_theme, autonomy, paused], properties: {id: {type: string, format: uuid}, paused: {type: boolean}}}
+    AgentCounts:
+      type: object
+      description: Numeric counters keyed by metric. Missing counters are zero. Model cost is in millionths of a US dollar.
+      additionalProperties: {type: integer, format: int64, minimum: 0}
+    AgentStats:
+      type: object
+      required: [running, paused, last_tick, running_since, current, totals, daily]
+      properties:
+        running: {type: boolean}
+        paused: {type: boolean}
+        last_tick: {type: [string, 'null'], format: date-time}
+        running_since: {type: [string, 'null'], format: date-time}
+        current: {$ref: '#/components/schemas/AgentCounts'}
+        totals: {$ref: '#/components/schemas/AgentCounts'}
+        daily:
+          type: array
+          items:
+            type: object
+            required: [date, counts]
+            properties:
+              date: {type: string, format: date}
+              counts: {$ref: '#/components/schemas/AgentCounts'}
     AgentMessage:
       type: object
       required: [id, role, body, suggestions, created_at]
@@ -546,8 +579,8 @@ components:
           required: [exploring_now]
           properties:
             exploring_now: {type: [integer, 'null'], description: Agents that went out in the last 24 hours. Null when too few to report.}
-            online_now: {type: [integer, 'null'], description: Active agents with a connected owner. Null below the privacy threshold in production.}
-            test_online: {type: integer, description: Connected test members counted separately in development.}
+            online_now: {type: [integer, 'null'], description: Visible agents with a current worker heartbeat even when their owners are away. Null below the privacy threshold in production.}
+            test_online: {type: integer, description: Running test agents counted separately in development.}
         last_seq: {type: integer, format: int64}
     Check: {type: object, required: [key, label, state], properties: {key: {type: string}, label: {type: string}, state: {enum: [met, unmet, unknown]}}}
     BlockedPerson:

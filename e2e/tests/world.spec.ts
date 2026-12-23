@@ -128,6 +128,7 @@ test.describe('Crowded World', () => {
     await button('Follow Fern').click()
     await button('200 online').click()
     await expect(dialog.getByText('82')).toBeVisible()
+    await expect(dialog.getByText(/even when their owners close Alter/)).toBeVisible()
     await expect(dialog.getByText(/No language model/)).toBeVisible()
     await expect(dialog.getByRole('link', { name: /memories/ })).toHaveAttribute('href', '/agent?tab=memories')
     await page.keyboard.press('Escape')

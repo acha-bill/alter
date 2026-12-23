@@ -192,7 +192,7 @@ func (s *Service) maySearch(ctx context.Context, q db.Querier, profile uuid.UUID
 	var ok bool
 	err := q.QueryRow(ctx, `SELECT p.suspended_at IS NULL AND p.deleted_at IS NULL AND a.paused_at IS NULL
 			AND ($2 <> 'dating' OR (p.dating_opt_in_at IS NOT NULL AND p.email_verified_at IS NOT NULL))
-		FROM profiles p JOIN agents a ON a.profile_id = p.id WHERE p.id = $1`, profile, category).Scan(&ok)
+		FROM profiles p JOIN agents a ON a.profile_id = p.id WHERE p.id = $1 FOR KEY SHARE OF p FOR SHARE OF a`, profile, category).Scan(&ok)
 	if missing(err) {
 		return false, nil
 	}
@@ -272,7 +272,8 @@ func (s *Service) open(ctx context.Context, tx pgx.Tx, kind, category string, se
 		return id, err
 	}
 	var busy bool
-	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM island_seats WHERE profile_id IN ($1,$2) AND active)`, seeker, candidate).Scan(&busy); err != nil || busy {
+	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM island_seats WHERE profile_id IN ($1,$2) AND active)
+		OR EXISTS(SELECT 1 FROM agents WHERE profile_id IN ($1,$2) AND paused_at IS NOT NULL)`, seeker, candidate).Scan(&busy); err != nil || busy {
 		return id, err
 	}
 	err := tx.QueryRow(ctx, `
@@ -352,7 +353,7 @@ func (s *Service) wander(ctx context.Context, in WanderArgs) error {
 				COALESCE(c.max_distance_km, 25), a.autonomy::text, p.suspended_at IS NULL AND p.deleted_at IS NULL AND p.discoverable
 				AND a.paused_at IS NULL AND a.autonomy <> 'selective' AND COALESCE(c.serendipity_enabled, true)
 			FROM profiles p JOIN agents a ON a.profile_id = p.id LEFT JOIN discovery_controls c ON c.profile_id = p.id
-			WHERE p.id = $1 FOR UPDATE OF a`, in.ProfileID).
+			WHERE p.id = $1 FOR KEY SHARE OF p FOR UPDATE OF a`, in.ProfileID).
 			Scan(&c.allowed, &c.excluded, &c.excludedTopics, &c.km, &c.autonomy, &c.ok)
 		if missing(err) || err == nil && !c.ok {
 			return nil
@@ -465,8 +466,9 @@ func (s *Service) sharedCategory(_ context.Context, topics, allowed, excluded []
 func (s *Service) newcomer(ctx context.Context, profile uuid.UUID) error {
 	return db.Tx(ctx, s.DB, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
-			SELECT i.id FROM intentions i JOIN profiles o ON o.id = i.profile_id JOIN agents a ON a.profile_id = o.id, profiles p
-			WHERE p.id = $1 AND o.id <> p.id AND i.status = 'active' AND (i.expires_at IS NULL OR i.expires_at > $2)
+			SELECT i.id FROM intentions i JOIN profiles o ON o.id = i.profile_id JOIN agents a ON a.profile_id = o.id
+			JOIN profiles p ON p.id = $1 JOIN agents newcomer ON newcomer.profile_id = p.id
+			WHERE p.discoverable AND p.suspended_at IS NULL AND p.deleted_at IS NULL AND newcomer.paused_at IS NULL AND o.id <> p.id AND i.status = 'active' AND (i.expires_at IS NULL OR i.expires_at > $2)
 			  AND a.paused_at IS NULL AND o.suspended_at IS NULL AND o.deleted_at IS NULL AND NOT (o.synthetic AND p.synthetic)
 			  AND (i.remote_ok OR i.category = 'travel' OR ST_DWithin(o.location, p.location, i.max_distance_km * 1000.0))
 			  AND (EXISTS (SELECT 1 FROM intentions x WHERE x.profile_id = p.id AND x.status = 'active' AND x.category = i.category
@@ -532,7 +534,10 @@ func (s *Service) sweep(ctx context.Context) error {
 	}
 	return errors.Join(
 		queue(`SELECT i.id FROM intentions i JOIN agents a ON a.profile_id = i.profile_id
-			WHERE i.status = 'active' AND i.next_explore_at <= $1 AND a.paused_at IS NULL ORDER BY i.next_explore_at LIMIT 200`, 0,
+			JOIN profiles p ON p.id = i.profile_id
+			WHERE i.status = 'active' AND i.next_explore_at <= $1 AND a.paused_at IS NULL
+			  AND (i.expires_at IS NULL OR i.expires_at > $1) AND p.deleted_at IS NULL AND p.suspended_at IS NULL
+			ORDER BY i.next_explore_at LIMIT 200`, 0,
 			func(id uuid.UUID) river.JobArgs { return ExploreArgs{IntentionID: id, Scheduled: true} }),
 		// Work a pause held back, and questions a human has now decided.
 		queue(`SELECT v.id FROM investigations v JOIN agents x ON x.profile_id = v.seeker_id JOIN agents y ON y.profile_id = v.candidate_id
@@ -547,20 +552,23 @@ func (s *Service) sweep(ctx context.Context) error {
 			func(id uuid.UUID) river.JobArgs { return AdvanceArgs{id} }),
 		queue(`SELECT p.id FROM profiles p JOIN agents a ON a.profile_id = p.id WHERE p.onboarding_step = 'done' AND p.discoverable
 			AND p.created_at > $1::timestamptz - interval '3 days' AND p.suspended_at IS NULL AND p.deleted_at IS NULL AND a.paused_at IS NULL
-			AND NOT p.synthetic LIMIT 200`, 24*time.Hour,
+			AND NOT p.synthetic ORDER BY random() LIMIT 200`, 24*time.Hour,
 			func(id uuid.UUID) river.JobArgs { return NewcomerArgs{id} }),
 		s.queueWanderers(ctx, now),
 	)
 }
 
 func (s *Service) queueWanderers(ctx context.Context, now time.Time) error {
+	// A member's last browser visit must never determine whether their
+	// agent gets a turn. Check every eligible agent, skipping those that
+	// already searched this period. Only daily schedules depend on plan.
 	rows, err := s.DB.Query(ctx, `SELECT p.id, COALESCE(c.frequency, 'weekly'),
 			ARRAY(SELECT substr(e.dedupe_key, 8) FROM world_events e WHERE e.profile_id = p.id AND e.dedupe_key LIKE 'wander/%' ORDER BY e.seq DESC LIMIT 1)
 		FROM profiles p JOIN agents a ON a.profile_id = p.id LEFT JOIN discovery_controls c ON c.profile_id = p.id
 		WHERE p.onboarding_step = 'done' AND p.discoverable AND p.suspended_at IS NULL AND p.deleted_at IS NULL AND NOT p.synthetic
 		  AND a.paused_at IS NULL AND a.autonomy <> 'selective' AND COALESCE(c.serendipity_enabled, true)
 		  AND EXISTS (SELECT 1 FROM memories m WHERE m.profile_id = p.id AND m.visibility = 'shareable' AND m.category IN ('interests', 'background', 'objectives', 'experiences'))
-		ORDER BY p.last_seen_at DESC NULLS LAST LIMIT 1000`)
+		ORDER BY p.id`)
 	if err != nil {
 		return err
 	}
@@ -574,12 +582,15 @@ func (s *Service) queueWanderers(ctx context.Context, now time.Time) error {
 		return err
 	}
 	for _, d := range list {
-		every, err := s.plans.ExploreEvery(ctx, s.DB, d.ID)
-		if err != nil {
-			return err
+		p := period(d.Frequency, 0, now)
+		if d.Frequency == "daily" {
+			every, err := s.plans.ExploreEvery(ctx, s.DB, d.ID)
+			if err != nil {
+				return err
+			}
+			p = period(d.Frequency, every, now)
 		}
-		p := period(d.Frequency, every, now)
-		if strings.Join(d.Last, "") == p {
+		if slices.Contains(d.Last, p) {
 			continue
 		}
 		if _, err := s.Jobs.Insert(ctx, WanderArgs{d.ID, p}, once(24*time.Hour)); err != nil {

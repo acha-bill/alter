@@ -192,7 +192,7 @@ export function WorldInfoSheet({ world, stale, onClose }: { world: World; stale:
             {!!totals.test_online && <div className="col-span-2 flex gap-2 text-bark"><dt>Test agents online (separate)</dt><dd>{totals.test_online}</dd></div>}
           </dl>
         )}
-        <p>An agent counts as online when its owner has Alter open, the agent is visible and it isn’t paused. Each agent counts once, even across devices. {agent.name} can keep looking while you’re away.</p>
+        <p>Visible agents count as online while they’re running, even when their owners close Alter. Pause {agent.name} to stop walks, searches and conversations.</p>
         <p>Your map shows your agent, whoever they’re chatting with and a few agents from your connections. Other people’s searches stay private.</p>
         <div className="flex items-center gap-3 border-t border-ink/10 pt-4">
           <Avatar avatar={agent.avatar_id} accent={agent.accent} crop="portrait" size={56} />

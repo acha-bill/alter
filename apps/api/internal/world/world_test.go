@@ -247,9 +247,14 @@ func TestWorldWithTwoHundredAgents(t *testing.T) {
 	e.Exec(t, `INSERT INTO connections (a_id, b_id, category, created_at)
 		SELECT LEAST($1::uuid, id), GREATEST($1::uuid, id), 'sports', now() - substring(auth_subject from '[0-9]+$')::int * interval '1 minute'
 		FROM profiles WHERE id <> $1`, me.ID)
-	// Two open sockets per agent. The map limit must never cap the total.
+	// Even 400 browser connections don't establish that the worker is running.
 	e.Exec(t, `INSERT INTO realtime_presence (socket_id, profile_id, expires_at)
 		SELECT gen_random_uuid(), id, now() + interval '1 minute' FROM profiles CROSS JOIN generate_series(1, 2) WHERE id <> $1`, me.ID)
+	if at().Totals.OnlineNow != nil {
+		t.Fatal("browser sessions were counted as active agents")
+	}
+	e.Exec(t, `INSERT INTO agent_runtime (agent_id, started_at, last_tick)
+		SELECT id, now(), now() FROM agents WHERE profile_id <> $1`, me.ID)
 	if s := at(); s.Totals.OnlineNow == nil || *s.Totals.OnlineNow != 200 || s.Totals.TestOnline != nil || len(s.Neighbours) != 60 {
 		t.Fatalf("expected 200 online, 60 neighbours and no test count, got %+v and %d neighbours", s.Totals, len(s.Neighbours))
 	}
@@ -268,13 +273,15 @@ func TestWorldWithTwoHundredAgents(t *testing.T) {
 	if len(s.Neighbours) != 60 || s.Neighbours[0].Look.Name != "Visitor 5" || s.Neighbours[59].Look.Name != "Visitor 64" {
 		t.Fatal("visible neighbours should fill the map in recency order after filtering")
 	}
-	e.Exec(t, `DELETE FROM realtime_presence WHERE profile_id NOT IN (SELECT id FROM profiles WHERE auth_subject IN (SELECT 'member-' || i FROM generate_series(11, 20) i))`)
+	e.Exec(t, `DELETE FROM agent_runtime r USING agents a, profiles p WHERE a.id = r.agent_id AND p.id = a.profile_id
+		AND p.auth_subject NOT IN (SELECT 'member-' || i FROM generate_series(11, 20) i)`)
 	if n := at().Totals.OnlineNow; n == nil || *n != 10 {
 		t.Fatal("ten visible profiles should meet the privacy floor")
 	}
-	e.Exec(t, `UPDATE realtime_presence SET expires_at = now() WHERE profile_id = (SELECT id FROM profiles WHERE auth_subject = 'member-11')`)
+	e.Exec(t, `UPDATE agent_runtime SET started_at = now() - interval '3 minutes', last_tick = now() - interval '75 seconds'
+		WHERE agent_id = (SELECT id FROM agents WHERE name = 'Visitor 11')`)
 	if at().Totals.OnlineNow != nil {
-		t.Fatal("nine eligible profiles and one expired session should be hidden")
+		t.Fatal("nine eligible agents and one expired heartbeat should be hidden")
 	}
 }
 
@@ -298,7 +305,7 @@ func TestWorldPresenceInDevelopment(t *testing.T) {
 		}
 		n := s.Totals
 		if n.OnlineNow == nil || *n.OnlineNow != online || n.TestOnline == nil || *n.TestOnline != test {
-			t.Fatalf("expected %d online and %d connected test members", online, test)
+			t.Fatalf("expected %d online and %d active test agents", online, test)
 		}
 	}
 	check(0, 0)
@@ -306,16 +313,23 @@ func TestWorldPresenceInDevelopment(t *testing.T) {
 	e.Connect(t, me)
 	e.Connect(t, sim)
 	e.Connect(t, e.Member(t, "NoAgent"))
+	check(0, 0)
+	e.Exec(t, `INSERT INTO agent_runtime (agent_id, started_at, last_tick) SELECT id, now(), now() FROM agents`)
 	check(1, 1)
 	e.Exec(t, `UPDATE agents SET paused_at = now()`)
 	check(0, 0)
 	e.Exec(t, `UPDATE agents SET paused_at = NULL`)
-	e.Clock.Advance(2 * time.Minute)
+	check(0, 0) // Resume needs a fresh tick from the worker.
+	e.Exec(t, `INSERT INTO agent_runtime (agent_id, started_at, last_tick) SELECT id, now(), now() FROM agents`)
+	e.Clock.Advance(65 * time.Second)
+	check(1, 1)
+	e.Clock.Advance(10 * time.Second)
 	check(0, 0)
+	e.Exec(t, `UPDATE agent_runtime SET last_tick = $1`, e.Clock.Now())
+	check(1, 1)
 }
 
-// Keep every socket connected until the count is read, including a second tab.
-// The database fixture above separately exercises visibility and expired leases.
+// Browser presence ends on disconnect. Agent presence continues independently.
 func TestWorldWithTwoHundredLiveSockets(t *testing.T) {
 	if testing.Short() {
 		t.Skip("opens 201 simultaneous WebSocket connections")
@@ -326,6 +340,10 @@ func TestWorldWithTwoHundredLiveSockets(t *testing.T) {
 	for i := 1; i < 200; i++ {
 		sockets = append(sockets, e.Connect(t, e.MemberWithAgent(t, fmt.Sprintf("Member%d", i), "Fern")))
 	}
+	if e.Count(t, "SELECT count(*) FROM realtime_presence") != 201 || e.Count(t, "SELECT count(DISTINCT profile_id) FROM realtime_presence") != 200 {
+		t.Fatal("expected 201 live sockets for 200 members")
+	}
+	e.Exec(t, `INSERT INTO agent_runtime (agent_id, started_at, last_tick) SELECT id, now(), now() FROM agents`)
 	s := testkit.Call[state](t, e.Env, viewer, "GET", "/v1/world", nil, 200)
 	if n := s.Totals.OnlineNow; n == nil || *n != 200 {
 		t.Fatal("expected 200 unique agents with 201 live sockets")
@@ -338,7 +356,11 @@ func TestWorldWithTwoHundredLiveSockets(t *testing.T) {
 	}
 	for deadline := time.Now().Add(10 * time.Second); e.Count(t, "SELECT count(*) FROM realtime_presence") != 0; time.Sleep(20 * time.Millisecond) {
 		if time.Now().After(deadline) {
-			t.Fatal("presence remained after the clients disconnected")
+			t.Fatal("socket presence remained after the clients disconnected")
 		}
+	}
+	s = testkit.Call[state](t, e.Env, viewer, "GET", "/v1/world", nil, 200)
+	if n := s.Totals.OnlineNow; n == nil || *n != 200 {
+		t.Fatal("closing every browser removed running agents from the World")
 	}
 }

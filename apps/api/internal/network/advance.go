@@ -111,6 +111,7 @@ func (s *Service) Advance(ctx context.Context, id uuid.UUID) error {
 		return err
 	}
 	var p *presentation
+	var current investigation
 	err = db.Tx(ctx, s.DB, func(tx pgx.Tx) error {
 		p = nil
 		v, err := lockInvestigation(ctx, tx, id)
@@ -134,6 +135,7 @@ func (s *Service) Advance(ctx context.Context, id uuid.UUID) error {
 			}
 			return err
 		}
+		current = v
 		p, err = s.talk(ctx, tx, v)
 		return err
 	})
@@ -146,6 +148,13 @@ func (s *Service) Advance(ctx context.Context, id uuid.UUID) error {
 		composer = s.rules
 	}
 	for i := range p.cards {
+		// The first request may still be running when either member pauses.
+		// Check again before asking the provider for the other side's card.
+		if i > 0 && !p.island {
+			if may, err := s.allowed(ctx, s.DB, current); err != nil || may != proceed {
+				return err
+			}
+		}
 		if p.cards[i].text, err = composer.ComposeDiscovery(ctx, p.cards[i].input); err != nil {
 			return err
 		}
@@ -440,6 +449,11 @@ func (s *Service) readAnswers(ctx context.Context, id uuid.UUID) (map[uuid.UUID]
 	}
 	hints := map[uuid.UUID][]string{}
 	for _, q := range open {
+		// A queued follow-up may outlive the agent's permission to work.
+		// Check before invoking the provider as well as before publishing.
+		if may, err := s.allowed(ctx, s.DB, v); err != nil || may != proceed {
+			return nil, err
+		}
 		f, err := s.facts(ctx, s.DB, v.other(q.Sender), q.Sender, v.ID, v.Category)
 		if err != nil {
 			return nil, err
