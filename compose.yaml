@@ -1,0 +1,220 @@
+# The whole product: `docker compose up --build`, then open http://localhost:8088.
+# Every default below is for local development only. See .env.example.
+name: alter
+
+x-app-env: &app-env
+  APP_ENV: ${APP_ENV:-development}
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+  PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8088}
+  DATABASE_URL: ${DATABASE_URL:-postgres://alter:dev-only-db@db:5432/alter?sslmode=disable}
+  SUPABASE_JWT_SECRET: ${SUPABASE_JWT_SECRET-dev-only-jwt-secret-never-use-outside-this-machine}
+  SUPABASE_JWKS_URL: ${SUPABASE_JWKS_URL:-}
+  SUPABASE_JWT_ISSUER: ${SUPABASE_JWT_ISSUER:-http://localhost:8088/auth/v1}
+  SUPABASE_JWT_AUDIENCE: ${SUPABASE_JWT_AUDIENCE:-authenticated}
+  SUPABASE_ADMIN_URL: ${SUPABASE_ADMIN_URL:-http://auth:9999}
+  SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
+  S3_ENDPOINT: ${S3_ENDPOINT:-http://storage:9000}
+  S3_PUBLIC_URL: ${S3_PUBLIC_URL:-http://localhost:8088/files}
+  S3_REGION: ${S3_REGION:-us-east-1}
+  S3_BUCKET: ${S3_BUCKET:-alter}
+  S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-dev-only-access}
+  S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-dev-only-storage-secret}
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  OPENAI_MODEL: ${OPENAI_MODEL:-}
+  STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+  STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+  STRIPE_PRICE_ID: ${STRIPE_PRICE_ID:-}
+  STRIPE_LIVE_ENABLED: ${STRIPE_LIVE_ENABLED:-false}
+  RESEND_API_KEY: ${RESEND_API_KEY:-}
+  EMAIL_FROM: ${EMAIL_FROM:-Alter <hello@alter.test>}
+  SMTP_ADDR: ${SMTP_ADDR:-mail:1025}
+  SEED_MEMBERS: ${SEED_MEMBERS:-true}
+  SEED_AUTOPILOT: ${SEED_AUTOPILOT:-true}
+
+x-app: &app
+  build: apps/api
+  image: alter-api
+  environment: *app-env
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  mem_limit: 256m
+
+services:
+  gateway:
+    image: caddy:2-alpine
+    ports: ["127.0.0.1:8088:8088"]
+    volumes:
+      - ./infra/gateway/Caddyfile:/etc/caddy/Caddyfile:ro
+      - gateway-data:/data
+    depends_on:
+      api: {condition: service_healthy}
+      web: {condition: service_healthy}
+      auth: {condition: service_healthy}
+      storage: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    mem_limit: 128m
+
+  web:
+    build: apps/web
+    image: alter-web
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      PUBLIC_AUTH_URL: ${PUBLIC_AUTH_URL:-}
+      PUBLIC_AUTH_ANON_KEY: ${PUBLIC_AUTH_ANON_KEY:-}
+      PUBLIC_FILES_URL: ${PUBLIC_FILES_URL:-}
+      BILLING_ENABLED: ${BILLING_ENABLED:-false}
+      TEST_MEMBERS: ${SEED_MEMBERS:-true}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      start_period: 20s
+      retries: 10
+    restart: unless-stopped
+    mem_limit: 512m
+
+  api:
+    <<: *app
+    command: [api]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      storage: {condition: service_healthy}
+    healthcheck: &app-health
+      test: ["CMD", "/alter", "healthcheck"]
+      interval: 5s
+      timeout: 4s
+      start_period: 10s
+      retries: 10
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+  worker:
+    <<: *app
+    command: [worker]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      storage: {condition: service_healthy}
+      mail: {condition: service_healthy}
+    healthcheck: *app-health
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+  # Applies migrations, then creates test members when SEED_MEMBERS=true.
+  migrate:
+    <<: *app
+    command: [migrate]
+    depends_on:
+      db: {condition: service_healthy}
+    restart: "no"
+
+  auth:
+    image: supabase/gotrue:v2.186.0
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: 9999
+      API_EXTERNAL_URL: ${PUBLIC_URL:-http://localhost:8088}/auth/v1
+      GOTRUE_SITE_URL: ${PUBLIC_URL:-http://localhost:8088}
+      GOTRUE_URI_ALLOW_LIST: ${PUBLIC_URL:-http://localhost:8088}/auth/confirm**
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_NAMESPACE: auth
+      GOTRUE_DB_DATABASE_URL: ${AUTH_DATABASE_URL:-postgres://supabase_auth_admin:dev-only-auth-db@db:5432/alter?sslmode=disable&search_path=auth}
+      GOTRUE_DB_MAX_POOL_SIZE: 10
+      GOTRUE_JWT_SECRET: ${SUPABASE_JWT_SECRET:-dev-only-jwt-secret-never-use-outside-this-machine}
+      GOTRUE_JWT_ISSUER: ${SUPABASE_JWT_ISSUER:-http://localhost:8088/auth/v1}
+      GOTRUE_JWT_AUD: ${SUPABASE_JWT_AUDIENCE:-authenticated}
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_JWT_EXP: 3600
+      GOTRUE_DISABLE_SIGNUP: "false"
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_EXTERNAL_PHONE_ENABLED: "false"
+      GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: "false"
+      # The API treats the email in a token as verified, so this must stay false.
+      GOTRUE_MAILER_AUTOCONFIRM: "false"
+      GOTRUE_MAILER_SECURE_EMAIL_CHANGE_ENABLED: "true"
+      GOTRUE_MAILER_URLPATHS_CONFIRMATION: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_RECOVERY: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_INVITE: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE: /auth/v1/verify
+      GOTRUE_PASSWORD_MIN_LENGTH: 10
+      GOTRUE_SMTP_HOST: mail
+      GOTRUE_SMTP_PORT: 1025
+      GOTRUE_SMTP_ADMIN_EMAIL: hello@alter.test
+      GOTRUE_SMTP_SENDER_NAME: Alter
+      GOTRUE_SMTP_MAX_FREQUENCY: 1s
+      GOTRUE_RATE_LIMIT_EMAIL_SENT: 1000
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      mail: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:9999/health"]
+      interval: 5s
+      timeout: 3s
+      start_period: 15s
+      retries: 10
+    restart: unless-stopped
+    mem_limit: 128m
+
+  db:
+    build: infra/db
+    image: alter-db
+    command: [postgres, -c, max_connections=200, -c, shared_buffers=128MB]
+    environment:
+      POSTGRES_USER: alter
+      POSTGRES_PASSWORD: dev-only-db
+      POSTGRES_DB: alter
+    ports: ["127.0.0.1:55432:5432"]
+    volumes: ["db-data:/var/lib/postgresql/data"]
+    shm_size: 128m
+    healthcheck:
+      # TCP, because the first start runs a temporary server on the socket only.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "alter", "-d", "alter"]
+      interval: 3s
+      timeout: 3s
+      start_period: 20s
+      retries: 20
+    restart: unless-stopped
+    mem_limit: 1g
+
+  storage:
+    build: infra/storage
+    image: alter-storage
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID:-dev-only-access}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_ACCESS_KEY:-dev-only-storage-secret}
+      MINIO_UPDATE: "off"
+      S3_BUCKET: ${S3_BUCKET:-alter}
+    volumes: ["storage-data:/data"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:9000/minio/health/ready"]
+      interval: 5s
+      timeout: 3s
+      start_period: 10s
+      retries: 10
+    restart: unless-stopped
+    mem_limit: 512m
+
+  mail:
+    image: axllent/mailpit:v1.35.1
+    ports: ["127.0.0.1:8026:8025"]
+    environment:
+      MP_MAX_MESSAGES: 1000
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8025/readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    mem_limit: 64m
+
+volumes:
+  db-data:
+  storage-data:
+  gateway-data:

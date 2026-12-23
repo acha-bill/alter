@@ -13,9 +13,9 @@ One command runs the complete product: `docker compose up --build`, then open ht
 | `api` | Go REST and WebSocket server | internal |
 | `worker` | Same Go image, `alter worker`. Runs River jobs | internal |
 | `migrate` | Same Go image, `alter migrate`. Runs once before api, worker and auth | — |
-| `db` | `postgis/postgis:17-3.5` | 127.0.0.1:55432 |
+| `db` | Official PostgreSQL 17 with PostGIS added, because the PostGIS image has no Apple silicon build | 127.0.0.1:55432 |
 | `auth` | `supabase/gotrue`, the same server Supabase Auth hosts. Stores only credentials, in schema `auth` | internal |
-| `storage` | MinIO, standing in for Railway Buckets | internal |
+| `storage` | MinIO built from its last release, standing in for Railway Buckets. Local use only | internal |
 | `mail` | Mailpit. Catches every local email | 127.0.0.1:8026 |
 
 Ports 3000, 3127, 3306, 3307, 5000 and 7000 are in use on the development machine. Do not bind them. Do not touch containers outside the `alter` compose project.
@@ -40,6 +40,25 @@ apps/web/public/art/          shipped art, asset task
 art/                          prompts, manifest, source images and build scripts, asset task
 e2e/                          Playwright against the running compose stack
 ```
+
+## Shared Go interfaces
+
+Owners implement these first, with exactly these names, so other domains can compile against them. Every function that takes a `tx` joins the caller's transaction.
+
+| Package | Function | Owner |
+|---|---|---|
+| `profile` | `Person(ctx, q db.Querier, viewer, other uuid.UUID) (Person, error)` builds the contract's `Person` with only what the viewer may see | Member |
+| `memory` | `Cleared(ctx, q, owner, recipient uuid.UUID, investigation uuid.UUID, category string) (Facts, error)` returns facts split into shareable, matching-only, ask-first and withheld. The only way to read another member's facts | Member |
+| `memory` | `Remember(ctx, tx, profile uuid.UUID, f NewFact) (uuid.UUID, error)` | Member |
+| `entitlement` | `Consume(ctx, tx, profile uuid.UUID, kind, ref string) error` counts once per ref, or returns the contract's 402 | Business |
+| `entitlement` | `Allowance(ctx, q, profile uuid.UUID, kind string) (Allowance, error)` and `Plan(ctx, q, profile uuid.UUID) (string, error)` | Business |
+| `analytics` | `Track(ctx, tx, profile uuid.UUID, name string, props map[string]any) error` rejects anything not on its allowlist | Business |
+| `notify` | `Send(ctx, tx, profile uuid.UUID, n Notice) error` with a dedupe key | People |
+| `chat` | `OpenDirect(ctx, tx, connection, a, b uuid.UUID, context string) (uuid.UUID, error)` and `CloseBetween(ctx, tx, a, b uuid.UUID) error` | People |
+| `world` | `Record(ctx, tx, profile uuid.UUID, e Event) error` | Network |
+| `network` | `EndContact(ctx, tx, a, b uuid.UUID) error` closes investigations, discoveries and introductions between two members | Network |
+
+`is_blocked(x, y)` in SQL is the source of truth for blocks. Every query that crosses two members uses it.
 
 ## Go conventions
 

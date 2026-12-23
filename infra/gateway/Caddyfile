@@ -1,0 +1,37 @@
+{
+	auto_https off
+	admin 127.0.0.1:2019
+	log {
+		level WARN
+	}
+}
+
+:8088 {
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+
+	handle_path /auth/v1/* {
+		reverse_proxy auth:9999
+	}
+
+	handle /v1/* {
+		reverse_proxy api:8080
+	}
+
+	# Signed object URLs. The Host header is part of the signature, so it is kept.
+	handle_path /files/* {
+		# Uploaded files share this origin: never let one run as a page.
+		header Content-Security-Policy "default-src 'none'; sandbox"
+		header Cross-Origin-Resource-Policy same-origin
+		reverse_proxy storage:9000 {
+			header_down -Server
+		}
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}

@@ -10,7 +10,7 @@ Goal: the complete product, running end to end with `docker compose up --build`.
 |---|---|---|---|
 | [x] C01 | — | Database schema for the whole product | Applies to an empty PostGIS database |
 | [x] C02 | C01 | API contract for every screen | Generates TypeScript types |
-| [ ] F01 | C01 | Docker stack, Go core, sign-in tokens, realtime, files, jobs, test kit and CI | Clean start, email sign-up through the gateway, forged and expired tokens rejected |
+| [x] F01 | C01 | Docker stack, Go core, sign-in tokens, realtime, files, jobs, test kit and CI | Clean start, email sign-up through the gateway, forged and expired tokens rejected |
 | [x] F02 | — | Better personality check, 12 results, 12 companion personalities, 12 avatars, 15 categories and 10 districts | Every result reachable, skipping never invents a trait, no dating-like copy |
 | [ ] F03 | C02 | Web design system, landing, sign-up, recovery, app shell, typed client and offline support | 320 to 1440 px, keyboard, accessibility scan, sign-up in a browser |
 | [ ] F04 | F02 | Higgsfield art: 12 animated characters, the World, scenes and icons | Every accepted image and loop inspected, spend within the credit limit |
@@ -88,7 +88,12 @@ Nothing here blocks local building. Each item is needed only before real people 
 | ID | State | Evidence and notes |
 |---|---|---|
 | C01, C02 | Verified | Types generated from the contract. Schema application is checked again in F01 |
-| F01 | In progress | Platform agent |
+| F01 | Verified | Clean start healthy in 39 s. Go tests pass. Live sign-up, email link, sign-in, realtime and recovery pass through the gateway |
+| M01, M02, M06 | In progress | Member agent |
+| M04, M05, D01 to D06 | In progress | Network agent |
+| P01 to P05 | In progress | People agent |
+| P06, P07 | In progress | Business agent |
+| W01 | In progress | World agent |
 | F02 | Verified | Catalog and personality tests pass with the race detector. 20,000 simulated runs: 8 to 10 questions, every result reachable (3.8 to 11.9%) |
 | M03 | In progress | Language agent |
 | F03 | In progress | Web agent |
