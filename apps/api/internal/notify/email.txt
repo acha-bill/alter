@@ -1,0 +1,14 @@
+{{.Heading}}
+
+{{.Intro}}
+{{range .Items}}
+* {{.Title}}{{if .Body}}
+  {{.Body}}{{end}}
+  {{.URL}}
+{{end}}
+{{.Button}}: {{.ButtonURL}}
+
+--
+{{.Why}}
+Change what we send: {{.SettingsURL}}
+Stop all emails: {{.StopURL}}

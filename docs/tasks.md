@@ -42,9 +42,9 @@ Goal: the complete product, running end to end with `docker compose up --build`.
 | ID | Needs | Deliverable | Verify |
 |---|---|---|---|
 | [ ] P01 | F01 | Direct and group messages, realtime delivery and reconnect | Outsiders, duplicates and post-block messages rejected on open sockets |
-| [ ] P02 | P01 | Groups: propose, invite, join, decline, leave | Declines stay private. Leaving removes history access |
-| [ ] P03 | P01 | Activities, check-ins, reminders and private agent suggestions | The agent reads chat only with that member's permission |
-| [ ] P04 | F01 | Block, report and moderation queue with history | A block stops contact on every surface at once |
+| [x] P02 | P01 | Groups: propose, invite, join, decline, leave | Declines stay private. Leaving removes history access |
+| [x] P03 | P01 | Activities, check-ins, reminders and private agent suggestions | The agent reads chat only with that member's permission |
+| [x] P04 | F01 | Block, report and moderation queue with history | A block stops contact on every surface at once |
 | [ ] P05 | F01 | Notification inbox, preferences, quiet hours, email and unsubscribe | One alert per event. Opt-out honoured. Local mail only |
 | [x] P06 | M05 | Free and Premium limits with atomic counters, Stripe test billing and downgrade | Race for the last slot. Replayed and reordered webhooks. Chat survives downgrade |
 | [x] P07 | F01 | Privacy-filtered analytics, inference costs and success report | Message text, memories and precise places are rejected |
@@ -91,7 +91,8 @@ Nothing here blocks local building. Each item is needed only before real people 
 | F01 | Verified | Clean start healthy in 39 s. Go tests pass. Live sign-up, email link, sign-in, realtime and recovery pass through the gateway |
 | M01, M02, M06 | Verified | Race tests pass, including the full disclosure matrix. 40 live calls from eligibility to deletion pass |
 | M04, M05, D01 to D06 | In progress | Network agent |
-| P01 to P05 | In progress | People agent |
+| P02 to P04 | Verified | Race tests pass. Two live accounts: chat, private email, unsubscribe, block and suspension |
+| P01, P05 | In progress | Adding the closed-chat reason and unread-message notifications |
 | P06, P07 | Verified | Tests pass with the race detector. Never run against real Stripe, which needs your test keys |
 | W01 | In progress | World agent |
 | F02 | Verified | Catalog and personality tests pass with the race detector. 20,000 simulated runs: 8 to 10 questions, every result reachable (3.8 to 11.9%) |

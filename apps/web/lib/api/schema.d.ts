@@ -1490,6 +1490,8 @@ export interface components {
             /** @description Profile ids of members whose agent may read this chat */
             agents_reading: string[];
             can_send: boolean;
+            /** @description Why the caller cannot send, in a neutral sentence that never says who ended contact. Null while can_send is true */
+            closed_text: string | null;
         };
         Message: {
             /** Format: int64 */
@@ -1584,7 +1586,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {unknown} */
-            kind: "discovery" | "introduction" | "investigation" | "clarification" | "group" | "activity" | "follow_up" | "intention" | "summary" | "billing" | "safety";
+            kind: "message" | "discovery" | "introduction" | "investigation" | "clarification" | "group" | "activity" | "follow_up" | "intention" | "summary" | "billing" | "safety";
             title: string;
             body: string;
             link: string;
