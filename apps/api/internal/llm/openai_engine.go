@@ -56,7 +56,7 @@ func (o *OpenAI) ParseIntention(ctx context.Context, in ParseInput) (ParseResult
 			return base, nil
 		}
 	}
-	if d, rest := o.c.place(text); d != nil && rest != "" && slices.Contains(o.c.categoriesIn(d.ID), base.Draft.Category) {
+	if d, rest := o.c.place(text); d != nil && rest != "" && slices.Contains(d.Categories, base.Draft.Category) {
 		text = rest // the place chose where to look and is not part of the wish
 	}
 	type option struct {
@@ -334,19 +334,20 @@ func (o *OpenAI) Converse(ctx context.Context, in ConverseInput) (ConverseResult
 	}
 
 	data := struct {
-		Message     string    `json:"message"`
-		AgentName   string    `json:"agent_name"`
-		HumanName   string    `json:"human_name"`
-		Voice       string    `json:"voice"`
-		VoiceAvoid  string    `json:"voice_avoid"`
-		Now         string    `json:"now,omitempty"`
-		Paused      bool      `json:"paused"`
-		MayRemember bool      `json:"may_remember"`
-		Window      []Turn    `json:"window"`
-		Memories    []refItem `json:"memories"`
-		Intentions  []refItem `json:"intentions"`
-		Discoveries []refItem `json:"discoveries"`
-		Categories  []string  `json:"category_ids"`
+		Message     string              `json:"message"`
+		AgentName   string              `json:"agent_name"`
+		HumanName   string              `json:"human_name"`
+		Voice       string              `json:"voice"`
+		VoiceAvoid  string              `json:"voice_avoid"`
+		Now         string              `json:"now,omitempty"`
+		Paused      bool                `json:"paused"`
+		MayRemember bool                `json:"may_remember"`
+		Window      []Turn              `json:"window"`
+		Memories    []refItem           `json:"memories"`
+		Intentions  []refItem           `json:"intentions"`
+		Discoveries []refItem           `json:"discoveries"`
+		Categories  []string            `json:"category_ids"`
+		Island      map[string][]string `json:"island,omitempty"`
 	}{Message: text, AgentName: cut(in.Persona.AgentName, 24), HumanName: cut(in.Member.FirstName, 40), Paused: in.Paused, MayRemember: !in.NoRemember}
 	pers := o.c.personality(in.Persona.PersonalityID)
 	data.Voice, data.VoiceAvoid = pers.Voice, pers.VoiceAvoid
@@ -375,6 +376,14 @@ func (o *OpenAI) Converse(ctx context.Context, in ConverseInput) (ConverseResult
 	}
 	for _, x := range o.c.Categories {
 		data.Categories = append(data.Categories, x.ID)
+	}
+	// Supply the public map only for free-form questions about it. The direct
+	// guide handles ordinary directions locally without a model request.
+	if o.c.world != nil && islandRE.MatchString(text) {
+		data.Island = make(map[string][]string)
+		for _, d := range o.c.world.Districts() {
+			data.Island[d.Neighbourhood] = append(data.Island[d.Neighbourhood], d.Name)
+		}
 	}
 	var m modelReply
 	if err := o.call(ctx, "converse", in.ProfileID, conversePrompt, data, "agent_reply", converseSchema(), 900, &m); err != nil {

@@ -24,7 +24,7 @@ func TestCatalogSize(t *testing.T) {
 	c := load(t)
 	for name, n := range map[string][2]int{
 		"archetypes": {len(c.Archetypes()), 12}, "personalities": {len(c.Personalities()), 12}, "avatars": {len(c.Avatars()), 12},
-		"categories": {len(c.Categories()), 16}, "districts": {len(c.Districts()), 14}, "questions": {len(c.Questions()), 20},
+		"categories": {len(c.Categories()), 16}, "districts": {len(c.Districts()), 60}, "questions": {len(c.Questions()), 20},
 	} {
 		if n[0] != n[1] {
 			t.Errorf("%s: %d, want %d", name, n[0], n[1])
@@ -250,5 +250,48 @@ func TestCopy(t *testing.T) {
 			t.Fatal(err)
 		}
 		walk(n, v)
+	}
+}
+
+func TestIslandDestinations(t *testing.T) {
+	c := load(t)
+	neighbourhoods := map[string]int{}
+	for _, d := range c.Districts() {
+		neighbourhoods[d.Neighbourhood]++
+		if d.ID == HomeDistrict {
+			continue
+		}
+		for _, cat := range d.Categories {
+			if got := c.Destination(cat, "Look around the "+d.Name); got != d.ID {
+				t.Errorf("explicit %s (%s) routed to %s", d.ID, cat, got)
+			}
+		}
+		if got := c.Destination(d.Categories[0], d.Example); got != d.ID {
+			t.Errorf("example at %s routed to %s", d.ID, got)
+		}
+	}
+	if len(neighbourhoods) != 10 {
+		t.Errorf("got %d neighbourhoods", len(neighbourhoods))
+	}
+	for name, n := range neighbourhoods {
+		if n != 6 {
+			t.Errorf("%s has %d places", name, n)
+		}
+	}
+	for _, tc := range []struct{ cat, text, id string }{
+		{"fitness", "Find someone to practise yoga with", "yoga"},
+		{"fitness", "Find a running partner", "track"},
+		{"fitness", "Find a trail running partner", "trail"},
+		{"sports", "I want to play basketball", "basketball"},
+		{"professional_networking", "Meet people running a business", "district"},
+		{"friendship", "Find someone who likes board games", "games"},
+		{"friendship", "A walk with a friend", "cafe"},
+		{"community", "I live in York", "market"},
+		{"dating", "Meet someone for coffee at the beach", "garden"},
+		{"unknown", "Find someone to play tennis", "home"},
+	} {
+		if got := c.Destination(tc.cat, tc.text); got != tc.id {
+			t.Errorf("%s: got %s, want %s", tc.text, got, tc.id)
+		}
 	}
 }

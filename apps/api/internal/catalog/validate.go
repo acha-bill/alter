@@ -259,7 +259,14 @@ func (c *Catalog) validateCategories(k *checker) {
 	districts := k.ids("district", idsOf(c.districts.Districts, func(d District) string { return d.ID }))
 	ownerOnly := map[string]bool{}
 	for _, d := range c.districts.Districts {
-		k.text("district "+d.ID, d.Name, d.Purpose, d.Description, d.Scene)
+		k.text("district "+d.ID, d.Name, d.Purpose, d.Description, d.Scene, d.Neighbourhood, d.Example, d.Activity)
+		k.text("district "+d.ID, d.Aliases...)
+		k.text("district "+d.ID, d.Keywords...)
+		k.must((len(d.Categories) == 0) == (d.ID == HomeDistrict), "district %s: only home must have no searches", d.ID)
+		for _, id := range d.Categories {
+			cat, ok := c.Category(id)
+			k.must(ok && !cat.Sensitive, "district %s: invalid category %q or visibility", d.ID, id)
+		}
 		ownerOnly[d.ID] = d.OwnerOnly
 	}
 	k.must(districts[HomeDistrict] && !ownerOnly[HomeDistrict], "districts: home must exist and be visible")
@@ -300,6 +307,9 @@ func (c *Catalog) validateCategories(k *checker) {
 		k.text(where, append(slices.Clone(x.Examples), x.Label, x.Description)...)
 		k.must(len(x.Examples) == 3, "%s: needs 3 examples", where)
 		k.must(districts[x.DistrictID], "%s: unknown district %q", where, x.DistrictID)
+		if d, ok := c.District(x.DistrictID); ok && !x.Sensitive {
+			k.must(slices.Contains(d.Categories, x.ID), "%s: district %s does not support this category", where, d.ID)
+		}
 		k.must(districts[x.PublicDistrictID], "%s: unknown public district %q", where, x.PublicDistrictID)
 		k.must(!ownerOnly[x.PublicDistrictID], "%s: public district is owner-only", where)
 		if x.Sensitive {

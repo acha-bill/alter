@@ -66,14 +66,22 @@ func (r *Rules) read(text string, prior *Draft, now time.Time) ParseResult {
 			return res
 		}
 	}
-	if out, ok := r.searchPlace(text, prior, func(s string) ParseResult { return r.readPlain(s, prior, now) }); ok {
+	// An unchanged map example already has a curated category. Still extract
+	// the details and ask any pending questions. A single edit takes the normal
+	// interpretation path and may lead to a completely different destination.
+	if category := r.c.placeExamples[text]; category != "" {
+		out := r.readPlain(text, nil, now, category)
+		out.settled = true
 		return out
 	}
-	return r.readPlain(text, prior, now)
+	if out, ok := r.searchPlace(text, prior, func(s string) ParseResult { return r.readPlain(s, prior, now, "") }); ok {
+		return out
+	}
+	return r.readPlain(text, prior, now, "")
 }
 
 // readPlain reads a sentence without looking for places in the World.
-func (r *Rules) readPlain(text string, prior *Draft, now time.Time) ParseResult {
+func (r *Rules) readPlain(text string, prior *Draft, now time.Time, exampleCategory string) ParseResult {
 	d := Draft{}
 	var pending *Question
 	if prior != nil {
@@ -83,6 +91,9 @@ func (r *Rules) readPlain(text string, prior *Draft, now time.Time) ParseResult 
 	p := newParse(r.c, text, prior, now)
 	p.read()
 	id, candidates := p.category()
+	if exampleCategory != "" {
+		id = exampleCategory
+	}
 
 	// A complete new request replaces the draft instead of being mixed into it.
 	fresh := prior == nil || prior.Category == "" && prior.Objective == ""

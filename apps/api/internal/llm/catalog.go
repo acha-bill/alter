@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+
+	"alter/internal/catalog"
 )
 
 // Category, Clarifier, Topic and Personality mirror the catalog files. Fields
@@ -59,17 +61,18 @@ type Catalog struct {
 	Clarifiers    []Clarifier
 	Topics        []Topic
 	Personalities []Personality
-	Districts     []District
+	world         *catalog.Catalog
 
-	places    []placePattern
-	catByID   map[string]*Category
-	clarByID  map[string]*Clarifier
-	topicByID map[string]*Topic
-	persByID  map[string]*Personality
-	topics    *phraseIndex
-	signals   *phraseIndex
-	vocab     map[string]bool
-	fuzzy     []string
+	placeExamples map[string]string // exact editable example to its non-sensitive category
+	places        []placePattern
+	catByID       map[string]*Category
+	clarByID      map[string]*Clarifier
+	topicByID     map[string]*Topic
+	persByID      map[string]*Personality
+	topics        *phraseIndex
+	signals       *phraseIndex
+	vocab         map[string]bool
+	fuzzy         []string
 }
 
 // LoadCatalog reads the contents of categories.json and personalities.json.

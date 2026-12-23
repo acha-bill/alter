@@ -538,8 +538,8 @@ func (s *Service) Change(ctx context.Context, tx pgx.Tx, me, id uuid.UUID, actio
 	}
 	refs, dedupe := world.Refs{Intention: &id}, "intention/"+id.String()+"/"+to+"/"+now.Format(time.RFC3339Nano)
 	district := "home"
-	if c, ok := s.cat.Category(i.Category); ok && to == "active" {
-		district = c.DistrictID
+	if to == "active" {
+		district = s.cat.Destination(i.Category, i.Objective)
 	}
 	var event, stat string
 	var text string

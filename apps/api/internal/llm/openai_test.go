@@ -631,3 +631,23 @@ func TestNewChoosesTheEngine(t *testing.T) {
 		}
 	}
 }
+
+func TestIslandContextOnlyForWorldQuestions(t *testing.T) {
+	for _, tc := range []struct {
+		text    string
+		include bool
+	}{{"Which corners of the island would make a quiet afternoon?", true}, {"What should I do about climbing?", false}} {
+		var body string
+		s := newStub(t, func(w http.ResponseWriter, r *http.Request) {
+			b, _ := io.ReadAll(r.Body)
+			body = string(b)
+			says(reply("How about a walk?"))(w, r)
+		})
+		converseWith(t, s, talk(tc.text))
+		for _, name := range []string{"Town Centre", "Botanical Garden", "Tennis Courts", "Travel Centre"} {
+			if strings.Contains(body, name) != tc.include {
+				t.Errorf("wrong map context for %q", tc.text)
+			}
+		}
+	}
+}

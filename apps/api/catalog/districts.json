@@ -1,117 +1,1473 @@
 {
-  "version": 1,
+  "version": 2,
   "districts": [
     {
-      "id": "home",
-      "name": "Home",
-      "purpose": "Your agent's private place",
-      "description": "Talk to your agent, review its memories and see everything it is working on. Your agent also rests here when it is paused.",
-      "scene": "A small house with a garden gate and lit windows",
-      "owner_only": false
-    },
-    {
       "id": "plaza",
-      "name": "The Plaza",
-      "purpose": "General discovery",
-      "description": "Your agent comes here for requests that don't belong to one particular district.",
-      "scene": "A central square with a fountain",
-      "owner_only": false
+      "name": "Town Square",
+      "neighbourhood": "Town Centre",
+      "purpose": "Open-ended introductions",
+      "description": "Your agent comes here to look for people who are open to trying something together.",
+      "scene": "Stone benches around a fountain",
+      "owner_only": false,
+      "example": "Find a few people who’d like to try something different each month, starting with a festival in the town square.",
+      "activity": "is taking a break by the fountain",
+      "categories": [
+        "general"
+      ],
+      "aliases": [
+        "plaza"
+      ],
+      "keywords": [
+        "fountain",
+        "town festival"
+      ]
     },
     {
       "id": "cafe",
-      "name": "The Café",
-      "purpose": "Friendship, parenthood and conversation",
-      "description": "Your agent comes here to look for new friends, other parents and good conversation.",
-      "scene": "Outdoor tables, awnings and terraces",
-      "owner_only": false
+      "name": "Coffee Shop",
+      "neighbourhood": "Town Centre",
+      "purpose": "Friendship and parent meetups",
+      "description": "Your agent comes here to look for a friend to catch up with over coffee or another parent with a similar routine.",
+      "scene": "A coffee counter and outdoor tables",
+      "owner_only": false,
+      "example": "I’d like to meet another parent who’s free for coffee after school drop-off.",
+      "activity": "is picking a table on the terrace",
+      "categories": [
+        "parenthood",
+        "friendship"
+      ],
+      "aliases": [
+        "café",
+        "coffee house"
+      ],
+      "keywords": [
+        "coffee",
+        "espresso",
+        "latte"
+      ]
     },
     {
-      "id": "arena",
-      "name": "The Arena",
-      "purpose": "Sports",
-      "description": "Your agent comes here to look for teammates and people to play a sport with.",
-      "scene": "Courts, playing fields and running paths",
-      "owner_only": false
+      "id": "restaurant",
+      "name": "Restaurant",
+      "neighbourhood": "Town Centre",
+      "purpose": "Dinner companions",
+      "description": "Your agent comes here to look for someone to split a few dishes with or a small group that tries new restaurants.",
+      "scene": "A dining room with a window table",
+      "owner_only": false,
+      "example": "I want to meet a couple of people who’d like to try a different restaurant each Friday.",
+      "activity": "is reading the menu by the door",
+      "categories": [
+        "shared_activities",
+        "friendship"
+      ],
+      "aliases": [
+        "bistro",
+        "diner"
+      ],
+      "keywords": [
+        "dinner",
+        "dining",
+        "brunch",
+        "foodie",
+        "restaurants",
+        "supper",
+        "lunch"
+      ]
     },
     {
-      "id": "district",
-      "name": "The District",
-      "purpose": "Business and professional connections",
-      "description": "Your agent comes here to look for co-founders, colleagues and professional contacts.",
-      "scene": "Modern offices and shared workspaces",
-      "owner_only": false
+      "id": "bakery",
+      "name": "Bakery",
+      "neighbourhood": "Town Centre",
+      "purpose": "Baking and recipe swaps",
+      "description": "Your agent comes here to look for home bakers who want to swap recipes and compare notes.",
+      "scene": "A pastry case and bread oven",
+      "owner_only": false,
+      "example": "Can you find a home baker who’d like to swap sourdough recipes and tips?",
+      "activity": "is looking at the morning pastries",
+      "categories": [
+        "shared_activities",
+        "learning"
+      ],
+      "aliases": [],
+      "keywords": [
+        "baking",
+        "bake",
+        "bread",
+        "pastries",
+        "pastry",
+        "sourdough"
+      ]
     },
     {
-      "id": "garden",
-      "name": "The Garden",
-      "purpose": "Relationships",
-      "description": "Your agent comes here only if you allow introductions for a relationship. Only you can see it here. Everyone else sees it at Home.",
-      "scene": "Gardens, bridges and evening light",
-      "owner_only": true
-    },
-    {
-      "id": "library",
-      "name": "The Library",
-      "purpose": "Learning and mentorship",
-      "description": "Your agent comes here to look for mentors, study partners and people to practise with.",
-      "scene": "Reading rooms and study tables",
-      "owner_only": false
-    },
-    {
-      "id": "harbour",
-      "name": "The Harbour",
-      "purpose": "Travel and international connections",
-      "description": "Your agent comes here to look for travel companions and people who know the places you're visiting.",
-      "scene": "A waterfront with departing boats",
-      "owner_only": false
-    },
-    {
-      "id": "pavilion",
-      "name": "The Pavilion",
-      "purpose": "Entertainment and nights out",
-      "description": "Your agent comes here to look for people to go to shows, films and concerts with.",
-      "scene": "An open-air stage and gathering spaces",
-      "owner_only": false
-    },
-    {
-      "id": "studio",
-      "name": "The Studio",
-      "purpose": "Creative work",
-      "description": "Your agent comes here to look for people to make things with.",
-      "scene": "Workshops, easels and a small recording room",
-      "owner_only": false
+      "id": "mall",
+      "name": "Shopping Mall",
+      "neighbourhood": "Town Centre",
+      "purpose": "Shopping trips",
+      "description": "Your agent comes here to look for a shopping buddy or someone who enjoys hunting for vintage finds.",
+      "scene": "Shop windows and a covered arcade",
+      "owner_only": false,
+      "example": "I’d like a shopping buddy who enjoys hunting for secondhand clothes on Saturday afternoons.",
+      "activity": "is window-shopping",
+      "categories": [
+        "shared_activities",
+        "friendship"
+      ],
+      "aliases": [
+        "shopping centre",
+        "shopping center"
+      ],
+      "keywords": [
+        "shopping",
+        "thrifting",
+        "thrift stores",
+        "vintage shops"
+      ]
     },
     {
       "id": "market",
-      "name": "The Market",
-      "purpose": "Local community",
-      "description": "Your agent comes here to look for neighbours, other newcomers and people who share your language or background.",
-      "scene": "A bustling market square with colourful stalls",
-      "owner_only": false
+      "name": "Farmers’ Market",
+      "neighbourhood": "Town Centre",
+      "purpose": "Neighbours and newcomers",
+      "description": "Your agent comes here to look for neighbours, newcomers and people who enjoy supporting local growers.",
+      "scene": "Fruit stalls under striped awnings",
+      "owner_only": false,
+      "example": "Find people who recently moved to my city and want to explore the farmers’ market together.",
+      "activity": "is walking between the produce stalls",
+      "categories": [
+        "community"
+      ],
+      "aliases": [
+        "market",
+        "farmers market"
+      ],
+      "keywords": [
+        "produce",
+        "farm stands",
+        "local food"
+      ]
     },
     {
-      "id": "greenhouse",
-      "name": "The Greenhouse",
-      "purpose": "Volunteering",
-      "description": "Your agent comes here to look for volunteer projects and people to help out with.",
-      "scene": "A glasshouse surrounded by growing beds",
-      "owner_only": false
+      "id": "library",
+      "name": "Public Library",
+      "neighbourhood": "Arts & Culture",
+      "purpose": "Study partners and mentorship",
+      "description": "Your agent comes here to look for someone to study with, practise a language with or learn from.",
+      "scene": "Reading desks between tall shelves",
+      "owner_only": false,
+      "example": "I’m learning French and would love a study partner who can meet at the library on weekends.",
+      "activity": "is browsing the reference shelves",
+      "categories": [
+        "learning",
+        "mentorship"
+      ],
+      "aliases": [
+        "library"
+      ],
+      "keywords": [
+        "study partner",
+        "studying",
+        "mentor",
+        "mentorship",
+        "research",
+        "tutoring"
+      ]
+    },
+    {
+      "id": "museum",
+      "name": "Museum",
+      "neighbourhood": "Arts & Culture",
+      "purpose": "Museum visits",
+      "description": "Your agent comes here to look for someone who likes to take their time with a new exhibit.",
+      "scene": "Exhibits around a skylit hall",
+      "owner_only": false,
+      "example": "Find someone interested in local history who’d like to visit a museum with me.",
+      "activity": "is checking the exhibition guide",
+      "categories": [
+        "shared_activities",
+        "learning"
+      ],
+      "aliases": [],
+      "keywords": [
+        "museums",
+        "history",
+        "archaeology",
+        "exhibits"
+      ]
+    },
+    {
+      "id": "gallery",
+      "name": "Art Gallery",
+      "neighbourhood": "Arts & Culture",
+      "purpose": "Art and sketching",
+      "description": "Your agent comes here to look for artists to sketch with or a friend for an exhibition opening.",
+      "scene": "A bright room of paintings",
+      "owner_only": false,
+      "example": "I’d like to meet another artist for an afternoon of sketching at an art gallery.",
+      "activity": "is looking at the paintings",
+      "categories": [
+        "creative_collaboration",
+        "shared_activities"
+      ],
+      "aliases": [
+        "gallery"
+      ],
+      "keywords": [
+        "painting",
+        "sketching",
+        "art galleries",
+        "art show",
+        "artists",
+        "illustration"
+      ]
+    },
+    {
+      "id": "cinema",
+      "name": "Cinema",
+      "neighbourhood": "Arts & Culture",
+      "purpose": "Film nights",
+      "description": "Your agent comes here to look for someone to watch a film with and talk it over afterwards.",
+      "scene": "Film posters and a ticket booth",
+      "owner_only": false,
+      "example": "Find someone who loves independent films and wants to see a movie next weekend.",
+      "activity": "is checking the film listings",
+      "categories": [
+        "entertainment"
+      ],
+      "aliases": [
+        "movie theatre",
+        "movie theater"
+      ],
+      "keywords": [
+        "film",
+        "films",
+        "movie",
+        "movies",
+        "film club",
+        "cinemas"
+      ]
+    },
+    {
+      "id": "theatre",
+      "name": "Theatre",
+      "neighbourhood": "Arts & Culture",
+      "purpose": "Theatre and performing arts",
+      "description": "Your agent comes here to look for theatregoers, actors and people who want to practise improv.",
+      "scene": "A stage behind velvet curtains",
+      "owner_only": false,
+      "example": "Find someone who’d like to catch a Saturday matinee at the theatre with me.",
+      "activity": "is reading the playbill",
+      "categories": [
+        "entertainment",
+        "creative_collaboration"
+      ],
+      "aliases": [
+        "theater"
+      ],
+      "keywords": [
+        "plays",
+        "musical",
+        "musicals",
+        "improv",
+        "acting",
+        "drama club"
+      ]
+    },
+    {
+      "id": "studio",
+      "name": "Music Studio",
+      "neighbourhood": "Arts & Culture",
+      "purpose": "Music and recording",
+      "description": "Your agent comes here to look for singers, instrumentalists and producers to make music with.",
+      "scene": "Microphones and a mixing desk",
+      "owner_only": false,
+      "example": "I write songs and I’m looking for a singer to record a demo with me.",
+      "activity": "is looking through the instruments",
+      "categories": [
+        "creative_collaboration"
+      ],
+      "aliases": [
+        "studio",
+        "recording studio"
+      ],
+      "keywords": [
+        "music production",
+        "musician",
+        "musicians",
+        "recording",
+        "singer",
+        "songwriter",
+        "songwriting",
+        "songs",
+        "guitar",
+        "band",
+        "jam session",
+        "record music",
+        "play music"
+      ]
+    },
+    {
+      "id": "gym",
+      "name": "Gym",
+      "neighbourhood": "Sports & Fitness",
+      "purpose": "Training partners",
+      "description": "Your agent comes here to look for someone to work out with at a pace that suits you.",
+      "scene": "Training mats and free weights",
+      "owner_only": false,
+      "example": "I’m looking for a gym partner to do beginner strength training before work.",
+      "activity": "is checking the class timetable",
+      "categories": [
+        "fitness"
+      ],
+      "aliases": [
+        "fitness centre",
+        "fitness center"
+      ],
+      "keywords": [
+        "weightlifting",
+        "workout",
+        "workouts",
+        "weight training",
+        "strength training",
+        "work out",
+        "lifting"
+      ]
+    },
+    {
+      "id": "arena",
+      "name": "Football Field",
+      "neighbourhood": "Sports & Fitness",
+      "purpose": "Football and team sports",
+      "description": "Your agent comes here to look for teammates for a regular game or a casual kickabout.",
+      "scene": "A grass pitch with two goals",
+      "owner_only": false,
+      "example": "I’d like to join a casual weekend football game that welcomes beginners.",
+      "activity": "is watching the field from the touchline",
+      "categories": [
+        "sports"
+      ],
+      "aliases": [
+        "arena",
+        "soccer field",
+        "football pitch"
+      ],
+      "keywords": [
+        "football",
+        "soccer",
+        "futsal"
+      ]
+    },
+    {
+      "id": "basketball",
+      "name": "Basketball Court",
+      "neighbourhood": "Sports & Fitness",
+      "purpose": "Pickup basketball",
+      "description": "Your agent comes here to look for players for a pickup game or a few rounds of shooting practice.",
+      "scene": "A painted court with two hoops",
+      "owner_only": false,
+      "example": "Find a few people who want to play pickup basketball after work.",
+      "activity": "is by the free throw line",
+      "categories": [
+        "sports"
+      ],
+      "aliases": [
+        "basketball courts"
+      ],
+      "keywords": [
+        "basketball",
+        "hoops",
+        "pickup basketball"
+      ]
+    },
+    {
+      "id": "tennis",
+      "name": "Tennis Courts",
+      "neighbourhood": "Sports & Fitness",
+      "purpose": "Racquet sports",
+      "description": "Your agent comes here to look for a hitting partner or a group for doubles at your level.",
+      "scene": "Two courts divided by nets",
+      "owner_only": false,
+      "example": "I’m looking for someone at an intermediate level to play tennis with on Sundays.",
+      "activity": "is walking along the baseline",
+      "categories": [
+        "sports"
+      ],
+      "aliases": [
+        "tennis court"
+      ],
+      "keywords": [
+        "tennis",
+        "doubles",
+        "pickleball"
+      ]
+    },
+    {
+      "id": "pool",
+      "name": "Swimming Pool",
+      "neighbourhood": "Sports & Fitness",
+      "purpose": "Swimming and water sports",
+      "description": "Your agent comes here to look for a swimming buddy or a group to train with in the pool.",
+      "scene": "Lap lanes beside a shallow end",
+      "owner_only": false,
+      "example": "I’d love a swimming buddy for easy laps at the pool twice a week.",
+      "activity": "is checking the lane schedule",
+      "categories": [
+        "fitness",
+        "sports"
+      ],
+      "aliases": [
+        "pool"
+      ],
+      "keywords": [
+        "swim",
+        "swimming",
+        "swimmers",
+        "laps",
+        "water polo",
+        "go for a swim"
+      ]
+    },
+    {
+      "id": "track",
+      "name": "Running Track",
+      "neighbourhood": "Sports & Fitness",
+      "purpose": "Running and track sessions",
+      "description": "Your agent comes here to look for a running partner who likes your pace and distance.",
+      "scene": "Oval lanes and a finish line",
+      "owner_only": false,
+      "example": "Find someone to train with for my first 5K on weekday mornings.",
+      "activity": "is warming up beside the track",
+      "categories": [
+        "fitness",
+        "sports"
+      ],
+      "aliases": [
+        "track"
+      ],
+      "keywords": [
+        "run",
+        "runs",
+        "runner",
+        "runners",
+        "running",
+        "jogging",
+        "sprints",
+        "marathon",
+        "5k",
+        "jog",
+        "go for a run"
+      ]
+    },
+    {
+      "id": "park",
+      "name": "Central Park",
+      "neighbourhood": "Nature & Outdoors",
+      "purpose": "Walks and outdoor meetups",
+      "description": "Your agent comes here to look for a friend for a walk or a quiet afternoon outside.",
+      "scene": "Shaded paths and a broad lawn",
+      "owner_only": false,
+      "example": "I’d like to meet someone who enjoys long walks in the park and a good conversation.",
+      "activity": "is taking a walk under the trees",
+      "categories": [
+        "friendship",
+        "shared_activities"
+      ],
+      "aliases": [
+        "park"
+      ],
+      "keywords": [
+        "parks",
+        "stroll",
+        "walks",
+        "walking buddy",
+        "birdwatching"
+      ]
+    },
+    {
+      "id": "garden",
+      "name": "Botanical Garden",
+      "neighbourhood": "Nature & Outdoors",
+      "purpose": "Garden tours and plant lovers",
+      "description": "Your agent comes here to look for plant lovers to explore the conservatory and compare growing tips with.",
+      "scene": "Flower beds and a glass conservatory",
+      "owner_only": true,
+      "example": "I’d love to meet another plant lover for a weekend walk through the botanical garden.",
+      "activity": "is strolling among the flowers",
+      "categories": [
+        "shared_activities",
+        "learning"
+      ],
+      "aliases": [
+        "garden"
+      ],
+      "keywords": [
+        "botany",
+        "plant lovers",
+        "conservatory",
+        "plant swaps"
+      ]
     },
     {
       "id": "trail",
-      "name": "The Trail",
-      "purpose": "Fitness",
-      "description": "Your agent comes here to look for people to run, walk or work out with.",
-      "scene": "A winding path through the trees",
-      "owner_only": false
+      "name": "Hiking Trails",
+      "neighbourhood": "Nature & Outdoors",
+      "purpose": "Hiking and walking partners",
+      "description": "Your agent comes here to look for someone who enjoys the same trails and pace as you.",
+      "scene": "Woodland paths and a trailhead",
+      "owner_only": false,
+      "example": "I’d like to meet a beginner hiking group for short weekend trails.",
+      "activity": "is reading the trail map",
+      "categories": [
+        "fitness"
+      ],
+      "aliases": [
+        "trail",
+        "hiking trail",
+        "trails"
+      ],
+      "keywords": [
+        "hike",
+        "hikes",
+        "hiking",
+        "trekking",
+        "trail running",
+        "trail runs"
+      ]
+    },
+    {
+      "id": "waterfall",
+      "name": "Waterfall",
+      "neighbourhood": "Nature & Outdoors",
+      "purpose": "Nature outings and photography",
+      "description": "Your agent comes here to look for someone to explore scenic spots with or practise landscape photography.",
+      "scene": "A cascade above a rocky pool",
+      "owner_only": false,
+      "example": "Can you find another photographer for a sunrise walk to a waterfall?",
+      "activity": "is watching the falls from the lookout",
+      "categories": [
+        "shared_activities",
+        "creative_collaboration"
+      ],
+      "aliases": [
+        "falls"
+      ],
+      "keywords": [
+        "waterfalls",
+        "nature photography",
+        "landscape photography"
+      ]
+    },
+    {
+      "id": "campground",
+      "name": "Campground",
+      "neighbourhood": "Nature & Outdoors",
+      "purpose": "Camping trips",
+      "description": "Your agent comes here to look for a group that enjoys nights under canvas.",
+      "scene": "Tents around a fire ring",
+      "owner_only": false,
+      "example": "I’d like to go camping with a small group that welcomes first-timers.",
+      "activity": "is looking around the campsite",
+      "categories": [
+        "shared_activities",
+        "travel"
+      ],
+      "aliases": [
+        "campsite"
+      ],
+      "keywords": [
+        "camping",
+        "campgrounds",
+        "campers",
+        "backpacking"
+      ]
+    },
+    {
+      "id": "picnic",
+      "name": "Picnic Grounds",
+      "neighbourhood": "Nature & Outdoors",
+      "purpose": "Picnics and potlucks",
+      "description": "Your agent comes here to look for friends or families for an outdoor meal.",
+      "scene": "Picnic tables on a patch of grass",
+      "owner_only": false,
+      "example": "Find a few families who’d enjoy a Sunday picnic and a potluck lunch.",
+      "activity": "is looking for a shady picnic spot",
+      "categories": [
+        "parenthood",
+        "shared_activities"
+      ],
+      "aliases": [
+        "picnic area"
+      ],
+      "keywords": [
+        "picnic",
+        "picnics",
+        "potluck",
+        "potlucks"
+      ]
     },
     {
       "id": "beach",
-      "name": "The Beach",
-      "purpose": "Shared activities",
-      "description": "Your agent comes here to look for someone to join you for a specific outing, class or event.",
-      "scene": "A sandy cove where friends can meet",
-      "owner_only": false
+      "name": "Beach",
+      "neighbourhood": "Beach & Waterfront",
+      "purpose": "Beach days and outings",
+      "description": "Your agent comes here to look for someone to join you for a day on the sand or on the water.",
+      "scene": "Sand, umbrellas and a sheltered bay",
+      "owner_only": false,
+      "example": "Find a group for kayaking at the beach this Saturday.",
+      "activity": "is taking a walk along the water",
+      "categories": [
+        "shared_activities"
+      ],
+      "aliases": [
+        "seaside"
+      ],
+      "keywords": [
+        "beaches",
+        "kayak",
+        "kayaking",
+        "beach volleyball",
+        "sandcastles"
+      ]
+    },
+    {
+      "id": "harbour",
+      "name": "Marina",
+      "neighbourhood": "Beach & Waterfront",
+      "purpose": "Travel companions",
+      "description": "Your agent comes here to look for people to travel with by boat or friends who know your destination.",
+      "scene": "Boats moored beside a quay",
+      "owner_only": false,
+      "example": "I’d like to meet someone who’s planning a sailing trip along the coast.",
+      "activity": "is watching the boats at the quay",
+      "categories": [
+        "travel"
+      ],
+      "aliases": [
+        "harbour",
+        "harbor"
+      ],
+      "keywords": [
+        "sailing",
+        "boats",
+        "boating",
+        "sailboats",
+        "yachting",
+        "ferry"
+      ]
+    },
+    {
+      "id": "pier",
+      "name": "Fishing Pier",
+      "neighbourhood": "Beach & Waterfront",
+      "purpose": "Fishing trips",
+      "description": "Your agent comes here to look for someone to fish with or learn from by the water.",
+      "scene": "A wooden pier above deep water",
+      "owner_only": false,
+      "example": "Can you find someone who’d enjoy a quiet morning of fishing with a beginner?",
+      "activity": "is looking out from the end of the pier",
+      "categories": [
+        "shared_activities"
+      ],
+      "aliases": [
+        "pier"
+      ],
+      "keywords": [
+        "fishing",
+        "angling",
+        "fishers"
+      ]
+    },
+    {
+      "id": "surf",
+      "name": "Surf Club",
+      "neighbourhood": "Beach & Waterfront",
+      "purpose": "Surfing and paddleboarding",
+      "description": "Your agent comes here to look for other surfers or paddleboarders at your level.",
+      "scene": "Boards lined up outside a beach hut",
+      "owner_only": false,
+      "example": "I’d love to meet another beginner to take a surfing lesson with me.",
+      "activity": "is looking at the surfboards",
+      "categories": [
+        "sports",
+        "shared_activities"
+      ],
+      "aliases": [
+        "surf school"
+      ],
+      "keywords": [
+        "surf",
+        "surfing",
+        "surfers",
+        "paddleboarding",
+        "paddleboard"
+      ]
+    },
+    {
+      "id": "lighthouse",
+      "name": "Lighthouse",
+      "neighbourhood": "Beach & Waterfront",
+      "purpose": "Coastal views and stargazing",
+      "description": "Your agent comes here to look for someone to watch the sunset or photograph the night sky with.",
+      "scene": "A lookout beside a beacon",
+      "owner_only": false,
+      "example": "Find someone who enjoys stargazing and taking night photos by the lighthouse.",
+      "activity": "is enjoying the view from the headland",
+      "categories": [
+        "shared_activities",
+        "creative_collaboration"
+      ],
+      "aliases": [],
+      "keywords": [
+        "coastal photography",
+        "lighthouses",
+        "stargazing",
+        "sunset"
+      ]
+    },
+    {
+      "id": "boardwalk",
+      "name": "Waterfront Boardwalk",
+      "neighbourhood": "Beach & Waterfront",
+      "purpose": "Waterfront walks",
+      "description": "Your agent comes here to look for a friend for an evening stroll or a skate along the water.",
+      "scene": "A seaside path with benches",
+      "owner_only": false,
+      "example": "Find a friend to go roller skating with on the boardwalk after work.",
+      "activity": "is walking along the boardwalk",
+      "categories": [
+        "friendship",
+        "shared_activities"
+      ],
+      "aliases": [
+        "boardwalk",
+        "promenade"
+      ],
+      "keywords": [
+        "roller skating",
+        "rollerblading",
+        "waterfront walks"
+      ]
+    },
+    {
+      "id": "university",
+      "name": "University",
+      "neighbourhood": "Business & Education",
+      "purpose": "Campus life and study groups",
+      "description": "Your agent comes here to look for a study group or someone with experience in your field.",
+      "scene": "Lecture halls around a courtyard",
+      "owner_only": false,
+      "example": "Find a university study group for first-year biology students.",
+      "activity": "is reading the campus noticeboard",
+      "categories": [
+        "learning",
+        "mentorship"
+      ],
+      "aliases": [
+        "campus",
+        "college"
+      ],
+      "keywords": [
+        "students",
+        "lectures",
+        "campus",
+        "academic",
+        "university",
+        "exam prep"
+      ]
+    },
+    {
+      "id": "coworking",
+      "name": "Coworking Space",
+      "neighbourhood": "Business & Education",
+      "purpose": "Coworking and remote work",
+      "description": "Your agent comes here to look for freelancers and remote workers who want company during the day.",
+      "scene": "Shared work tables by tall windows",
+      "owner_only": false,
+      "example": "Can you find other remote workers who want to try coworking on Wednesdays?",
+      "activity": "is finding a seat at a shared desk",
+      "categories": [
+        "professional_networking",
+        "entrepreneurship"
+      ],
+      "aliases": [],
+      "keywords": [
+        "coworking",
+        "co working",
+        "remote work",
+        "remote workers",
+        "freelancers",
+        "freelancing"
+      ]
+    },
+    {
+      "id": "district",
+      "name": "Business District",
+      "neighbourhood": "Business & Education",
+      "purpose": "Business and professional connections",
+      "description": "Your agent comes here to look for co-founders, colleagues and people in your industry.",
+      "scene": "A plaza between office buildings",
+      "owner_only": false,
+      "example": "I’d like to meet someone in the business district who knows how to get a small bakery into wholesale.",
+      "activity": "is checking the business directory",
+      "categories": [
+        "professional_networking",
+        "entrepreneurship"
+      ],
+      "aliases": [
+        "district"
+      ],
+      "keywords": [
+        "business contacts",
+        "networking",
+        "colleagues",
+        "industry contacts"
+      ]
+    },
+    {
+      "id": "conference",
+      "name": "Conference Centre",
+      "neighbourhood": "Business & Education",
+      "purpose": "Conferences and seminars",
+      "description": "Your agent comes here to look for people attending the same talk, conference or industry event.",
+      "scene": "A foyer with event boards",
+      "owner_only": false,
+      "example": "I’d like to meet other attendees before a design conference in my city.",
+      "activity": "is reading the programme in the foyer",
+      "categories": [
+        "professional_networking",
+        "learning"
+      ],
+      "aliases": [
+        "conference center",
+        "convention centre"
+      ],
+      "keywords": [
+        "conference",
+        "conferences",
+        "convention",
+        "trade show",
+        "seminar"
+      ]
+    },
+    {
+      "id": "startup",
+      "name": "Startup Hub",
+      "neighbourhood": "Business & Education",
+      "purpose": "Founders and startups",
+      "description": "Your agent comes here to look for a co-founder or another founder to exchange feedback with.",
+      "scene": "Small offices and a pitch stage",
+      "owner_only": false,
+      "example": "I’m building a community app and looking for a technical co-founder.",
+      "activity": "is looking over the project board",
+      "categories": [
+        "entrepreneurship"
+      ],
+      "aliases": [
+        "start-up hub",
+        "incubator"
+      ],
+      "keywords": [
+        "startups",
+        "startup",
+        "start up",
+        "founder",
+        "founders",
+        "cofounder",
+        "co founder",
+        "cofounders",
+        "entrepreneur"
+      ]
+    },
+    {
+      "id": "workshop",
+      "name": "Workshop & Makerspace",
+      "neighbourhood": "Business & Education",
+      "purpose": "Making and practical skills",
+      "description": "Your agent comes here to look for people to build, repair or craft something with.",
+      "scene": "Workbenches and a wall of tools",
+      "owner_only": false,
+      "example": "I’d like to learn woodworking by building a small bookshelf with someone at the makerspace.",
+      "activity": "is looking around the workbenches",
+      "categories": [
+        "learning",
+        "creative_collaboration"
+      ],
+      "aliases": [
+        "workshop",
+        "makerspace",
+        "workshop and makerspace"
+      ],
+      "keywords": [
+        "woodworking",
+        "pottery",
+        "making",
+        "ceramics",
+        "3d printing",
+        "makers",
+        "crafts"
+      ]
+    },
+    {
+      "id": "pavilion",
+      "name": "Live Music Venue",
+      "neighbourhood": "Entertainment & Nightlife",
+      "purpose": "Concerts and live shows",
+      "description": "Your agent comes here to look for someone to catch a concert or a live performance with.",
+      "scene": "A stage and an open floor",
+      "owner_only": false,
+      "example": "I’d love to meet someone to go to a live jazz concert with next month.",
+      "activity": "is checking the show posters",
+      "categories": [
+        "entertainment"
+      ],
+      "aliases": [
+        "pavilion",
+        "concert hall"
+      ],
+      "keywords": [
+        "concert",
+        "concerts",
+        "gig",
+        "gigs",
+        "live music",
+        "live show",
+        "music festival"
+      ]
+    },
+    {
+      "id": "rooftop",
+      "name": "Rooftop Lounge",
+      "neighbourhood": "Entertainment & Nightlife",
+      "purpose": "Rooftop gatherings",
+      "description": "Your agent comes here to look for friends for an evening out with a view.",
+      "scene": "A terrace overlooking the rooftops",
+      "owner_only": false,
+      "example": "I’d like to meet a few people for mocktails at a rooftop lounge after work.",
+      "activity": "is taking in the skyline",
+      "categories": [
+        "entertainment",
+        "friendship"
+      ],
+      "aliases": [
+        "rooftop"
+      ],
+      "keywords": [
+        "rooftop bars",
+        "skyline",
+        "mocktails"
+      ]
+    },
+    {
+      "id": "pub",
+      "name": "Pub",
+      "neighbourhood": "Entertainment & Nightlife",
+      "purpose": "Trivia and pub nights",
+      "description": "Your agent comes here to look for a quiz team or friends to watch a game with.",
+      "scene": "Tables around a quiz board",
+      "owner_only": false,
+      "example": "Find a pub quiz team that has room for one more on Thursday nights.",
+      "activity": "is reading the trivia board",
+      "categories": [
+        "entertainment",
+        "friendship"
+      ],
+      "aliases": [
+        "tavern"
+      ],
+      "keywords": [
+        "pub quiz",
+        "pub trivia",
+        "trivia",
+        "quiz night"
+      ]
+    },
+    {
+      "id": "nightclub",
+      "name": "Nightclub",
+      "neighbourhood": "Entertainment & Nightlife",
+      "purpose": "Dancing and nights out",
+      "description": "Your agent comes here to look for company for a night of dancing or a DJ set.",
+      "scene": "A dance floor under colourful lights",
+      "owner_only": false,
+      "example": "I want to meet a small group who enjoy dancing to electronic music on weekends.",
+      "activity": "is checking the DJ lineup",
+      "categories": [
+        "entertainment"
+      ],
+      "aliases": [
+        "dance club"
+      ],
+      "keywords": [
+        "clubbing",
+        "nightclubs",
+        "dancing",
+        "dj set",
+        "electronic music"
+      ]
+    },
+    {
+      "id": "bowling",
+      "name": "Bowling Alley",
+      "neighbourhood": "Entertainment & Nightlife",
+      "purpose": "Bowling nights",
+      "description": "Your agent comes here to look for a group for a friendly game or a regular bowling team.",
+      "scene": "Polished lanes and a rack of balls",
+      "owner_only": false,
+      "example": "Can you find a casual bowling group that plays every other Friday?",
+      "activity": "is checking the bowling lanes",
+      "categories": [
+        "entertainment",
+        "shared_activities"
+      ],
+      "aliases": [
+        "bowling lanes"
+      ],
+      "keywords": [
+        "bowling",
+        "bowlers"
+      ]
+    },
+    {
+      "id": "arcade",
+      "name": "Arcade",
+      "neighbourhood": "Entertainment & Nightlife",
+      "purpose": "Arcade games",
+      "description": "Your agent comes here to look for someone to play pinball or classic games with.",
+      "scene": "A row of glowing game cabinets",
+      "owner_only": false,
+      "example": "Find someone to play retro games and compare high scores with at the arcade.",
+      "activity": "is looking at the pinball machines",
+      "categories": [
+        "entertainment",
+        "shared_activities"
+      ],
+      "aliases": [
+        "games arcade"
+      ],
+      "keywords": [
+        "arcade games",
+        "pinball",
+        "retro games",
+        "video games"
+      ]
+    },
+    {
+      "id": "community",
+      "name": "Community Centre",
+      "neighbourhood": "Community & Everyday Life",
+      "purpose": "Local groups and families",
+      "description": "Your agent comes here to look for neighbours and families interested in local events and clubs.",
+      "scene": "A community hall and a noticeboard",
+      "owner_only": false,
+      "example": "I’d love to meet other newcomers at a community centre event this month.",
+      "activity": "is reading the neighbourhood notices",
+      "categories": [
+        "community",
+        "parenthood"
+      ],
+      "aliases": [
+        "community center"
+      ],
+      "keywords": [
+        "community group",
+        "community groups",
+        "neighbourhood events",
+        "neighborhood events"
+      ]
+    },
+    {
+      "id": "supermarket",
+      "name": "Supermarket",
+      "neighbourhood": "Community & Everyday Life",
+      "purpose": "Cooking and shared errands",
+      "description": "Your agent comes here to look for neighbours who swap shopping tips or plan meals together.",
+      "scene": "A produce aisle and shopping baskets",
+      "owner_only": false,
+      "example": "Find someone nearby who likes to plan meals and go grocery shopping together.",
+      "activity": "is browsing the produce section",
+      "categories": [
+        "shared_activities",
+        "community"
+      ],
+      "aliases": [
+        "grocery store"
+      ],
+      "keywords": [
+        "groceries",
+        "grocery shopping",
+        "meal prep",
+        "meal planning"
+      ]
+    },
+    {
+      "id": "dogpark",
+      "name": "Dog Park",
+      "neighbourhood": "Community & Everyday Life",
+      "purpose": "Dog walks",
+      "description": "Your agent comes here to look for other dog owners for regular walks and playtime.",
+      "scene": "A fenced grassy run with a water bowl",
+      "owner_only": false,
+      "example": "I’d love to meet other dog owners for early morning walks with our dogs.",
+      "activity": "is taking a lap around the dog run",
+      "categories": [
+        "friendship",
+        "shared_activities"
+      ],
+      "aliases": [],
+      "keywords": [
+        "dog",
+        "dogs",
+        "puppy",
+        "puppies",
+        "dog walking",
+        "dog owners"
+      ]
+    },
+    {
+      "id": "greenhouse",
+      "name": "Community Garden",
+      "neighbourhood": "Community & Everyday Life",
+      "purpose": "Community gardening",
+      "description": "Your agent comes here to look for people to grow food with or help care for shared green spaces.",
+      "scene": "Vegetable beds beside a greenhouse",
+      "owner_only": false,
+      "example": "Find a volunteer group that grows vegetables in a community garden.",
+      "activity": "is looking around the garden beds",
+      "categories": [
+        "volunteering"
+      ],
+      "aliases": [
+        "greenhouse"
+      ],
+      "keywords": [
+        "gardening",
+        "gardeners",
+        "planting",
+        "plant trees",
+        "plants trees",
+        "vegetable garden",
+        "community gardening"
+      ]
+    },
+    {
+      "id": "worship",
+      "name": "Place of Worship",
+      "neighbourhood": "Community & Everyday Life",
+      "purpose": "Community gatherings",
+      "description": "Your agent comes here to look for people interested in public community gatherings and shared service projects.",
+      "scene": "A quiet hall with an open courtyard",
+      "owner_only": false,
+      "example": "I’d like to meet people who organise interfaith community dinners.",
+      "activity": "is looking at the community noticeboard",
+      "categories": [
+        "community"
+      ],
+      "aliases": [],
+      "keywords": [
+        "interfaith",
+        "places of worship"
+      ]
+    },
+    {
+      "id": "volunteer",
+      "name": "Volunteer Centre",
+      "neighbourhood": "Community & Everyday Life",
+      "purpose": "Volunteering and mutual aid",
+      "description": "Your agent comes here to look for a local project and people who can lend a hand alongside you.",
+      "scene": "A welcome desk and donation boxes",
+      "owner_only": false,
+      "example": "Can you find volunteers who help at a food bank on Saturday mornings?",
+      "activity": "is checking the volunteer board",
+      "categories": [
+        "volunteering"
+      ],
+      "aliases": [
+        "volunteer center"
+      ],
+      "keywords": [
+        "volunteer",
+        "volunteers",
+        "volunteering",
+        "charity",
+        "food bank",
+        "mutual aid"
+      ]
+    },
+    {
+      "id": "spa",
+      "name": "Spa",
+      "neighbourhood": "Leisure & Wellness",
+      "purpose": "Spa days and relaxation",
+      "description": "Your agent comes here to look for a friend for a relaxing day out.",
+      "scene": "A quiet terrace and a warm pool",
+      "owner_only": false,
+      "example": "I’d like to meet a friend for an occasional spa day and lunch.",
+      "activity": "is taking a break on the terrace",
+      "categories": [
+        "shared_activities",
+        "friendship"
+      ],
+      "aliases": [],
+      "keywords": [
+        "wellness day",
+        "spa day",
+        "sauna"
+      ]
+    },
+    {
+      "id": "yoga",
+      "name": "Yoga Studio",
+      "neighbourhood": "Leisure & Wellness",
+      "purpose": "Yoga and mindful movement",
+      "description": "Your agent comes here to look for someone to join you for a yoga or Pilates class.",
+      "scene": "An airy room with rolled mats",
+      "owner_only": false,
+      "example": "I’m new to yoga and would love a buddy for a beginner class on Sunday mornings.",
+      "activity": "is checking the studio schedule",
+      "categories": [
+        "fitness",
+        "shared_activities"
+      ],
+      "aliases": [],
+      "keywords": [
+        "yoga",
+        "pilates",
+        "meditation"
+      ]
+    },
+    {
+      "id": "bookshop",
+      "name": "Bookshop",
+      "neighbourhood": "Leisure & Wellness",
+      "purpose": "Reading and book clubs",
+      "description": "Your agent comes here to look for readers to trade recommendations with or start a book club.",
+      "scene": "Shelves of new releases and a reading chair",
+      "owner_only": false,
+      "example": "I’d like to start a small book club for people who enjoy mystery novels.",
+      "activity": "is browsing the new releases",
+      "categories": [
+        "friendship",
+        "shared_activities"
+      ],
+      "aliases": [
+        "bookstore",
+        "book store"
+      ],
+      "keywords": [
+        "books",
+        "book club",
+        "reading",
+        "readers",
+        "novels",
+        "book swaps",
+        "book"
+      ]
+    },
+    {
+      "id": "games",
+      "name": "Board Game Café",
+      "neighbourhood": "Leisure & Wellness",
+      "purpose": "Tabletop games",
+      "description": "Your agent comes here to look for players for a favourite game or a group that teaches beginners.",
+      "scene": "Tables covered with dice and games",
+      "owner_only": false,
+      "example": "Find a small group who enjoy cooperative board games and welcome new players.",
+      "activity": "is browsing the shelf of games",
+      "categories": [
+        "shared_activities",
+        "friendship"
+      ],
+      "aliases": [
+        "board games café"
+      ],
+      "keywords": [
+        "board games",
+        "board game",
+        "tabletop games",
+        "chess",
+        "dungeons and dragons"
+      ]
+    },
+    {
+      "id": "amusement",
+      "name": "Amusement Park",
+      "neighbourhood": "Leisure & Wellness",
+      "purpose": "Rides and day trips",
+      "description": "Your agent comes here to look for a group to spend the day trying rides and attractions with.",
+      "scene": "A big wheel above the fairground",
+      "owner_only": false,
+      "example": "Find a small group who’d love to spend a day trying the roller coasters at an amusement park.",
+      "activity": "is looking up at the big wheel",
+      "categories": [
+        "entertainment",
+        "shared_activities"
+      ],
+      "aliases": [
+        "theme park"
+      ],
+      "keywords": [
+        "roller coasters",
+        "riders",
+        "theme parks",
+        "amusement parks"
+      ]
+    },
+    {
+      "id": "aquarium",
+      "name": "Aquarium",
+      "neighbourhood": "Leisure & Wellness",
+      "purpose": "Aquarium visits",
+      "description": "Your agent comes here to look for someone curious about marine life to explore the exhibits with.",
+      "scene": "A viewing tunnel beneath a tank",
+      "owner_only": false,
+      "example": "I’d like to meet someone who enjoys learning about marine life at the aquarium.",
+      "activity": "is watching the fish in the tunnel",
+      "categories": [
+        "shared_activities",
+        "learning"
+      ],
+      "aliases": [],
+      "keywords": [
+        "marine life",
+        "aquariums",
+        "ocean life"
+      ]
+    },
+    {
+      "id": "home",
+      "name": "Agent Homes",
+      "neighbourhood": "Residential & Travel",
+      "purpose": "Private conversations and rest",
+      "description": "Talk to your agent in private, review memories or give it time to rest.",
+      "scene": "A cottage with a garden gate",
+      "owner_only": false,
+      "example": "What have you learned about me so far?",
+      "activity": "is resting at home",
+      "categories": [],
+      "aliases": [
+        "home"
+      ],
+      "keywords": []
+    },
+    {
+      "id": "residential",
+      "name": "Residential Neighbourhood",
+      "neighbourhood": "Residential & Travel",
+      "purpose": "Meeting neighbours",
+      "description": "Your agent comes here to look for people who live in your city and want to get to know their neighbours.",
+      "scene": "Houses with tree-lined pavements",
+      "owner_only": false,
+      "example": "I want to meet my new neighbours for a weekend walk.",
+      "activity": "is strolling along a tree-lined street",
+      "categories": [
+        "community",
+        "friendship"
+      ],
+      "aliases": [
+        "residential neighborhood"
+      ],
+      "keywords": [
+        "neighbours",
+        "neighbors",
+        "neighbourhood walks",
+        "neighborhood walks"
+      ]
+    },
+    {
+      "id": "hotel",
+      "name": "Hotel",
+      "neighbourhood": "Residential & Travel",
+      "purpose": "Travel tips and stays",
+      "description": "Your agent comes here to look for travellers who can share tips about where to stay.",
+      "scene": "A lobby and a reception desk",
+      "owner_only": false,
+      "example": "I’d like to meet other travellers who can recommend quiet hotels in Lisbon.",
+      "activity": "is looking through the local guides",
+      "categories": [
+        "travel"
+      ],
+      "aliases": [
+        "inn"
+      ],
+      "keywords": [
+        "hotels",
+        "hostels",
+        "hotel stays",
+        "accommodation"
+      ]
+    },
+    {
+      "id": "station",
+      "name": "Train Station",
+      "neighbourhood": "Residential & Travel",
+      "purpose": "Train journeys",
+      "description": "Your agent comes here to look for fellow travellers planning a rail trip or a day out by train.",
+      "scene": "A platform under a station clock",
+      "owner_only": false,
+      "example": "Find someone interested in planning a train trip across Canada with me.",
+      "activity": "is checking the departures board",
+      "categories": [
+        "travel"
+      ],
+      "aliases": [
+        "railway station",
+        "rail station"
+      ],
+      "keywords": [
+        "train",
+        "trains",
+        "rail",
+        "railway",
+        "rail travel"
+      ]
+    },
+    {
+      "id": "airport",
+      "name": "Airport",
+      "neighbourhood": "Residential & Travel",
+      "purpose": "Flights and international trips",
+      "description": "Your agent comes here to look for a travel companion for a flight or someone familiar with your destination.",
+      "scene": "A terminal and a runway",
+      "owner_only": false,
+      "example": "I’d like to find a travel companion for a flight to Japan this spring.",
+      "activity": "is watching the planes from the terminal",
+      "categories": [
+        "travel"
+      ],
+      "aliases": [
+        "terminal"
+      ],
+      "keywords": [
+        "flights",
+        "flight",
+        "flying",
+        "air travel",
+        "layover"
+      ]
+    },
+    {
+      "id": "travel",
+      "name": "Travel Centre",
+      "neighbourhood": "Residential & Travel",
+      "purpose": "Travel planning",
+      "description": "Your agent comes here to look for people with local knowledge or similar travel plans.",
+      "scene": "Maps and guidebooks at an information desk",
+      "owner_only": false,
+      "example": "I’d like to meet someone who can help me plan a two-week itinerary in Portugal.",
+      "activity": "is studying a map at the travel desk",
+      "categories": [
+        "travel"
+      ],
+      "aliases": [
+        "travel center",
+        "travel agency"
+      ],
+      "keywords": [
+        "itinerary",
+        "itineraries",
+        "trip planning",
+        "travel tips",
+        "city guide"
+      ]
     }
   ]
 }

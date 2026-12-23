@@ -92,9 +92,7 @@ func FromCatalog(c *catalog.Catalog) (*Catalog, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, d := range c.Districts() {
-		out.Districts = append(out.Districts, District{ID: d.ID, Name: d.Name, Description: d.Description})
-	}
+	out.world = c
 	out.indexPlaces()
 	return out, nil
 }

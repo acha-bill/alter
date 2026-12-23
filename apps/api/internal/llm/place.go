@@ -4,18 +4,12 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"alter/internal/catalog"
 )
 
-// District is a named place in the World. Members point their agent at one, as in
-// "look in the Arena for me".
-type District struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
-}
-
 type placePattern struct {
-	district *District
+	district *catalog.District
 	re       *regexp.Regexp // group 1 is the place with the words that lead to it
 	bare     *regexp.Regexp // the place alone, as in "The Arena, please"
 }
@@ -35,24 +29,32 @@ have take over out around please hey hi ok okay just let lets maybe there know n
 
 func (c *Catalog) indexPlaces() {
 	c.places = nil
-	for i := range c.Districts {
-		d := &c.Districts[i]
+	c.placeExamples = make(map[string]string)
+	for i := range c.world.Districts() {
+		d := &c.world.Districts()[i]
 		if d.ID == homePlace {
 			continue
 		}
-		name := regexp.QuoteMeta(strings.ToLower(foldPlace(strings.TrimPrefix(d.Name, "The "))))
-		name = strings.ReplaceAll(name, "harbour", "harbou?r")
+		c.placeExamples[cleanText(d.Example, MaxParseText)] = d.Categories[0]
+		names := []string{d.Name}
+		names = append(names, d.Aliases...)
+		for j, name := range names {
+			names[j] = regexp.QuoteMeta(foldPlace(name))
+		}
+		name := "(?:" + strings.Join(names, "|") + ")"
 		c.places = append(c.places, placePattern{d,
 			regexp.MustCompile(`(?i)\b((?:(?:in|into|inside|at|on|around|to|from|over|by|through|of|for|check|try|visit|explore|search|is|happens in)\s+)+(?:the\s+)?` + name + `)\b`),
 			regexp.MustCompile(`(?i)^(?:please,?\s+)?(?:the\s+)?` + name + `(?:,?\s+please)?[.!?]*$`)})
 	}
 }
 
-func foldPlace(s string) string { return strings.NewReplacer("é", "e", "É", "E").Replace(s) }
+var placeFolds = strings.NewReplacer("é", "e", "É", "E", "’", "'", "-", " ")
+
+func foldPlace(s string) string { return placeFolds.Replace(s) }
 
 // place finds a World place in a request and returns the text without it. A
 // statement such as "I work at the harbour" is not a request.
-func (c *Catalog) place(text string) (*District, string) {
+func (c *Catalog) place(text string) (*catalog.District, string) {
 	s := foldPlace(text)
 	for _, p := range c.places {
 		if p.bare.MatchString(s) {
@@ -71,14 +73,25 @@ func (c *Catalog) place(text string) (*District, string) {
 	return nil, text
 }
 
-func (c *Catalog) categoriesIn(district string) []string {
-	var out []string
-	for _, x := range c.Categories {
-		if x.DistrictID == district {
-			out = append(out, x.ID)
-		}
+var islandRE = regexp.MustCompile(`(?i)\b(?:island|world map|your world|neighbou?rhoods|places (?:to|on|in)|on the map|around town)\b`)
+
+// A guide question is answered from descriptions, never from a member's
+// location, conversations or intentions. It cannot start or edit a search.
+var guideRE = regexp.MustCompile(`(?i)^(?:(?:can|could) you )?(?:tell me about|where (?:is|are|can|could|should|would)|where's|what(?:'s| is| can (?:i|we|you) do| happens) (?:at|in|on|inside)|how (?:do|can) i get to|what is there to do at|what places (?:are|can))\b`)
+
+func (c *Catalog) islandGuide(text string) (string, bool) {
+	if c.world == nil || !guideRE.MatchString(foldPlace(text)) {
+		return "", false
 	}
-	return out
+	if d, found := c.world.PlaceFor("", text); found {
+		about := strings.Replace(d.Description, "Your agent comes here to look for ", "I can look for ", 1)
+		return "Look for " + d.Name + " in " + d.Neighbourhood + ". You’ll see " + lowerFirst(d.Scene) + ". " + about, true
+	}
+	if strings.Contains(strings.ToLower(text), "agent homes") {
+		d, _ := c.world.District(homePlace)
+		return "You’ll find " + d.Name + " in " + d.Neighbourhood + ". That’s where I rest when you pause me.", true
+	}
+	return "", false
 }
 
 // searchPlace answers a request that names a place in the World. What belongs
@@ -89,7 +102,16 @@ func (r *Rules) searchPlace(text string, prior *Draft, read func(string) ParseRe
 	if d == nil {
 		return ParseResult{}, false
 	}
-	here := r.c.categoriesIn(d.ID)
+	// A tapped topic such as “Gym” or “Cinema” answers the pending question.
+	// Reading it as a new place request would ask the same question again.
+	if prior != nil && rest == "" {
+		if pending := r.next(*prior); pending != nil && pending.Field == "topics" && slices.ContainsFunc(pending.Choices, func(ch Choice) bool {
+			return strings.EqualFold(ch.Value, text)
+		}) {
+			return ParseResult{}, false
+		}
+	}
+	here := d.Categories
 	if len(here) == 0 {
 		return ParseResult{}, false
 	}
@@ -103,7 +125,7 @@ func (r *Rules) searchPlace(text string, prior *Draft, read func(string) ParseRe
 			// "Tennis by the harbour" is about a real harbour.
 			plain := read(text)
 			if slices.ContainsFunc(plain.Draft.Topics, func(t string) bool {
-				return strings.Contains(foldPlace(t), strings.Fields(strings.ToLower(foldPlace(d.Name)))[1])
+				return strings.Contains(foldPlace(t), strings.ToLower(foldPlace(d.Name)))
 			}) {
 				return out, true
 			}
@@ -124,17 +146,10 @@ func (r *Rules) placeDraft(d Draft, here []string) Draft {
 	return d
 }
 
-func (r *Rules) placeQuestion(d *District, here []string) *Question {
+func (r *Rules) placeQuestion(d *catalog.District, here []string) *Question {
 	intro := d.Name + " is one of my places to look."
 	if m := placeCome.FindStringSubmatch(d.Description); m != nil {
-		where := "In "
-		switch d.ID {
-		case "trail":
-			where = "On "
-		case "beach", "market", "arena", "pavilion":
-			where = "At "
-		}
-		intro = where + strings.Replace(d.Name, "The ", "the ", 1) + ", I look for " + strings.TrimSuffix(m[1], ".") + "."
+		intro = "At the " + d.Name + ", I can look for " + strings.TrimSuffix(m[1], ".") + "."
 	}
 	choice := func(id string) Choice {
 		l := r.c.categoryLabel(id)
@@ -166,10 +181,11 @@ func (r *Rules) placeQuestion(d *District, here []string) *Question {
 	if q == nil {
 		return r.categoryQuestion(here, true)
 	}
-	// The Beach is for shared outings, including more than indoor entertainment.
-	if d.ID == "beach" && q.Field == "topics" {
+	// Lead with the activities possible here, not the first six topics
+	// alphabetically or the first ones entered in the broader category.
+	if topics := placeTopicsByVenue[d.ID]; q.Field == "topics" && len(topics) > 0 {
 		q.Choices = nil
-		for _, topic := range []string{"kayaking", "hiking", "stargazing", "pottery", "cooking", "photography"} {
+		for _, topic := range topics {
 			if x := r.c.topicByID[topic]; x != nil {
 				q.Choices = append(q.Choices, Choice{x.Label, x.Label})
 			}
@@ -178,4 +194,16 @@ func (r *Rules) placeQuestion(d *District, here []string) *Question {
 	}
 	q.Text = intro + " " + q.Text
 	return q
+}
+
+// Keys refer to district and topic ids from the product catalog.
+var placeTopicsByVenue = map[string][]string{
+	"arena":      {"football", "american_football", "rugby"},
+	"basketball": {"basketball"},
+	"tennis":     {"tennis", "pickleball", "padel"},
+	"gym":        {"gym", "crossfit", "pilates"},
+	"studio":     {"songwriting", "singing", "music_production", "guitar"},
+	"trail":      {"hiking", "walking", "running", "cycling"},
+	"beach":      {"kayaking", "surfing", "swimming", "stargazing", "photography"},
+	"pier":       {"fishing", "photography"},
 }

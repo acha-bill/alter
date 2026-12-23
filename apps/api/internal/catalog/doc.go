@@ -13,6 +13,7 @@
 //	func (c *Catalog) MatchTopics(text string) []Topic     // deterministic, in order of appearance
 //	func (c *Catalog) SuggestCategories(text string) []CategorySuggestion
 //	func (c *Catalog) Clarifiers(categoryID string) []Clarifier
+//	func (c *Catalog) Destination(category, objective string) string // owner only
 //	func (c *Catalog) PublicDistrict(categoryID string) string
 //	Question, Archetype, Personality, Avatar, Category, Topic, District: (id) (T, bool)
 //

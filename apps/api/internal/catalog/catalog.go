@@ -58,7 +58,7 @@ func LoadFS(fsys fs.FS) (*Catalog, error) {
 	if err := c.validate(); err != nil {
 		return nil, err
 	}
-	c.matcher = newMatcher(c.categories)
+	c.matcher = newMatcher(c.categories, c.districts.Districts)
 	return c, nil
 }
 

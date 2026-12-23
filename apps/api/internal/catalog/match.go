@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -20,8 +21,8 @@ type termRef struct {
 }
 
 type matcher struct {
-	topics, signals map[string]termRef
-	longest         int
+	topics, signals, places, activities map[string]termRef
+	longest                             int
 }
 
 var foldRunes = strings.NewReplacer("á", "a", "à", "a", "â", "a", "ä", "a", "ã", "a", "å", "a", "é", "e", "è", "e", "ê", "e", "ë", "e",
@@ -36,8 +37,8 @@ func words(s string) []string {
 	})
 }
 
-func newMatcher(f categoryFile) matcher {
-	m := matcher{topics: map[string]termRef{}, signals: map[string]termRef{}}
+func newMatcher(f categoryFile, districts []District) matcher {
+	m := matcher{topics: map[string]termRef{}, signals: map[string]termRef{}, places: map[string]termRef{}, activities: map[string]termRef{}}
 	add := func(into map[string]termRef, term, ref string) {
 		w := words(term)
 		if len(w) == 0 {
@@ -61,7 +62,60 @@ func newMatcher(f categoryFile) matcher {
 			add(m.signals, s, c.ID)
 		}
 	}
+	// These words choose a setting for the member's own map. They never
+	// influence the category, matching permissions or candidate selection.
+	for _, d := range districts {
+		if d.ID == HomeDistrict {
+			continue
+		}
+		add(m.places, d.Name, d.ID)
+		for _, alias := range d.Aliases {
+			add(m.places, alias, d.ID)
+		}
+		for _, term := range d.Keywords {
+			add(m.activities, term, d.ID)
+		}
+	}
 	return m
+}
+
+// Destination selects the setting for an authorised search on its owner's map.
+// A private category always stays at its assigned location, even if the request
+// mentions another place. Public views still use PublicDistrict.
+func (c *Catalog) Destination(category, objective string) string {
+	cat, ok := c.Category(category)
+	if !ok {
+		return HomeDistrict
+	}
+	if cat.Sensitive {
+		return cat.DistrictID
+	}
+	if d, ok := c.PlaceFor(category, objective); ok {
+		return d.ID
+	}
+	return cat.DistrictID
+}
+
+// PlaceFor looks up the island setting for a name or activity, without implying
+// any category or sharing what anyone does there. An empty category is a guide
+// question. Public place suggestions never contain sensitive categories.
+func (c *Catalog) PlaceFor(category, text string) (District, bool) {
+	ws := words(text)
+	for _, index := range []map[string]termRef{c.matcher.places, c.matcher.activities} {
+		best, length := "", 0
+		for _, h := range c.matcher.scan(ws, index) {
+			for _, id := range h.refs {
+				d, _ := c.District(id)
+				if h.length > length && (category == "" || category == GeneralCategory || slices.Contains(d.Categories, category)) {
+					best, length = id, h.length
+				}
+			}
+		}
+		if best != "" {
+			return c.District(best)
+		}
+	}
+	return District{}, false
 }
 
 type hit struct {

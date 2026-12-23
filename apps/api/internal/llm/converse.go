@@ -311,6 +311,14 @@ func (r *Rules) route(in ConverseInput, text string, v opener, noRemember bool, 
 	if c, ok := r.control(in, text, v); ok {
 		return c
 	}
+	if answer, ok := r.c.islandGuide(text); ok {
+		return ConverseResult{Reply: answer, settled: true}
+	}
+	if r.c.placeExamples[text] != "" {
+		out := r.draftReply(in.Persona.PersonalityID, r.parse(text, nil, now), v)
+		out.settled = true
+		return out
+	}
 	if d, _ := r.c.place(text); d != nil {
 		if out, ok := r.draft(in, text, in.OpenDraft, v); ok {
 			return out

@@ -324,10 +324,16 @@ type districtFile struct {
 // District is a place in the World. Only the companion's own member may be told
 // that the companion is in an OwnerOnly district.
 type District struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Purpose     string `json:"purpose"`
-	Description string `json:"description"`
-	Scene       string `json:"scene"`
-	OwnerOnly   bool   `json:"owner_only"`
+	ID            string   `json:"id"`
+	Name          string   `json:"name"`
+	Purpose       string   `json:"purpose"`
+	Description   string   `json:"description"`
+	Scene         string   `json:"scene"`
+	OwnerOnly     bool     `json:"owner_only"`
+	Neighbourhood string   `json:"neighbourhood"`
+	Example       string   `json:"example"`
+	Activity      string   `json:"activity"`
+	Categories    []string `json:"categories"` // non-sensitive search suggestions, example category first
+	Aliases       []string `json:"aliases"`
+	Keywords      []string `json:"keywords"`
 }

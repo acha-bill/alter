@@ -144,17 +144,17 @@ func TestPlacesAskWhatToLookFor(t *testing.T) {
 	c := testCatalog(t)
 	places := map[string][]string{
 		"harbour":    {"Someone to travel with"},
-		"arena":      {"Badminton", "Squash"},
+		"arena":      {"Football", "Rugby"},
 		"cafe":       {"Friendship", "Parenthood"},
 		"district":   {"Entrepreneurship", "Professional networking"},
 		"library":    {"Mentorship", "Learning"},
 		"pavilion":   {"Saturday evenings"},
 		"market":     {"Weekday afternoons"},
 		"greenhouse": {"Saturday mornings"},
-		"trail":      {"Running", "Yoga"},
+		"trail":      {"Running", "Hiking"},
 		"beach":      {"Kayaking", "Stargazing"},
-		"garden":     {"Relationships", "Something else"},
-		"studio":     {"Photography"},
+		"garden":     {"Shared activities", "Learning"},
+		"studio":     {"Singing", "Songwriting"},
 		"plaza":      {"Friendship", "Something else"},
 	}
 	cases := map[string]string{
@@ -300,4 +300,71 @@ func TestHeadlineIsTheMostPersonalConfirmedPoint(t *testing.T) {
 			t.Errorf("%v: %q, want %q", c.points, out.Headline, c.want)
 		}
 	}
+}
+
+func TestIslandGuideLeavesSearchesAlone(t *testing.T) {
+	c := testCatalog(t)
+	engines(t, func(t *testing.T, e Engine) {
+		questions := map[string]string{
+			"What is at the beach?":                         "Beach",
+			"Where can I play basketball?":                  "Basketball Court",
+			"Where can I go for a swim?":                    "Swimming Pool",
+			"Where can I meet people who like board games?": "Board Game Café",
+			"What's in the garden?":                         "Botanical Garden",
+			"How do I get to the Harbour?":                  "Marina",
+		}
+		for _, d := range c.world.Districts() {
+			questions["Tell me about "+d.Name] = d.Name
+		}
+		for question, want := range questions {
+			in := talk(question)
+			in.OpenDraft = openDraft()
+			out := converseWith(t, e, in)
+			if len(out.Proposals) != 0 || !strings.Contains(out.Reply, want) || strings.Contains(strings.ToLower(out.Reply), "relationship") {
+				t.Errorf("guide question %q: %s, %d proposals", question, out.Reply, len(out.Proposals))
+			}
+		}
+	})
+}
+
+func TestEverySearchablePlaceRecognised(t *testing.T) {
+	r := NewRules(testCatalog(t))
+	for _, d := range r.c.world.Districts() {
+		ask := "Look around the " + d.Name
+		found, _ := r.c.place(ask)
+		if d.ID == homePlace {
+			if found != nil {
+				t.Error("home must be private")
+			}
+			continue
+		}
+		if found == nil || found.ID != d.ID {
+			t.Errorf("failed to identify %s", d.Name)
+			continue
+		}
+		out := parseWith(t, r, ask, nil)
+		if out.Question == nil || out.Draft.Category == "dating" || len(out.Question.Choices) < 2 {
+			t.Errorf("expected a clarifying question at %s", d.Name)
+		}
+	}
+}
+
+func TestPlaceExamplesDraftWithoutStartingASearch(t *testing.T) {
+	c := testCatalog(t)
+	engines(t, func(t *testing.T, e Engine) {
+		for _, d := range c.world.Districts() {
+			if d.ID == homePlace {
+				continue
+			}
+			out := converseWith(t, e, talk(d.Example))
+			if len(out.Proposals) != 1 || out.Proposals[0].Kind != ProposeDraftIntention {
+				t.Errorf("expected an editable draft for %s", d.ID)
+				continue
+			}
+			draft := out.Proposals[0].Intention.Draft
+			if got := c.world.Destination(draft.Category, draft.Objective); got != d.ID {
+				t.Errorf("%s routed to %s for %s", d.ID, got, draft.Objective)
+			}
+		}
+	})
 }
