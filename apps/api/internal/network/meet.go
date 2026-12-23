@@ -15,6 +15,7 @@ import (
 	"alter/internal/llm"
 	"alter/internal/platform/config"
 	"alter/internal/platform/db"
+	"alter/internal/world"
 )
 
 type MeetArgs struct{}
@@ -42,16 +43,6 @@ type walker struct {
 	PassiveSeed, MayMeet     bool
 }
 
-// The map gives idle agents their own itineraries even while their member
-// is away. An invitation to talk is a separate decision. A quiet agent can
-// still visit a public place without becoming visible to anyone else.
-const idle = `p.onboarding_step='done' AND p.deleted_at IS NULL AND p.suspended_at IS NULL AND a.paused_at IS NULL
- AND NOT EXISTS (SELECT 1 FROM island_seats s WHERE s.profile_id=p.id AND s.active)
- AND NOT EXISTS (SELECT 1 FROM investigations v WHERE (v.seeker_id=p.id OR v.candidate_id=p.id) AND v.state IN ('open','waiting_approval'))
- AND NOT EXISTS (SELECT 1 FROM discoveries d WHERE d.profile_id=p.id AND d.status='new' AND d.created_at>$1::timestamptz-interval '15 minutes')
- AND NOT EXISTS (SELECT 1 FROM intentions i WHERE i.profile_id=p.id AND i.status='active' AND (i.expires_at IS NULL OR i.expires_at>$1)
- AND GREATEST(i.last_explored_at,i.activated_at)>$1::timestamptz-interval '15 minutes')`
-
 // Count even a cancelled chat if it actually started. Cooldowns regulate
 // conversations only, never the agent's own movements.
 const walkersSQL = `SELECT p.id,a.id,a.personality_id,p.timezone,COALESCE(c.social_mode,'balanced'),
@@ -65,7 +56,7 @@ const walkersSQL = `SELECT p.id,a.id,a.personality_id,p.timezone,COALESCE(c.soci
  FROM island_seats s JOIN island_encounters e ON e.id=s.encounter_id WHERE s.profile_id=p.id AND e.live AND e.started_at>$1::timestamptz-interval '24 hours'
  AND EXISTS(SELECT 1 FROM island_turns t WHERE t.encounter_id=e.id AND t.published_at IS NOT NULL)) AS may_meet
  FROM profiles p JOIN agents a ON a.profile_id=p.id LEFT JOIN discovery_controls c ON c.profile_id=p.id
- WHERE ` + idle
+ WHERE ` + world.IdleWalkerSQL
 
 // A stable roll per minute prevents retries from making quiet agents outgoing.
 func (w walker) starts(now time.Time) bool {
@@ -129,7 +120,7 @@ func (s *Service) Meet(ctx context.Context) error {
 		_, err = s.DB.Exec(ctx, `INSERT INTO island_walks AS w(agent_id,walk_day,stops)
     SELECT a.id,o.day::date,ARRAY[o.stop] FROM unnest($2::uuid[],$3::text[],$4::text[]) o(id,stop,day)
     JOIN agents a ON a.id=o.id JOIN profiles p ON p.id=a.profile_id
-    WHERE `+idle+`
+    WHERE `+world.IdleWalkerSQL+`
     ORDER BY a.id FOR SHARE OF a
     ON CONFLICT(agent_id) DO UPDATE SET walk_day=EXCLUDED.walk_day,
      stops=CASE WHEN w.walk_day<>EXCLUDED.walk_day THEN EXCLUDED.stops

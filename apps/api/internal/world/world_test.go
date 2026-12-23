@@ -315,18 +315,18 @@ func TestWorldPresenceInDevelopment(t *testing.T) {
 	e.Connect(t, e.Member(t, "NoAgent"))
 	check(0, 0)
 	e.Exec(t, `INSERT INTO agent_runtime (agent_id, started_at, last_tick) SELECT id, now(), now() FROM agents`)
-	check(1, 1)
+	check(2, 1)
 	e.Exec(t, `UPDATE agents SET paused_at = now()`)
 	check(0, 0)
 	e.Exec(t, `UPDATE agents SET paused_at = NULL`)
 	check(0, 0) // Resume needs a fresh tick from the worker.
 	e.Exec(t, `INSERT INTO agent_runtime (agent_id, started_at, last_tick) SELECT id, now(), now() FROM agents`)
 	e.Clock.Advance(65 * time.Second)
-	check(1, 1)
+	check(2, 1)
 	e.Clock.Advance(10 * time.Second)
 	check(0, 0)
 	e.Exec(t, `UPDATE agent_runtime SET last_tick = $1`, e.Clock.Now())
-	check(1, 1)
+	check(2, 1)
 }
 
 // Browser presence ends on disconnect. Agent presence continues independently.
@@ -349,7 +349,7 @@ func TestWorldWithTwoHundredLiveSockets(t *testing.T) {
 		t.Fatal("expected 200 unique agents with 201 live sockets")
 	}
 	if len(s.Neighbours) != 0 {
-		t.Fatal("being online alone does not put strangers on the map")
+		t.Fatal("being online alone does not make a stranger a connection")
 	}
 	for _, socket := range sockets {
 		socket.CloseNow()

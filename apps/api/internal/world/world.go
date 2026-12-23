@@ -232,10 +232,12 @@ func (s *Service) world(ctx context.Context, _ *http.Request) (any, error) {
 		Agent      agent       `json:"agent"`
 		Activity   activity    `json:"activity"`
 		Neighbours []neighbour `json:"neighbours"`
+		Walkers    []walker    `json:"walkers"`
 		Totals     struct {
 			ExploringNow *int `json:"exploring_now"`
 			OnlineNow    *int `json:"online_now"`
 			TestOnline   *int `json:"test_online,omitempty"`
+			CohortOnline *int `json:"cohort_online,omitempty"`
 		} `json:"totals"`
 		LastSeq int64   `json:"last_seq"`
 		Model   *string `json:"model"`
@@ -258,7 +260,9 @@ func (s *Service) world(ctx context.Context, _ *http.Request) (any, error) {
 	// Dating is left out of the count, and small counts are not shown at all.
 	if err := s.DB.QueryRow(ctx, `SELECT count(DISTINCT i.profile_id) FROM intentions i JOIN profiles p ON p.id = i.profile_id JOIN agents a ON a.profile_id = p.id
 		WHERE i.status = 'active' AND i.last_explored_at > $1 AND i.category <> 'dating' AND a.paused_at IS NULL
-		  AND NOT p.synthetic AND p.deleted_at IS NULL AND p.suspended_at IS NULL`, s.Clock().Add(-24*time.Hour)).Scan(&n); err != nil {
+		  AND p.deleted_at IS NULL AND p.suspended_at IS NULL AND p.discoverable AND NOT is_blocked($2,p.id)
+		  AND (CASE WHEN $3::bool THEN p.email NOT LIKE 'e2e-%@alter.test' ELSE NOT p.synthetic END)`,
+		s.Clock().Add(-24*time.Hour), me, s.Config.Env == config.Development).Scan(&n); err != nil {
 		return nil, err
 	}
 	if n >= tooFew {
@@ -266,19 +270,27 @@ func (s *Service) world(ctx context.Context, _ *http.Request) (any, error) {
 	}
 	// Each agent has one worker heartbeat, regardless of connected devices.
 	// Check eligibility again so a pause or block takes effect immediately.
-	var online, testOnline int
-	if err := s.DB.QueryRow(ctx, `SELECT count(*) FILTER (WHERE NOT p.synthetic), count(*) FILTER (WHERE p.synthetic)
+	now := s.Clock()
+	var online, testOnline, cohortOnline int
+	if err := s.DB.QueryRow(ctx, `SELECT count(*) FILTER (WHERE NOT p.synthetic), count(*) FILTER (WHERE p.synthetic), count(*) FILTER (WHERE p.test_cohort IS NOT NULL)
 		FROM agent_runtime r JOIN agents a ON a.id = r.agent_id JOIN profiles p ON p.id = a.profile_id
 		WHERE r.last_tick > $1 AND p.onboarding_step = 'done' AND p.discoverable
 		  AND p.suspended_at IS NULL AND p.deleted_at IS NULL AND a.paused_at IS NULL
-		  AND NOT is_blocked($2, p.id)`, s.Clock().Add(-AgentHeartbeatTTL), me).Scan(&online, &testOnline); err != nil {
+		  AND NOT is_blocked($2, p.id)`, now.Add(-AgentHeartbeatTTL), me).Scan(&online, &testOnline, &cohortOnline); err != nil {
 		return nil, err
+	}
+	if s.Config.Env == config.Development {
+		online += testOnline
+		out.Totals.TestOnline = &testOnline
+		out.Totals.CohortOnline = &cohortOnline
 	}
 	if online >= tooFew || s.Config.Env == config.Development {
 		out.Totals.OnlineNow = &online
-	}
-	if s.Config.Env == config.Development {
-		out.Totals.TestOnline = &testOnline
+		if out.Walkers, err = s.walkers(ctx, me, now); err != nil {
+			return nil, err
+		}
+	} else {
+		out.Walkers = []walker{}
 	}
 	err = s.DB.QueryRow(ctx, `SELECT COALESCE(max(seq), 0) FROM world_events WHERE profile_id = $1`, me).Scan(&out.LastSeq)
 	return out, err

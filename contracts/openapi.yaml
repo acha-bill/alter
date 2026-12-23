@@ -566,6 +566,15 @@ components:
               body: {type: [string, 'null'], description: Null when only the action may be shown}
               certainty: {enum: [confirmed, inferred, unknown]}
               created_at: {type: string, format: date-time}
+    WorldWalker:
+      type: object
+      description: A visible agent on a public island walk, identified only within this viewer’s map.
+      required: [id, look, district]
+      properties:
+        id: {type: string}
+        look: {$ref: '#/components/schemas/AgentLook'}
+        district: {type: string}
+        cohort: {type: boolean, description: A member of a manual test group in development only.}
     World:
       type: object
       required: [agent, activity, neighbours, totals, last_seq]
@@ -573,6 +582,7 @@ components:
         model: {type: [string, 'null'], description: Configured language model. Null for built-in rules only.}
         agent: {$ref: '#/components/schemas/Agent'}
         activity: {type: object, required: [state, text], properties: {encounter_id: {type: string, format: uuid}, companions: {type: array, items: {$ref: '#/components/schemas/AgentLook'}}, speaker: {type: integer}, line: {type: [string, 'null']}, meetings: {type: integer}, phase: {enum: [greeting, talking, goodbye]}, state: {enum: [home, paused, exploring, investigating, waiting, returning]}, district: {type: [string, 'null']}, text: {type: string}, intention_id: {type: [string, 'null']}, partner: {oneOf: [{$ref: '#/components/schemas/AgentLook'}, {type: 'null'}]}, checks: {type: array, items: {$ref: '#/components/schemas/Check'}}}}
+        walkers: {type: array, maxItems: 80, items: {$ref: '#/components/schemas/WorldWalker'}}
         neighbours: {type: array, description: Agents of connected people only, items: {type: object, required: [connection_id, look], properties: {connection_id: {type: string, format: uuid}, look: {$ref: '#/components/schemas/AgentLook'}}}}
         totals:
           type: object
@@ -580,7 +590,8 @@ components:
           properties:
             exploring_now: {type: [integer, 'null'], description: Agents that went out in the last 24 hours. Null when too few to report.}
             online_now: {type: [integer, 'null'], description: Visible agents with a current worker heartbeat even when their owners are away. Null below the privacy threshold in production.}
-            test_online: {type: integer, description: Running test agents counted separately in development.}
+            test_online: {type: integer, description: Development only. Test agents included in online_now.}
+            cohort_online: {type: integer, description: Development only. Test agents in manual groups included in test_online.}
         last_seq: {type: integer, format: int64}
     Check: {type: object, required: [key, label, state], properties: {key: {type: string}, label: {type: string}, state: {enum: [met, unmet, unknown]}}}
     BlockedPerson:

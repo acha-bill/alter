@@ -1483,6 +1483,14 @@ export interface components {
                 created_at: string;
             }[];
         };
+        /** @description A visible agent on a public island walk, identified only within this viewer’s map. */
+        WorldWalker: {
+            id: string;
+            look: components["schemas"]["AgentLook"];
+            district: string;
+            /** @description A member of a manual test group in development only. */
+            cohort?: boolean;
+        };
         World: {
             /** @description Configured language model. Null for built-in rules only. */
             model?: string | null;
@@ -1504,6 +1512,7 @@ export interface components {
                 partner?: components["schemas"]["AgentLook"] | null;
                 checks?: components["schemas"]["Check"][];
             };
+            walkers?: components["schemas"]["WorldWalker"][];
             /** @description Agents of connected people only */
             neighbours: {
                 /** Format: uuid */
@@ -1515,8 +1524,10 @@ export interface components {
                 exploring_now: number | null;
                 /** @description Visible agents with a current worker heartbeat even when their owners are away. Null below the privacy threshold in production. */
                 online_now?: number | null;
-                /** @description Running test agents counted separately in development. */
+                /** @description Development only. Test agents included in online_now. */
                 test_online?: number;
+                /** @description Development only. Test agents in manual groups included in test_online. */
+                cohort_online?: number;
             };
             /** Format: int64 */
             last_seq: number;
