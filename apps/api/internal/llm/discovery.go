@@ -114,15 +114,49 @@ func discoveryHeadline(in DiscoveryInput) string {
 	if in.Serendipitous || in.Objective == "" {
 		return name + " came across someone unexpected"
 	}
-	// Something confirmed about this person tells one card from the next. Points about
-	// both people come first in the list and read alike on every card.
-	confirmed, _ := splitFacts(in)
-	for _, point := range slices.Backward(confirmed) {
-		if utf8.RuneCountInString(point) <= 80 {
-			return point
-		}
+	if point := mostPersonal(in); point != "" {
+		return point
 	}
 	return name + " found someone interesting"
+}
+
+// sharedPoints are the confirmed points that read alike on many cards, as
+// match/compare.go words them, from the most to the least telling. A point that
+// matches none of them is about the other person alone.
+var sharedPoints = []*regexp.Regexp{
+	regexp.MustCompile(`^About ["“]`), // an answer, which needs its question to make sense
+	regexp.MustCompile(`^You (?:share an interest in |both chose [^"“])`),
+	regexp.MustCompile(`^(?:Looking for a mentor|Willing to mentor|Happy to teach|Wants to learn from someone experienced|Wants a skills exchange|Also learning|Knows the place and is happy to meet visitors|Visiting|Travelling there too|Is also looking for someone at .+ level|You can each teach .+|One of you knows .+)$`),
+	regexp.MustCompile(`^You both chose ["“]`),
+	regexp.MustCompile(`^You both speak `),
+	regexp.MustCompile(`^(?:Both free on |Your times can fit)`),
+	regexp.MustCompile(`^(?:Within the distance|Too far to meet)`),
+}
+
+// everyday facts are personal but say little about who somebody is.
+var everydayRE = regexp.MustCompile(`(?i)^(?:lives (?:in|near)|based in|from|speaks|usually (?:free|busy)|free on|available)\b`)
+
+// mostPersonal picks the confirmed point that tells this person from the next
+// one. It returns the point as it stands, so a headline never adds a claim.
+func mostPersonal(in DiscoveryInput) string {
+	confirmed, _ := splitFacts(in)
+	best, rank := "", len(sharedPoints)+2
+	for _, point := range slices.Backward(confirmed) { // conditions the member set come last
+		if utf8.RuneCountInString(point) > 80 {
+			continue
+		}
+		at := slices.IndexFunc(sharedPoints, func(re *regexp.Regexp) bool { return re.MatchString(point) }) + 2
+		if at == 1 { // about them alone
+			at = 0
+			if everydayRE.MatchString(point) && !strings.Contains(point, "wants to practise") {
+				at = 1
+			}
+		}
+		if at < rank {
+			best, rank = point, at
+		}
+	}
+	return best
 }
 
 // Traceability. A model may choose the order and the tone. It may not add a
@@ -269,6 +303,10 @@ func checkDiscovery(in DiscoveryInput, headline string, lines []discoveryLine) (
 	msg := strings.Join(body, " ")
 	if !containsFold(msg, in.Person) || len(msg) > maxReply {
 		return DiscoveryText{}, false
+	}
+	if point := mostPersonal(in); point != "" {
+		// The same rule whichever engine wrote the message.
+		return DiscoveryText{Headline: point, Message: msg, Engine: "openai"}, true
 	}
 	headline = strings.TrimRight(cleanText(headline, 90), ".")
 	if headline == "" || !traceable(headline, nil, append(slices.Clone(names), in.Objective), asking) || negations.MatchString(headline) || hasContact(headline) || opinionated(headline) {

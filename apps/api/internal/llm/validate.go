@@ -58,11 +58,18 @@ func (c *Catalog) cleanDraft(d Draft, now time.Time) Draft {
 	if d.Topics != nil {
 		topics := []string{}
 		for _, t := range dedupe(d.Topics) {
-			if t = slug(t); slugRE.MatchString(t) && len(topics) < maxTopics {
+			t = slug(t)
+			switch {
+			case !slugRE.MatchString(t):
+			case c.topicByID[t] == nil:
+				d.Preferences = mergeTerms(d.Preferences, []Term{{Label: interestLead + strings.ReplaceAll(t, "_", " ")}})
+			case len(topics) < maxTopics:
 				topics = append(topics, t)
 			}
 		}
-		d.Topics = dedupe(topics)
+		if d.Topics = dedupe(topics); len(topics) == 0 && ownInterest(d) == "" {
+			d.Topics = []string{}
+		}
 	}
 	d.Requirements = c.cleanTerms(d.Requirements)
 	d.Preferences = c.cleanTerms(d.Preferences)
@@ -82,7 +89,7 @@ func (c *Catalog) cleanTerms(in []Term) []Term {
 		}
 		if t.Topic != nil {
 			s := slug(*t.Topic)
-			if slugRE.MatchString(s) {
+			if c.topicByID[s] != nil {
 				t.Topic = &s
 			} else {
 				t.Topic = nil

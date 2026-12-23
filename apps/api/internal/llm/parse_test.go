@@ -289,7 +289,7 @@ var sentences = []struct{ text, want string }{
 	{"jazz", "cat= ask=category ok=false"},
 	{"Find a partner", "cat= ask=category ok=false"},
 	{"find a tennis partner and a co-founder", "cat= ask=category ok=false"},
-	{"find people into falconry", "cat= topics=falconry ask=category"},
+	{"find people into falconry", "cat= topics= pref=interested_in_falconry ask=category"},
 	{"chess on Sundays or Mondays, not evenings", "cat= ask=category slots=wd-m+wd-a+sun-m+sun-a"},
 	{"Meet people for coffee who aren't into politics", "no=politics topics=coffee"},
 	{"group of 25 people for a hike", "cat= size= mode=group"},

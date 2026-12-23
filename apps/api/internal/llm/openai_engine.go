@@ -40,7 +40,7 @@ type modelDraft struct {
 // ParseIntention implements Engine.
 func (o *OpenAI) ParseIntention(ctx context.Context, in ParseInput) (ParseResult, error) {
 	base, err := o.rules.ParseIntention(ctx, in)
-	if err != nil || base.Refusal != "" {
+	if err != nil || base.Refusal != "" || base.settled {
 		return base, err
 	}
 	text, _ := dropInjection(scrubContact(cleanText(in.Text, MaxParseText)))
@@ -55,6 +55,9 @@ func (o *OpenAI) ParseIntention(ctx context.Context, in ParseInput) (ParseResult
 		if _, tapped := o.rules.tapped(text, cloneDraft(*in.Prior), o.rules.next(*in.Prior)); tapped {
 			return base, nil
 		}
+	}
+	if d, rest := o.c.place(text); d != nil && rest != "" && slices.Contains(o.c.categoriesIn(d.ID), base.Draft.Category) {
+		text = rest // the place chose where to look and is not part of the wish
 	}
 	type option struct {
 		ID    string `json:"id"`
@@ -312,7 +315,7 @@ type refItem struct {
 // Converse implements Engine.
 func (o *OpenAI) Converse(ctx context.Context, in ConverseInput) (ConverseResult, error) {
 	base, err := o.rules.Converse(ctx, in)
-	if err != nil || base.Refusal != "" {
+	if err != nil || base.Refusal != "" || base.settled {
 		return base, err
 	}
 	text, _ := dropInjection(cleanText(in.Message, MaxText))
@@ -398,7 +401,7 @@ func (o *OpenAI) Converse(ctx context.Context, in ConverseInput) (ConverseResult
 }
 
 func (o *OpenAI) converseDraft(ctx context.Context, in ConverseInput, text string, base ConverseResult) (ConverseResult, error) {
-	p, err := o.ParseIntention(ctx, ParseInput{ProfileID: in.ProfileID, Text: cut(text, MaxParseText), Prior: in.OpenDraft, Member: in.Member, Now: in.Now})
+	p, err := o.ParseIntention(ctx, ParseInput{ProfileID: in.ProfileID, Text: cut(editText(text), MaxParseText), Prior: in.OpenDraft, Member: in.Member, Now: in.Now})
 	if err != nil {
 		return ConverseResult{}, err
 	}
@@ -529,9 +532,12 @@ func (o *OpenAI) checkProposal(in ConverseInput, text string, m modelProposal, r
 		p.Control, p.Value = val(m.Control, 30), val(m.Value, 60)
 		return p, o.c.ValidControl(p.Control, p.Value)
 	case ProposeDraftIntention:
+		if in.OpenDraft != nil && questionMark.MatchString(text) && !editAskRE.MatchString(text) {
+			return p, false // a question never edits the open draft
+		}
 		// The model only points at the wish. The draft comes from the words.
 		d, err := o.rules.ParseIntention(context.Background(), ParseInput{Text: cut(text, MaxParseText), Prior: in.OpenDraft, Member: in.Member, Now: in.Now})
-		if err != nil || d.Refusal != "" || !d.Understood && draftIsEmpty(d.Draft) {
+		if err != nil || d.Refusal != "" || !d.Understood && (in.OpenDraft != nil || draftIsEmpty(d.Draft)) {
 			return p, false
 		}
 		p.NeedsConfirmation = false // a draft is itself waiting for confirmation
@@ -553,7 +559,7 @@ func (c *Catalog) ValidControl(control, value string) bool {
 		n, err := strconv.Atoi(value)
 		return err == nil && n >= 1 && n <= maxDistance
 	case ControlExcludeTopic, ControlIncludeTopic:
-		return slugRE.MatchString(value)
+		return c.topicByID[value] != nil
 	case ControlExcludeCategory:
 		return c.catByID[value] != nil
 	case ControlIncludeCategory:

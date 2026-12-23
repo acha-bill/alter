@@ -88,5 +88,13 @@ func FromCatalog(c *catalog.Catalog) (*Catalog, error) {
 	if err != nil {
 		return nil, err
 	}
-	return LoadCatalog(categories, personalities)
+	out, err := LoadCatalog(categories, personalities)
+	if err != nil {
+		return nil, err
+	}
+	for _, d := range c.Districts() {
+		out.Districts = append(out.Districts, District{ID: d.ID, Name: d.Name, Description: d.Description})
+	}
+	out.indexPlaces()
+	return out, nil
 }

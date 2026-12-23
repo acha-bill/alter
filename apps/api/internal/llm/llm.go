@@ -141,6 +141,8 @@ type ParseResult struct {
 	Understood bool      `json:"understood"`
 	Question   *Question `json:"question"`
 	Refusal    string    `json:"-"`
+
+	settled bool // the rules read this plainly, so a model is not asked
 }
 
 // Persona is the member's agent. It changes wording, never evidence.
@@ -269,6 +271,8 @@ type ConverseResult struct {
 	Suggestions []Choice
 	Proposals   []Proposal
 	Refusal     string
+
+	settled bool // a plain command or question, so a model is not asked
 }
 
 // Fact is a statement policy has already cleared for this exact use.

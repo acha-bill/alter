@@ -44,6 +44,9 @@ func (r *Rules) ParseIntention(ctx context.Context, in ParseInput) (ParseResult,
 // parse reads text and returns a draft that always obeys the contract.
 func (r *Rules) parse(text string, prior *Draft, now time.Time) ParseResult {
 	out := r.read(text, prior, now)
+	if out.Understood && out.Draft.Category != "" && out.Draft.Objective == "" {
+		out.Draft.Objective = r.objectiveFor(out.Draft)
+	}
 	out.Draft = r.c.cleanDraft(out.Draft, now)
 	return out
 }
@@ -62,6 +65,20 @@ func (r *Rules) read(text string, prior *Draft, now time.Time) ParseResult {
 		if res, ok := r.tapped(text, d, pending); ok {
 			return res
 		}
+	}
+	if out, ok := r.searchPlace(text, prior, func(s string) ParseResult { return r.readPlain(s, prior, now) }); ok {
+		return out
+	}
+	return r.readPlain(text, prior, now)
+}
+
+// readPlain reads a sentence without looking for places in the World.
+func (r *Rules) readPlain(text string, prior *Draft, now time.Time) ParseResult {
+	d := Draft{}
+	var pending *Question
+	if prior != nil {
+		d = cloneDraft(*prior)
+		pending = r.next(d)
 	}
 	p := newParse(r.c, text, prior, now)
 	p.read()
@@ -239,6 +256,9 @@ func (r *Rules) apply(p *parse, d *Draft, fresh bool, pending *Question) *Questi
 		d.Topics = slices.DeleteFunc(d.Topics, func(x string) bool { return x == t })
 	}
 	if len(topics) > 0 {
+		if !p.adding() {
+			d.Preferences = slices.DeleteFunc(d.Preferences, func(t Term) bool { return strings.HasPrefix(t.Label, interestLead) })
+		}
 		added := slices.DeleteFunc(slices.Clone(topics), func(x string) bool { return slices.Contains(d.Topics, x) })
 		switch {
 		case fresh || len(d.Topics) == 0:
@@ -452,6 +472,19 @@ func (r *Rules) categoryQuestion(candidates []string, narrowed bool) *Question {
 	return q
 }
 
+// interestLead marks a subject the catalog has no topic for. It is kept as a
+// preference in the member's words, because topics must come from the catalog.
+const interestLead = "Interested in "
+
+func ownInterest(d Draft) string {
+	for _, t := range d.Preferences {
+		if s, ok := strings.CutPrefix(t.Label, interestLead); ok {
+			return s
+		}
+	}
+	return ""
+}
+
 func (r *Rules) unclear(d Draft) *Question {
 	if d.Category == "" {
 		return r.categoryQuestion(nil, false)
@@ -485,7 +518,7 @@ func (r *Rules) next(d Draft) *Question {
 	if cat == nil {
 		return nil
 	}
-	if text := topicQuestions[d.Category]; text != "" && d.Topics == nil {
+	if text := topicQuestions[d.Category]; text != "" && d.Topics == nil && ownInterest(d) == "" {
 		q := &Question{Field: "topics", Text: text}
 		for _, t := range r.c.Topics {
 			if len(cat.TopicGroups) > 0 && t.Group == cat.TopicGroups[0] && len(q.Choices) < 6 {
@@ -720,6 +753,9 @@ var dangling = wordSet("on in at every within during for available free from unt
 // objectiveFor writes a plain title from the fields alone.
 func (r *Rules) objectiveFor(d Draft) string {
 	topic := joinAnd(r.labels(d.Topics))
+	if topic == "" {
+		topic = ownInterest(d)
+	}
 	level := ""
 	if d.Level != "" && d.Level != "any" {
 		level = d.Level + " "

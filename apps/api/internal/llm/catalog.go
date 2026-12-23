@@ -16,6 +16,7 @@ type Category struct {
 	Description  string   `json:"description"`
 	Examples     []string `json:"examples"`
 	Sensitive    bool     `json:"sensitive"`
+	DistrictID   string   `json:"district_id"`
 	ClarifierIDs []string `json:"clarifier_ids"`
 	TopicGroups  []string `json:"topic_groups"`
 	Signals      []string `json:"signals"`
@@ -58,7 +59,9 @@ type Catalog struct {
 	Clarifiers    []Clarifier
 	Topics        []Topic
 	Personalities []Personality
+	Districts     []District
 
+	places    []placePattern
 	catByID   map[string]*Category
 	clarByID  map[string]*Clarifier
 	topicByID map[string]*Topic

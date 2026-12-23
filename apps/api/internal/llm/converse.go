@@ -72,8 +72,8 @@ var (
 	noRememberRE  = regexp.MustCompile(`(?i)\b(?:don'?t|do not) (?:remember|save|store|keep|write down) (?:this|that|it|any of (?:this|that))\b|\boff the record\b|\bjust between us\b`)
 	wrongRE       = regexp.MustCompile(`(?i)\b(?:that'?s (?:wrong|not right|not true|incorrect|out of date)|you(?:'?ve| have) got (?:that|it) wrong|correction)\b`)
 	knowRE        = regexp.MustCompile(`(?i)\bwhat (?:do|else do) you (?:know|remember|have) (?:about|on) me\b|\bwhat have you (?:remembered|learned|learnt)\b|\bwhat(?:'?s| is) in my (?:notebook|memories)\b`)
-	aboutAgentRE  = regexp.MustCompile(`(?i)^(?:so |hey |hi )?(?:who are you|what are you|are you (?:real|human|a (?:bot|robot|person|human)|an? ai))\b`)
-	canDoRE       = regexp.MustCompile(`(?i)\b(?:what can you do|how (?:does this|do you) work|help me get started|what should i (?:do|say|ask))\b|^help[.!?]*$`)
+	aboutAgentRE  = regexp.MustCompile(`(?i)^(?:(?:so|hey|hi|ok|okay|and|but|wait|quick question)[,: ]+)*(?:who (?:are|made|built) you|what are you(?: exactly)?[?.! ]*$|are you (?:a |an )?(?:real|human|bot|robot|person|ai|software|chatbot)|what(?:'?s| is) your (?:name|job|purpose)|what do you (?:actually )?do\b|do you have (?:feelings|a name)|tell me about yourself)`)
+	canDoRE       = regexp.MustCompile(`(?i)\b(?:what (?:can|else can) you do|how (?:does this|do you) (?:actually )?(?:work|find people|choose|decide)|help me get started|what should i (?:do|say|ask)[?.! ]*$)|^help[.!?]*$`)
 	thanksRE      = regexp.MustCompile(`(?i)^(?:ok(?:ay)?[, ]*|great[, ]*|perfect[, ]*)*(?:thanks|thank you|thx|cheers|nice one|great|perfect|cool|awesome)\b[^?]{0,30}$`)
 	helloRE       = regexp.MustCompile(`(?i)^(?:hi|hey|hello|good (?:morning|afternoon|evening)|yo|hiya)\b[^?]{0,20}$`)
 	yesRE         = regexp.MustCompile(`(?i)^(?:yes|yep|yeah|yup|sure|ok(?:ay)?|sounds (?:good|right)|correct|that'?s right|go ahead|confirm(?:ed)?|perfect|do it)\b[^?]{0,20}$`)
@@ -116,26 +116,186 @@ func (r *Rules) converse(in ConverseInput, text string) ConverseResult {
 		res.Reply = say(v.ack, "I won't add that to my notebook.")
 		res.Suggestions = nil
 	}
+	if d := in.OpenDraft; d != nil && d.Objective != "" && !slices.ContainsFunc(res.Proposals, func(p Proposal) bool { return p.Kind == ProposeDraftIntention }) &&
+		!containsFold(res.Reply, "draft") {
+		res.Reply = say(res.Reply, "Your draft “"+d.Objective+"” is still open and hasn't changed.")
+	}
 	return res
+}
+
+// command answers messages that are plainly for the agent and not about the
+// draft on screen. They win over editing the draft.
+func (r *Rules) command(in ConverseInput, text string, v opener, noRemember bool, now time.Time) (ConverseResult, bool) {
+	question := strings.HasSuffix(text, "?")
+	if rest, ok := rememberCommand(text, in.OpenDraft != nil); ok {
+		return r.rememberThis(in, rest, v, noRemember), true
+	}
+	switch {
+	case remindRE.MatchString(text):
+		return r.reminder(in, text, v, now), true
+	case forgetAllRE.MatchString(text):
+		return ConverseResult{Reply: say(v.ack, "To protect you from slips, I don't clear everything from one message. You can delete memories one by one or all together in your notebook, under Memory.")}, true
+	case forgetRE.MatchString(text) && !strings.HasPrefix(strings.ToLower(text), "forget it") && (!question || memoryCueRE.MatchString(text)):
+		what := strings.TrimRight(forgetRE.FindStringSubmatch(text)[1], "?")
+		if in.OpenDraft == nil || memoryCueRE.MatchString(text) || r.onlyInMemory(in, what) {
+			return r.forget(in, what, v), true
+		}
+	case knowRE.MatchString(text):
+		return r.recall(in, v), true
+	case keepGoingRE.MatchString(text):
+	case resumeRE.MatchString(text) && !stopWordsBefore(text, "looking"):
+		return r.pauseResume(in, text, v, ProposeResume), true
+	case pauseRE.MatchString(text) && !stopTopicOnly(text):
+		return r.pauseResume(in, text, v, ProposePause), true
+	case decideRE.MatchString(text) && (in.About != nil && in.About.Kind == "discovery" || len(in.Discoveries) > 0):
+		return ConverseResult{Reply: say(v.ack, "That decision is yours, so I leave the button to you. Open the introduction and choose Accept or Pass. If you pass, I won't share a reason.")}, true
+	}
+	if noRememberRE.MatchString(text) && (in.OpenDraft != nil || !seekRE.MatchString(text)) {
+		// Off the record is a wish about the notebook. Whatever it is about, no
+		// part of it goes into a draft that is kept.
+		return ConverseResult{Reply: say(v.ack, "I won't add that to my notebook.")}, true
+	}
+	if leaveRE.MatchString(text) {
+		return ConverseResult{Reply: say(v.ack, "Nothing has changed.")}, true
+	}
+	return ConverseResult{}, false
+}
+
+var (
+	rememberLeadRE = regexp.MustCompile(`(?i)^(?:(?:please|hey|ok|okay|and|also|oh|by the way|btw|could you|can you|would you|will you|i(?:'?d| would) like you to|i want you to)[, ]+)*(?:remember|make a note|take a note|note down|note|write down|keep in mind|bear in mind|don'?t forget|do not forget|add to (?:your|my) (?:notebook|memory)|save to (?:your|my) (?:notebook|memory))\b(?: (?:this|for later|for me|of this))*[,:]?\s*(that\b|the fact that\b)?[,:]?\s*`)
+	aboutMeRE      = regexp.MustCompile(`(?i)\b(?:i|i'?m|i'?ve|i'?d|my|we|we'?re|we'?ve|our|me)\b`)
+	wishRE         = regexp.MustCompile(`(?i)^(?:i|we)(?:'?d| would)? (?:only |also |really )?(?:want|need|like|love|prefer) (?:it|them|him|her|someone|somebody|people|anyone|an?|the (?:person|group|other person)|beginners?|to (?:include|add|exclude|limit|keep it|have))\b`)
+	memoryCueRE    = regexp.MustCompile(`(?i)\b(?:i|i'?m|i'?ve|my|me|we|our|memory|memories|fact|note|notebook)\b`)
+	keepGoingRE    = regexp.MustCompile(`(?i)\b(?:don'?t|do not|never) (?:\w+ )?(?:pause|resume|stop (?:searching|looking|exploring)|hold off)\b`)
+	leaveRE        = regexp.MustCompile(`(?i)^(?:no|nope|no thanks|no thank you|never ?mind|forget it|leave it(?: as it is)?|no,? leave it(?: as it is)?|nothing)[.! ]*$`)
+	editAskRE      = regexp.MustCompile(`(?i)^(?:(?:please|ok|okay|and|so)[, ]+)*(?:can|could|would|will) (?:you|we) (?:please |also )?(?:make|change|add|include|remove|set|limit|keep|switch|leave out)\b`)
+	privacyAskRE   = regexp.MustCompile(`(?i)\b(?:(?:do|will|would|can) you (?:ever )?(?:share|sell|tell|show|give|pass on|store|keep|record|save|read|see)\b.*\b(?:my|me|our|this|what i|i say)\b|(?:who|can (?:anyone|others|other people|people|someone)) (?:else )?(?:can |could )?(?:see|read|hear)\b.*\b(?:my|me|this|our|i)\b|(?:is|are) (?:this|our|my) (?:chat|conversation|messages?|data|memories|draft|notes)\b.*\b(?:private|safe|secret|shared|visible))`)
+)
+
+// rememberCommand reports whether the member asks for a note in the notebook, and
+// returns what to note. "Remember to include beginners" is about the draft.
+func rememberCommand(text string, draftOpen bool) (string, bool) {
+	loc := rememberLeadRE.FindStringSubmatchIndex(text)
+	if loc == nil || noRememberRE.MatchString(text) {
+		return "", false
+	}
+	rest := strings.TrimSpace(strings.TrimRight(text[loc[1]:], "?! "))
+	that := loc[2] >= 0
+	switch {
+	case rest == "", !aboutMeRE.MatchString(rest):
+		return rest, that && rest != "" && !draftOpen
+	case regexp.MustCompile(`(?i)^(?:to|only|not to|when|the time|how|what)\b`).MatchString(rest):
+		return rest, false
+	case wishRE.MatchString(rest):
+		return rest, false // what they want from this search
+	}
+	return rest, true
+}
+
+// rememberThis writes down what an explicit request says, in the member's words
+// when no pattern fits.
+func (r *Rules) rememberThis(in ConverseInput, rest string, v opener, noRemember bool) ConverseResult {
+	if noRemember {
+		return ConverseResult{Reply: say(v.ack, "You asked me not to keep this message, so I won't add it to my notebook.")}
+	}
+	const plainly = "Tell me in one short sentence what to remember. I leave out addresses, links and contact details."
+	if hasContact(rest) {
+		return ConverseResult{Reply: say(v.ack, "I haven't written that down.", plainly)}
+	}
+	if res, ok := r.correct(in, rest, v, false); ok {
+		return res
+	}
+	props := r.remember(rest, in.Memories)
+	if len(props) == 0 {
+		if len(r.remember(rest, nil)) > 0 {
+			return ConverseResult{Reply: say(v.ack, "That's already in my notebook.")}
+		}
+		p, ok := r.plainNote(rest)
+		if !ok {
+			return ConverseResult{Reply: say(v.unsure, plainly)}
+		}
+		props = []Proposal{p}
+	}
+	return r.noted(props, v)
+}
+
+var plainForms = strings.NewReplacer(" i am ", " they are ", " i'm ", " they are ", " im ", " they are ", " i was ", " they were ", " i've ", " they have ", " i have ", " they have ",
+	" i'd ", " they would ", " i'll ", " they will ", " i ", " they ", " my ", " their ", " me ", " them ", " mine ", " theirs ", " myself ", " themselves ",
+	" we are ", " they are ", " we're ", " they are ", " we ", " they ", " our ", " their ", " us ", " them ")
+
+func (r *Rules) plainNote(s string) (Proposal, bool) {
+	s = scrubContact(strings.Trim(s, " .!?"))
+	body := strings.Fields(" " + s + " ")
+	for i, w := range body {
+		if l := strings.ToLower(w); l == "i" || strings.HasPrefix(l, "i'") || l == "my" || l == "we" || l == "our" || l == "me" {
+			body[i] = l
+		}
+	}
+	// Twice, because neighbouring words share a space.
+	t := plainForms.Replace(plainForms.Replace(" " + strings.Join(body, " ") + " "))
+	t = cut(capitalise(strings.TrimSpace(t)), maxMemoryBody)
+	stems := contentStems(t)
+	if len(stems) == 0 {
+		return Proposal{}, false
+	}
+	p := Proposal{Kind: ProposeRemember, MemoryCategory: "background", MemoryBody: t, Certainty: "confirmed", Sensitive: isSensitive(s),
+		MemoryKey: "background." + cut(strings.Join(firstN(stems, 4), "_"), 60)}
+	if hedgeRE.MatchString(s) {
+		p.Certainty = "inferred"
+	}
+	for _, h := range r.c.topics.find(tokenize(s)) {
+		p.Sensitive = p.Sensitive || r.c.topicByID[h.ids[0]].Sensitive
+	}
+	return p, true
+}
+
+func (r *Rules) noted(props []Proposal, v opener) ConverseResult {
+	var facts []string
+	certain := true
+	for _, p := range props {
+		facts = append(facts, "“"+p.MemoryBody+"”")
+		certain = certain && p.Certainty == "confirmed"
+	}
+	reply := say(v.ack, "I'll write this in my notebook: "+joinAnd(facts)+".")
+	if !certain {
+		reply = say(reply, "You sounded unsure, so I'll treat it as a maybe until you confirm.")
+	}
+	return ConverseResult{Reply: say(reply, StaysPrivate), Proposals: props}
+}
+
+// onlyInMemory is true when a memory is about it and the open draft is not.
+func (r *Rules) onlyInMemory(in ConverseInput, what string) bool {
+	if _, ok := matchMemory(in.Memories, what); !ok {
+		return false
+	}
+	d := in.OpenDraft
+	text := d.Objective + " " + d.Description + " " + strings.Join(r.labels(d.Topics), " ") + " " + d.Level
+	for _, ts := range [][]Term{d.Requirements, d.Preferences, d.Exclusions} {
+		for _, t := range ts {
+			text += " " + t.Label
+		}
+	}
+	return overlap(contentStems(what), contentStems(text)) == 0
+}
+
+// aboutAgent answers questions about the agent itself.
+func (r *Rules) aboutAgent(in ConverseInput, text string, v opener) (ConverseResult, bool) {
+	switch {
+	case privacyAskRE.MatchString(text):
+		return ConverseResult{Reply: say(v.ack, "This conversation is private to you. I use what you tell me to find people, and I share a memory only if you marked it shareable or said yes when I asked. I never share your exact location or contact details. You can see and change each memory under Memory.")}, true
+	case aboutAgentRE.MatchString(text):
+		return ConverseResult{Reply: fmt.Sprintf("I'm %s, your agent. I'm software, not a person. I look for people who fit what you want, check the details with their agents, and leave every decision to you.", agentName(in.Persona))}, true
+	case canDoRE.MatchString(text):
+		return ConverseResult{Reply: say(v.ack, "Tell me who you'd like to meet or what you'd like to do. I'll draft it, ask a question if something is unclear, and start searching once you confirm. I can also remember things, set reminders and pause."), Suggestions: starters()}, true
+	}
+	return ConverseResult{}, false
 }
 
 func (r *Rules) route(in ConverseInput, text string, v opener, noRemember bool, now time.Time) ConverseResult {
 	question := strings.HasSuffix(text, "?")
-	switch {
-	case remindRE.MatchString(text):
-		return r.reminder(in, text, v, now)
-	case forgetAllRE.MatchString(text):
-		return ConverseResult{Reply: say(v.ack, "To protect you from slips, I don't clear everything from one message. You can delete memories one by one or all together in your notebook, under Memory.")}
-	case forgetRE.MatchString(text) && !question:
-		return r.forget(in, forgetRE.FindStringSubmatch(text)[1], v)
-	case knowRE.MatchString(text):
-		return r.recall(in, v)
-	case resumeRE.MatchString(text) && !stopWordsBefore(text, "looking"):
-		return r.pauseResume(in, text, v, ProposeResume)
-	case pauseRE.MatchString(text) && !stopTopicOnly(text):
-		return r.pauseResume(in, text, v, ProposePause)
-	case decideRE.MatchString(text) && (in.About != nil && in.About.Kind == "discovery" || len(in.Discoveries) > 0):
-		return ConverseResult{Reply: say(v.ack, "That decision is yours, so I leave the button to you. Open the introduction and choose Accept or Pass. If you pass, I won't share a reason.")}
+	if res, ok := r.command(in, text, v, noRemember, now); ok {
+		res.settled = true
+		return res
 	}
 	if d, ok := r.discoveryFor(in, text); ok && (inquireRE.MatchString(text) || question && in.About != nil && in.About.Kind == "discovery" && !progressRE.MatchString(text)) {
 		q := r.phraseQuestion(QuestionInput{Request: text, Person: d.Person})
@@ -144,8 +304,17 @@ func (r *Rules) route(in ConverseInput, text string, v opener, noRemember bool, 
 			Proposals: []Proposal{{Kind: ProposeDiscoveryInquiry, DiscoveryID: d.ID, Question: q}},
 		}
 	}
+	if res, ok := r.aboutAgent(in, text, v); ok {
+		res.settled = true
+		return res
+	}
 	if c, ok := r.control(in, text, v); ok {
 		return c
+	}
+	if d, _ := r.c.place(text); d != nil {
+		if out, ok := r.draft(in, text, in.OpenDraft, v); ok {
+			return out
+		}
 	}
 	if progressRE.MatchString(text) && !seekRE.MatchString(text) {
 		return r.progress(in, v)
@@ -153,11 +322,11 @@ func (r *Rules) route(in ConverseInput, text string, v opener, noRemember bool, 
 	if res, ok := r.correct(in, text, v, noRemember); ok {
 		return res
 	}
-	if in.OpenDraft != nil && !question {
+	if in.OpenDraft != nil && (!question || editAskRE.MatchString(text)) {
 		if yesRE.MatchString(text) {
 			return ConverseResult{Reply: say(v.ack, "The search starts when you confirm the draft. Check it and tap Start search.")}
 		}
-		if out, ok := r.draft(in, text, in.OpenDraft, v); ok {
+		if out, ok := r.draft(in, editText(text), in.OpenDraft, v); ok {
 			return out
 		}
 	}
@@ -175,24 +344,10 @@ func (r *Rules) route(in ConverseInput, text string, v opener, noRemember bool, 
 			if noRemember {
 				return ConverseResult{Reply: say(v.ack, "Thanks for telling me. I won't add it to my notebook.")}
 			}
-			var facts []string
-			certain := true
-			for _, p := range props {
-				facts = append(facts, "“"+p.MemoryBody+"”")
-				certain = certain && p.Certainty == "confirmed"
-			}
-			reply := say(v.ack, "I'll write this in my notebook: "+joinAnd(facts)+".")
-			if !certain {
-				reply = say(reply, "You sounded unsure, so I'll treat it as a maybe until you confirm.")
-			}
-			return ConverseResult{Reply: say(reply, StaysPrivate), Proposals: props}
+			return r.noted(props, v)
 		}
 	}
 	switch {
-	case aboutAgentRE.MatchString(text):
-		return ConverseResult{Reply: fmt.Sprintf("I'm %s, your agent. I'm software, not a person. I look for people who fit what you want, check the details with their agents, and leave every decision to you.", agentName(in.Persona))}
-	case canDoRE.MatchString(text):
-		return ConverseResult{Reply: say(v.ack, "Tell me who you'd like to meet or what you'd like to do. I'll draft it, ask a question if something is unclear, and start searching once you confirm. I can also remember things, set reminders and pause."), Suggestions: starters()}
 	case thanksRE.MatchString(text):
 		return ConverseResult{Reply: "You're welcome. I'm here when you need me."}
 	case helloRE.MatchString(text):
@@ -205,6 +360,23 @@ func (r *Rules) route(in ConverseInput, text string, v opener, noRemember bool, 
 		}
 	}
 	return ConverseResult{Reply: say(v.unsure, "You can tell me who you'd like to meet, something to remember, or ask how a search is going."), Suggestions: starters()}
+}
+
+var (
+	editLeadRE = regexp.MustCompile(`(?i)^(?:(?:please|ok|okay|and|also)[, ]+)*(?:(?:can|could|would|will) (?:you|we) (?:please |also )?)`)
+	dropLeadRE = regexp.MustCompile(`(?i)^(?:please )?(?:forget|remove|delete|erase|leave out)(?: about)?(?: the)? `)
+)
+
+// editText turns polite or indirect wording into what the parser reads: "forget
+// Saturdays" means "not Saturdays".
+func editText(s string) string {
+	if loc := rememberLeadRE.FindStringIndex(s); loc != nil {
+		if rest := strings.TrimSpace(s[loc[1]:]); rest != "" {
+			s = rest
+		}
+	}
+	s = editLeadRE.ReplaceAllString(s, "")
+	return dropLeadRE.ReplaceAllString(s, "not ")
 }
 
 func starters() []Choice {
@@ -235,7 +407,7 @@ func (r *Rules) draft(in ConverseInput, text string, prior *Draft, v opener) (Co
 		now = now.In(in.Member.location())
 	}
 	p := r.parse(scrubContact(text), prior, now)
-	if !p.Understood && (prior != nil || draftIsEmpty(p.Draft)) {
+	if !p.Understood && !p.settled && (prior != nil || draftIsEmpty(p.Draft)) {
 		return ConverseResult{}, false
 	}
 	return r.draftReply(in.Persona.PersonalityID, p, v), true
@@ -245,7 +417,7 @@ func (r *Rules) draftReply(personality string, p ParseResult, v opener) Converse
 	out := ConverseResult{Proposals: []Proposal{{Kind: ProposeDraftIntention, Intention: &p}}}
 	if p.Question != nil {
 		out.Reply = r.c.Phrase(personality, "clarify", map[string]string{"question": p.Question.Text})
-		if out.Reply == "" {
+		if out.Reply == "" || p.settled {
 			out.Reply = say(v.ack, p.Question.Text)
 		}
 		out.Suggestions = p.Question.Choices
@@ -719,8 +891,8 @@ func (r *Rules) control(in ConverseInput, text string, v opener) (ConverseResult
 			return set(ControlExcludeTopic, id, "I won't suggest anything about "+r.midSentence(id)+".")
 		}
 		if ws := contentStems(regexp.MustCompile(`(?i)\b(?:me|events?|people|networking|suggestions?|looking|searching|for|matches)\b`).ReplaceAllString(rest, "")); len(ws) > 0 && len(ws) <= 3 {
-			topic := strings.Join(ws, "_")
-			return set(ControlExcludeTopic, topic, "I won't suggest anything about "+strings.Join(ws, " ")+".")
+			what := strings.Join(ws, " ")
+			return ConverseResult{Reply: say(v.ack, fmt.Sprintf("I don't have “%s” as a topic, so I can't leave it out everywhere. Nothing has changed. When you tell me about a search, add “no %s” and I'll leave it out of that one.", what, what))}, true
 		}
 	}
 	if in.OpenDraft == nil && !seekRE.MatchString(text) && expandRE.MatchString(text) {
