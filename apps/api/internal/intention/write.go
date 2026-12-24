@@ -512,7 +512,6 @@ func (s *Service) Change(ctx context.Context, tx pgx.Tx, me, id uuid.UUID, actio
 		return i, httpx.Conflict("invalid_transition", conflictText(i.Status, action))
 	}
 	now := s.Clock()
-	var next *time.Time
 	if to == "active" {
 		if i.ExpiresAt != nil && !i.ExpiresAt.After(now) {
 			return i, httpx.Conflict("end_date_passed", "The end date has passed. Choose a later one first.")
@@ -525,15 +524,9 @@ func (s *Service) Change(ctx context.Context, tx pgx.Tx, me, id uuid.UUID, actio
 		if err := s.plans.Consume(ctx, tx, me, entitlement.Intention, id.String()); err != nil {
 			return i, err
 		}
-		every, err := s.plans.ExploreEvery(ctx, tx, me)
-		if err != nil {
-			return i, err
-		}
-		at := now.Add(every)
-		next = &at
 	}
-	if _, err := tx.Exec(ctx, `UPDATE intentions SET status = $2::text::intention_status, status_reason = NULL, updated_at = $3, next_explore_at = $4,
-		activated_at = CASE WHEN $2 = 'active' THEN $3 ELSE activated_at END WHERE id = $1`, id, to, now, next); err != nil {
+	if _, err := tx.Exec(ctx, `UPDATE intentions SET status = $2::text::intention_status, status_reason = NULL, updated_at = $3,
+		activated_at = CASE WHEN $2 = 'active' THEN $3 ELSE activated_at END WHERE id = $1`, id, to, now); err != nil {
 		return i, err
 	}
 	refs, dedupe := world.Refs{Intention: &id}, "intention/"+id.String()+"/"+to+"/"+now.Format(time.RFC3339Nano)

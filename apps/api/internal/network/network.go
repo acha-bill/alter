@@ -12,7 +12,6 @@ import (
 	"github.com/riverqueue/river"
 
 	"alter/internal/catalog"
-	"alter/internal/entitlement"
 	"alter/internal/llm"
 	"alter/internal/match"
 	"alter/internal/memory"
@@ -32,8 +31,6 @@ type (
 	}
 	Plans interface {
 		Consume(ctx context.Context, tx pgx.Tx, profile uuid.UUID, kind, ref string) error
-		Allowance(ctx context.Context, q db.Querier, profile uuid.UUID, kind string) (entitlement.Allowance, error)
-		ExploreEvery(ctx context.Context, q db.Querier, profile uuid.UUID) (time.Duration, error)
 	}
 	Notifier interface {
 		Send(ctx context.Context, tx pgx.Tx, profile uuid.UUID, n notify.Notice) error
@@ -74,22 +71,21 @@ type (
 	ExploreArgs struct {
 		IntentionID uuid.UUID  `json:"intention_id"`
 		Only        *uuid.UUID `json:"only,omitempty"`
-		Scheduled   bool       `json:"scheduled,omitempty"`
+		Background  bool       `json:"background,omitempty"`
 	}
 	// WanderArgs looks for something unexpected for one member.
 	WanderArgs struct {
 		ProfileID uuid.UUID `json:"profile_id"`
-		Period    string    `json:"period"`
 	}
 	// AdvanceArgs moves one investigation as far as it can go now.
 	AdvanceArgs struct {
 		InvestigationID uuid.UUID `json:"investigation_id"`
 	}
-	// NewcomerArgs tells existing searches about a new member.
+	// NewcomerArgs tells active intentions about a new or changed member.
 	NewcomerArgs struct {
 		ProfileID uuid.UUID `json:"profile_id"`
 	}
-	// SweepArgs queues whatever is due.
+	// SweepArgs drains eligibility changes and resumes pending investigations.
 	SweepArgs struct{}
 )
 

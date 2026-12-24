@@ -12,6 +12,7 @@ import (
 
 	"alter/internal/llm"
 	"alter/internal/match"
+	"alter/internal/network"
 	"alter/internal/network/networktest"
 	"alter/internal/platform/testkit"
 )
@@ -205,6 +206,13 @@ func TestWalkCrowdAndDailyCap(t *testing.T) {
 	if e.Count(t, `SELECT count(*) FROM island_seats WHERE active`) != 0 {
 		t.Fatal("daily cap ignored")
 	}
+	// A Premium agent has more conversations, without changing who matches.
+	e.Exec(t, `INSERT INTO subscriptions(profile_id,status) SELECT id,'active' FROM profiles LIMIT 4`)
+	checkIsland(t, e.Network.Meet(ctx))
+	if e.Count(t, `SELECT count(*) FROM island_seats WHERE active`) < 2 ||
+		e.Count(t, `SELECT count(*) FROM island_seats WHERE active AND profile_id NOT IN (SELECT profile_id FROM subscriptions)`) != 0 {
+		t.Fatal("only Premium agents should have capacity for a seventh conversation")
+	}
 	e.Clock.Advance(25 * time.Hour)
 	checkIsland(t, e.Network.Meet(ctx))
 	if e.Count(t, `SELECT count(*) FROM island_seats WHERE active`) == 0 {
@@ -397,6 +405,8 @@ func TestLiveHandoff(t *testing.T) {
 				me, other = other, me
 			}
 			if choice != "suggest" {
+				// Other sources of discovery cannot answer on the person's behalf.
+				runBackground(t, e, network.SweepArgs{})
 				if e.Count(t, `SELECT count(*) FROM investigations`) != 0 || e.Count(t, `SELECT count(*) FROM notifications WHERE profile_id=$1 AND kind='clarification'`, me.ID) != 1 {
 					t.Fatal("no owner question or premature handoff")
 				}
@@ -408,6 +418,8 @@ func TestLiveHandoff(t *testing.T) {
 					t.Fatal("decision authorization or retry failed")
 				}
 				if choice == "dismiss" {
+					e.Exec(t, `UPDATE profiles SET discoverable=true`)
+					runBackground(t, e, network.SweepArgs{})
 					if decide(me, "investigate") != 409 || e.Count(t, `SELECT count(*) FROM investigations`) != 0 {
 						t.Fatal("dismissal ignored")
 					}

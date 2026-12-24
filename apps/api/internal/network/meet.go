@@ -12,6 +12,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"alter/internal/catalog"
+	"alter/internal/entitlement"
 	"alter/internal/llm"
 	"alter/internal/platform/config"
 	"alter/internal/platform/db"
@@ -45,14 +46,16 @@ type walker struct {
 
 // Count even a cancelled chat if it actually started. Cooldowns regulate
 // conversations only, never the agent's own movements.
-const walkersSQL = `SELECT p.id,a.id,a.personality_id,p.timezone,COALESCE(c.social_mode,'balanced'),
+var walkersSQL = `SELECT p.id,a.id,a.personality_id,p.timezone,COALESCE(c.social_mode,'balanced'),
  COALESCE(c.serendipity_categories,'{}'),COALESCE(c.excluded_categories,'{}'),COALESCE(c.excluded_topics,'{}'),p.synthetic AND p.test_cohort IS NULL,
  p.discoverable AND p.location IS NOT NULL AND a.autonomy<>'selective'
  AND COALESCE(c.spontaneous_enabled,true) AND COALESCE(c.serendipity_enabled,true)
  AND NOT EXISTS (SELECT 1 FROM island_seats x JOIN island_encounters e ON e.id=x.encounter_id
  WHERE x.profile_id=p.id AND e.live AND e.interrupted AND e.state='cancelled'
  AND e.started_at>$1::timestamptz-interval '5 minutes')
- AND (SELECT count(*)<6 AND COALESCE(max(e.started_at)<=$1::timestamptz-interval '10 minutes',true)
+ AND (SELECT count(*) < CASE WHEN EXISTS (
+   SELECT 1 FROM subscriptions s WHERE s.profile_id=p.id AND ` + strings.ReplaceAll(entitlement.PremiumSQL, "$2", "$1") + `
+ ) THEN 12 ELSE 6 END AND COALESCE(max(e.started_at)<=$1::timestamptz-interval '10 minutes',true)
  FROM island_seats s JOIN island_encounters e ON e.id=s.encounter_id WHERE s.profile_id=p.id AND e.live AND e.started_at>$1::timestamptz-interval '24 hours'
  AND EXISTS(SELECT 1 FROM island_turns t WHERE t.encounter_id=e.id AND t.published_at IS NOT NULL)) AS may_meet
  FROM profiles p JOIN agents a ON a.profile_id=p.id LEFT JOIN discovery_controls c ON c.profile_id=p.id
@@ -95,6 +98,7 @@ func (s *Service) Meet(ctx context.Context) error {
 		return err
 	}
 	stops := make(map[string][]walker)
+	visitors := make(map[string][]walker)
 	var walkers []uuid.UUID
 	var places, days []string
 	for _, w := range list {
@@ -103,6 +107,7 @@ func (s *Service) Meet(ctx context.Context) error {
 		if !ok || d.OwnerOnly || stop == "worship" || stop == catalog.HomeDistrict {
 			continue
 		}
+		visitors[stop] = append(visitors[stop], w)
 		if canSpeak && w.MayMeet {
 			stops[stop] = append(stops[stop], w)
 		}
@@ -116,8 +121,9 @@ func (s *Service) Meet(ctx context.Context) error {
 	}
 	// Record observations, never interpolate a route the agent might have taken.
 	// Keep the current stop and the three preceding distinct public stops.
+	var arrived []uuid.UUID
 	if len(walkers) > 0 {
-		_, err = s.DB.Exec(ctx, `INSERT INTO island_walks AS w(agent_id,walk_day,stops)
+		rows, err := s.DB.Query(ctx, `INSERT INTO island_walks AS w(agent_id,walk_day,stops)
     SELECT a.id,o.day::date,ARRAY[o.stop] FROM unnest($2::uuid[],$3::text[],$4::text[]) o(id,stop,day)
     JOIN agents a ON a.id=o.id JOIN profiles p ON p.id=a.profile_id
     WHERE `+world.IdleWalkerSQL+`
@@ -125,7 +131,11 @@ func (s *Service) Meet(ctx context.Context) error {
     ON CONFLICT(agent_id) DO UPDATE SET walk_day=EXCLUDED.walk_day,
      stops=CASE WHEN w.walk_day<>EXCLUDED.walk_day THEN EXCLUDED.stops
        ELSE EXCLUDED.stops || (array_remove(w.stops,EXCLUDED.stops[1]))[1:3] END
-    WHERE w.walk_day<>EXCLUDED.walk_day OR w.stops[1]<>EXCLUDED.stops[1]`, now, walkers, places, days)
+    WHERE w.walk_day<>EXCLUDED.walk_day OR w.stops[1]<>EXCLUDED.stops[1] RETURNING agent_id`, now, walkers, places, days)
+		if err != nil {
+			return err
+		}
+		arrived, err = pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
 		if err != nil {
 			return err
 		}
@@ -176,7 +186,7 @@ func (s *Service) Meet(ctx context.Context) error {
 			}
 		}
 	}
-	return nil
+	return s.crossPaths(ctx, visitors, arrived, taken)
 }
 
 func (s *Service) reserve(ctx context.Context, d catalog.District, party []walker, now time.Time) (bool, error) {

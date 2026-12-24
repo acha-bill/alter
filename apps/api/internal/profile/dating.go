@@ -24,7 +24,7 @@ func (s *Service) setDating(ctx context.Context, tx pgx.Tx, me Me, on bool) erro
 	if _, err := tx.Exec(ctx, `UPDATE profiles SET dating_opt_in_at = NULL WHERE id = $1`, me.ID); err != nil {
 		return err
 	}
-	rows, err := tx.Query(ctx, `UPDATE intentions SET status = 'paused', next_explore_at = NULL, updated_at = $2,
+	rows, err := tx.Query(ctx, `UPDATE intentions SET status = 'paused', updated_at = $2,
 			status_reason = 'Paused because you stopped romantic introductions.'
 		WHERE profile_id = $1 AND category = 'dating' AND status IN ('active', 'needs_input') RETURNING id`, me.ID, s.Clock())
 	if err != nil {

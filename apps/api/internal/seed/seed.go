@@ -162,8 +162,6 @@ func (s *Service) create(ctx context.Context, tx pgx.Tx, p person) (bool, error)
 	if level == "" {
 		level = "any"
 	}
-	// No next_explore_at: test members do not search on a schedule. Their agents
-	// only consider somebody new, like anybody else's.
 	_, err = tx.Exec(ctx, `
 		INSERT INTO intentions (profile_id, category, objective, mode, group_size, topics, level, remote_ok, max_distance_km, availability,
 			preferences, status, activated_at, created_at, updated_at)

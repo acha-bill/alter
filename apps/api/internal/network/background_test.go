@@ -105,21 +105,20 @@ func TestBackgroundPauseCancelsPendingReplyAcrossResume(t *testing.T) {
 	}
 }
 
-func TestBackgroundScheduledSearchWaitsForResume(t *testing.T) {
+func TestBackgroundDiscoveryWaitsForResume(t *testing.T) {
 	e := networktest.New(t)
 	a := e.Person(t, "Ana")
 	id := e.Want(t, a, match.Want{Category: "sports", Topics: []string{"hiking"}})
 	e.Exec(t, `UPDATE profiles SET last_seen_at=NULL, created_at=now()-interval '2 months'`)
-	e.Exec(t, `UPDATE intentions SET next_explore_at=now() WHERE id=$1`, id)
 	e.Exec(t, `UPDATE agents SET paused_at=now()`)
-	runBackground(t, e, network.ExploreArgs{IntentionID: id, Scheduled: true})
+	runBackground(t, e, network.ExploreArgs{IntentionID: id, Background: true})
 	runBackground(t, e, network.SweepArgs{})
 	if e.Count(t, `SELECT count(*) FROM intentions WHERE last_explored_at IS NOT NULL`) != 0 || e.Count(t, `SELECT count(*) FROM world_events`) != 0 {
 		t.Fatal("paused search progressed")
 	}
 	e.Exec(t, `UPDATE agents SET paused_at=NULL`)
 	runBackground(t, e, network.SweepArgs{})
-	if e.Count(t, `SELECT count(*) FROM intentions WHERE last_explored_at IS NOT NULL AND next_explore_at>last_explored_at`) != 1 {
+	if e.Count(t, `SELECT count(*) FROM intentions WHERE last_explored_at IS NOT NULL`) != 1 {
 		t.Fatal("search did not resume without a browser")
 	}
 }
@@ -161,5 +160,65 @@ func TestBackgroundSearchPausesDuringComposition(t *testing.T) {
 	runBackground(t, e, network.SweepArgs{})
 	if composer.calls != 3 || e.Count(t, `SELECT count(*) FROM discoveries`) != 2 {
 		t.Fatal("resume did not finish both sides of the introduction")
+	}
+}
+
+func TestDiscoveryReactsToNewEvidenceWithoutClockOrBrowser(t *testing.T) {
+	e := networktest.New(t)
+	a, b := e.Person(t, "Ana"), e.Person(t, "Ben")
+	goal := e.Want(t, a, match.Want{Category: "sports", Topics: []string{"hiking"}, Objective: "Find someone to hike with"})
+	e.Exec(t, `UPDATE profiles SET created_at=now()-interval '90 days',last_seen_at=NULL`)
+	e.Explore(t, goal)
+	runBackground(t, e, network.SweepArgs{})
+	events := e.Count(t, `SELECT count(*) FROM world_events`)
+	for range 2 {
+		runBackground(t, e, network.SweepArgs{})
+	}
+	if e.Count(t, `SELECT count(*) FROM world_events`) != events || e.Count(t, `SELECT count(*) FROM discoveries`) != 0 {
+		t.Fatal("no new evidence should produce no new activity")
+	}
+	e.Fact(t, b, "shareable", "interest.hiking", "I enjoy hiking")
+	runBackground(t, e, network.SweepArgs{})
+	if e.Count(t, `SELECT count(*) FROM discoveries WHERE profile_id=$1 AND other_id=$2 AND intention_id=$3`, a.ID, b.ID, goal) != 1 {
+		t.Fatal("a change from an existing member should reach the active intention immediately")
+	}
+}
+
+func TestIslandArrivalPursuesGoalWithoutChat(t *testing.T) {
+	e := networktest.New(t)
+	a, b, want := pair(t, e)
+	e.Want(t, a, want)
+	e.Want(t, b, want)
+	e.Network.Island = fixedStop("market")
+	e.Clock.Advance(16 * time.Minute)
+	runBackground(t, e, network.MeetArgs{})
+	jobs := e.Count(t, `SELECT count(*) FROM river_job WHERE kind='network.explore'`)
+	if jobs == 0 || e.Count(t, `SELECT count(*) FROM investigations WHERE kind='intentional' AND state='ready'`) != 1 ||
+		e.Count(t, `SELECT count(*) FROM island_encounters`) != 0 {
+		t.Fatal("actual arrivals should find compatible people even without a language model")
+	}
+	runBackground(t, e, network.MeetArgs{})
+	if e.Count(t, `SELECT count(*) FROM river_job WHERE kind='network.explore'`) != jobs || e.Count(t, `SELECT count(*) FROM introductions`) != 1 {
+		t.Fatal("checking the same stop duplicated work")
+	}
+}
+
+func TestOngoingIntroductionsBeyondPlanAndBatch(t *testing.T) {
+	e := networktest.New(t)
+	a, b, want := pair(t, e)
+	e.Want(t, b, want)
+	for _, name := range []string{"Cy", "Dee", "Eli", "Flo"} {
+		e.Want(t, e.Person(t, name), want)
+	}
+	e.Exec(t, `INSERT INTO usage_counters(profile_id,kind,period,used) VALUES($1,'proactive_discovery',date_trunc('month',$2::timestamptz),300)`, a.ID, e.Clock.Now())
+	id := e.Want(t, a, want)
+	e.Explore(t, id)
+	if n := e.Count(t, `SELECT count(*) FROM discoveries WHERE profile_id=$1 AND status='new' AND direction='outgoing'`, a.ID); n != 5 {
+		t.Fatalf("got %d introductions, want all five without clearing the first three", n)
+	}
+	e.Explore(t, id)
+	if e.Count(t, `SELECT count(*) FROM introductions`) != 5 || e.Count(t, `SELECT count(*) FROM connections`) != 0 ||
+		e.Count(t, `SELECT used FROM usage_counters WHERE profile_id=$1 AND kind='proactive_discovery'`, a.ID) != 305 {
+		t.Fatal("retry created duplicates, charged twice, or bypassed consent")
 	}
 }

@@ -732,11 +732,8 @@ func (s *Service) present(ctx context.Context, id uuid.UUID, p *presentation) er
 				return errChanged
 			}
 		}
-		// The seeker's plan pays, whichever way the search began. Being found is free.
+		// Count each introduction once. Neither person needs plan capacity.
 		err = s.plans.Consume(ctx, tx, v.Seeker, entitlement.ProactiveDiscovery, v.ID.String())
-		if entitlement.LimitReached(err) {
-			return s.stop(ctx, tx, v)
-		}
 		if err != nil {
 			return err
 		}
@@ -756,6 +753,12 @@ func (s *Service) present(ctx context.Context, id uuid.UUID, p *presentation) er
 			if err := s.deliver(ctx, tx, v, c, now); err != nil {
 				return err
 			}
+		}
+		// A finished investigation frees a slot. Drain any remaining candidates
+		// without making the owner clear their inbox or wait for another visit.
+		if v.SeekerWant != nil {
+			_, err = s.Jobs.InsertTx(ctx, tx, ExploreArgs{IntentionID: *v.SeekerWant, Background: true}, once(0))
+			return err
 		}
 		return nil
 	})

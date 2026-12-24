@@ -42,6 +42,7 @@ const eligible = `
 	AND (@only::uuid IS NULL OR p.id = @only)
 	AND p.discoverable AND p.suspended_at IS NULL AND p.deleted_at IS NULL AND ag.paused_at IS NULL
 	AND p.onboarding_step IN ('intention', 'done')
+	AND (p.email NOT LIKE 'e2e-%@alter.test' OR s.email LIKE 'e2e-%@alter.test')
 	AND (NOT (p.synthetic AND s.synthetic) OR p.test_cohort = s.test_cohort)
 	AND NOT @category = ANY (COALESCE(dc.excluded_categories, '{}'))
 	AND NOT @category = ANY (COALESCE(sc.excluded_categories, '{}'))

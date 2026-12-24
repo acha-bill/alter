@@ -221,6 +221,27 @@ func TestEmptyNetworkSaysSo(t *testing.T) {
 	}
 }
 
+func TestRetiredPlanScheduleDoesNotOverrideCurrentProgress(t *testing.T) {
+	e := networktest.New(t)
+	m := e.Person(t, "Ana")
+	i := draft(t, e, m, tennis)
+	act(t, e, m, i, "activate", 200)
+	const obsolete = "I've brought you the 3 introductions your plan includes this month. I'll look again on 1 February."
+	e.Exec(t, `INSERT INTO world_events (profile_id, kind, district, refs, text, dedupe_key)
+		VALUES ($1, 'search_finished', 'home', jsonb_build_object('intention', $2::text, 'note', $3::text), $3, 'legacy-limit')`, m.ID, i.ID.String(), obsolete)
+	got := testkit.Call[body](t, e.Env, m, "GET", "/v1/intentions/"+i.ID.String(), nil, 200)
+	if _, ok := got["next_explore_at"]; ok {
+		t.Fatal("the response still contains a search date")
+	}
+	progress, _ := got["progress"].(body)
+	if note, _ := progress["note"].(string); note == obsolete || note == "" {
+		t.Fatal("expected a current progress note")
+	}
+	if e.Count(t, `SELECT count(*) FROM world_events WHERE profile_id=$1 AND text=$2`, m.ID, obsolete) != 1 {
+		t.Fatal("the historical record must stay intact")
+	}
+}
+
 func TestParse(t *testing.T) {
 	e := networktest.New(t)
 	m := e.Person(t, "Ana")

@@ -7,7 +7,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"alter/internal/entitlement"
 	"alter/internal/match"
 	"alter/internal/platform/auth"
 	"alter/internal/platform/db"
@@ -113,10 +112,6 @@ func (s *Service) followMeeting(ctx context.Context, tx pgx.Tx, id, me uuid.UUID
  AND (excluded_topics && $3::text[] OR $4=ANY(excluded_categories) OR
  (cardinality(serendipity_categories)>0 AND NOT $4=ANY(serendipity_categories))))`, me, peer, want.Topics, want.Category).Scan(&allowed)
 	if err != nil || !allowed {
-		return err
-	}
-	left, err := s.plans.Allowance(ctx, tx, me, entitlement.ProactiveDiscovery)
-	if err != nil || left.Limit != nil && left.Used >= *left.Limit {
 		return err
 	}
 	candidates, err := match.Counterparts(ctx, tx, want, now, &peer, 4)

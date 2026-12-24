@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"os"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -171,10 +170,10 @@ func (e *Env) Want(t testing.TB, m testkit.Member, w match.Want) uuid.UUID {
 	}
 	id, now := uuid.New(), e.Clock.Now()
 	e.Exec(t, `INSERT INTO intentions (id, profile_id, category, objective, description, topics, level, remote_ok, max_distance_km, availability,
-			requirements, preferences, exclusions, status, activated_at, next_explore_at, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'active', $14, $15, $14)`,
+			requirements, preferences, exclusions, status, activated_at, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'active', $14, $14)`,
 		id, m.ID, w.Category, w.Objective, w.Description, list(w.Topics), level, w.RemoteOK, w.MaxDistanceKM, list(w.Availability),
-		terms(w.Requirements), terms(w.Preferences), terms(w.Exclusions), now, now.Add(7*24*time.Hour))
+		terms(w.Requirements), terms(w.Preferences), terms(w.Exclusions), now)
 	return id
 }
 

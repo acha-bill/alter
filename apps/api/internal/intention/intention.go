@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -39,7 +40,6 @@ type (
 	Plans interface {
 		Consume(ctx context.Context, tx pgx.Tx, profile uuid.UUID, kind, ref string) error
 		Allowance(ctx context.Context, q db.Querier, profile uuid.UUID, kind string) (entitlement.Allowance, error)
-		ExploreEvery(ctx context.Context, q db.Querier, profile uuid.UUID) (time.Duration, error)
 	}
 	Tracker interface {
 		Track(ctx context.Context, tx pgx.Tx, profile uuid.UUID, name string, props map[string]any) error
@@ -118,7 +118,6 @@ type Intention struct {
 	Status         string       `json:"status"`
 	StatusReason   *string      `json:"status_reason"`
 	LastExploredAt *time.Time   `json:"last_explored_at"`
-	NextExploreAt  *time.Time   `json:"next_explore_at"`
 	Progress       Progress     `json:"progress"`
 	CreatedAt      time.Time    `json:"created_at"`
 }
@@ -127,7 +126,7 @@ var notFound = httpx.NotFound("We could not find that intention.")
 
 const columns = `SELECT i.id, i.category, i.objective, i.description, i.mode, i.group_size, i.topics, i.level, i.remote_ok, i.max_distance_km,
 	i.availability, i.requirements, i.preferences, i.exclusions, i.priority, i.recurrence, i.autonomy::text, i.expires_at, i.status::text,
-	i.status_reason, i.last_explored_at, i.next_explore_at, i.created_at,
+	i.status_reason, i.last_explored_at, i.created_at,
 	COALESCE((e.refs->>'considered')::int, 0), COALESCE(e.refs->>'note', ''),
 	(SELECT count(*) FROM investigations v WHERE v.seeker_intention_id = i.id AND v.state IN ('open', 'waiting_approval')),
 	(SELECT count(*) FROM discoveries d WHERE d.intention_id = i.id)
@@ -139,11 +138,13 @@ func scan(row pgx.CollectableRow) (Intention, error) {
 	var req, pre, exc []byte
 	err := row.Scan(&i.ID, &i.Category, &i.Objective, &i.Description, &i.Mode, &i.GroupSize, &i.Topics, &i.Level, &i.RemoteOK, &i.MaxDistanceKM,
 		&i.Availability, &req, &pre, &exc, &i.Priority, &i.Recurrence, &i.Autonomy, &i.ExpiresAt, &i.Status, &i.StatusReason,
-		&i.LastExploredAt, &i.NextExploreAt, &i.CreatedAt, &i.Progress.Considered, &i.Progress.Note, &i.Progress.Investigating, &i.Progress.Discoveries)
+		&i.LastExploredAt, &i.CreatedAt, &i.Progress.Considered, &i.Progress.Note, &i.Progress.Investigating, &i.Progress.Discoveries)
 	if err != nil {
 		return i, err
 	}
-	if i.Progress.Note == "" || i.Status != "active" {
+	// Legacy search events can contain a now-retired monthly introduction
+	// limit. Keep the historical event, but never present it as current progress.
+	if i.Progress.Note == "" || i.Status != "active" || strings.Contains(i.Progress.Note, " introductions your plan includes this month.") {
 		i.Progress.Note = plainStatus(i)
 	}
 	return i, errors.Join(json.Unmarshal(req, &i.Requirements), json.Unmarshal(pre, &i.Preferences), json.Unmarshal(exc, &i.Exclusions))
@@ -170,10 +171,7 @@ func plainStatus(i Intention) string {
 	if i.Progress.Investigating > 0 {
 		return "Checking the details with other agents."
 	}
-	if i.LastExploredAt == nil {
-		return "Your agent is about to start looking."
-	}
-	return "Your agent has looked, and will look again."
+	return "Your agent keeps this in mind while exploring the island."
 }
 
 // All lists a member's intentions, active ones first.

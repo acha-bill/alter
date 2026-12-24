@@ -21,20 +21,18 @@ import (
 	"alter/internal/platform/httpx"
 )
 
-// What a member can use up.
+// What Alter tracks for each member.
 const (
 	// Intention is a place among the active intentions. It is held, not spent:
 	// pausing or finishing an intention frees it.
 	Intention = "intention"
 	// AgentMessage is one message from a member to their own agent.
 	AgentMessage = "agent_message"
-	// ProactiveDiscovery is one discovery the agent went out and found. Consume it
-	// for the seeker only. The other person's card is free.
+	// ProactiveDiscovery records one outgoing introduction for the seeker.
+	// Both plans can receive as many introductions as the agent finds.
 	ProactiveDiscovery = "proactive_discovery"
 	// Investigation is one follow-up question a member sends the agent to ask.
 	Investigation = "investigation"
-	// Exploration is one scheduled background search.
-	Exploration = "exploration"
 )
 
 const (
@@ -81,7 +79,7 @@ func (s *Service) Plan(ctx context.Context, q db.Querier, profile uuid.UUID) (st
 // notice a plan that ran out while nothing else happened.
 func (s *Service) PlanAt(ctx context.Context, q db.Querier, profile uuid.UUID, at time.Time) (string, error) {
 	var premium bool
-	err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM subscriptions s WHERE s.profile_id = $1 AND `+premiumSQL+`)`,
+	err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM subscriptions s WHERE s.profile_id = $1 AND `+PremiumSQL+`)`,
 		profile, at).Scan(&premium)
 	if err != nil {
 		return "", err
@@ -92,13 +90,13 @@ func (s *Service) PlanAt(ctx context.Context, q db.Querier, profile uuid.UUID, a
 	return Free, nil
 }
 
-// premiumSQL is true for a row s of subscriptions that grants Premium at $2.
+// PremiumSQL is true for a row s of subscriptions that grants Premium at $2.
 //
 // For an active subscription current_period_end is the end of the paid period, with
 // three days of slack in case Stripe's renewal event is late. For past_due, billing
 // stores the end of the grace period there instead. A null end never lapses; only
 // the development switch writes one.
-const premiumSQL = `(
+const PremiumSQL = `(
 	(s.status IN ('active', 'trialing') AND (s.current_period_end IS NULL OR s.current_period_end + interval '3 days' > $2))
 	OR (s.status = 'past_due' AND s.current_period_end > $2))`
 
@@ -117,6 +115,11 @@ func (s *Service) Consume(ctx context.Context, tx pgx.Tx, profile uuid.UUID, kin
 	}
 	if !known(kind) {
 		return fmt.Errorf("entitlement: unknown kind %q", kind)
+	}
+	// Unlimited discoveries still contribute to the monthly activity count.
+	// A unique receipt handles retries without checking a plan or taking a plan lock.
+	if kind == ProactiveDiscovery {
+		return recordUse(ctx, tx, profile, kind, ref, s.Clock())
 	}
 	if err := lock(ctx, tx, profile); err != nil {
 		return err
@@ -147,7 +150,8 @@ func (s *Service) Consume(ctx context.Context, tx pgx.Tx, profile uuid.UUID, kin
 		profile, kind, ref).Scan(&counted); err != nil || counted {
 		return err
 	}
-	start, _ := period(kind, s.Clock())
+	now := s.Clock()
+	start, _ := month(now)
 	n, err := used(ctx, tx, profile, kind, start)
 	if err != nil {
 		return err
@@ -155,10 +159,16 @@ func (s *Service) Consume(ctx context.Context, tx pgx.Tx, profile uuid.UUID, kin
 	if n >= limit {
 		return s.limitReached(plan, kind, n, limit)
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO usage_receipts (profile_id, kind, ref, created_at) VALUES ($1, $2, $3, $4)`,
-		profile, kind, ref, s.Clock()); err != nil {
+	return recordUse(ctx, tx, profile, kind, ref, now)
+}
+
+func recordUse(ctx context.Context, tx pgx.Tx, profile uuid.UUID, kind, ref string, now time.Time) error {
+	tag, err := tx.Exec(ctx, `INSERT INTO usage_receipts (profile_id, kind, ref, created_at) VALUES ($1, $2, $3, $4)
+		ON CONFLICT (profile_id, kind, ref) DO NOTHING`, profile, kind, ref, now)
+	if err != nil || tag.RowsAffected() == 0 {
 		return err
 	}
+	start, _ := month(now)
 	_, err = tx.Exec(ctx, `INSERT INTO usage_counters AS c (profile_id, kind, period, used) VALUES ($1, $2, $3, 1)
 		ON CONFLICT (profile_id, kind, period) DO UPDATE SET used = c.used + 1`, profile, kind, start)
 	return err
@@ -169,25 +179,25 @@ func (s *Service) Allowance(ctx context.Context, q db.Querier, profile uuid.UUID
 	if !known(kind) {
 		return Allowance{}, fmt.Errorf("entitlement: unknown kind %q", kind)
 	}
+	if kind == ProactiveDiscovery {
+		start, _ := month(s.Clock())
+		n, err := used(ctx, q, profile, kind, start)
+		return Allowance{Used: n}, err
+	}
 	plan, err := s.Plan(ctx, q, profile)
 	if err != nil {
 		return Allowance{}, err
 	}
-	a := Allowance{Limit: s.policy.shown(plan, kind)}
+	limit := s.policy.cap(plan, kind)
+	a := Allowance{Limit: &limit}
 	if kind == Intention {
 		a.Used, err = active(ctx, q, profile, uuid.Nil)
 		return a, err
 	}
-	start, end := period(kind, s.Clock())
+	start, end := month(s.Clock())
 	a.ResetsAt = &end
 	a.Used, err = used(ctx, q, profile, kind, start)
 	return a, err
-}
-
-// ExploreEvery is how long to wait between background searches for one intention.
-func (s *Service) ExploreEvery(ctx context.Context, q db.Querier, profile uuid.UUID) (time.Duration, error) {
-	plan, err := s.Plan(ctx, q, profile)
-	return s.policy.limits(plan).ExploreEvery, err
 }
 
 // LimitReached reports whether err is a 402 from Consume. A job should stop quietly
@@ -202,7 +212,7 @@ const limitCode = "limit_reached"
 func (s *Service) limitReached(plan, kind string, used, limit int) error {
 	a := Allowance{Used: used, Limit: &limit}
 	if kind != Intention {
-		_, end := period(kind, s.Clock())
+		_, end := month(s.Clock())
 		a.ResetsAt = &end
 	}
 	return httpx.Error{Status: http.StatusPaymentRequired, Code: limitCode, Message: s.policy.message(plan, kind, limit, s.Clock()), Allowance: a}
@@ -226,15 +236,9 @@ func used(ctx context.Context, q db.Querier, profile uuid.UUID, kind string, sta
 	return n, err
 }
 
-// period returns the UTC period that contains now: a week from Monday for
-// explorations and a calendar month for everything else.
-func period(kind string, now time.Time) (start, end time.Time) {
+// month returns the UTC calendar month that contains now.
+func month(now time.Time) (start, end time.Time) {
 	now = now.UTC()
-	if kind == Exploration {
-		day := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
-		start = day.AddDate(0, 0, -(int(day.Weekday())+6)%7)
-		return start, start.AddDate(0, 0, 7)
-	}
 	start = time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
 	return start, start.AddDate(0, 1, 0)
 }

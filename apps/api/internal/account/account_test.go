@@ -519,6 +519,17 @@ func TestEveryTableIsConsideredForExport(t *testing.T) {
 		if table == "realtime_presence" {
 			continue
 		}
+		// Discovery signals are transient queue state and disappear when the
+		// worker claims them. Revisit export if their payload ever expands.
+		if table == "discovery_changes" {
+			var onlySignal bool
+			err := e.Deps.DB.QueryRow(ctx, `SELECT count(*)=2 AND bool_and(attname IN ('profile_id','changed_at'))
+				FROM pg_attribute WHERE attrelid='discovery_changes'::regclass AND attnum>0 AND NOT attisdropped`).Scan(&onlySignal)
+			if err != nil || !onlySignal {
+				t.Fatalf("review discovery_changes for export: %v", err)
+			}
+			continue
+		}
 		if !account.Exports(table) {
 			t.Errorf("%s refers to a member and is not in the export", table)
 		}

@@ -51,7 +51,7 @@ func (s *Service) Enforce(ctx context.Context, tx pgx.Tx, profile uuid.UUID) ([]
 func (s *Service) Overfull(ctx context.Context, limit int) ([]uuid.UUID, error) {
 	rows, err := s.DB.Query(ctx, `
 		SELECT i.profile_id FROM intentions i WHERE i.status = 'active' GROUP BY i.profile_id
-		HAVING count(*) > CASE WHEN EXISTS (SELECT 1 FROM subscriptions s WHERE s.profile_id = i.profile_id AND `+premiumSQL+`)
+		HAVING count(*) > CASE WHEN EXISTS (SELECT 1 FROM subscriptions s WHERE s.profile_id = i.profile_id AND `+PremiumSQL+`)
 			THEN $3::int ELSE $1::int END
 		LIMIT $4`, s.policy.Free.ActiveIntentions, s.Clock(), s.policy.Premium.ActiveIntentions, limit)
 	if err != nil {

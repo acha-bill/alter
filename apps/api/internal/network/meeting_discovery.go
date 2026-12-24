@@ -9,13 +9,12 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"alter/internal/entitlement"
 	"alter/internal/match"
 	"alter/internal/platform/db"
 )
 
 // Conversation is free. A suggestion needs the same reciprocal evidence,
-// frequency, plan allowance and ultimately two decisions as other discoveries.
+// frequency and ultimately two decisions as other discoveries.
 func (s *Service) considerMeeting(ctx context.Context, tx pgx.Tx, id uuid.UUID, ids []uuid.UUID, category, topic string) error {
 	a, b := ids[0], ids[1]
 	now := s.Clock()
@@ -25,16 +24,8 @@ func (s *Service) considerMeeting(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 	if err != nil {
 		return err
 	}
-	every, err := s.plans.ExploreEvery(ctx, tx, a)
-	if err != nil {
-		return err
-	}
-	recent, err := s.suggested(ctx, tx, a, period(frequency, every, now))
+	recent, err := s.suggested(ctx, tx, a, period(frequency, now))
 	if err != nil || recent {
-		return err
-	}
-	left, err := s.plans.Allowance(ctx, tx, a, entitlement.ProactiveDiscovery)
-	if err != nil || left.Limit != nil && left.Used >= *left.Limit {
 		return err
 	}
 	candidates, err := match.OpenTo(ctx, tx, match.Want{ProfileID: a, Category: category, Topics: []string{topic}, MaxDistanceKM: km}, now, &b, 1)
@@ -70,7 +61,7 @@ func (s *Service) suggested(ctx context.Context, q db.Querier, id uuid.UUID, cur
 		return pending, err
 	}
 	t := last.UTC()
-	return current == period("daily", 0, t) || current == period("weekly", 0, t) || current == period("monthly", 0, t), nil
+	return current == period("daily", t) || current == period("weekly", t) || current == period("monthly", t), nil
 }
 
 // Only confirmed, non-sensitive, mutually permitted catalogue interests may

@@ -75,7 +75,7 @@ func TestSecretsNeverLeave(t *testing.T) {
 	w := want
 	w.Description = "My own reasons: okapiform"
 	w.Preferences = []match.Term{{Label: "Enjoys hiking"}, {Label: "Works in finance"}}
-	theirs := e.Want(t, ben, w)
+	e.Want(t, ben, w)
 	for i, v := range []string{"private", "matching", "ask", "restricted"} {
 		e.Fact(t, ben, v, "interest.hiking"+fmt.Sprint(i), "Enjoys hiking in "+canaries[i])
 		e.Fact(t, ben, v, "background.finance"+fmt.Sprint(i), "Works in finance at "+canaries[i])
@@ -110,7 +110,6 @@ func TestSecretsNeverLeave(t *testing.T) {
 	}
 	e.WorkJobs(t)
 	e.Exec(t, `UPDATE disclosure_requests SET state = 'denied', decided_at = now() WHERE state = 'pending'`)
-	e.Exec(t, `UPDATE intentions SET next_explore_at = now() WHERE id = $1`, theirs)
 	do(t, e, ana, mine+"/accept", 200)
 	do(t, e, ben, "/v1/discoveries/"+e.Cards(t, ben, "incoming")[0].ID.String()+"/accept", 200)
 	e.WorkJobs(t)
@@ -193,7 +192,7 @@ func TestSerendipity(t *testing.T) {
 		{"category left out", `INSERT INTO discovery_controls (profile_id, excluded_categories) SELECT id, '{sports}' FROM profiles`, 0},
 		{"paused", `UPDATE agents SET paused_at = now()`, 0},
 		{"not onboarded", `UPDATE profiles SET onboarding_step = 'about'`, 0},
-		{"allowance used", `INSERT INTO usage_counters (profile_id, kind, period, used) SELECT id, 'proactive_discovery', date_trunc('month', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC', 3 FROM profiles`, 0},
+		{"old quota does not prevent an introduction", `INSERT INTO usage_counters (profile_id, kind, period, used) SELECT id, 'proactive_discovery', date_trunc('month', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC', 3 FROM profiles`, 1},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

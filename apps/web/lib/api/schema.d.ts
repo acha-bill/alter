@@ -1394,8 +1394,6 @@ export interface components {
             status_reason?: string | null;
             /** Format: date-time */
             last_explored_at?: string | null;
-            /** Format: date-time */
-            next_explore_at?: string | null;
             progress: {
                 considered: number;
                 investigating: number;

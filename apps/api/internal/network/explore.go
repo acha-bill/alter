@@ -13,15 +13,13 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 
-	"alter/internal/entitlement"
 	"alter/internal/match"
 	"alter/internal/platform/db"
 	"alter/internal/world"
 )
 
 const (
-	// atOnce is how many people one intention may have in play: being checked, or
-	// waiting for the member to look. Quality comes before volume.
+	// Bound simultaneous work, never the number of introductions delivered.
 	atOnce = 3
 	// compared is how many of the closest candidates one search reads facts about.
 	compared = 40
@@ -37,8 +35,8 @@ type found struct {
 func (s *Service) explore(ctx context.Context, in ExploreArgs, run int64) error {
 	return db.Tx(ctx, s.DB, func(tx pgx.Tx) error {
 		now := s.Clock()
-		var due *time.Time
-		err := tx.QueryRow(ctx, `SELECT next_explore_at FROM intentions WHERE id = $1 FOR NO KEY UPDATE`, in.IntentionID).Scan(&due)
+		var last *time.Time
+		err := tx.QueryRow(ctx, `SELECT last_explored_at FROM intentions WHERE id = $1 FOR NO KEY UPDATE`, in.IntentionID).Scan(&last)
 		if missing(err) {
 			return nil
 		}
@@ -49,84 +47,31 @@ func (s *Service) explore(ctx context.Context, in ExploreArgs, run int64) error 
 		if err != nil || !active {
 			return err
 		}
-		if in.Scheduled && (due == nil || due.After(now)) {
-			return nil // another run did it
-		}
 		ok, err := s.maySearch(ctx, tx, w.ProfileID, w.Category)
 		if err != nil || !ok {
 			return err
 		}
-		every, err := s.plans.ExploreEvery(ctx, tx, w.ProfileID)
-		if err != nil {
-			return err
-		}
-		next := now.Add(every)
-		if in.Scheduled {
-			err := s.plans.Consume(ctx, tx, w.ProfileID, entitlement.Exploration, fmt.Sprintf("%s/%d", w.ID, due.Unix()))
-			if entitlement.LimitReached(err) {
-				_, err = tx.Exec(ctx, `UPDATE intentions SET next_explore_at = $2 WHERE id = $1`, w.ID, now.Add(24*time.Hour))
-				return err
-			}
-			if err != nil {
-				return err
-			}
-		}
-
 		var busy int
-		if err := tx.QueryRow(ctx, `SELECT
-			(SELECT count(*) FROM investigations WHERE seeker_intention_id = $1 AND state IN ('open', 'waiting_approval')) +
-			(SELECT count(*) FROM discoveries WHERE intention_id = $1 AND direction = 'outgoing' AND status IN ('new', 'seen', 'investigating'))`,
-			w.ID).Scan(&busy); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM investigations
+			WHERE seeker_intention_id=$1 AND state IN ('open','waiting_approval')`, w.ID).Scan(&busy); err != nil {
 			return err
 		}
 		room := atOnce - busy
 		if room <= 0 {
-			if in.Only == nil {
-				_, err = tx.Exec(ctx, `UPDATE intentions SET next_explore_at = $2 WHERE id = $1`, w.ID, next)
-			}
-			return err
-		}
-
-		left, err := s.plans.Allowance(ctx, tx, w.ProfileID, entitlement.ProactiveDiscovery)
-		if err != nil {
-			return err
-		}
-		if left.Limit != nil {
-			var going int
-			if err := tx.QueryRow(ctx, `SELECT count(*) FROM investigations WHERE seeker_id = $1 AND state IN ('open', 'waiting_approval')`,
-				w.ProfileID).Scan(&going); err != nil {
-				return err
-			}
-			room = min(room, *left.Limit-left.Used-going)
-			if room <= 0 {
-				if in.Only != nil || left.Used < *left.Limit {
-					return nil // the ones in progress may still fall through
-				}
-				note, none := usedUp(left), 0
-				if err := world.Record(ctx, tx, w.ProfileID, world.Event{Kind: world.SearchFinished, District: "home",
-					Refs: world.Refs{Intention: &w.ID, Note: note, Considered: &none}, Text: note,
-					Dedupe: fmt.Sprintf("explore/%s/%d/finish", w.ID, run)}); err != nil {
-					return err
-				}
-				if left.ResetsAt != nil && left.ResetsAt.After(next) {
-					next = *left.ResetsAt
-				}
-				_, err = tx.Exec(ctx, `UPDATE intentions SET next_explore_at = $2 WHERE id = $1`, w.ID, next)
-				return err
-			}
+			return nil
 		}
 
 		list, considered, err := s.search(ctx, tx, w, in.Only)
 		if err != nil {
 			return err
 		}
-		if in.Only != nil && len(list) == 0 {
-			return nil // nothing happened that is worth telling
-		}
+		// Only the first look or an explicit edit gets a no-result update.
+		// Quiet checks must never pull walkers off the map.
+		quiet := in.Only != nil || in.Background && last != nil
 		district, refs := s.cat.Destination(w.Category, w.Objective), world.Refs{Intention: &w.ID}
-		if err := world.Record(ctx, tx, w.ProfileID, world.Event{Kind: world.SearchStarted, District: district, Refs: refs,
-			Text: "Looking for “" + w.Objective + "”.", Dedupe: fmt.Sprintf("explore/%s/%d/start", w.ID, run)}); err != nil {
-			return err
+		start := func() error {
+			return world.Record(ctx, tx, w.ProfileID, world.Event{Kind: world.SearchStarted, District: district, Refs: refs,
+				Text: "Looking for “" + w.Objective + "”.", Dedupe: fmt.Sprintf("explore/%s/%d/start", w.ID, run)})
 		}
 		started := 0
 		for _, f := range list {
@@ -140,6 +85,11 @@ func (s *Service) explore(ctx context.Context, in ExploreArgs, run int64) error 
 			if id == uuid.Nil {
 				continue
 			}
+			if started == 0 {
+				if err := start(); err != nil {
+					return err
+				}
+			}
 			started++
 			if err := world.Record(ctx, tx, w.ProfileID, world.Event{Kind: world.CandidateFound, District: district,
 				Refs: world.Refs{Intention: &w.ID, Investigation: &id}, Text: "Found someone worth asking about.",
@@ -149,6 +99,12 @@ func (s *Service) explore(ctx context.Context, in ExploreArgs, run int64) error 
 		}
 		note := ""
 		if started == 0 {
+			if quiet {
+				return nil
+			}
+			if err := start(); err != nil {
+				return err
+			}
 			if note, err = s.whyNobody(ctx, tx, w, considered); err != nil {
 				return err
 			}
@@ -160,24 +116,16 @@ func (s *Service) explore(ctx context.Context, in ExploreArgs, run int64) error 
 		} else {
 			refs.Considered = &considered
 			if err := world.Record(ctx, tx, w.ProfileID, world.Event{Kind: world.SearchFinished, District: district, Refs: refs,
-				Text: "Finished looking. Now checking the details with " + people(started) + ".", Dedupe: fmt.Sprintf("explore/%s/%d/finish", w.ID, run)}); err != nil {
+				Text: "Checking the details with " + people(started) + ".", Dedupe: fmt.Sprintf("explore/%s/%d/finish", w.ID, run)}); err != nil {
 				return err
 			}
 		}
-		if in.Only != nil {
-			return nil // hearing about one newcomer does not replace the next search
+		if quiet {
+			return nil
 		}
-		_, err = tx.Exec(ctx, `UPDATE intentions SET last_explored_at = $2, next_explore_at = $3 WHERE id = $1`, w.ID, now, next)
+		_, err = tx.Exec(ctx, `UPDATE intentions SET last_explored_at = $2 WHERE id = $1`, w.ID, now)
 		return err
 	})
-}
-
-func usedUp(a entitlement.Allowance) string {
-	s := fmt.Sprintf("I've brought you the %d introductions your plan includes this month.", *a.Limit)
-	if a.ResetsAt != nil {
-		s += " I'll look again on " + a.ResetsAt.Format("2 January") + "."
-	}
-	return s + " Other people's agents can still reach you."
 }
 
 func people(n int) string {
@@ -273,7 +221,12 @@ func (s *Service) open(ctx context.Context, tx pgx.Tx, kind, category string, se
 	}
 	var busy bool
 	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM island_seats WHERE profile_id IN ($1,$2) AND active)
-		OR EXISTS(SELECT 1 FROM agents WHERE profile_id IN ($1,$2) AND paused_at IS NOT NULL)`, seeker, candidate).Scan(&busy); err != nil || busy {
+		OR EXISTS(SELECT 1 FROM agents WHERE profile_id IN ($1,$2) AND paused_at IS NOT NULL)
+		OR EXISTS(SELECT 1 FROM island_seats x JOIN island_seats y USING(encounter_id)
+			WHERE (x.profile_id,y.profile_id) IN (($1,$2),($2,$1))
+			AND x.owner_question IS NOT NULL AND x.owner_answer IS DISTINCT FROM 'investigate'
+			AND (x.goal_id IS NULL OR x.goal_id IN ($3::uuid,$4::uuid) OR $5='serendipitous'))`,
+		seeker, candidate, want, theirs, kind).Scan(&busy); err != nil || busy {
 		return id, err
 	}
 	err := tx.QueryRow(ctx, `
@@ -346,29 +299,22 @@ func (s *Service) wander(ctx context.Context, in WanderArgs) error {
 		var c struct {
 			allowed, excluded, excludedTopics []string
 			km                                int
-			autonomy                          string
+			autonomy, frequency               string
 			ok                                bool
 		}
 		err := tx.QueryRow(ctx, `SELECT COALESCE(c.serendipity_categories, '{}'), COALESCE(c.excluded_categories, '{}'), COALESCE(c.excluded_topics, '{}'),
-				COALESCE(c.max_distance_km, 25), a.autonomy::text, p.suspended_at IS NULL AND p.deleted_at IS NULL AND p.discoverable
-				AND a.paused_at IS NULL AND a.autonomy <> 'selective' AND COALESCE(c.serendipity_enabled, true)
+				COALESCE(c.max_distance_km, 25), a.autonomy::text, COALESCE(c.frequency,'weekly'), p.suspended_at IS NULL AND p.deleted_at IS NULL AND p.discoverable
+				AND p.onboarding_step = 'done' AND a.paused_at IS NULL AND a.autonomy <> 'selective' AND COALESCE(c.serendipity_enabled, true)
 			FROM profiles p JOIN agents a ON a.profile_id = p.id LEFT JOIN discovery_controls c ON c.profile_id = p.id
 			WHERE p.id = $1 FOR KEY SHARE OF p FOR UPDATE OF a`, in.ProfileID).
-			Scan(&c.allowed, &c.excluded, &c.excludedTopics, &c.km, &c.autonomy, &c.ok)
+			Scan(&c.allowed, &c.excluded, &c.excludedTopics, &c.km, &c.autonomy, &c.frequency, &c.ok)
 		if missing(err) || err == nil && !c.ok {
 			return nil
 		}
 		if err != nil {
 			return err
 		}
-		left, err := s.plans.Allowance(ctx, tx, in.ProfileID, entitlement.ProactiveDiscovery)
-		if err != nil {
-			return err
-		}
-		if left.Limit != nil && left.Used >= *left.Limit {
-			return nil
-		}
-		if waiting, err := s.suggested(ctx, tx, in.ProfileID, in.Period); err != nil || waiting {
+		if waiting, err := s.suggested(ctx, tx, in.ProfileID, period(c.frequency, now)); err != nil || waiting {
 			return err
 		}
 		topics, err := s.ownTopics(ctx, tx, in.ProfileID)
@@ -411,15 +357,11 @@ func (s *Service) wander(ctx context.Context, in WanderArgs) error {
 			}
 		}
 		sortByScore(list, func(u unexpected) float64 { return u.res.Score }, func(u unexpected) uuid.UUID { return u.ID })
-		// Pick a setting for this real, scheduled search using only the
+		// Pick a setting for an actual introduction using only the
 		// owner's eligible topics. An unseen candidate never selects it.
 		district := "plaza"
 		if category := s.sharedCategory(ctx, topics, c.allowed, c.excluded); category != "" {
 			district = s.cat.Destination(category, strings.Join(topics, " "))
-		}
-		if err := world.Record(ctx, tx, in.ProfileID, world.Event{Kind: world.SearchStarted, District: district,
-			Text: "Looked around for something you might not expect.", Dedupe: "wander/" + in.Period}); err != nil {
-			return err
 		}
 		for _, u := range list {
 			id, err := s.open(ctx, tx, "serendipitous", u.Category, in.ProfileID, u.ID, nil, u.WantID, u.res)
@@ -427,7 +369,8 @@ func (s *Service) wander(ctx context.Context, in WanderArgs) error {
 				return err
 			}
 			if id != uuid.Nil {
-				return nil // one surprise at a time
+				return world.Record(ctx, tx, in.ProfileID, world.Event{Kind: world.SearchStarted, District: district,
+					Text: "Found a possible introduction through a shared interest.", Dedupe: "wander/" + id.String()})
 			}
 		}
 		return nil
@@ -462,20 +405,20 @@ func (s *Service) sharedCategory(_ context.Context, topics, allowed, excluded []
 	return ""
 }
 
-// newcomer lets a few running searches consider somebody who just joined.
+// Reconsider a changed member even when their account is years old.
 func (s *Service) newcomer(ctx context.Context, profile uuid.UUID) error {
 	return db.Tx(ctx, s.DB, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
 			SELECT i.id FROM intentions i JOIN profiles o ON o.id = i.profile_id JOIN agents a ON a.profile_id = o.id
 			JOIN profiles p ON p.id = $1 JOIN agents newcomer ON newcomer.profile_id = p.id
-			WHERE p.discoverable AND p.suspended_at IS NULL AND p.deleted_at IS NULL AND newcomer.paused_at IS NULL AND o.id <> p.id AND i.status = 'active' AND (i.expires_at IS NULL OR i.expires_at > $2)
-			  AND a.paused_at IS NULL AND o.suspended_at IS NULL AND o.deleted_at IS NULL AND (NOT (o.synthetic AND p.synthetic) OR o.test_cohort=p.test_cohort)
+			WHERE p.discoverable AND p.suspended_at IS NULL AND p.deleted_at IS NULL AND newcomer.paused_at IS NULL AND o.id <> p.id AND o.onboarding_step='done' AND o.email NOT LIKE 'e2e-%@alter.test' AND i.status = 'active' AND (i.expires_at IS NULL OR i.expires_at > $2)
+			  AND a.paused_at IS NULL AND o.suspended_at IS NULL AND o.deleted_at IS NULL AND (NOT o.synthetic OR o.test_cohort IS NOT NULL) AND (NOT (o.synthetic AND p.synthetic) OR o.test_cohort=p.test_cohort)
 			  AND (i.remote_ok OR i.category = 'travel' OR ST_DWithin(o.location, p.location, i.max_distance_km * 1000.0))
 			  AND (EXISTS (SELECT 1 FROM intentions x WHERE x.profile_id = p.id AND x.status = 'active' AND x.category = i.category
 			               AND (x.topics && i.topics OR x.topics = '{}' OR i.topics = '{}' OR x.category IN ('learning', 'travel')))
 			       OR i.category <> 'dating' AND EXISTS (SELECT 1 FROM memories m WHERE m.profile_id = p.id AND m.visibility = 'shareable'
 			               AND split_part(m.key, '.', 2) = ANY (i.topics)))
-			ORDER BY ST_Distance(o.location, p.location) NULLS LAST, i.id LIMIT 5`, profile, s.Clock())
+			ORDER BY i.id`, profile, s.Clock())
 		if err != nil {
 			return err
 		}
@@ -484,7 +427,7 @@ func (s *Service) newcomer(ctx context.Context, profile uuid.UUID) error {
 			return err
 		}
 		for _, id := range ids {
-			if _, err := s.Jobs.InsertTx(ctx, tx, ExploreArgs{IntentionID: id, Only: &profile}, nil); err != nil {
+			if _, err := s.Jobs.InsertTx(ctx, tx, ExploreArgs{IntentionID: id, Only: &profile}, once(0)); err != nil {
 				return err
 			}
 		}
@@ -502,11 +445,8 @@ func once(period time.Duration) *river.InsertOpts {
 	return &river.InsertOpts{UniqueOpts: river.UniqueOpts{ByArgs: true, ByPeriod: period, ByState: states}}
 }
 
-// period names the stretch of time that holds one look around.
-func period(frequency string, every time.Duration, now time.Time) string {
-	if frequency == "daily" && every >= 7*24*time.Hour {
-		frequency = "weekly" // background exploration is weekly on the free plan
-	}
+// A member's chosen frequency only limits unsolicited suggestions.
+func period(frequency string, now time.Time) string {
 	switch frequency {
 	case "daily":
 		return now.Format("2006-01-02")
@@ -533,12 +473,7 @@ func (s *Service) sweep(ctx context.Context) error {
 		return err
 	}
 	return errors.Join(
-		queue(`SELECT i.id FROM intentions i JOIN agents a ON a.profile_id = i.profile_id
-			JOIN profiles p ON p.id = i.profile_id
-			WHERE i.status = 'active' AND i.next_explore_at <= $1 AND a.paused_at IS NULL
-			  AND (i.expires_at IS NULL OR i.expires_at > $1) AND p.deleted_at IS NULL AND p.suspended_at IS NULL
-			ORDER BY i.next_explore_at LIMIT 200`, 0,
-			func(id uuid.UUID) river.JobArgs { return ExploreArgs{IntentionID: id, Scheduled: true} }),
+		s.changes(ctx),
 		// Work a pause held back, and questions a human has now decided.
 		queue(`SELECT v.id FROM investigations v JOIN agents x ON x.profile_id = v.seeker_id JOIN agents y ON y.profile_id = v.candidate_id
 			LEFT JOIN intentions i ON i.id = v.seeker_intention_id LEFT JOIN intentions j ON j.id = v.candidate_intention_id
@@ -550,52 +485,5 @@ func (s *Service) sweep(ctx context.Context) error {
 					OR EXISTS (SELECT 1 FROM investigation_messages m WHERE m.investigation_id = v.id AND m.kind = 'question' AND m.created_at > v.updated_at)))
 			ORDER BY v.updated_at LIMIT 200`, 0,
 			func(id uuid.UUID) river.JobArgs { return AdvanceArgs{id} }),
-		queue(`SELECT p.id FROM profiles p JOIN agents a ON a.profile_id = p.id WHERE p.onboarding_step = 'done' AND p.discoverable
-			AND p.created_at > $1::timestamptz - interval '3 days' AND p.suspended_at IS NULL AND p.deleted_at IS NULL AND a.paused_at IS NULL
-			AND (NOT p.synthetic OR p.test_cohort IS NOT NULL) ORDER BY random() LIMIT 200`, 24*time.Hour,
-			func(id uuid.UUID) river.JobArgs { return NewcomerArgs{id} }),
-		s.queueWanderers(ctx, now),
 	)
-}
-
-func (s *Service) queueWanderers(ctx context.Context, now time.Time) error {
-	// A member's last browser visit must never determine whether their
-	// agent gets a turn. Check every eligible agent, skipping those that
-	// already searched this period. Only daily schedules depend on plan.
-	rows, err := s.DB.Query(ctx, `SELECT p.id, COALESCE(c.frequency, 'weekly'),
-			ARRAY(SELECT substr(e.dedupe_key, 8) FROM world_events e WHERE e.profile_id = p.id AND e.dedupe_key LIKE 'wander/%' ORDER BY e.seq DESC LIMIT 1)
-		FROM profiles p JOIN agents a ON a.profile_id = p.id LEFT JOIN discovery_controls c ON c.profile_id = p.id
-		WHERE p.onboarding_step = 'done' AND p.discoverable AND p.suspended_at IS NULL AND p.deleted_at IS NULL AND (NOT p.synthetic OR p.test_cohort IS NOT NULL)
-		  AND a.paused_at IS NULL AND a.autonomy <> 'selective' AND COALESCE(c.serendipity_enabled, true)
-		  AND EXISTS (SELECT 1 FROM memories m WHERE m.profile_id = p.id AND m.visibility = 'shareable' AND m.category IN ('interests', 'background', 'objectives', 'experiences'))
-		ORDER BY p.id`)
-	if err != nil {
-		return err
-	}
-	type due struct {
-		ID        uuid.UUID
-		Frequency string
-		Last      []string
-	}
-	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[due])
-	if err != nil {
-		return err
-	}
-	for _, d := range list {
-		p := period(d.Frequency, 0, now)
-		if d.Frequency == "daily" {
-			every, err := s.plans.ExploreEvery(ctx, s.DB, d.ID)
-			if err != nil {
-				return err
-			}
-			p = period(d.Frequency, every, now)
-		}
-		if slices.Contains(d.Last, p) {
-			continue
-		}
-		if _, err := s.Jobs.Insert(ctx, WanderArgs{d.ID, p}, once(24*time.Hour)); err != nil {
-			return err
-		}
-	}
-	return nil
 }

@@ -67,27 +67,60 @@ func parallel(n int, fn func(i int) error) (ok, limited int, other error) {
 	return int(good.Load()), int(full.Load()), other
 }
 
-func TestLastSlotGoesToOne(t *testing.T) {
+func TestLastFollowUpGoesToOne(t *testing.T) {
 	t.Parallel()
 	e := testkit.New(t)
 	s := entitlement.New(e.Deps)
 	me, other := e.Member(t, "Maya").ID, e.Member(t, "Noah").ID
-	for i := range 2 {
-		if err := consume(e, s, me, entitlement.ProactiveDiscovery, fmt.Sprint("early", i)); err != nil {
+	for i := range 9 {
+		if err := consume(e, s, me, entitlement.Investigation, fmt.Sprint("early", i)); err != nil {
 			t.Fatal(err)
 		}
 	}
 	ok, limited, err := parallel(100, func(i int) error {
-		return consume(e, s, me, entitlement.ProactiveDiscovery, fmt.Sprint("race", i))
+		return consume(e, s, me, entitlement.Investigation, fmt.Sprint("race", i))
 	})
 	if ok != 1 || limited != 99 || err != nil {
 		t.Fatalf("ok=%d limited=%d err=%v", ok, limited, err)
 	}
-	if a := used(t, e, s, me, entitlement.ProactiveDiscovery); a.Used != 3 || *a.Limit != 3 {
+	if a := used(t, e, s, me, entitlement.Investigation); a.Used != 10 || *a.Limit != 10 {
 		t.Fatalf("%+v", a)
 	}
-	if a := used(t, e, s, other, entitlement.ProactiveDiscovery); a.Used != 0 {
+	if a := used(t, e, s, other, entitlement.Investigation); a.Used != 0 {
 		t.Fatal("someone else was charged")
+	}
+}
+
+func TestDiscoveryUsageIsUncappedAndIdempotentOnBothPlans(t *testing.T) {
+	t.Parallel()
+	e := testkit.New(t)
+	s := entitlement.New(e.Deps)
+	for _, plan := range []string{entitlement.Free, entitlement.Premium} {
+		me := e.Member(t, plan).ID
+		if plan == entitlement.Premium {
+			e.Exec(t, `INSERT INTO subscriptions (profile_id, status) VALUES ($1, 'active')`, me)
+		}
+		e.Exec(t, `INSERT INTO usage_counters VALUES ($1, 'proactive_discovery', date_trunc('month', $2::timestamptz AT TIME ZONE 'UTC')::date, 300)`, me, e.Clock.Now())
+		ok, limited, err := parallel(20, func(i int) error {
+			return consume(e, s, me, entitlement.ProactiveDiscovery, fmt.Sprint(i%5))
+		})
+		if ok != 20 || limited != 0 || err != nil {
+			t.Fatal(plan, ok, limited, err)
+		}
+		if a := used(t, e, s, me, entitlement.ProactiveDiscovery); a.Limit != nil || a.ResetsAt != nil || a.Used != 305 {
+			t.Fatalf("%s discoveries: %+v", plan, a)
+		}
+		// The monthly report starts fresh, but retrying last month's receipt
+		// must not make an old introduction look new.
+		e.Clock.Advance(32 * 24 * time.Hour)
+		for _, ref := range []string{"0", "new"} {
+			if err := consume(e, s, me, entitlement.ProactiveDiscovery, ref); err != nil {
+				t.Fatal(plan, err)
+			}
+		}
+		if a := used(t, e, s, me, entitlement.ProactiveDiscovery); a.Limit != nil || a.ResetsAt != nil || a.Used != 1 {
+			t.Fatalf("%s new month: %+v", plan, a)
+		}
 	}
 }
 
@@ -131,44 +164,34 @@ func TestRetriesCountOnce(t *testing.T) {
 	}
 }
 
-func TestPeriodsResetInUTC(t *testing.T) {
+func TestMonthlyLimitResetsInUTC(t *testing.T) {
 	t.Parallel()
 	e := testkit.New(t)
-	now := time.Date(2027, 1, 31, 23, 59, 59, 0, time.UTC) // a Sunday
+	now := time.Date(2027, 1, 31, 23, 59, 59, 0, time.UTC)
 	e.Deps.Clock = func() time.Time { return now }
 	s := entitlement.New(e.Deps)
 	me := e.Member(t, "Maya").ID
-	for i := range 3 {
-		if err := consume(e, s, me, entitlement.ProactiveDiscovery, fmt.Sprint(i)); err != nil {
+	for i := range 10 {
+		if err := consume(e, s, me, entitlement.Investigation, fmt.Sprint(i)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := consume(e, s, me, entitlement.Exploration, "a"); err != nil {
+	if err := consume(e, s, me, entitlement.Investigation, "11"); !entitlement.LimitReached(err) {
 		t.Fatal(err)
 	}
-	if err := consume(e, s, me, entitlement.ProactiveDiscovery, "4"); !entitlement.LimitReached(err) {
-		t.Fatal(err)
-	}
-	if err := consume(e, s, me, entitlement.Exploration, "b"); !entitlement.LimitReached(err) {
-		t.Fatal(err)
-	}
-	february := time.Date(2027, 2, 1, 0, 0, 0, 0, time.UTC) // also a Monday
-	for _, kind := range []string{entitlement.ProactiveDiscovery, entitlement.Exploration} {
-		if a := used(t, e, s, me, kind); !a.ResetsAt.Equal(february) {
-			t.Fatalf("%s resets %v", kind, a.ResetsAt)
-		}
+	february := time.Date(2027, 2, 1, 0, 0, 0, 0, time.UTC)
+	if a := used(t, e, s, me, entitlement.Investigation); !a.ResetsAt.Equal(february) {
+		t.Fatalf("investigation limit resets %v", a.ResetsAt)
 	}
 	now = february
-	for kind, ref := range map[string]string{entitlement.ProactiveDiscovery: "4", entitlement.Exploration: "b"} {
-		if err := consume(e, s, me, kind, ref); err != nil {
-			t.Fatal(kind, err)
-		}
-		if a := used(t, e, s, me, kind); a.Used != 1 {
-			t.Fatalf("%s used %d", kind, a.Used)
-		}
+	if err := consume(e, s, me, entitlement.Investigation, "11"); err != nil {
+		t.Fatal(err)
+	}
+	if a := used(t, e, s, me, entitlement.Investigation); a.Used != 1 {
+		t.Fatalf("investigations used %d", a.Used)
 	}
 	// A retry after midnight of something counted before it stays counted once.
-	if err := consume(e, s, me, entitlement.ProactiveDiscovery, "0"); err != nil || used(t, e, s, me, entitlement.ProactiveDiscovery).Used != 1 {
+	if err := consume(e, s, me, entitlement.Investigation, "0"); err != nil || used(t, e, s, me, entitlement.Investigation).Used != 1 {
 		t.Fatal("a late retry was counted again")
 	}
 }
@@ -224,17 +247,6 @@ func TestPremiumDependsOnStatusAndTime(t *testing.T) {
 			t.Errorf("%s %v: %s %v", c.status, c.end, got, err)
 		}
 	}
-	e.Exec(t, `UPDATE subscriptions SET status = 'active', current_period_end = NULL`)
-	if a := used(t, e, s, me, entitlement.ProactiveDiscovery); a.Limit != nil {
-		t.Error("Premium discoveries should show no fixed limit")
-	}
-	e.Exec(t, `INSERT INTO usage_counters VALUES ($1, 'proactive_discovery', date_trunc('month', $2::timestamptz)::date, 300)`, me, e.Clock.Now())
-	if err := consume(e, s, me, entitlement.ProactiveDiscovery, "x"); !entitlement.LimitReached(err) || strings.Contains(err.Error(), "with Premium") {
-		t.Error("fair use:", err)
-	}
-	if every, _ := s.ExploreEvery(ctx, e.Deps.DB, me); every != 6*time.Hour {
-		t.Error(every)
-	}
 }
 
 func TestEnforceKeepsTheMostImportant(t *testing.T) {
@@ -273,9 +285,9 @@ func TestEnforceKeepsTheMostImportant(t *testing.T) {
 }
 
 func TestPolicyFromEnvironment(t *testing.T) {
-	env := map[string]string{"FREE_DISCOVERIES": "5", "PREMIUM_EXPLORE_EVERY_HOURS": "2"}
+	env := map[string]string{"FREE_ACTIVE_INTENTIONS": "5", "PREMIUM_INVESTIGATIONS": "200"}
 	p, err := entitlement.PolicyFrom(func(k string) string { return env[k] })
-	if err != nil || p.Free.Discoveries != 5 || p.Premium.ExploreEvery != 2*time.Hour || p.Free.AgentMessages != 100 {
+	if err != nil || p.Free.ActiveIntentions != 5 || p.Premium.Investigations != 200 || p.Free.AgentMessages != 100 {
 		t.Fatal(p, err)
 	}
 	for _, bad := range []string{"many", "-1", "1.5"} {
@@ -295,17 +307,17 @@ func TestLimitReachedCarriesTheAllowance(t *testing.T) {
 	e := testkit.New(t)
 	s := entitlement.New(e.Deps)
 	who := e.Member(t, "Maya").ID
-	for i := range 3 {
-		if err := consume(e, s, who, entitlement.ProactiveDiscovery, fmt.Sprint(i)); err != nil {
+	for i := range 10 {
+		if err := consume(e, s, who, entitlement.Investigation, fmt.Sprint(i)); err != nil {
 			t.Fatal(err)
 		}
 	}
 	var got httpx.Error
-	if err := consume(e, s, who, entitlement.ProactiveDiscovery, "4"); !errors.As(err, &got) {
+	if err := consume(e, s, who, entitlement.Investigation, "11"); !errors.As(err, &got) {
 		t.Fatalf("got %v", err)
 	}
 	a, ok := got.Allowance.(entitlement.Allowance)
-	if !ok || a.Used != 3 || a.Limit == nil || *a.Limit != 3 || a.ResetsAt == nil {
+	if !ok || a.Used != 10 || a.Limit == nil || *a.Limit != 10 || a.ResetsAt == nil {
 		t.Fatalf("%+v", got.Allowance)
 	}
 	if errors.Is(got, httpx.Error{Code: "other"}) {
