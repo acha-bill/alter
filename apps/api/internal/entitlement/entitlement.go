@@ -79,7 +79,7 @@ func (s *Service) Plan(ctx context.Context, q db.Querier, profile uuid.UUID) (st
 // notice a plan that ran out while nothing else happened.
 func (s *Service) PlanAt(ctx context.Context, q db.Querier, profile uuid.UUID, at time.Time) (string, error) {
 	var premium bool
-	err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM subscriptions s WHERE s.profile_id = $1 AND `+PremiumSQL+`)`,
+	err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM subscriptions s WHERE s.profile_id = $1 AND `+premiumSQL+`)`,
 		profile, at).Scan(&premium)
 	if err != nil {
 		return "", err
@@ -90,13 +90,13 @@ func (s *Service) PlanAt(ctx context.Context, q db.Querier, profile uuid.UUID, a
 	return Free, nil
 }
 
-// PremiumSQL is true for a row s of subscriptions that grants Premium at $2.
+// premiumSQL is true for a row s of subscriptions that grants Premium at $2.
 //
 // For an active subscription current_period_end is the end of the paid period, with
 // three days of slack in case Stripe's renewal event is late. For past_due, billing
 // stores the end of the grace period there instead. A null end never lapses; only
 // the development switch writes one.
-const PremiumSQL = `(
+const premiumSQL = `(
 	(s.status IN ('active', 'trialing') AND (s.current_period_end IS NULL OR s.current_period_end + interval '3 days' > $2))
 	OR (s.status = 'past_due' AND s.current_period_end > $2))`
 

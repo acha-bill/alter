@@ -12,7 +12,8 @@ it('describes use with and without a limit', () => {
   expect(share({ used: 5, limit: 3, resets_at: null })).toBe(1)
 })
 
-it('offers ongoing discovery and uncapped introductions on both plans', () => {
+it('offers ongoing discovery, uncapped introductions and chance conversations on both plans', () => {
+  expect(comparison).toContainEqual({ what: 'Chance conversations on the island', free: 'No limit', premium: 'No limit' })
   expect(comparison).toContainEqual({ what: 'Introductions', free: 'No limit', premium: 'No limit' })
   expect(comparison).toContainEqual({ what: 'Looking while you’re away', free: 'Ongoing', premium: 'Ongoing' })
 })

@@ -17,7 +17,7 @@ export const comparison = [
   { what: 'Introductions', free: 'No limit', premium: 'No limit' },
   { what: 'Follow-up questions your agent asks for you, a month', free: '10', premium: '300' },
   { what: 'Looking while you’re away', free: 'Ongoing', premium: 'Ongoing' },
-  { what: 'Chance conversations on the island per 24 hours', free: 'Up to 6', premium: 'Up to 12' },
+  { what: 'Chance conversations on the island', free: 'No limit', premium: 'No limit' },
   { what: 'Writing to people you have met', free: 'Always free', premium: 'Always free' },
   { what: 'Answering introductions, plans and groups', free: 'Always free', premium: 'Always free' },
   { what: 'Privacy, blocking and reporting', free: 'The same', premium: 'The same' },

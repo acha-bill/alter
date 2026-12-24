@@ -106,9 +106,8 @@ func TestWalkWithoutIntentions(t *testing.T) {
 	e.Clock.Advance(time.Hour)
 	checkIsland(t, e.Network.Meet(ctx))
 	if e.Count(t, `SELECT count(*) FROM island_encounters`) != 1 {
-		t.Fatal("ignored pair cooldown")
+		t.Fatal("restarted the same conversation without a new visit")
 	}
-	e.Clock.Advance(6 * time.Hour)
 	e.Network.Island = fixedStop("pier")
 	finishWalk(t, e, prepareWalk(t, e))
 	if e.Count(t, `SELECT count(*) FROM visible_island_encounters`) != 2 {
@@ -172,7 +171,7 @@ func TestWalkControlsAndConcurrentReservations(t *testing.T) {
 	}
 }
 
-func TestWalkCrowdAndDailyCap(t *testing.T) {
+func TestWalkCrowdReservesEachAgentOnce(t *testing.T) {
 	e := networktest.WithEngine(t, &testWriter{})
 	ctx := context.Background()
 	e.Exec(t, `WITH members AS (INSERT INTO profiles(auth_subject,email,first_name,onboarding_step,location)
@@ -187,36 +186,42 @@ func TestWalkCrowdAndDailyCap(t *testing.T) {
 	if e.Count(t, `SELECT count(*) FROM (SELECT profile_id FROM island_seats GROUP BY 1 HAVING count(*)>1) x`) != 0 {
 		t.Fatal("double booked in crowd")
 	}
-	// Six completed conversations in the past day, all older than the pair cooldown.
-	e.Exec(t, `UPDATE island_encounters SET state='closed',started_at=now()-interval '8 hours'`)
-	e.Exec(t, `UPDATE island_seats SET active=false`)
-	e.Exec(t, `INSERT INTO island_turns(encounter_id,ordinal,speaker_id,body,published_at)
- SELECT encounter_id,0,profile_id,'Hello',now()-interval '8 hours' FROM island_seats WHERE seat=0`)
-	for range 5 {
-		e.Exec(t, `WITH copies AS (SELECT id,gen_random_uuid() AS new_id FROM island_encounters WHERE district='cafe'),
- new_chats AS (INSERT INTO island_encounters(id,live,district,category,state,started_at,updated_at,next_at,expires_at)
- SELECT new_id,true,'pier','friendship','closed',now()-interval '7 hours',now(),now(),now() FROM copies RETURNING id),
- seats AS (INSERT INTO island_seats(encounter_id,profile_id,seat,active)
- SELECT n.id,s.profile_id,s.seat,false FROM new_chats n JOIN copies c ON c.new_id=n.id JOIN island_seats s ON s.encounter_id=c.id
- RETURNING encounter_id,profile_id,seat)
- INSERT INTO island_turns(encounter_id,ordinal,speaker_id,body,published_at)
- SELECT encounter_id,0,profile_id,'Hello',now()-interval '7 hours' FROM seats WHERE seat=0`)
+}
+
+// Run actual turns with a local test writer. One member is Free and the
+// other Premium. They keep crossing paths without advancing the day.
+func TestSpontaneousChatsHaveNoPlanQuota(t *testing.T) {
+	e, a, b := islandPair(t)
+	e.Exec(t, `INSERT INTO subscriptions(profile_id,status) VALUES ($1,'active')`, b.ID)
+	stops := []fixedStop{"market", "pier", "cafe"}
+	for i := range 14 {
+		e.Network.Island = stops[i%len(stops)]
+		id := prepareWalk(t, e)
+		finishWalk(t, e, id)
+		checkIsland(t, e.Network.Meet(context.Background()))
+		if e.Count(t, `SELECT count(*) FROM island_encounters`) != i+1 {
+			t.Fatal("same pair restarted without leaving")
+		}
+		e.Clock.Advance(time.Minute)
 	}
-	checkIsland(t, e.Network.Meet(ctx))
-	if e.Count(t, `SELECT count(*) FROM island_seats WHERE active`) != 0 {
-		t.Fatal("daily cap ignored")
+	for _, member := range []testkit.Member{a, b} {
+		if n := e.Count(t, `SELECT count(*) FROM island_seats s JOIN island_encounters e ON e.id=s.encounter_id
+			WHERE s.profile_id=$1 AND e.state='closed' AND e.started_at>$2::timestamptz-interval '24 hours'
+			AND EXISTS (SELECT 1 FROM island_turns t WHERE t.encounter_id=e.id AND t.published_at IS NOT NULL)`, member.ID, e.Clock.Now()); n != 14 {
+			t.Fatalf("got %d published chats for one member, want 14", n)
+		}
 	}
-	// A Premium agent has more conversations, without changing who matches.
-	e.Exec(t, `INSERT INTO subscriptions(profile_id,status) SELECT id,'active' FROM profiles LIMIT 4`)
-	checkIsland(t, e.Network.Meet(ctx))
-	if e.Count(t, `SELECT count(*) FROM island_seats WHERE active`) < 2 ||
-		e.Count(t, `SELECT count(*) FROM island_seats WHERE active AND profile_id NOT IN (SELECT profile_id FROM subscriptions)`) != 0 {
-		t.Fatal("only Premium agents should have capacity for a seventh conversation")
-	}
-	e.Clock.Advance(25 * time.Hour)
-	checkIsland(t, e.Network.Meet(ctx))
-	if e.Count(t, `SELECT count(*) FROM island_seats WHERE active`) == 0 {
-		t.Fatal("rolling day never reset")
+}
+
+func TestNewArrivalCanChatImmediately(t *testing.T) {
+	e, _, b := islandPair(t)
+	finishWalk(t, e, prepareWalk(t, e))
+	e.Exec(t, `UPDATE agents SET paused_at=now() WHERE profile_id=$1`, b.ID)
+	visitor := e.Person(t, "Cy")
+	e.Exec(t, `INSERT INTO discovery_controls(profile_id,social_mode) VALUES($1,'outgoing')`, visitor.ID)
+	id := prepareWalk(t, e)
+	if e.Count(t, `SELECT count(*) FROM island_seats WHERE encounter_id=$1 AND profile_id=$2 AND active`, id, visitor.ID) != 1 {
+		t.Fatal("new arrival could not join a fresh conversation")
 	}
 }
 

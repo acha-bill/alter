@@ -67,7 +67,7 @@ The following represent the principal decisions established during product ideat
 | Premium active intentions | 10 |
 | Proactive introductions | Unlimited on both plans |
 | Active intentions | Ongoing on both plans, triggered by changes and encounters |
-| Spontaneous conversations | Up to six on Free or twelve on Premium in a rolling 24 hours |
+| Spontaneous conversations | No quota on either plan. A pair can meet again on a fresh visit. |
 | Memory | Persistent, editable and permission-controlled |
 | Authentication | Supabase Auth only |
 | Hosting | Railway for the web app, API, workers, PostgreSQL and object storage |

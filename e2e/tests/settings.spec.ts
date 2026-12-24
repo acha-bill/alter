@@ -105,7 +105,7 @@ test('billing: closed for sale, for sale, and Premium', async ({ page }) => {
   await expect(page.getByRole('button', { name: /Get Premium/ })).toHaveCount(0)
   await expect(page.getByRole('row', { name: 'Introductions No limit No limit' })).toBeVisible()
   await expect(page.getByRole('row', { name: 'Looking while you’re away Ongoing Ongoing' })).toBeVisible()
-  await expect(page.getByRole('row', { name: /Chance conversations.*Up to 6 Up to 12/ })).toBeVisible()
+  await expect(page.getByRole('row', { name: 'Chance conversations on the island No limit No limit' })).toBeVisible()
   await check(page, 'billing-closed')
   world.billing.enabled = true
   await page.reload()

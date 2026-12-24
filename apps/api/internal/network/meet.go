@@ -12,7 +12,6 @@ import (
 	"github.com/riverqueue/river"
 
 	"alter/internal/catalog"
-	"alter/internal/entitlement"
 	"alter/internal/llm"
 	"alter/internal/platform/config"
 	"alter/internal/platform/db"
@@ -44,20 +43,15 @@ type walker struct {
 	PassiveSeed, MayMeet     bool
 }
 
-// Count even a cancelled chat if it actually started. Cooldowns regulate
-// conversations only, never the agent's own movements.
-var walkersSQL = `SELECT p.id,a.id,a.personality_id,p.timezone,COALESCE(c.social_mode,'balanced'),
+// An interrupted attempt backs off briefly to avoid retrying a failed
+// model call every tick. Successful conversations never spend a quota.
+const walkersSQL = `SELECT p.id,a.id,a.personality_id,p.timezone,COALESCE(c.social_mode,'balanced'),
  COALESCE(c.serendipity_categories,'{}'),COALESCE(c.excluded_categories,'{}'),COALESCE(c.excluded_topics,'{}'),p.synthetic AND p.test_cohort IS NULL,
  p.discoverable AND p.location IS NOT NULL AND a.autonomy<>'selective'
  AND COALESCE(c.spontaneous_enabled,true) AND COALESCE(c.serendipity_enabled,true)
  AND NOT EXISTS (SELECT 1 FROM island_seats x JOIN island_encounters e ON e.id=x.encounter_id
  WHERE x.profile_id=p.id AND e.live AND e.interrupted AND e.state='cancelled'
- AND e.started_at>$1::timestamptz-interval '5 minutes')
- AND (SELECT count(*) < CASE WHEN EXISTS (
-   SELECT 1 FROM subscriptions s WHERE s.profile_id=p.id AND ` + strings.ReplaceAll(entitlement.PremiumSQL, "$2", "$1") + `
- ) THEN 12 ELSE 6 END AND COALESCE(max(e.started_at)<=$1::timestamptz-interval '10 minutes',true)
- FROM island_seats s JOIN island_encounters e ON e.id=s.encounter_id WHERE s.profile_id=p.id AND e.live AND e.started_at>$1::timestamptz-interval '24 hours'
- AND EXISTS(SELECT 1 FROM island_turns t WHERE t.encounter_id=e.id AND t.published_at IS NOT NULL)) AS may_meet
+ AND e.started_at>$1::timestamptz-interval '5 minutes') AS may_meet
  FROM profiles p JOIN agents a ON a.profile_id=p.id LEFT JOIN discovery_controls c ON c.profile_id=p.id
  WHERE ` + world.IdleWalkerSQL
 
@@ -123,12 +117,13 @@ func (s *Service) Meet(ctx context.Context) error {
 	// Keep the current stop and the three preceding distinct public stops.
 	var arrived []uuid.UUID
 	if len(walkers) > 0 {
-		rows, err := s.DB.Query(ctx, `INSERT INTO island_walks AS w(agent_id,walk_day,stops)
-    SELECT a.id,o.day::date,ARRAY[o.stop] FROM unnest($2::uuid[],$3::text[],$4::text[]) o(id,stop,day)
+		rows, err := s.DB.Query(ctx, `INSERT INTO island_walks AS w(agent_id,walk_day,stops,arrived_at)
+    SELECT a.id,o.day::date,ARRAY[o.stop],$1 FROM unnest($2::uuid[],$3::text[],$4::text[]) o(id,stop,day)
     JOIN agents a ON a.id=o.id JOIN profiles p ON p.id=a.profile_id
     WHERE `+world.IdleWalkerSQL+`
     ORDER BY a.id FOR SHARE OF a
     ON CONFLICT(agent_id) DO UPDATE SET walk_day=EXCLUDED.walk_day,
+     arrived_at=CASE WHEN w.stops[1]<>EXCLUDED.stops[1] THEN EXCLUDED.arrived_at ELSE w.arrived_at END,
      stops=CASE WHEN w.walk_day<>EXCLUDED.walk_day THEN EXCLUDED.stops
        ELSE EXCLUDED.stops || (array_remove(w.stops,EXCLUDED.stops[1]))[1:3] END
     WHERE w.walk_day<>EXCLUDED.walk_day OR w.stops[1]<>EXCLUDED.stops[1] RETURNING agent_id`, now, walkers, places, days)
@@ -209,18 +204,24 @@ func (s *Service) reserve(ctx context.Context, d catalog.District, party []walke
 		if err != nil || len(free) != len(ids) || slices.ContainsFunc(free, func(w walker) bool { return !w.MayMeet }) {
 			return err
 		}
+		// A pair that just said goodbye needs a fresh encounter. Another
+		// visitor at this stop can strike up a conversation immediately.
 		var skip bool
 		err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM profiles p JOIN profiles q ON p.id<q.id
+  JOIN agents ap ON ap.profile_id=p.id LEFT JOIN island_walks wp ON wp.agent_id=ap.id
+  JOIN agents aq ON aq.profile_id=q.id LEFT JOIN island_walks wq ON wq.agent_id=aq.id
   LEFT JOIN discovery_controls pc ON pc.profile_id=p.id
   LEFT JOIN discovery_controls qc ON qc.profile_id=q.id
-  WHERE p.id=ANY($1) AND q.id=ANY($1) AND (is_blocked(p.id,q.id)
+  WHERE p.id=ANY($1) AND q.id=ANY($1) AND (wp.stops[1] IS DISTINCT FROM $2 OR wq.stops[1] IS DISTINCT FROM $2
+  OR is_blocked(p.id,q.id)
   OR (p.synthetic AND q.synthetic AND (p.test_cohort IS NULL OR p.test_cohort IS DISTINCT FROM q.test_cohort))
   OR ST_DWithin(p.location,q.location,1000.0*LEAST(COALESCE(pc.max_distance_km,25),COALESCE(qc.max_distance_km,25))) IS NOT TRUE
   OR EXISTS (SELECT 1 FROM connections WHERE a_id=p.id AND b_id=q.id AND ended_at IS NOT NULL)
   OR EXISTS (SELECT 1 FROM investigations v WHERE (v.seeker_id,v.candidate_id) IN ((p.id,q.id),(q.id,p.id))
      AND (v.closed_reason='contact_ended' OR (v.state='closed' AND v.closed_reason IS DISTINCT FROM 'stopped')))
   OR EXISTS(SELECT 1 FROM island_seats x JOIN island_seats y USING(encounter_id) JOIN island_encounters e ON e.id=x.encounter_id
-     WHERE x.profile_id=p.id AND y.profile_id=q.id AND e.live AND e.started_at>$2::timestamptz-interval '6 hours' AND e.state<>'cancelled')))`, ids, now).Scan(&skip)
+     WHERE x.profile_id=p.id AND y.profile_id=q.id AND e.live AND e.district=$2
+     AND e.started_at>=GREATEST(wp.arrived_at,wq.arrived_at) AND e.state<>'cancelled')))`, ids, d.ID).Scan(&skip)
 		if err != nil || skip {
 			return err
 		}

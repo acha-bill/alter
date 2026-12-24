@@ -68,7 +68,7 @@ func TestBackgroundWalkRespectsControls(t *testing.T) {
 	}
 }
 
-func TestBackgroundConversationAndCooldown(t *testing.T) {
+func TestBackgroundConversationAndReunion(t *testing.T) {
 	e, _, _ := islandPair(t)
 	runBackground(t, e, network.MeetArgs{})
 	e.Network.Island = fixedStop("pier")
@@ -80,9 +80,14 @@ func TestBackgroundConversationAndCooldown(t *testing.T) {
 		e.Clock.Advance(5 * time.Second)
 		runBackground(t, e, network.SpeakArgs{})
 	}
+	if e.Count(t, `SELECT count(*) FROM island_encounters WHERE state='closed'`) != 1 || len(e.Engine.(*testWriter).calls) != 4 {
+		t.Fatal("the market conversation did not finish")
+	}
 	runBackground(t, e, network.MeetArgs{})
-	if e.Count(t, `SELECT count(*) FROM island_walks WHERE stops[1]='pier'`) != 2 || e.Count(t, `SELECT count(*) FROM island_encounters WHERE state='closed'`) != 1 || len(e.Engine.(*testWriter).calls) != 4 {
-		t.Fatal("agents must finish, then keep walking during the chat cooldown")
+	if e.Count(t, `SELECT count(*) FROM island_walks WHERE stops[1]='pier'`) != 2 ||
+		e.Count(t, `SELECT count(*) FROM visible_island_encounters WHERE district='pier' AND state='talking'`) != 1 ||
+		len(e.Engine.(*testWriter).calls) != 5 {
+		t.Fatal("the agents should be able to talk when they meet again at the pier")
 	}
 }
 

@@ -33,7 +33,7 @@ The proposed launch price remains subject to commercial validation.
 | Privacy controls | Included | Included |
 | All supported intention categories | Included | Included |
 | Messages to your own agent per month | 100 | 3,000 |
-| Spontaneous island conversations per rolling 24 hours | Up to 6 | Up to 12 |
+| Spontaneous island conversations | Unlimited | Unlimited |
 | Active intentions | 1 | 10 |
 | Proactive introductions | Unlimited | Unlimited |
 | Pursuit of active intentions | Ongoing | Ongoing |

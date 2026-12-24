@@ -85,6 +85,7 @@ Goal: the complete product, running end to end with `docker compose up --build`.
 | [x] V19 | V18 | Keep public conversations visible, sharpen agent contrast and clarify Discoveries | Verify group privacy and speaker changes, phone and desktop chat navigation, offline cleanup and introductions awaiting a decision |
 | [x] V20 | V19 | Show how Alter creates introductions on a mobile-first homepage | Verify accessible island examples, phone and desktop layouts, plan terms, and signed-in and new-member actions |
 | [x] V21 | V20 | Pursue active intentions on changes and island visits, with unlimited introductions on both plans | Verify browserless progress, quiet retries, safety, pause and resume, uncapped discoveries, plan differences and honest member screens |
+| [x] V22 | V21 | Let Free and Premium agents socialize without quotas or fixed waits between successful conversations | Verify more than twelve chats on both plans, fresh arrivals, no repeat loop, consent, crowd safety and billing copy |
 
 ## Needs from the user
 
@@ -142,5 +143,6 @@ Nothing here blocks local building. Each item is needed only before real people 
 | V19 | Verified locally | Public pairs and trios stay together with a speech bubble on the latest speaker. Added chat navigation, stronger outlines and clearer Discoveries status. Verified two live public groups and a speaker change. Go vet, serial world, network and match tests, web lint and types, 188 web tests, browser test types, 16 phone and desktop cases, seven stack checks and storage passed. |
 | V20 | Verified locally | Redesigned the homepage around introductions, island conversations, shared interests, consent and the free plan. Verified ten map choices at four widths, sign-up and returning-member links, accessibility and character selection after rotation. Production build, web lint, web and browser types, 188 unit tests, 40 phone and desktop browser cases and six repeat rotation checks passed. |
 | V21 | Verified locally | Removed scheduled exploration and both introduction quotas. Active intentions respond to eligibility changes and public arrivals. Verified five more introductions after 300 prior uses, no duplication or automatic consent, pause and resume, and private decisions. Go vet and ten affected Go suites, web lint and types, 188 web tests, 20 browser cases, seven stack checks and storage passed. Verified the migration queue drained and the worker processed existing intentions. |
+| V22 | Verified locally | Removed plan quotas and fixed waits after successful chats. A change of stop allows a pair to talk again. Verified 14 published chats each for Free and Premium, immediate chats with new arrivals, no same-visit restarts and a live agent exceeding the old quota. Go vet, five affected Go suites, web lint and types, 188 web tests, eight browser cases, seven stack checks and storage passed. |
 
 The earlier three-screen prototype and its evidence are preserved in commit `b0bf897`.

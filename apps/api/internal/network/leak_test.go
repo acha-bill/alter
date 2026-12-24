@@ -203,11 +203,10 @@ func TestSerendipity(t *testing.T) {
 			if c.sql != "" {
 				e.Exec(t, c.sql)
 			}
-			for range 2 { // once per period, however often the sweep runs
-				if _, err := e.Deps.Jobs.Insert(context.Background(), sweep, nil); err != nil {
-					t.Fatal(err)
-				}
-				e.WorkJobs(t)
+			// Exercise Ana's unsolicited suggestion twice. A full sweep also
+			// starts Ben's intentional search, which can claim this pair first.
+			for range 2 {
+				runBackground(t, e, network.WanderArgs{ProfileID: ana.ID})
 			}
 			if n := e.Count(t, `SELECT count(*) FROM discoveries WHERE profile_id = $1`, ana.ID); n != c.want {
 				t.Errorf("%d cards, want %d", n, c.want)
@@ -219,5 +218,3 @@ func TestSerendipity(t *testing.T) {
 		})
 	}
 }
-
-var sweep = network.SweepArgs{}
