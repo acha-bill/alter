@@ -37,14 +37,29 @@ func (s *Service) queueEmail(ctx context.Context, tx pgx.Tx, profile, id uuid.UU
 	if s.Config.Email.Disabled {
 		return nil
 	}
+	var tz string
+	var needsPreferences bool
+	err := tx.QueryRow(ctx, `
+		SELECT p.timezone, np.profile_id IS NULL
+		FROM profiles p LEFT JOIN notification_preferences np ON np.profile_id = p.id
+		WHERE p.id = $1 AND NOT p.synthetic AND p.email_verified_at IS NOT NULL
+			AND p.suspended_at IS NULL AND p.deleted_at IS NULL`, profile).Scan(&tz, &needsPreferences)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if needsPreferences {
+		// The first fallback needs a stable unsubscribe token. A concurrent settings change wins.
+		if _, err := tx.Exec(ctx, `INSERT INTO notification_preferences (profile_id) VALUES ($1)
+			ON CONFLICT (profile_id) DO NOTHING`, profile); err != nil {
+			return err
+		}
+	}
 	p, err := loadPreferences(ctx, tx, profile)
 	if err != nil || !p.EmailEnabled || slices.Contains(p.MutedKinds, kind) {
 		return err
-	}
-	var synthetic bool
-	var tz string
-	if err := tx.QueryRow(ctx, `SELECT synthetic, timezone FROM profiles WHERE id = $1`, profile).Scan(&synthetic, &tz); err != nil || synthetic {
-		return err // test members have no mailbox
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO email_deliveries (notification_id, updated_at) VALUES ($1, $2)`, id, now); err != nil {
 		return err
@@ -85,7 +100,8 @@ type recipient struct {
 func (s *Service) recipient(ctx context.Context, q db.Querier, id uuid.UUID) (recipient, error) {
 	r := recipient{ID: id}
 	err := q.QueryRow(ctx, `
-		SELECT p.email, p.timezone, p.suspended_at IS NULL AND p.deleted_at IS NULL AND NOT p.synthetic AND np.email_enabled, np.unsubscribe_token
+		SELECT p.email, p.timezone, p.suspended_at IS NULL AND p.deleted_at IS NULL
+			AND NOT p.synthetic AND p.email_verified_at IS NOT NULL AND np.email_enabled, np.unsubscribe_token
 		FROM profiles p JOIN notification_preferences np ON np.profile_id = p.id WHERE p.id = $1`, id).
 		Scan(&r.Email, &r.Timezone, &r.Active, &r.Token)
 	if errors.Is(err, pgx.ErrNoRows) {

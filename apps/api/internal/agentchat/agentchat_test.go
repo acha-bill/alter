@@ -224,13 +224,21 @@ func TestModelSeesOnlyWhatIsRelevant(t *testing.T) {
 	}
 }
 
+func TestEmailOptOutGoesThroughSettings(t *testing.T) {
+	e := networktest.New(t)
+	m := e.Person(t, "Ana")
+	r := say(t, e, m, "Turn off emails")
+	if !strings.Contains(r.Reply.Body, "Settings") || e.Count(t, `SELECT count(*) FROM notification_preferences WHERE NOT email_enabled`) != 0 {
+		t.Error("expected directions to Settings without changing the member's preference")
+	}
+}
+
 func TestControlsPauseAndReminder(t *testing.T) {
 	e := networktest.New(t)
 	m := e.Person(t, "Ana")
 	for text, check := range map[string]string{
 		"Be more selective":                 `SELECT count(*) FROM agents WHERE autonomy = 'selective'`,
 		"Stop suggesting golf":              `SELECT count(*) FROM discovery_controls WHERE 'golf' = ANY (excluded_topics)`,
-		"Turn off emails":                   `SELECT count(*) FROM notification_preferences WHERE NOT email_enabled`,
 		"Remind me to call Sam tomorrow":    `SELECT count(*) FROM reminders`,
 		"No more serendipitous suggestions": `SELECT count(*) FROM discovery_controls WHERE NOT serendipity_enabled`,
 	} {

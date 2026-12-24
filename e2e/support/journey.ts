@@ -136,7 +136,7 @@ export async function meetAgent(someone: Someone, { interest, hears, search }: S
 export async function sendOut({ page, agent }: Someone) {
   await tap(page, `Send ${agent} out`)
   await heading(page, `${agent} is out in the World`)
-  await tap(page, 'Open the World')
+  await tap(page, 'Enable notifications')
   await expect(page).toHaveURL(/\/world$/)
 }
 

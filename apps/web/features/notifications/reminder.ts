@@ -33,10 +33,8 @@ export const upcoming = (all: readonly Reminder[]) =>
 
 /** Where a reminder turns up, for the choices this member has made. */
 export function arrival(preferences: Preferences | undefined): string {
-  const here = 'At that time, your agent puts it in your notifications here in Say Hi For Me.'
-  if (!preferences) return here
-  if (!preferences.email_enabled) return `${here} It is not emailed, because your emails are off.`
-  if (preferences.muted_kinds.includes('follow_up')) return `${here} It is not emailed, because “Afterwards and reminders” is off in your notification settings.`
-  if (preferences.email_mode === 'summary') return `${here} If push can’t reach a device and the reminder is unread, it goes in your next daily email at 18:00.`
-  return `${here} If push can’t reach a device, you get an email${preferences.quiet_start ? ', held until your quiet hours end' : ''}.`
+  const here = 'Your reminder appears in Notifications at the time you chose.'
+  if (preferences?.muted_kinds.includes('follow_up')) return `${here} Alerts for reminders are off in Settings.`
+  if (preferences?.quiet_start && preferences.quiet_end) return `${here} Alerts wait until quiet hours end at ${preferences.quiet_end}.`
+  return here
 }

@@ -53,7 +53,7 @@ export const connectionTo = (n: number, who: Json, conversation = uid(1)): Json 
 export async function enter(page: Page, start: Partial<Omit<Related, 'calls' | 'push'>> = {}): Promise<Related> {
   const world = Object.assign(await signIn(page), {
     chats: [], messages: {}, plans: [], groups: [], connections: [], blocks: [], reports: [], notifications: [], ideas: [], reminders: [], loseAnswers: 0,
-    preferences: { email_enabled: false, email_mode: 'summary', muted_kinds: [], quiet_start: null, quiet_end: null, hide_content: true },
+    preferences: { email_enabled: true, email_mode: 'immediate', muted_kinds: [], quiet_start: null, quiet_end: null, hide_content: true },
     billing: {
       plan: 'free', enabled: false, status: 'none', price: { amount: 999, currency: 'CAD', interval: 'month' }, renews_at: null, cancels_at_period_end: false,
       usage: { intentions: { used: 1, limit: 1, resets_at: null }, discoveries: { used: 1, limit: null, resets_at: null }, messages: { used: 12, limit: 100, resets_at: '2027-01-01T00:00:00Z' }, investigations: { used: 0, limit: 10, resets_at: '2027-01-01T00:00:00Z' } },

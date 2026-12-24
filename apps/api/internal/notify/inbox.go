@@ -90,7 +90,7 @@ type Preferences struct {
 }
 
 func loadPreferences(ctx context.Context, q db.Querier, profile uuid.UUID) (Preferences, error) {
-	p := Preferences{EmailMode: "summary", MutedKinds: []string{}, HideContent: true}
+	p := Preferences{EmailEnabled: true, EmailMode: "immediate", MutedKinds: []string{}, HideContent: true}
 	err := q.QueryRow(ctx, `SELECT email_enabled, email_mode, muted_kinds, to_char(quiet_start, 'HH24:MI'),
 		to_char(quiet_end, 'HH24:MI'), hide_content FROM notification_preferences WHERE profile_id = $1`, profile).
 		Scan(&p.EmailEnabled, &p.EmailMode, &p.MutedKinds, &p.QuietStart, &p.QuietEnd, &p.HideContent)

@@ -257,6 +257,10 @@ func TestGroupMessagesAreAnnouncedTheSameWay(t *testing.T) {
 	t.Parallel()
 	e := peopletest.New(t)
 	maya, noah, ines := e.Member(t, "Maya"), e.Member(t, "Noah"), e.Member(t, "Ines")
+	// Isolate Noah's pending digest from the other members' immediate alerts.
+	for _, member := range []testkit.Member{maya, ines} {
+		emailPrefs(t, e, member, map[string]any{"email_enabled": false})
+	}
 	a, _ := e.Introduce(t, maya, noah, "sports")
 	b, _ := e.Introduce(t, maya, ines, "sports")
 	g := testkit.Call[group.Group](t, e.Env, maya, "POST", "/v1/groups", map[string]any{"name": "Hikers", "purpose": "Hike", "category": "sports",

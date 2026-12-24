@@ -98,15 +98,18 @@ func TestOneAlertPerEvent(t *testing.T) {
 	}
 }
 
-func TestEmailIsOptInAndMutable(t *testing.T) {
+func TestEmailFallbackDefaultsAndPreferences(t *testing.T) {
 	t.Parallel()
-	e := peopletest.New(t)
-	maya := e.Member(t, "Maya")
+	e, maya, attempts := pushEnv(t)
 	p := testkit.Call[notify.Preferences](t, e.Env, maya, "GET", "/v1/notifications/preferences", nil, 200)
-	if p.EmailEnabled || !p.HideContent || p.EmailMode != "summary" || p.QuietStart != nil {
+	if !p.EmailEnabled || !p.HideContent || p.EmailMode != "immediate" || p.QuietStart != nil {
 		t.Fatalf("defaults %+v", p)
 	}
 	send(t, e, maya, notice("default"))
+	e.WorkJobs(t)
+	if got := e.Mail.Take(); attempts.Load() != 0 || len(got) != 1 || got[0].To != maya.Email || got[0].UnsubscribeURL == "" {
+		t.Fatal("a member without a push device should receive one immediate email with an unsubscribe link")
+	}
 	save(t, e, maya, map[string]any{"muted_kinds": []string{"discovery"}})
 	send(t, e, maya, notice("muted"))
 	e.WorkJobs(t)
@@ -127,6 +130,23 @@ func TestEmailIsOptInAndMutable(t *testing.T) {
 	}
 }
 
+func TestEmailFallbackRequiresVerifiedMailbox(t *testing.T) {
+	t.Parallel()
+	e := peopletest.New(t)
+	maya, noah := e.Member(t, "Maya"), e.Member(t, "Noah")
+	send(t, e, maya, notice("before"))
+	e.Exec(t, `UPDATE profiles SET email_verified_at = NULL WHERE id = $1`, maya.ID)
+	e.Exec(t, `UPDATE profiles SET synthetic = true WHERE id = $1`, noah.ID)
+	send(t, e, maya, notice("after"))
+	send(t, e, noah, notice("synthetic"))
+	e.WorkJobs(t)
+	if e.Count(t, `SELECT count(*) FROM notifications`) != 3 ||
+		e.Count(t, `SELECT count(*) FROM email_deliveries`) != 1 ||
+		e.Count(t, `SELECT count(*) FROM email_deliveries WHERE state = 'suppressed'`) != 1 || len(e.Mail.Take()) != 0 {
+		t.Fatal("only active members with a verified mailbox should receive fallback email")
+	}
+}
+
 func TestEmailContentPrivacy(t *testing.T) {
 	t.Parallel()
 	e := peopletest.New(t)
@@ -136,7 +156,6 @@ func TestEmailContentPrivacy(t *testing.T) {
 	n.Link = "/discoveries/" + d.String()
 	n.Title = "Milo met <Daniel>"
 
-	save(t, e, maya, nil)
 	send(t, e, maya, n)
 	e.WorkJobs(t)
 	m := e.Mail.Take()[0]
@@ -280,7 +299,6 @@ func TestUnsubscribe(t *testing.T) {
 	t.Parallel()
 	e := peopletest.New(t)
 	maya := e.Member(t, "Maya")
-	save(t, e, maya, nil)
 	send(t, e, maya, notice("a"))
 	e.WorkJobs(t)
 	link := e.Mail.Take()[0].UnsubscribeURL
@@ -481,6 +499,11 @@ func TestInAppOnlyNotifications(t *testing.T) {
 	}
 
 	e.Notify.Config.Email.Disabled = true
+	ines := e.Member(t, "Ines")
+	send(t, e, ines, notice("new-default"))
+	if got := testkit.Call[notify.Preferences](t, e.Env, ines, "GET", "/v1/notifications/preferences", nil, 200); got.EmailEnabled {
+		t.Fatal("fallback must be unavailable by default without a provider")
+	}
 	send(t, e, maya, notice("new-immediate"))
 	send(t, e, noah, notice("new-summary"))
 	if e.Count(t, `SELECT count(*) FROM email_deliveries`) != 2 || e.Count(t, `SELECT count(*) FROM river_job WHERE kind IN ('notify.email','notify.digest')`) != 2 {
@@ -504,7 +527,7 @@ func TestInAppOnlyNotifications(t *testing.T) {
 	}
 	save(t, e, maya, map[string]any{"email_enabled": false, "muted_kinds": []string{"discovery"}})
 	send(t, e, maya, notice("muted"))
-	if e.Count(t, `SELECT count(*) FROM notifications`) != 4 {
+	if e.Count(t, `SELECT count(*) FROM notifications`) != 5 {
 		t.Fatal("in-app mute preferences were ignored")
 	}
 }

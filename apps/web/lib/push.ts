@@ -6,6 +6,10 @@ const ownerKey = 'sayhiforme.push.owner'
 let currentMember: string | undefined
 let registering: AbortController | undefined
 
+export function notificationPromptKey(member: string) {
+  return `sayhiforme.push.dismissed.${member}`
+}
+
 function applicationKey(value: string) {
   const bytes = atob(value.replace(/-/g, '+').replace(/_/g, '/'))
   return Uint8Array.from(bytes, (c) => c.charCodeAt(0))
@@ -39,10 +43,40 @@ async function registration() {
   ])
 }
 
+// A stalled browser API (including pushManager.subscribe) must not trap a
+// member on the arrival screen. Never time out the member's permission choice.
+async function withDeviceDeadline<T>(request: AbortController, operation: Promise<T>) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      request.abort()
+      reject(new Error('Device check timed out'))
+    }, 8000)
+  })
+  try {
+    return await Promise.race([operation, timeout])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 export async function deviceStatus(member: string, signal: AbortSignal) {
+  const request = new AbortController()
+  const cancel = () => request.abort()
+  signal.throwIfAborted()
+  signal.addEventListener('abort', cancel, { once: true })
+  try {
+    return await withDeviceDeadline(request, readDeviceStatus(member, request.signal))
+  } finally {
+    signal.removeEventListener('abort', cancel)
+  }
+}
+
+async function readDeviceStatus(member: string, signal: AbortSignal) {
   const support = pushSupport()
   if (support !== 'supported') return { state: support } as const
   const { enabled, public_key } = await call(api.GET('/v1/notifications/push', { signal }))
+  if ((!enabled || !public_key) && localStorage.getItem(ownerKey) !== member) return { state: 'unavailable' as const }
   const worker = await registration()
   if (!worker?.pushManager) return { state: 'unavailable' as const }
   const subscription = await worker.pushManager.getSubscription()
@@ -69,24 +103,29 @@ export async function enablePush(member: string, publicKey: string) {
   registering = request
   const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission()
   if (permission !== 'granted') return permission
+  request.signal.throwIfAborted()
+  await withDeviceDeadline(request, subscribe(member, publicKey, request.signal))
+  return permission
+}
+
+async function subscribe(member: string, publicKey: string, signal: AbortSignal) {
   const worker = await registration()
   if (!worker?.pushManager) throw new Error('Service worker unavailable')
   const old = await worker.pushManager.getSubscription()
-  request.signal.throwIfAborted()
+  signal.throwIfAborted()
   if (old && !(await old.unsubscribe())) throw new Error('Cannot replace subscription')
-  request.signal.throwIfAborted()
+  signal.throwIfAborted()
   const subscription = await worker.pushManager.subscribe({
     userVisibleOnly: true,
     applicationServerKey: applicationKey(publicKey),
   })
   try {
-    await saveSubscription(member, subscription, request.signal)
+    await saveSubscription(member, subscription, signal)
     localStorage.setItem(ownerKey, member)
   } catch (error) {
     await subscription.unsubscribe().catch(() => false)
     throw error
   }
-  return permission
 }
 
 // Stop browser delivery even when the session expired or the API is offline.

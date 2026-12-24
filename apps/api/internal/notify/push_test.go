@@ -184,7 +184,6 @@ func pushEnv(t *testing.T, paths ...string) (*peopletest.Env, testkit.Member, *a
 func TestPushFirst(t *testing.T) {
 	t.Parallel()
 	e, m, attempts := pushEnv(t, "ok", "gone", "unavailable")
-	save(t, e, m, nil)
 	send(t, e, m, notice("one"))
 	e.WorkJobs(t)
 	e.Exec(t, `UPDATE river_job SET state = 'available', attempt = 0, finalized_at = NULL WHERE kind = 'notify.push'`)
@@ -199,16 +198,16 @@ func TestPushFirst(t *testing.T) {
 func TestPushEmailFallback(t *testing.T) {
 	t.Parallel()
 	e, m, attempts := pushEnv(t, "missing", "redirect", "unavailable")
+	send(t, e, m, notice("default"))
+	e.WorkJobs(t)
+	if attempts.Load() != 3 || len(e.Mail.Take()) != 1 || e.Count(t, "SELECT count(*) FROM push_subscriptions") != 2 {
+		t.Fatal("failed push should fall back to one email by default without following redirects")
+	}
+	save(t, e, m, map[string]any{"email_enabled": false})
 	send(t, e, m, notice("opted-out"))
 	e.WorkJobs(t)
-	if attempts.Load() != 3 || len(e.Mail.Take()) != 0 || e.Count(t, "SELECT count(*) FROM push_subscriptions") != 2 {
-		t.Fatal("fallback ignored email opt-out or followed a redirect")
-	}
-	save(t, e, m, nil)
-	send(t, e, m, notice("immediate"))
-	e.WorkJobs(t)
-	if attempts.Load() != 5 || len(e.Mail.Take()) != 1 {
-		t.Fatal("failed push should queue one opted-in email")
+	if attempts.Load() != 5 || len(e.Mail.Take()) != 0 {
+		t.Fatal("fallback ignored email opt-out")
 	}
 	save(t, e, m, map[string]any{"email_mode": "summary"})
 	send(t, e, m, notice("digest"))

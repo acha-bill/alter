@@ -36,7 +36,7 @@ func (s *Service) compose(r recipient, items []pending, digest bool) (Email, err
 	inbox := base + "/notifications"
 	v := emailView{
 		Button: "Open Say Hi For Me", ButtonURL: inbox,
-		Why:         "You get this email because you turned on email notifications in Say Hi For Me.",
+		Why:         "Say Hi For Me sends email when a notification can’t reach your devices.",
 		SettingsURL: base + "/settings/notifications", StopURL: base + "/unsubscribe/" + r.Token.String(),
 	}
 	updates := "1 update"

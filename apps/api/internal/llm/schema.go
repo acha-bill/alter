@@ -75,7 +75,7 @@ func converseSchema() schema {
 			"text":            optText(),
 			"certainty":       optEnum("confirmed", "inferred"),
 			"control": optEnum(ControlAutonomy, ControlFrequency, ControlMaxDistance, ControlExcludeTopic, ControlIncludeTopic,
-				ControlExcludeCategory, ControlIncludeCategory, ControlSerendipity, ControlEmail, ControlQuietHours),
+				ControlExcludeCategory, ControlIncludeCategory, ControlSerendipity, ControlQuietHours),
 			"value": optText(),
 			"due":   optText(),
 		})),

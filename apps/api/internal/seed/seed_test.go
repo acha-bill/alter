@@ -9,6 +9,7 @@ import (
 
 	"alter/internal/app"
 	"alter/internal/catalog"
+	"alter/internal/peopletest"
 	"alter/internal/platform/config"
 	"alter/internal/platform/testkit"
 	"alter/internal/seed"
@@ -34,6 +35,7 @@ func start(t *testing.T) (*testkit.Env, *seed.Service) {
 	e := testkit.New(t)
 	e.Deps.Config.Env, e.Deps.Config.SeedMembers, e.Deps.Config.SeedAutopilot = config.Development, true, true
 	modules := app.Modules(e.Deps)
+	peopletest.CaptureMail(t, modules)
 	e.Use(modules...)
 	s := modules[len(modules)-1].(*seed.Service)
 	if err := s.Seed(context.Background()); err != nil {

@@ -20,6 +20,7 @@ import (
 	"alter/internal/network"
 	"alter/internal/notify"
 	"alter/internal/plan"
+	"alter/internal/platform"
 	"alter/internal/platform/db"
 	"alter/internal/platform/testkit"
 	"alter/internal/profile"
@@ -133,6 +134,20 @@ func (e *Env) Count(t testing.TB, sql string, args ...any) (n int) {
 		t.Fatal(err)
 	}
 	return n
+}
+
+// CaptureMail keeps integration tests with the full module list off the network.
+func CaptureMail(t testing.TB, modules []platform.Module) *Mailbox {
+	t.Helper()
+	for _, module := range modules {
+		if notices, ok := module.(*notify.Service); ok {
+			box := &Mailbox{}
+			notices.Mailer = box
+			return box
+		}
+	}
+	t.Fatal("missing notification service")
+	return nil
 }
 
 // Mailbox records email instead of sending it.

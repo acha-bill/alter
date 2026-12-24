@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expectAccessible } from '../support/axe'
 import { expect, test } from '../support/fixtures'
+import { expectPrivateNotification } from '../support/mail'
 import { apiFor, enter, expectNoSidewaysScroll, shot } from '../support/me'
 import { reviewPlan, showQuestions } from '../support/onboarding'
 
@@ -107,7 +108,7 @@ test('from a new account to the first search', async ({ page }) => {
   await heading(page, 'Pip is out in the World')
   await page.waitForTimeout(3000)
   await check(page, '19-arrival')
-  await tap(page, 'Open the World')
+  await tap(page, 'Enable notifications')
   await expect(page).toHaveURL(/\/world$/)
   await page.goto('/settings/profile')
   await expect(page.getByLabel('One line about you')).toHaveValue(headline)
@@ -131,7 +132,23 @@ test('skipping everything still leads to an agent', async ({ page }) => {
   test.setTimeout(90_000)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.setViewportSize({ width: 320, height: 640 })
-  await enter(page)
+  // A declined permission must still open the World and keep email fallback.
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'PushManager', { value: class {} })
+    Object.defineProperty(window, 'Notification', { value: {
+      permission: 'default',
+      requestPermission: async () => {
+        sessionStorage.setItem('permission-requests', String(Number(sessionStorage.getItem('permission-requests')) + 1))
+        return 'denied'
+      },
+    } })
+    Object.defineProperty(navigator, 'serviceWorker', { value: {
+      register: async () => undefined,
+      getRegistration: async () => ({ active: true, getNotifications: async () => [], pushManager: { getSubscription: async () => null } }),
+    } })
+  })
+  await page.route('**/v1/notifications/push', route => route.fulfill({ json: { enabled: true, public_key: 'AQID' } }))
+  const member = await enter(page)
   await giveName(page, 'Ada')
   await expectNoSidewaysScroll(page)
   await heading(page, 'Tell me about yourself')
@@ -152,10 +169,21 @@ test('skipping everything still leads to an agent', async ({ page }) => {
   await check(page, '21-skip-small')
   await tap(page, 'Finish without a search')
   await heading(page, 'Pip is ready')
-  await tap(page, 'Open the World')
+  await expect(page.getByRole('button', { name: /maybe later|not now|email/i })).toHaveCount(0)
+  await expect(page.getByText(/If we can’t reach any of your devices/)).toBeVisible()
+  expect(await page.evaluate(() => sessionStorage.getItem('permission-requests'))).toBeNull()
+  await tap(page, 'Enable notifications')
   await expect(page).toHaveURL(/\/world$/)
   const api = await apiFor(page)
+  expect(await page.evaluate(() => sessionStorage.getItem('permission-requests'))).toBe('1')
+  expect(await api('GET', '/v1/notifications/preferences')).toMatchObject({ email_enabled: true, email_mode: 'immediate', hide_content: true })
   expect((await api('GET', '/v1/intentions')).items).toEqual([])
+  const reminder = 'Private test reminder'
+  await api('POST', '/v1/reminders', { body: reminder, due_at: new Date(Date.now() + 3000).toISOString() })
+  await expectPrivateNotification(page.request, member.email, reminder)
+  await page.goto('/notifications')
+  await expect(page.getByRole('heading', { level: 1, name: 'Notifications' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Enable notifications' })).toHaveCount(0)
 })
 
 test('a failed save keeps what was typed and can be repeated', async ({ page }) => {

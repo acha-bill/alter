@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"alter/internal/peopletest"
 	"alter/internal/platform/testkit"
 )
 
@@ -16,7 +17,9 @@ func TestDecisionResumesTheInvestigation(t *testing.T) {
 		t.Run(c.decision, func(t *testing.T) {
 			t.Parallel()
 			e := testkit.New(t)
-			e.Use(Modules(e.Deps)...)
+			modules := Modules(e.Deps)
+			peopletest.CaptureMail(t, modules)
+			e.Use(modules...)
 			ana, ben := e.MemberWithAgent(t, "Ana", "Milo"), e.MemberWithAgent(t, "Ben", "Luna")
 			e.Exec(t, `UPDATE profiles SET location = 'SRID=4326;POINT(-79.38 43.65)', languages = '{en}'`)
 			testkit.Call[any](t, e, ben, "POST", "/v1/memories", map[string]any{"category": "background", "body": "Owns a tennis racket", "visibility": "ask"}, 201)

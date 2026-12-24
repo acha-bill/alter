@@ -20,7 +20,7 @@ beforeEach(() => {
 
 it('revokes delivery before remote sign-out and leaves this device alone', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Sign out my other devices' }))
-  expect(await screen.findByText(/Other devices are signed out and their push/)).toBeVisible()
+  expect(await screen.findByText(/Other devices are signed out and their notifications/)).toBeVisible()
   expect(actions.revoke).toHaveBeenCalledWith('others')
   expect(actions.revoke).toHaveBeenCalledBefore(actions.auth)
   expect(actions.auth).toHaveBeenCalledWith({ scope: 'others' })

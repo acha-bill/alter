@@ -26,8 +26,8 @@ export default function Page() {
         <p>If you <Link className="link" href="/terms#community-guidelines">report a problem</Link>, moderators can review what you submit. The report doesn’t show your name to the moderator, but the details you write could identify you.</p>
       </Clause>
       <Clause title="Notifications">
-        <p>If you turn on push notifications, we store the delivery address and encryption keys your browser provides. Your browser’s push service delivers an alert that leaves out names, messages and match details. Open your inbox to see the update.</p>
-        <p>If you choose email backup and none of your devices can receive an alert, Cloudflare or Resend may deliver an email to you. You can hide details in these emails, pause alerts during quiet hours or turn off delivery in <Link className="link" href="/settings/notifications">Notifications</Link>.</p>
+        <p>If you allow notifications on a device, we store the delivery address and encryption keys your browser provides. Your browser’s notification service delivers an alert that leaves out names, messages and match details. Open your inbox to see the update.</p>
+        <p>If none of your devices can receive a notification, we use Cloudflare or Resend to email you instead. Email backup is on by default. You can hide details in these emails, pause alerts during quiet hours or turn off email backup in <Link className="link" href="/settings/notifications">Notifications</Link>.</p>
       </Clause>
       <Clause title="Services we use">
         <p>Cloudflare routes requests to the site and helps protect it against abuse. When you sign in, Turnstile checks browser and network signals to distinguish people from automated traffic. We keep the verified session ID so you don’t repeat this check on every visit.</p>

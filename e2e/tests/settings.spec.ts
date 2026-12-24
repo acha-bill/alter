@@ -50,6 +50,7 @@ test('dating is available through intentions without a global switch', async ({ 
 
 test('without email delivery, notification choices still work in Say Hi For Me', async ({ page }) => {
   const world = await enter(page)
+  world.preferences.email_enabled = false
   await page.route('**/config.json', async route => {
     const response = await route.fetch()
     await route.fulfill({ response, json: { ...await response.json(), auth_url: '', email_enabled: false, billing_enabled: false } })
@@ -100,10 +101,10 @@ test('a member can register and remove this browser without sending an alert', a
     ? route.fulfill({ json: { enabled: true, public_key: 'AQID' } })
     : route.fallback())
   await page.goto('/settings/notifications')
-  await page.getByRole('button', { name: 'Turn on push notifications' }).click()
-  await expect(page.getByText(/Push notifications are on/)).toBeVisible()
+  await page.getByRole('button', { name: 'Enable notifications' }).click()
+  await expect(page.getByText('Notifications are on for this device.')).toBeVisible()
   await page.getByRole('button', { name: 'Turn off on this device' }).click()
-  await expect(page.getByRole('button', { name: 'Turn on push notifications' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Enable notifications' })).toBeVisible()
   expect(world.calls.filter(c => c.path === '/notifications/push').map(c => c.method)).toEqual(['PUT', 'DELETE'])
 })
 
@@ -115,12 +116,16 @@ test('notification choices, quiet hours and the message kind', async ({ page }) 
   })
   await page.goto('/settings/notifications')
   await expect(page.getByRole('switch', { name: 'New messages' })).toHaveAccessibleDescription('Someone wrote to you and you have not read it after 10 minutes.')
-  await page.getByRole('switch', { name: 'Send me backup emails' }).click()
+  const backup = page.getByRole('switch', { name: 'Send me backup emails' })
+  await expect(backup).toBeChecked()
+  await backup.click()
+  await expect.poll(() => world.preferences.email_enabled).toBe(false)
+  await backup.click()
   await expect(page.getByRole('switch', { name: 'Hide private details in emails' })).toBeChecked()
   await page.getByRole('switch', { name: 'Pause alerts during quiet hours' }).click()
   await expect(page.getByText('Saved. Alerts pause from 22:00 until 08:00.')).toBeVisible()
   await page.getByRole('switch', { name: 'New messages' }).click()
-  await expect.poll(() => world.preferences).toEqual({ email_enabled: true, email_mode: 'summary', muted_kinds: ['message'], quiet_start: '22:00', quiet_end: '08:00', hide_content: true })
+  await expect.poll(() => world.preferences).toEqual({ email_enabled: true, email_mode: 'immediate', muted_kinds: ['message'], quiet_start: '22:00', quiet_end: '08:00', hide_content: true })
   await check(page, 'settings-notifications')
 })
 

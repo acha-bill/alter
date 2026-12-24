@@ -7,7 +7,7 @@ import { DeviceAlerts } from './device-alerts'
 const api = vi.hoisted(() => ({ GET: vi.fn(), PUT: vi.fn(), DELETE: vi.fn() }))
 vi.mock('@/lib/api/client', () => ({ api, call: (request: unknown) => request }))
 vi.mock('@/lib/auth/session', () => ({ useSession: () => ({ session: { user: { id: 'alice' } } }) }))
-const email = vi.hoisted(() => ({ enabled: true, optedIn: false }))
+const email = vi.hoisted(() => ({ enabled: true, optedIn: true }))
 vi.mock('@/features/settings/use-settings', () => ({
   useNotificationOptions: () => ({ email: email.enabled }),
   usePreferences: () => ({ data: { email_enabled: email.optedIn } }),
@@ -29,7 +29,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   active = false
   email.enabled = true
-  email.optedIn = false
+  email.optedIn = true
   const sub = { endpoint, toJSON: () => ({ keys }), unsubscribe, options: { applicationServerKey: new Uint8Array([1, 2]).buffer } }
   unsubscribe.mockImplementation(async () => { active = false; return true })
   subscribe.mockImplementation(async () => { active = true; return sub })
@@ -57,7 +57,7 @@ afterEach(() => {
 
 it('asks only on a click, posts the browser keys and removes the endpoint and visible alerts on disable', async () => {
   mount()
-  const enable = await screen.findByRole('button', { name: 'Turn on push notifications' })
+  const enable = await screen.findByRole('button', { name: 'Enable notifications' })
   expect(permission.requestPermission).not.toHaveBeenCalled()
   fireEvent.click(enable)
   expect(permission.requestPermission).toHaveBeenCalledOnce()
@@ -65,41 +65,92 @@ it('asks only on a click, posts the browser keys and removes the endpoint and vi
   expect(subscribe).toHaveBeenCalledWith({ userVisibleOnly: true, applicationServerKey: new Uint8Array([1, 2]) })
   expect(api.PUT).toHaveBeenCalledWith('/v1/notifications/push', expect.objectContaining({ body: { endpoint, keys } }))
   fireEvent.click(off)
-  await screen.findByText('Push notifications are off on this device.')
+  await screen.findByText('Notifications are off on this device.')
   expect(api.DELETE).toHaveBeenCalledWith('/v1/notifications/push', expect.objectContaining({ body: { endpoint } }))
   expect(unsubscribe).toHaveBeenCalledOnce()
   expect(close).toHaveBeenCalledOnce()
 })
 
-it('offers opt-in email after denial and remembers a dismissal', async () => {
-  permission.requestPermission.mockImplementation(async () => (permission.permission = 'denied'))
+it.each(['denied', 'default'])('remembers a %s response without offering another choice', async (answer) => {
+  permission.requestPermission.mockImplementation(async () => (permission.permission = answer))
   const view = mount(true)
-  fireEvent.click(await screen.findByRole('button', { name: 'Turn on push notifications' }))
-  expect(await screen.findByText(/Notifications are blocked/)).toBeVisible()
-  expect(screen.getByRole('link', { name: 'Set up email backup' })).toHaveAttribute('href', '/settings/notifications#email')
+  const enable = await screen.findByRole('button', { name: 'Enable notifications' })
+  expect(screen.getAllByRole('button')).toHaveLength(1)
+  expect(screen.queryByRole('link')).toBeNull()
+  expect(permission.requestPermission).not.toHaveBeenCalled()
+  fireEvent.click(enable)
+  expect(permission.requestPermission).toHaveBeenCalledOnce()
+  expect(await screen.findByRole('status')).toHaveTextContent('We’ll email you if none of your devices can receive a notification.')
+  expect(screen.queryByRole('button')).toBeNull()
+  expect(screen.queryByRole('link')).toBeNull()
   expect(subscribe).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
+  expect(api.PUT).not.toHaveBeenCalled()
+  expect(localStorage.getItem('sayhiforme.push.dismissed.alice')).toBe('1')
   view.unmount()
   permission.permission = 'default'
+  api.GET.mockClear()
   mount(true)
-  await waitFor(() => expect(api.GET).toHaveBeenCalledTimes(2))
-  expect(screen.queryByText(/Notifications are blocked/)).toBeNull()
+  await waitFor(() => expect(api.GET).toHaveBeenCalled())
+  expect(screen.queryByRole('button')).toBeNull()
 })
 
-it('explains Home Screen installation and avoids offering unavailable email', async () => {
+it('keeps Settings available after onboarding and leaves existing email opt-outs alone', async () => {
+  email.optedIn = false
+  localStorage.setItem('sayhiforme.push.dismissed.alice', '1')
+  const view = mount(true)
+  await waitFor(() => expect(api.GET).toHaveBeenCalled())
+  expect(screen.queryByRole('button')).toBeNull()
+  view.unmount()
+  permission.requestPermission.mockResolvedValue('default')
+  mount()
+  fireEvent.click(await screen.findByRole('button', { name: 'Enable notifications' }))
+  expect(await screen.findByText('Notifications are off on this device.')).toBeVisible()
+  expect(screen.queryByText(/email/i)).toBeNull()
+  expect(api.PUT).not.toHaveBeenCalled()
+})
+
+it('does not promise an email to members who turned backup off', async () => {
+  email.optedIn = false
+  permission.requestPermission.mockResolvedValue('default')
+  mount(true)
+  fireEvent.click(await screen.findByRole('button', { name: 'Enable notifications' }))
+  expect(await screen.findByRole('status')).toHaveTextContent('You’ll find updates in your inbox.')
+  expect(screen.queryByText(/email/i)).toBeNull()
+  expect(api.PUT).not.toHaveBeenCalled()
+})
+
+it('does not offer another choice when registration fails', async () => {
+  api.PUT.mockRejectedValueOnce(new Error('failed'))
+  mount(true)
+  fireEvent.click(await screen.findByRole('button', { name: 'Enable notifications' }))
+  expect(await screen.findByRole('status')).toHaveTextContent('You can try again in Settings.')
+  expect(screen.queryByRole('button')).toBeNull()
+  expect(screen.queryByRole('link')).toBeNull()
+  expect(unsubscribe).toHaveBeenCalledOnce()
+  expect(api.PUT).toHaveBeenCalledOnce()
+})
+
+it('acknowledges a successful registration without offering to turn it off outside Settings', async () => {
+  mount(true)
+  fireEvent.click(await screen.findByRole('button', { name: 'Enable notifications' }))
+  expect(await screen.findByRole('status')).toHaveTextContent('Notifications are on for this device.')
+  expect(screen.queryByRole('button')).toBeNull()
+  expect(api.PUT).toHaveBeenCalledOnce()
+})
+
+it('explains Home Screen installation in Settings without asking for permission', async () => {
   vi.stubGlobal('navigator', { userAgent: 'iPhone' })
   email.enabled = false
-  mount(true)
+  mount()
   expect(await screen.findByText(/Add to Home Screen/)).toBeVisible()
-  expect(screen.getByText(/Email backup is unavailable/)).toBeVisible()
-  expect(screen.queryByRole('link')).toBeNull()
+  expect(screen.queryByRole('button')).toBeNull()
   expect(permission.requestPermission).not.toHaveBeenCalled()
 })
 
 it('does not offer push when the server has no keys', async () => {
   api.GET.mockResolvedValue({ enabled: false, public_key: '' })
   mount()
-  expect(await screen.findByText(/Push notifications are unavailable/)).toBeVisible()
+  expect(await screen.findByText(/Notifications are unavailable/)).toBeVisible()
   expect(screen.queryByRole('button')).toBeNull()
 })
 

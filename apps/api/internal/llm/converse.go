@@ -891,7 +891,7 @@ func (r *Rules) control(in ConverseInput, text string, v opener) (ConverseResult
 		}
 	}
 	if emailOffRE.MatchString(text) {
-		return set(ControlEmail, "off", "I'll stop emailing you. Messages still appear here.")
+		return ConverseResult{Reply: "Open Settings, then Notifications, and turn off “Send me backup emails”.", settled: true}, true
 	}
 	if m := serendipityRE.FindStringSubmatch(text); m != nil {
 		w := strings.ToLower(m[1])

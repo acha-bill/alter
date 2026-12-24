@@ -1881,8 +1881,15 @@ export interface components {
             created_at: string;
         };
         NotificationPreferences: {
+            /**
+             * @description Send backup email when no device accepts the notification.
+             * @default true
+             */
             email_enabled: boolean;
-            /** @enum {unknown} */
+            /**
+             * @default immediate
+             * @enum {unknown}
+             */
             email_mode: "immediate" | "summary";
             muted_kinds: components["schemas"]["Lines"];
             /** @description HH:MM in the member's timezone */

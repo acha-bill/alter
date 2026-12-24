@@ -42,7 +42,7 @@ Members can adjust sharing before sending their agent out. Settings → What I s
 
 ### First trip
 
-Describe the proposed search in the agent’s voice. Use the chosen map district, the actual draft and the member’s constraints. Let the member change the plan or choose online introductions when there is no city. Start searching only after confirmation. Show the agent walking onto the island and let the member open the World immediately.
+Describe the proposed search in the agent’s voice. Use the chosen map district, the actual draft and the member’s constraints. Let the member change the plan or choose online introductions when there is no city. Start searching only after confirmation. Show the agent walking onto the island. Offer one **Enable notifications** button and explain that email covers missed alerts. Continue to the World even if the browser prompt is dismissed or unavailable.
 
 ## Application structure and navigation
 

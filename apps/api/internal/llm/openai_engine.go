@@ -580,8 +580,6 @@ func (c *Catalog) ValidControl(control, value string) bool {
 		return c.catByID[value] != nil && !c.catByID[value].Sensitive
 	case ControlSerendipity:
 		return value == "on" || value == "off"
-	case ControlEmail:
-		return value == "off"
 	case ControlQuietHours:
 		return quietValueRE.MatchString(value)
 	}

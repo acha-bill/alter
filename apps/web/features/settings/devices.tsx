@@ -36,13 +36,13 @@ export function Devices({ googleOnly }: { googleOnly: boolean }) {
         </Part>
       )}
       <Part title="Other devices">
-        <p>If you used Say Hi For Me on a shared or lost device, sign it out and stop its push notifications here. A page that is already open there can keep working for up to an hour.</p>
+        <p>If you used Say Hi For Me on a shared or lost device, sign it out and stop its notifications here. A page that is already open there can keep working for up to an hour.</p>
         <Button variant="secondary" busy={others.isPending} busyLabel="Signing them out" onClick={() => others.mutate()}>Sign out my other devices</Button>
         {others.data && (
           others.data.signedOut && others.data.alertsOff
-            ? <p role="status" className="font-bold text-moss-700">Other devices are signed out and their push notifications are off.</p>
+            ? <p role="status" className="font-bold text-moss-700">Other devices are signed out and their notifications are off.</p>
             : <Banner tone="problem" title={others.data.signedOut ? 'Other devices are signed out' : 'We couldn’t sign out your other devices'}>
-                {others.data.alertsOff ? 'Their push notifications are off.' : 'Other devices may still receive alerts.'} Check your connection and try again.
+                {others.data.alertsOff ? 'Their notifications are off.' : 'Other devices may still receive alerts.'} Check your connection and try again.
               </Banner>
         )}
       </Part>
@@ -51,7 +51,7 @@ export function Devices({ googleOnly }: { googleOnly: boolean }) {
         <ConfirmAction
           trigger={(open) => <Button variant="quiet" onClick={open}>Sign out everywhere, here too</Button>}
           title="Sign out everywhere?"
-          consequence="This turns off push notifications and signs you out on each device. If you’re offline, we can only sign you out here. Your agent keeps working."
+          consequence="This turns off notifications and signs you out on each device. If you’re offline, we can only sign you out here. Your agent keeps working."
           confirmLabel="Sign out everywhere"
           cancelLabel="Stay signed in"
           errorMessage={() => 'We couldn’t confirm sign-out. Check your connection and try again.'}
@@ -60,7 +60,7 @@ export function Devices({ googleOnly }: { googleOnly: boolean }) {
             if (!signedOut) await signOutHere()
             if (!alertsOff || !signedOut) {
               const status = signedOut ? 'You’re signed out.' : 'You’re signed out here. Other devices may still be signed in.'
-              const alerts = alertsOff ? 'Push notifications are off.' : 'Other devices may still receive alerts.'
+              const alerts = alertsOff ? 'Notifications are off on all devices.' : 'Other devices may still receive alerts.'
               toast({ tone: 'problem', message: status + ' ' + alerts + ' Sign back in to try again.' })
             }
             client.clear()

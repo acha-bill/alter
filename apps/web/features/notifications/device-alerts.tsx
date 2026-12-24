@@ -2,20 +2,20 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Button, ButtonLink, Icon } from '@/components'
+import { Button, Icon } from '@/components'
 import { useNotificationOptions, usePreferences } from '@/features/settings/use-settings'
 import { useSession } from '@/lib/auth/session'
-import { deviceStatus, disablePush, enablePush } from '@/lib/push'
+import { deviceStatus, disablePush, enablePush, notificationPromptKey } from '@/lib/push'
 
 const guidance = {
-  on: 'Push notifications are on. Tap one to open your inbox. Names and messages stay private.',
-  rotated: 'Reconnect this device to keep receiving private alerts. We’ve updated how this device connects.',
-  paused: 'This device is registered, but push delivery is temporarily unavailable.',
-  off: 'Get an alert when your agent finds someone or you have a new message, even when the app is closed. Names and messages stay private.',
+  on: 'Notifications are on for this device.',
+  rotated: 'Reconnect this device to keep receiving notifications.',
+  paused: 'Notifications are on for this device, but delivery is temporarily unavailable.',
+  off: 'Find out when your agent meets someone for you or you get a new message. Names and messages stay private.',
   install: 'On iPhone or iPad, open this site in Safari, tap Share, then Add to Home Screen. Open the new app and go to Settings → Notifications to turn on alerts.',
-  denied: 'Notifications are blocked. Allow them in your browser or device settings, then return here to turn them on.',
-  unsupported: 'This browser doesn’t support push notifications. Try a current browser on a device you use regularly.',
-  unavailable: 'Push notifications are unavailable right now. Your updates are still in your inbox.',
+  denied: 'Notifications are blocked on this device. Allow them in your browser or device settings, then return here to turn them on.',
+  unsupported: 'This browser doesn’t support notifications. Try another browser on a device you use regularly.',
+  unavailable: 'Notifications are unavailable on this device right now. Your updates are still in your inbox.',
 }
 
 export function DeviceAlerts({ invitation = false }: { invitation?: boolean }) {
@@ -27,8 +27,7 @@ export function DeviceAlerts({ invitation = false }: { invitation?: boolean }) {
 function Alerts({ member, invitation }: { member: string; invitation: boolean }) {
   const { email } = useNotificationOptions()
   const preferences = usePreferences()
-  const dismissedKey = `sayhiforme.push.dismissed.${member}`
-  const [hidden, setHidden] = useState(false)
+  const promptKey = notificationPromptKey(member)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const device = useQuery({
@@ -41,34 +40,41 @@ function Alerts({ member, invitation }: { member: string; invitation: boolean })
   if (!status) {
     if (invitation) return null
     return device.isError
-      ? <div><p>We couldn’t check alerts on this device.</p><Button variant="secondary" onClick={() => void device.refetch()}>Try again</Button></div>
+      ? <div><p>We couldn’t check notifications on this device.</p><Button variant="secondary" onClick={() => void device.refetch()}>Try again</Button></div>
       : <p role="status">Checking this device…</p>
   }
   const state = status.state
   const registered = state === 'on' || state === 'paused'
-  const canChange = state === 'off' || state === 'rotated' || registered
-  const emailOn = email && preferences.data?.email_enabled
-  const offerEmail = email && preferences.data?.email_enabled === false && !registered
-  if (invitation) {
-    if (hidden || state === 'on' || (!offerEmail && state !== 'off' && state !== 'rotated' && state !== 'install' && !message)) return null
-    try { if (localStorage.getItem(dismissedKey)) return null } catch { /* Keep the prompt dismissible for this visit. */ }
+  const canEnable = state === 'off' || state === 'rotated'
+  const fallback = email && preferences.data?.email_enabled
+    ? 'We’ll email you if none of your devices can receive a notification.'
+    : 'You’ll find updates in your inbox.'
+  if (invitation && !busy) {
+    if (message) return <p role="status" className="mb-6 text-bark">{message}</p>
+    if (!canEnable) return null
+    try { if (localStorage.getItem(promptKey)) return null } catch { return null }
   }
 
   async function change() {
     if (busy || !status) return
     setBusy(true)
     setMessage('')
+    // A dismissed browser prompt and an explicit turn-off are both choices.
+    // Settings stays available if the member wants to try again.
+    try { localStorage.setItem(promptKey, '1') } catch { /* Storage can be disabled. */ }
     try {
       if (status.state === 'off' || status.state === 'rotated') {
         const permission = await enablePush(member, status.publicKey)
-        if (permission === 'default') setMessage('Alerts are still off. You can try again whenever you’re ready.')
-        if (permission === 'denied') setMessage('Alerts are still off.')
+        if (invitation) setMessage(permission === 'granted' ? guidance.on : fallback)
+        else if (permission === 'default') setMessage('Notifications are off on this device.')
       } else if (registered) {
         await disablePush()
-        setMessage('Push notifications are off on this device.')
+        setMessage('Notifications are off on this device.')
       }
     } catch {
-      setMessage('We couldn’t save this change. Check your connection and try again.')
+      setMessage(invitation
+        ? `We couldn’t enable notifications on this device. ${fallback} You can try again in Settings.`
+        : 'We couldn’t save this change. Check your connection and try again.')
     } finally {
       await device.refetch()
       setBusy(false)
@@ -78,18 +84,12 @@ function Alerts({ member, invitation }: { member: string; invitation: boolean })
   const content = (
     <>
       <p className="text-bark">{guidance[state]}</p>
-      {invitation && !canChange && (
-        <p className="text-bark">{emailOn ? 'Email backup is on if none of your devices can receive an alert.' : email ? 'Turn on email backup to hear from your agent when push is unavailable.' : 'Email backup is unavailable. Check your inbox here for updates.'}</p>
+      {(canEnable || (registered && !invitation)) && (
+        <Button variant={registered ? 'secondary' : 'primary'} busy={busy} busyLabel={registered ? 'Turning off' : 'Turning on'} onClick={() => void change()}>
+          {registered ? 'Turn off on this device' : state === 'rotated' && !invitation ? 'Reconnect this device' : 'Enable notifications'}
+        </Button>
       )}
-      <div className="flex flex-wrap items-center gap-2">
-        {canChange && <Button variant={registered ? 'secondary' : 'primary'} busy={busy} busyLabel={registered ? 'Turning off' : 'Turning on'} onClick={() => void change()}>{registered ? 'Turn off on this device' : state === 'rotated' ? 'Reconnect this device' : 'Turn on push notifications'}</Button>}
-        {invitation && offerEmail && <ButtonLink href="/settings/notifications#email" variant="secondary">Set up email backup</ButtonLink>}
-        {invitation && <Button variant="quiet" onClick={() => {
-          setHidden(true)
-          try { localStorage.setItem(dismissedKey, '1') } catch { /* Private browsing. */ }
-        }}>Not now</Button>}
-      </div>
-      {message && <p role="status" className="font-bold">{message}</p>}
+      {!invitation && message && <p role="status" className="font-bold">{message}</p>}
     </>
   )
   if (!invitation) return <div className="space-y-3">{content}</div>

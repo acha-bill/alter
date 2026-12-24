@@ -19,3 +19,16 @@ export async function newestLink(request: APIRequestContext, address: string, co
   expect(link, 'the email contains a link').toBeTruthy()
   return link!.replaceAll('&amp;', '&')
 }
+
+/** Check the local worker's actual delivery without logging a message or its unsubscribe token. */
+export async function expectPrivateNotification(request: APIRequestContext, address: string, privateDetail: string) {
+  await expect.poll(async () => {
+    const [latest] = await messagesTo(request, address)
+    if (!latest) return false
+    const response = await request.get(`${MAILPIT}/api/v1/message/${latest.ID}`)
+    const { HTML, Text } = await response.json() as { HTML: string; Text: string }
+    if (!HTML.includes('/unsubscribe/')) return false
+    expect((HTML + Text).includes(privateDetail), 'email hides the reminder text').toBe(false)
+    return true
+  }, { message: 'a private fallback email arrived in Mailpit', timeout: 30_000 }).toBe(true)
+}

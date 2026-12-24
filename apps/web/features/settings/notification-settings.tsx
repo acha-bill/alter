@@ -74,7 +74,7 @@ function EmailChoices({ me, now }: { me: Me; now: Preferences }) {
         checked={shown.email_enabled}
         busy={emails.isPending}
         onChange={(email_enabled) => emails.mutate({ email_enabled })}
-        description={shown.email_enabled ? `If none of your devices can receive an alert, we’ll email ${me.email}. You can unsubscribe in any email.` : `Get an email at ${me.email} if none of your devices can receive a push notification.`}
+        description={shown.email_enabled ? `If none of your devices can receive an alert, we’ll email ${me.email}. You can unsubscribe in any email.` : `We won’t send notification emails to ${me.email}.`}
       />
       {shown.email_enabled && (
         <div className="animate-rise space-y-3">
@@ -94,7 +94,7 @@ function EmailChoices({ me, now }: { me: Me; now: Preferences }) {
           />
         </div>
       )}
-      <Saved save={emails}>{now.email_enabled ? 'Saved. Emails are on.' : 'Saved. Emails are off.'}</Saved>
+      <Saved save={emails}>{now.email_enabled ? 'Saved. Email backup is on.' : 'Saved. Email backup is off.'}</Saved>
     </Part>
   )
 }
@@ -120,7 +120,7 @@ function Quiet({ me, now }: { me: Me; now: Preferences }) {
         checked={shown}
         busy={save.isPending}
         onChange={(want) => (want ? set() : save.mutate({ quiet_start: null, quiet_end: null }))}
-        description={shown ? 'Push notifications and backup emails wait until quiet hours end. Your inbox still updates right away.' : 'Alerts can arrive at any hour.'}
+        description={shown ? 'Notifications wait until quiet hours end. Your inbox still updates right away.' : 'Alerts can arrive at any hour.'}
       />
       {shown && (
         <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); set() }}>

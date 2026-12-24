@@ -26,12 +26,12 @@ it('lists only what has not arrived, soonest first', () => {
   expect(upcoming([item('b', '2026-03-01T09:00:00Z'), item('done', '2026-01-01T09:00:00Z', true), item('a', '2026-02-01T09:00:00Z')]).map(({ id }) => id)).toEqual(['a', 'b'])
 })
 
-it('promises an email only when one will be sent', () => {
+it('explains reminder timing and muted alerts without asking about delivery methods', () => {
   const choices = { email_enabled: true, email_mode: 'immediate' as const, muted_kinds: [], quiet_start: null, quiet_end: null, hide_content: true }
-  expect(arrival(choices)).toContain('If push can’t reach a device, you get an email.')
-  expect(arrival({ ...choices, email_mode: 'summary' })).toContain('daily email at 18:00')
-  expect(arrival({ ...choices, email_enabled: false })).toContain('not emailed')
-  expect(arrival({ ...choices, muted_kinds: ['follow_up'] })).toContain('not emailed')
+  expect(arrival(choices)).toBe('Your reminder appears in Notifications at the time you chose.')
+  expect(arrival({ ...choices, email_enabled: false })).toBe(arrival(choices))
+  expect(arrival({ ...choices, quiet_start: '22:00', quiet_end: '08:00' })).toContain('quiet hours end at 08:00')
+  expect(arrival({ ...choices, muted_kinds: ['follow_up'] })).toContain('Alerts for reminders are off')
 })
 
 it('names languages whichever form is stored', () => {

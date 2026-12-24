@@ -250,12 +250,6 @@ func (a *apply) control(ctx context.Context, name, value string) error {
 			return httpx.Invalid("Choose selective, balanced or exploratory.")
 		}
 		return a.exec(ctx, `UPDATE agents SET autonomy = $2::text::autonomy, updated_at = $3 WHERE profile_id = $1`, value, a.Clock())
-	case llm.ControlEmail:
-		if value != "off" {
-			return httpx.Invalid("You can turn emails on in Settings, under Notifications.")
-		}
-		return a.exec(ctx, `INSERT INTO notification_preferences (profile_id, email_enabled) VALUES ($1, false)
-			ON CONFLICT (profile_id) DO UPDATE SET email_enabled = false`)
 	case llm.ControlQuietHours:
 		from, to, ok := strings.Cut(value, "-")
 		_, err1 := time.Parse("15:04", from)

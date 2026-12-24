@@ -232,7 +232,6 @@ const (
 	ControlExcludeCategory = "exclude_category" // category id
 	ControlIncludeCategory = "include_category" // category id, never a sensitive one
 	ControlSerendipity     = "serendipity"      // on, off
-	ControlEmail           = "email"            // off
 	ControlQuietHours      = "quiet_hours"      // HH:MM-HH:MM in the member's timezone
 )
 

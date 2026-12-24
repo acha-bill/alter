@@ -178,7 +178,7 @@ test('losing the connection shows the offline page', async ({ page, context }) =
 
 test('configuration and headers are safe', async ({ request }) => {
   const config = (await (await request.get('/config.json')).json()) as object
-  expect(Object.keys(config).sort()).toEqual(['auth_anon_key', 'auth_url', 'billing_enabled', 'environment', 'test_members'])
+  expect(Object.keys(config).sort()).toEqual(['auth_anon_key', 'auth_url', 'billing_enabled', 'email_enabled', 'environment', 'test_members'])
   const { 'content-security-policy': policy = '', ...headers } = (await request.get('/')).headers()
   expect(policy).toMatch(/script-src 'self' 'nonce-[^']+' 'strict-dynamic';/)
   expect(policy).toContain("frame-ancestors 'none'")

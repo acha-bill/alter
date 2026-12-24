@@ -73,7 +73,6 @@ func TestConverseProposals(t *testing.T) {
 		{"Stop suggesting crypto", ProposeSetControl, func(p Proposal) bool { return p.Control == ControlExcludeTopic && p.Value == "blockchain" }},
 		{"Stop suggesting networking events", ProposeSetControl, nil},
 		{"Don't message me between 10pm and 8am", ProposeSetControl, func(p Proposal) bool { return p.Control == ControlQuietHours && p.Value == "22:00-08:00" }},
-		{"stop sending me emails", ProposeSetControl, func(p Proposal) bool { return p.Control == ControlEmail && p.Value == "off" }},
 		{"suggest things weekly", ProposeSetControl, func(p Proposal) bool { return p.Control == ControlFrequency && p.Value == "weekly" }},
 		{"look up to 40 km away", ProposeSetControl, func(p Proposal) bool { return p.Control == ControlMaxDistance && p.Value == "40" }},
 

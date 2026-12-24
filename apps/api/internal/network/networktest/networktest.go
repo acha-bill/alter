@@ -23,6 +23,7 @@ import (
 	"alter/internal/memory"
 	"alter/internal/network"
 	"alter/internal/notify"
+	"alter/internal/peopletest"
 	"alter/internal/plan"
 	"alter/internal/platform/db"
 	"alter/internal/platform/testkit"
@@ -80,6 +81,7 @@ func build(t testing.TB, engine llm.Engine, log *slog.Logger) *Env {
 		t.Fatal(err)
 	}
 	e.People, e.Plans, e.Events, e.Notes = profile.New(d), entitlement.NewWithPolicy(d, policy), analytics.New(d), notify.New(d)
+	e.Notes.Mailer = &peopletest.Mailbox{}
 	e.Memories = memory.New(d, e.People)
 	e.Chats = chat.New(d, e.People, e.Events)
 	e.Network = network.New(d, cat, engine, rules, e.Memories, e.Plans, e.Notes, e.Events)
