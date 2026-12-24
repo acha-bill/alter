@@ -525,6 +525,13 @@ func TestEveryTableIsConsideredForExport(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, table := range tables {
+		// Staff credentials, short-lived approval tokens and security logs belong
+		// only to the Access-protected console. Audit records can refer to other
+		// members, and a normal member session cannot authorize their disclosure.
+		switch table {
+		case "admin_grants", "admin_audit", "admin_announcement_previews":
+			continue
+		}
 		// Socket leases are temporary connection state. They expire in at
 		// most 75 seconds and contain no member-authored data.
 		if table == "realtime_presence" {
@@ -580,5 +587,17 @@ func TestExportKeepsOthersSecrets(t *testing.T) {
 	}
 	if n := len(testkit.Call[export](t, e, noah, "GET", "/v1/me/export", nil, 200).Investigations); n != 2 {
 		t.Errorf("Noah's own searches: %d", n)
+	}
+}
+
+func TestAdministratorCanDeleteOwnAccount(t *testing.T) {
+	t.Parallel()
+	e, _ := setup(t)
+	a := e.Member(t, "Operator")
+	e.Exec(t, `INSERT INTO admin_grants(profile_id,identity_hash)
+ SELECT id,sha256(convert_to(auth_subject||':'||lower(email),'UTF8')) FROM profiles WHERE id=$1`, a.ID)
+	testkit.Call[any](t, e, a, "DELETE", "/v1/me", map[string]string{"confirm": "DELETE"}, 202)
+	if scalar[int](t, e, `SELECT count(*) FROM profiles WHERE deleted_at IS NOT NULL`) != 1 {
+		t.Fatal("the member's own deletion request must still revoke access")
 	}
 }
