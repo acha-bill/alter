@@ -1,7 +1,7 @@
 import { act, render, screen } from '@testing-library/react'
 import { createRef } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { art, look, manifest, world } from './core/fixture'
+import { ambient, art, look, manifest, world } from './core/fixture'
 import { WorldCanvas, type WorldHandle } from './world-canvas'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -34,6 +34,11 @@ it('centres the agent and lets the owner inspect all 45 destinations between the
   expect(frame.scrollLeft).toBeCloseTo(beach.x - 390 / 2)
   screen.getByRole('button', { name: 'beach' }).click()
   expect(onDistrictTap).toHaveBeenCalledWith('beach')
+  const controls = screen.getAllByRole('button').length
+  rerender(<WorldCanvas {...props} world={world({}, { ambient })} />)
+  expect(frame.querySelector('img[aria-hidden="true"]')).toHaveAttribute('src', manifest.avatars!.fold!.still!.src)
+  expect(screen.getAllByRole('button')).toHaveLength(controls)
+  expect(frame.querySelector('[data-chat-marker], [data-kind="walker"]')).toBeNull()
   const walkers = [{ id: 'visitor-1', district: 'cafe', look: { ...look('Rue'), test_member: true } }]
   rerender(<WorldCanvas {...props} world={world({}, { walkers })} />)
   const visitor = screen.getByRole('button', { name: 'Rue (Test member)' })

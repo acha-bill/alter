@@ -758,6 +758,47 @@ components:
         body: {type: string}
         certainty: {enum: [unknown]}
         created_at: {type: string, format: date-time}
+    AmbientSettings:
+      type: object
+      required: [enabled, maximum, automatic, activity, idle_min, idle_max, move_min, move_max, schedule]
+      properties:
+        enabled: {type: boolean}
+        maximum: {type: integer, minimum: 0, maximum: 50}
+        automatic: {type: boolean}
+        activity: {type: string, enum: [low, normal, high]}
+        idle_min: {type: integer}
+        idle_max: {type: integer}
+        move_min: {type: integer}
+        move_max: {type: integer}
+        schedule: {type: boolean}
+    AmbientResident:
+      type: object
+      required: [id, avatar_id, accent, accessory, districts, pace, idle, move, schedule]
+      properties:
+        id: {type: string, format: uuid}
+        avatar_id: {type: string}
+        accent: {type: string}
+        accessory: {type: string}
+        districts: {type: array, items: {type: string}}
+        pace: {type: string, enum: [relaxed, normal, brisk]}
+        idle: {type: integer, description: Seconds or zero to inherit the world setting.}
+        move: {type: integer, description: Seconds or zero to inherit the world setting.}
+        schedule:
+          type: object
+          required: [morning, afternoon, evening, night]
+          properties:
+            morning: {type: string}
+            afternoon: {type: string}
+            evening: {type: string}
+            night: {type: string}
+    AmbientWorld:
+      type: object
+      required: [server_time, revision, settings, residents]
+      properties:
+        server_time: {type: string, format: date-time}
+        revision: {type: integer, format: int64}
+        settings: {$ref: '#/components/schemas/AmbientSettings'}
+        residents: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/AmbientResident'}}
     WorldWalker:
       type: object
       description: A visible agent walking or chatting at a public stop, identified only within this viewer’s map.
@@ -775,6 +816,7 @@ components:
       properties:
         agent: {$ref: '#/components/schemas/Agent'}
         activity: {type: object, required: [state, text], properties: {has_discovery: {type: boolean}, encounter_id: {type: string, format: uuid}, companions: {type: array, items: {$ref: '#/components/schemas/AgentLook'}}, speaker: {type: integer, description: Zero for the member’s agent or the one-based companion index.}, meetings: {type: integer}, phase: {enum: [greeting, talking, goodbye]}, state: {enum: [home, paused, exploring, investigating, waiting, returning]}, district: {type: [string, 'null']}, text: {type: string}, intention_id: {type: [string, 'null']}, partner: {oneOf: [{$ref: '#/components/schemas/AgentLook'}, {type: 'null'}]}, checks: {type: array, items: {$ref: '#/components/schemas/Check'}}}}
+        ambient: {$ref: '#/components/schemas/AmbientWorld'}
         walkers: {type: array, maxItems: 80, items: {$ref: '#/components/schemas/WorldWalker'}}
         neighbours: {type: array, description: Agents of connected people only, items: {type: object, required: [connection_id, look], properties: {connection_id: {type: string, format: uuid}, look: {$ref: '#/components/schemas/AgentLook'}}}}
         last_seq: {type: integer, format: int64}

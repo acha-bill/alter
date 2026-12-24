@@ -10,6 +10,7 @@ import type { World, WorldEvent } from '../core/events'
 import { layoutLabels, type LabelBox, type Placed } from '../core/labels'
 import { neighbourhoodCamera, neighbourhoods, overviewZoom, type Neighbourhood } from '../core/neighbourhoods'
 import type { Replay } from '../core/replay'
+import { Residents } from '../core/residents'
 import { Ambient } from './ambient'
 import { Figure, figureScale } from './figure'
 import { listenForGestures } from './gestures'
@@ -70,6 +71,7 @@ export class Stage {
   }
 
   private readonly director: Director
+  private readonly residents: Residents
   private readonly textures: Textures
   private readonly root = new Container()
   private readonly map = new Container()
@@ -120,6 +122,8 @@ export class Stage {
     this.textures = new Textures(renderer, options.manifest)
     this.director = new Director(art, { still: options.still, maxNeighbours: phone ? 8 : 14 })
     this.director.setWorld(options.world)
+    this.residents = new Residents(art, this.director, options.still)
+    this.residents.setWorld(options.world, performance.now() / 1000)
     this.district = options.world.activity.district
     this.light = this.readLight()
     this.view = { width: host.clientWidth || 1, height: host.clientHeight || 1, insets: options.insets }
@@ -182,6 +186,7 @@ export class Stage {
 
   setWorld(world: World) {
     this.director.setWorld(world, this.selectedWalker)
+    this.residents.setWorld(world, performance.now() / 1000)
     this.district = world.activity.district
     this.dirty = true
   }
@@ -568,7 +573,9 @@ export class Stage {
 
     const actors = this.director.views()
     const present = new Set<string>()
-    for (const actor of actors) {
+    // Only actual member actors participate in labels, hit testing and replay.
+    const sceneryViews = this.residents.views(performance.now() / 1000)
+    for (const actor of [...sceneryViews, ...actors]) {
       present.add(actor.id)
       let figure = this.people.get(actor.id)
       if (!figure) {
@@ -581,7 +588,7 @@ export class Stage {
       const highlighted = actor.kind === 'agent' || actor.id === this.selectedWalker
       const scale = figureScale(figure.height, camera.zoom, highlighted)
       const pad = art.characterHeight * scale
-      figure.container.visible = actor.kind !== 'walker' || (actor.x > seen.x - pad && actor.x < seen.x + seen.width + pad && actor.y > seen.y - pad && actor.y < seen.y + seen.height + pad)
+      figure.container.visible = (actor.kind !== 'walker' && actor.kind !== 'scenery') || (actor.x > seen.x - pad && actor.x < seen.x + seen.width + pad && actor.y > seen.y - pad && actor.y < seen.y + seen.height + pad)
       if (!figure.container.visible) continue
       figure.container.scale.set(scale)
       figure.update(actor, this.options.still, camera.zoom, highlighted ? this.selection : this.shadow, highlighted, light)

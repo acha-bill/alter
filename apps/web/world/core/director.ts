@@ -24,6 +24,8 @@ const WALK_CYCLE = 4 / 6
 const STRIDE = 0.79
 const REPLAY_PACE = 1.8
 
+export const walkSpeed = (height: number) => height * STRIDE / WALK_CYCLE
+
 type Spot = { node: string; at: Point }
 type Walker = NonNullable<World['walkers']>[number]
 type Step = { do: 'walk'; to: string; pair?: boolean } | { do: 'act'; motion: AvatarMotion; seconds: number }
@@ -79,7 +81,7 @@ class Actor {
     }
     // Keep short walks natural. On trips longer than twelve seconds, pick up
     // the pace without cutting corners or sliding between footfalls.
-    const speed = this.height * STRIDE / WALK_CYCLE
+    const speed = walkSpeed(this.height)
     const brisk = Math.min(1.7, Math.max(1, this.route.length / speed / 12))
     const elapsed = dt * Math.min(2.4, pace * brisk)
     this.time += elapsed
@@ -406,7 +408,7 @@ export class Director {
   }
 
   /** Only use paths connected to this entrance. A nearby path across the water may be another district. */
-  private localStops(origin: Spot): Spot[] {
+  localStops(origin: Spot): Spot[] {
     const { characterHeight: height, districts, occluders } = this.art
     const visited = new Set(districts.map((place) => place.entry))
     visited.add(origin.node)

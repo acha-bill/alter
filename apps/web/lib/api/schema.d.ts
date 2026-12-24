@@ -1614,6 +1614,46 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
+        AmbientSettings: {
+            enabled: boolean;
+            maximum: number;
+            automatic: boolean;
+            /** @enum {string} */
+            activity: "low" | "normal" | "high";
+            idle_min: number;
+            idle_max: number;
+            move_min: number;
+            move_max: number;
+            schedule: boolean;
+        };
+        AmbientResident: {
+            /** Format: uuid */
+            id: string;
+            avatar_id: string;
+            accent: string;
+            accessory: string;
+            districts: string[];
+            /** @enum {string} */
+            pace: "relaxed" | "normal" | "brisk";
+            /** @description Seconds or zero to inherit the world setting. */
+            idle: number;
+            /** @description Seconds or zero to inherit the world setting. */
+            move: number;
+            schedule: {
+                morning: string;
+                afternoon: string;
+                evening: string;
+                night: string;
+            };
+        };
+        AmbientWorld: {
+            /** Format: date-time */
+            server_time: string;
+            /** Format: int64 */
+            revision: number;
+            settings: components["schemas"]["AmbientSettings"];
+            residents: components["schemas"]["AmbientResident"][];
+        };
         /** @description A visible agent walking or chatting at a public stop, identified only within this viewer’s map. */
         WorldWalker: {
             id: string;
@@ -1646,6 +1686,7 @@ export interface components {
                 partner?: components["schemas"]["AgentLook"] | null;
                 checks?: components["schemas"]["Check"][];
             };
+            ambient?: components["schemas"]["AmbientWorld"];
             walkers?: components["schemas"]["WorldWalker"][];
             /** @description Agents of connected people only */
             neighbours: {

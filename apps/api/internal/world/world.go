@@ -235,11 +235,12 @@ func landmark(d catalog.District) string {
 func (s *Service) world(ctx context.Context, _ *http.Request) (any, error) {
 	me := auth.Profile(ctx).ID
 	var out struct {
-		Agent      agent       `json:"agent"`
-		Activity   activity    `json:"activity"`
-		Neighbours []neighbour `json:"neighbours"`
-		Walkers    []walker    `json:"walkers"`
-		LastSeq    int64       `json:"last_seq"`
+		Agent      agent         `json:"agent"`
+		Activity   activity      `json:"activity"`
+		Neighbours []neighbour   `json:"neighbours"`
+		Walkers    []walker      `json:"walkers"`
+		Ambient    *ambientWorld `json:"ambient,omitempty"`
+		LastSeq    int64         `json:"last_seq"`
 	}
 	var err error
 	out.Agent, out.Activity, err = s.current(ctx)
@@ -272,6 +273,9 @@ func (s *Service) world(ctx context.Context, _ *http.Request) (any, error) {
 		}
 	} else {
 		out.Walkers = []walker{}
+	}
+	if out.Ambient, err = s.ambient(ctx, now); err != nil {
+		return nil, err
 	}
 	err = s.DB.QueryRow(ctx, `SELECT COALESCE(max(seq), 0) FROM world_events WHERE profile_id = $1`, me).Scan(&out.LastSeq)
 	return out, err

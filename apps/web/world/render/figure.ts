@@ -47,7 +47,7 @@ export class Figure {
     return this.characterHeight / 0.84
   }
 
-  update(view: ActorView, still: boolean, zoom: number, ground: Texture, highlighted: boolean, tint: number) {
+  update(view: Omit<ActorView, 'kind'>, still: boolean, zoom: number, ground: Texture, highlighted: boolean, tint: number) {
     const key = `${view.look.avatar_id}/${view.look.accent}`
     if (key !== this.wanted) {
       this.wanted = key

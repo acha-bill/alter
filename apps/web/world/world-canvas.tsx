@@ -10,6 +10,7 @@ import { Director } from './core/director'
 import { agentLabel, companions, publicWalkers, whereabouts, type World, type WorldEvent } from './core/events'
 import { neighbourhoods } from './core/neighbourhoods'
 import type { Replay } from './core/replay'
+import { Residents } from './core/residents'
 import type { Stage, StageStats, Target } from './render/stage'
 
 export type WorldHandle = {
@@ -317,13 +318,16 @@ function MapLabel({ id, text, spoken, look, target, ref, ...events }: Label & { 
 function WorldPicture({ art, map, world, places, insets = noInsets, className, ref, onDistrictTap, onAgentTap, onNeighbourTap, now = deviceTime, timezone }: WorldCanvasProps & { map: WorldArt | null }) {
   const frame = useRef<HTMLDivElement>(null)
   const [selected, setSelected] = useState<string>()
-  const walkers = useMemo(() => {
-    if (!map || !world.walkers?.length) return []
+  const { walkers, scenery } = useMemo(() => {
+    if (!map || (!world.walkers?.length && !world.ambient)) return { walkers: [], scenery: [] }
     const director = new Director(map, { still: true, maxNeighbours: 0 })
     director.setWorld(world, selected)
-    return director.views().filter(({ kind }) => kind === 'walker').map((actor) => ({
+    const residents = new Residents(map, director, true)
+    residents.setWorld(world, 0)
+    const walkers = director.views().filter(({ kind }) => kind === 'walker').map((actor) => ({
       ...actor, portrait: lookOf(art, actor.look.avatar_id, actor.look.accent).portrait,
     }))
+    return { walkers, scenery: residents.views(0) }
   }, [art, map, world, selected])
   const at = (x: number, y: number) => ({ left: `${(x / map!.width) * 100}%`, top: `${(y / map!.height) * 100}%` })
   const { agent, activity } = world
@@ -364,6 +368,10 @@ function WorldPicture({ art, map, world, places, insets = noInsets, className, r
     body = (
       <div className="relative w-full" style={{ minWidth: Math.max(736, map.width * 0.4), aspectRatio: `${map.width} / ${map.height}` }}>
         <img src={plate.sizes.at(-1)!.src} width={map.width} height={map.height} alt="" className="size-full" />
+        {scenery.map(({ id, x, y, look }) => {
+          const still = lookOf(art, look.avatar_id, look.accent).still
+          return still && <img key={id} alt="" aria-hidden="true" draggable={false} src={still.src} style={{ ...at(x, y), height: `${map.characterHeight / map.height * 100}%` }} className="pointer-events-none absolute min-h-7 -translate-x-1/2 -translate-y-full" />
+        })}
         {here && (
           <button type="button" onClick={onAgentTap} aria-haspopup="dialog" style={at(here.x, here.bounds.y + here.bounds.height)} className="absolute z-10 min-h-11 -translate-x-1/2 -translate-y-1/2 rounded-full bg-clay-500 px-4 font-bold text-paper shadow-lift">
             {currentSpeaker(activity) && <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2"><ChatBubble /><span className="sr-only">Chatting. </span></span>}

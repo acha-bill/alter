@@ -23,3 +23,17 @@ export function world(activity: Partial<World['activity']> = {}, rest: Partial<W
 export const event = (seq: number, kind: WorldEvent['kind'], rest: Partial<WorldEvent> = {}): WorldEvent => ({
   seq, id: `e${seq}`, kind, district: null, text: `${kind} ${seq}`, refs: {}, created_at: '2026-01-01T10:00:00Z', ...rest,
 })
+
+type Ambient = NonNullable<World['ambient']>
+const settings: Ambient['settings'] = {
+  enabled: true, maximum: 10, automatic: true, activity: 'normal', schedule: true,
+  idle_min: 30, idle_max: 180, move_min: 120, move_max: 300,
+}
+const resident: Ambient['residents'][number] = {
+  id: '10000000-0000-0000-0000-000000000000', avatar_id: 'fold', accent: 'default', accessory: 'none',
+  districts: ['greenhouse', 'market', 'community'], pace: 'normal', move: 120, idle: 60,
+  schedule: { morning: 'greenhouse', afternoon: 'market', evening: 'community', night: 'residential' },
+}
+export const ambient = {
+  server_time: '2026-01-01T11:59:00Z', revision: 1, settings, residents: [resident] as [typeof resident],
+} satisfies Ambient

@@ -13,9 +13,14 @@ export function whereabouts({ activity }: World): string {
 }
 
 /** Keep the live map and its static alternative on the same public stops. */
-export function publicWalkers(world: World, map: WorldArt) {
+export function publicPlaces(map: WorldArt) {
   const places = new Set(map.districts.map(({ id }) => id))
   for (const id of ['home', 'garden', 'worship']) places.delete(id)
+  return places
+}
+
+export function publicWalkers(world: World, map: WorldArt) {
+  const places = publicPlaces(map)
   return (world.walkers ?? []).filter(({ district }) => places.has(district)).slice(0, 80)
 }
 
