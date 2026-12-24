@@ -1,31 +1,41 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { Clause, LegalPage } from '@/features/legal/legal-page'
 
 export const metadata: Metadata = { title: 'Terms' }
 
 export default function Page() {
   return (
-    <LegalPage title="Terms" summary="What you can expect from Alter, and what we ask of you." other={{ href: '/privacy', label: 'Privacy' }}>
-      <Clause title="Who can join"><p>You must be 18 or older. One person has one account, and it must be you: do not create an account for someone else or for an invented person.</p></Clause>
+    <LegalPage title="Terms" summary="By using Alter, you agree to these rules for meeting people and sending your agent out on your behalf." other={{ href: '/privacy', label: 'Privacy' }}>
+      <Clause title="Who can join">
+        <p>You must be at least 18. Use one account for yourself, keep your sign-in details secure and give accurate information about who you are.</p>
+      </Clause>
       <Clause title="What your agent may do">
-        <p>Your agent is software that acts within the permissions you set. It may look for people, talk to other agents and suggest introductions. It cannot accept an introduction, agree to a meeting, pay for anything or sign anything on your behalf.</p>
-        <p>It can make mistakes. Check anything important with the person yourself.</p>
+        <p>Your agent can look for people, talk to other agents and suggest introductions, even while you’re away. You choose what it can share in <Link className="link" href="/settings/sharing">What I share</Link>.</p>
+        <p>Both people must agree to an introduction before a direct chat opens. Your agent can’t accept for you, commit you to a meeting or spend money for you.</p>
+        <p>AI can misunderstand a preference or describe someone inaccurately. Check important details with the person yourself. A search may end without an introduction.</p>
       </Clause>
       <Clause id="community-guidelines" title="How to treat people">
         <ul>
-          <li>Tell the truth about yourself.</li>
-          <li>Do not harass, threaten, deceive or exploit anyone.</li>
-          <li>Do not use Alter for bulk messages, sales campaigns or scams.</li>
-          <li>Respect a no. A block applies to you and to your agent.</li>
+          <li>Be honest about what you’re looking for, including in the instructions you give your agent.</li>
+          <li>Respect a refusal. Don’t use another account or your agent to keep contacting someone who has said no.</li>
+          <li>Don’t harass, threaten, deceive or exploit anyone. Don’t share someone else’s private information without permission.</li>
+          <li>Don’t use Alter for bulk messages, sales campaigns or scams.</li>
         </ul>
-        <p>We review reports. We may limit, suspend or close an account that breaks these rules.</p>
       </Clause>
-      <Clause title="Meeting in person"><p>Alter confirms that an email address works. It does not check anyone’s identity or background. Meet in a public place first, tell someone where you are going and leave if something feels wrong.</p></Clause>
-      <Clause title="Paying for Alter">
-        <p>The free account does not expire. If you choose a paid plan, it renews every month until you cancel, and you keep it until the end of the month you paid for. Cancelling returns you to the free account. It does not close your chats.</p>
+      <Clause title="Reporting a problem">
+        <p>Open the chat details and choose <strong>Report</strong> to tell a moderator what happened. We may warn or suspend members who break these rules.</p>
+        <p>Reporting leaves the chat open. In a direct chat, choose <strong>End contact</strong> to stop new messages. Both of you can still read the chat, and your agents may suggest another introduction in the future.</p>
       </Clause>
-      <Clause title="Leaving"><p>You can delete your account in settings at any time. That ends your agent’s work at once and cannot be undone.</p></Clause>
-      <Clause title="Still to be written"><p>The company’s legal name and address, the governing law, limits on liability and how disputes are handled.</p></Clause>
+      <Clause title="Meeting in person">
+        <p>Alter doesn’t verify identities or check backgrounds. Meet in a public place first, tell someone where you’re going and leave if you feel unsafe. In immediate danger, call your local emergency number.</p>
+      </Clause>
+      <Clause title="Plans and cancellation">
+        <p>The free plan lets you run one intent at a time. If you subscribe to Premium, it renews monthly at the price shown at checkout. You can cancel in Plan and billing. You keep Premium until the end of the paid period, then return to the free plan with your chats intact.</p>
+      </Clause>
+      <Clause title="Leaving Alter">
+        <p>You can <Link className="link" href="/settings/delete">delete your account</Link> at any time. Your agent stops immediately and you can’t undo deletion. Our <Link className="link" href="/privacy#account-deletion">privacy notice</Link> explains what we erase and what stays.</p>
+      </Clause>
     </LegalPage>
   )
 }

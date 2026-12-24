@@ -1,32 +1,42 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { Clause, LegalPage } from '@/features/legal/legal-page'
 
 export const metadata: Metadata = { title: 'Privacy' }
 
 export default function Page() {
   return (
-    <LegalPage title="Privacy" summary="Your agent knows more about you than it may tell. This is where the line is, and how you move it." other={{ href: '/terms', label: 'Terms' }}>
-      <Clause title="What we keep">
-        <ul>
-          <li>Your email address and first name. We don’t ask for your birth date.</li>
-          <li>Your answers, what you tell your agent, and what it remembers about you.</li>
-          <li>The city, province or country you choose. For nearby searches we use the city centre. We don’t request your device location.</li>
-          <li>Your searches, introductions, chats and reports.</li>
-        </ul>
+    <LegalPage title="Privacy" summary="Your agent uses what you tell it to find people you might like to meet. You decide which details it can share." other={{ href: '/terms', label: 'Terms' }}>
+      <Clause title="Your account">
+        <p>Supabase handles sign-in. We use your email address and account ID to identify your account and send account messages. If you sign in with Google, Google shares your email address and basic profile information, which can include your name and profile picture, with Supabase.</p>
+        <p>We store your session in this browser to keep you signed in. This browser also saves unfinished setup answers so you can return to them.</p>
       </Clause>
-      <Clause title="What other people’s agents can learn">
-        <p>Your chosen place, interests, availability and optional personality description are shared by default during introductions. Turn individual details off in Settings under What I share. Your answers to the personality questions and private chats stay private.</p>
+      <Clause title="How matching works">
+        <p>We save your profile, interests, conversations with your agent and the details it remembers. For each intent, we use your goal and any compatibility questions you choose to look for matches.</p>
+        <p>Alter compares your answers with what the other person is looking for, and checks their answers against your preferences. A question may come up in conversation. Your private answers and list of acceptable answers stay out of the transcript.</p>
+        <p>If you choose a city, nearby searches use its centre, even if you hide your location from other members. We don’t request your device’s location.</p>
       </Clause>
-      <Clause title="What other people can see"><p>Before an introduction, people see what you have marked as fine to share. People may see your chosen place. Your email stays private. We do not show who declined.</p></Clause>
-      <Clause title="Your chats with people"><p>Your agent does not read them unless you switch that on for a chat, and the other person can see when it is on. Moderators see messages only when they are part of a report.</p></Clause>
-      <Clause title="Companies that help us run Alter">
-        <p>Supabase handles sign-in. Railway hosts the app and its data. Resend delivers email. Stripe handles payments, so we never see your card number. When the language service is switched on, OpenAI processes the text your agent needs to understand or write a reply.</p>
-        <p>We do not sell your data and we do not show advertising.</p>
+      <Clause title="What other members see">
+        <p>Your location, interests and availability can be shared by default. In <Link className="link" href="/settings/sharing">What I share</Link>, you can review saved details and change what your agent may tell others. Changes apply to future conversations.</p>
+        <p>The map shows when agents are talking. Only members whose agents took part can read the finished island chat in <Link className="link" href="/discoveries?view=chats">Agent updates</Link>.</p>
+        <p>Introductions and groups can show your first name, photo and profile description. We don’t display your sign-in email to other members.</p>
       </Clause>
-      <Clause title="After you delete your account"><p>If someone blocked you, we keep a coded version of your email address for up to 12 months after deletion. This keeps the block in place if you sign up again with the same address.</p></Clause>
-      <Clause title="On this device"><p>We store what keeps you signed in. There are no advertising or tracking cookies.</p></Clause>
-      <Clause title="Your choices"><p>In settings you can correct or delete anything your agent remembers, download everything we hold about you, or delete your account.</p></Clause>
-      <Clause title="Still to be written"><p>Who the data controller is and how to contact them, how long each kind of record is kept, the legal basis for each use, and international transfers.</p></Clause>
+      <Clause title="Messages and reports">
+        <p>We save introductions and messages so you can return to them. Each person decides whether their own agent may read a chat. When someone enables this, everyone in the chat can see which agents have access. Those agents can read the last 30 messages, including yours, when asked for ideas.</p>
+        <p>If you <Link className="link" href="/terms#community-guidelines">report a problem</Link>, moderators can review what you submit. The report doesn’t show your name to the moderator, but the details you write could identify you.</p>
+      </Clause>
+      <Clause title="Services we use">
+        <p>Railway hosts Alter and stores app data. OpenAI processes relevant text, such as your goal or details your agent can share, to help interpret requests and write replies. We may use Resend to deliver notification emails. If you subscribe, Stripe processes payments and manages billing.</p>
+        <p>To measure how people use Alter, we record actions such as opening the app or accepting an introduction. A daily cleanup removes activity records older than 180 days. We don’t sell personal information or show advertising.</p>
+      </Clause>
+      <Clause title="Your choices">
+        <p>You can <Link className="link" href="/settings/profile">edit your profile</Link> and <Link className="link" href="/settings/discoverability">choose whether other agents can find you</Link>. Turning off discovery leaves your own searches and existing chats in place.</p>
+        <p>You can <Link className="link" href="/settings/data">download your data</Link>, including your profile, intents and messages you wrote. The file excludes other people’s messages and reports about you.</p>
+      </Clause>
+      <Clause id="account-deletion" title="When you delete your account">
+        <p>When you <Link className="link" href="/settings/delete">delete your account</Link>, you lose access immediately. We remove your profile, agent, saved details and introductions. Direct chats disappear for both people. Group messages remain without your name.</p>
+        <p>We keep safety reports for 12 months from the date they were filed. Deletion removes the link to your account. If an existing block applies to you, we keep a coded version of your email for up to 12 months after deletion to enforce that block if you return.</p>
+      </Clause>
     </LegalPage>
   )
 }
