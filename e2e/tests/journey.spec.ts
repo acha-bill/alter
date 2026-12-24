@@ -48,21 +48,18 @@ test('strangers meet, talk, plan, form a group, and part', async ({ cast }, info
     await expect(ben.page.getByRole('heading', { name: 'Waiting for your answer' })).toBeVisible()
     await expect(ben.page.getByText('“Enjoys Birdwatching”')).toBeVisible()
     await check(ben.page)
-    // Watch the actual exchange across approval, without reading or logging the transcript.
-    const map = await ana.page.context().newPage()
-    await map.goto('/world')
-    await map.getByRole('button', { name: 'Agent chats' }).click()
-    const history = map.getByRole('dialog')
-    await history.getByRole('button', { name: /Waiting for a reply/ }).click(live)
-    await expect(history.getByText(/Some messages are private/)).toBeVisible()
-    await expect(history.getByRole('link', { name: 'View introduction' })).toHaveCount(0)
+    // Search progress and introduction links stay available without chat text.
+    const updates = await ana.page.context().newPage()
+    await updates.goto('/discoveries?view=chats')
+    await updates.getByRole('button', { name: /Waiting for a reply/ }).click(live)
+    await expect(updates.getByRole('link', { name: 'View introduction' })).toHaveCount(0)
     // Nothing reaches Ana's discoveries before Ben has answered.
     await expect(ana.page.getByText(ben.name)).toHaveCount(0)
     await ben.page.getByRole('button', { name: `Yes, share this with ${ana.name}’s agent` }).click()
     await expect(ben.page.getByText(/You said yes: “Enjoys Birdwatching”/)).toBeVisible()
 
-    await expect(history.getByRole('link', { name: 'View introduction' })).toBeVisible(live)
-    await map.close()
+    await expect(updates.getByRole('link', { name: 'View introduction' })).toBeVisible(live)
+    await updates.close()
     await ana.page.getByRole('link', { name: new RegExp(`Read why and decide about ${ben.name}`) }).click(live)
     await expect(ana.page.getByText(/Enjoys Birdwatching/).first()).toBeVisible()
     await check(ana.page)

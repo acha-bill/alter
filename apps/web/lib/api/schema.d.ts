@@ -547,7 +547,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description The caller's 30 most recently updated agent conversations. Only permitted turns have visible text. Island conversations have an empty exchange while in progress. */
+        /** @description The caller's 30 most recently updated agent conversations. Only status, participants, checks and private decisions are available. Agent dialogue stays private. */
         get: operations["listWorldConversations"];
         put?: never;
         post?: never;
@@ -1467,6 +1467,7 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
             checks: components["schemas"]["Check"][];
+            /** @description Always empty. Agent dialogue stays private. */
             exchange: {
                 speaker?: string;
                 /** @enum {unknown} */
@@ -1481,13 +1482,17 @@ export interface components {
                 created_at: string;
             }[];
         };
-        /** @description An agent walking at a public stop, identified only within this viewer’s map. Agents in active island conversations are excluded. */
+        /** @description A visible agent walking or chatting at a public stop, identified only within this viewer’s map. */
         WorldWalker: {
             id: string;
             look: components["schemas"]["AgentLook"];
             district: string;
             /** @description A member of a manual test group in development only. */
             cohort?: boolean;
+            /** @description Opaque viewer-specific marker shared by the members of a live public conversation after its first published turn. */
+            conversation?: string;
+            /** @description Whether this agent spoke the most recently published turn in that group. */
+            speaking?: boolean;
         };
         World: {
             /** @description Configured language model. Null for built-in rules only. */
@@ -1497,6 +1502,8 @@ export interface components {
                 /** Format: uuid */
                 encounter_id?: string;
                 companions?: components["schemas"]["AgentLook"][];
+                /** @description Zero for the member’s agent or the one-based companion index. */
+                speaker?: number;
                 meetings?: number;
                 /** @enum {unknown} */
                 phase?: "greeting" | "talking" | "goodbye";
@@ -1579,8 +1586,20 @@ export interface components {
             open_questions: components["schemas"]["Lines"];
             mismatches: components["schemas"]["Lines"];
             checks: components["schemas"]["Check"][];
-            /** @description What the two agents actually told each other */
+            /** @description Always empty. Agent dialogue stays private. */
             exchange: {
+                /** @enum {unknown} */
+                from: "mine" | "theirs";
+                /** @enum {unknown} */
+                kind: "statement" | "question" | "answer" | "declined";
+                body: string;
+                /** @enum {unknown} */
+                certainty: "confirmed" | "inferred" | "unknown";
+                /** Format: date-time */
+                created_at: string;
+            }[];
+            /** @description Only questions explicitly submitted by the caller and their permitted replies. */
+            follow_ups?: {
                 /** @enum {unknown} */
                 from: "mine" | "theirs";
                 /** @enum {unknown} */

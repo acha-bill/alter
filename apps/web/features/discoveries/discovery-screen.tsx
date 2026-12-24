@@ -93,7 +93,7 @@ function Introduction({ discovery, agent }: Props) {
       <div className="min-w-0">
         <Why discovery={discovery} />
         {status !== 'connected' && !over && <Unknowns discovery={discovery} />}
-        <Conversation discovery={discovery} agent={agent} />
+        <FollowUps discovery={discovery} />
         {(over || undecided) && (
           <Section title="Help me search better"><Feedback key={String(over)} id={discovery.id} name={name} open={status === 'passed'} /></Section>
         )}
@@ -113,9 +113,9 @@ function Introduction({ discovery, agent }: Props) {
 }
 
 /** Tells the member when an answer arrives while they are on the page. */
-function useAnnounceReplies({ exchange, person }: Discovery) {
+function useAnnounceReplies({ follow_ups = [], person }: Discovery) {
   const toast = useToast()
-  const count = replies(exchange)
+  const count = replies(follow_ups)
   const seen = useRef(count)
   useEffect(() => {
     if (count > seen.current) toast({ message: `${person.agent.name} answered your question.` })
@@ -345,9 +345,9 @@ function Unknowns({ discovery }: { discovery: Discovery }) {
 
 const SHOWN = 4
 
-/** Automated introduction checks and the answers to follow-up questions. */
-function Conversation({ discovery, agent }: Props) {
-  const { exchange, person, status } = discovery
+/** Only the member’s own questions and permitted answers belong here. */
+function FollowUps({ discovery }: { discovery: Discovery }) {
+  const { follow_ups: exchange = [], person, status } = discovery
   const [all, setAll] = useState(false)
   if (!exchange.length) return null
   const their = person.agent.name
@@ -355,16 +355,14 @@ function Conversation({ discovery, agent }: Props) {
   const lines = all ? exchange : exchange.slice(-SHOWN)
   const now = new Date()
   return (
-    <Section title="Search checks">
-      <p className="mb-5 text-bark">These are the automatic checks and follow-up answers for this introduction.</p>
+    <Section title="Your questions and answers">
       {exchange.length > SHOWN && <Button variant="quiet" className="mb-4 -ml-3" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show only the latest' : `Show all ${exchange.length} messages`}</Button>}
       <ol className="space-y-5">
         {lines.map((line, index) => {
           const mine = line.from === 'mine'
           return (
             <li key={`${line.created_at}${index}`} className={cx('flex items-end gap-4', mine ? 'ml-auto max-w-[92%] flex-row-reverse' : 'max-w-[92%]')}>
-              <Avatar crop="portrait" size={44} avatar={mine ? agent.avatar : person.agent.avatar_id} accent={mine ? agent.accent : person.agent.accent} />
-              <SpeechBubble speaker={mine ? agent.name : their} tone={mine ? 'moss' : 'paper'} tail={mine ? 'right' : 'left'} className="shadow-clay">
+              <SpeechBubble speaker={mine ? 'You' : their} tone={mine ? 'moss' : 'paper'} tail={mine ? 'right' : 'left'} className="shadow-clay">
                 {line.body}
                 <span className={cx('mt-1.5 block text-[0.875rem]', mine ? 'text-paper/85' : 'text-bark')}>
                   {line.kind === 'declined' ? 'Not something it may share. ' : line.certainty === 'inferred' ? 'A guess, not confirmed. ' : line.certainty === 'unknown' && line.kind !== 'question' ? 'Not known. ' : ''}

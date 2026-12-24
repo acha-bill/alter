@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation'
 import { Suspense, type ReactNode } from 'react'
 import { Banner, Button, ButtonLink, EmptyState, ErrorState, Icon, Loading, Page, Skeleton, Tabs } from '@/components'
 import { useIntentions, useMyAgent, useMyAgentQuery, type MyAgent } from '@/features/intentions/api'
-import { AgentChats } from '@/features/world/conversations'
+import { AgentUpdates } from '@/features/world/conversations'
 import { PLACES } from '@/features/world/copy'
 import { useWorldConversations } from '@/features/world/use-world'
 import { useMe } from '@/lib/me'
@@ -30,27 +30,25 @@ function Chats() {
   const me = useMe()
   const chat = useSearchParams().get('chat') || undefined
   return (
-    <Page title="Agent chats">
+    <Page title="Agent updates">
       <Link href="/discoveries" className="mb-3 inline-flex min-h-11 items-center gap-1 font-bold"><Icon name="back" size={20} />Discoveries</Link>
-      {agent.data ? <AgentChats key={chat} initialId={chat} agent={agent.data} places={PLACES} timezone={me.data?.timezone} /> :
-        agent.isError ? <ErrorState error={agent.error} onRetry={() => void agent.refetch()} /> : <Loading label="Loading agent chats" />}
+      {agent.data ? <AgentUpdates key={chat} initialId={chat} agent={agent.data} places={PLACES} timezone={me.data?.timezone} /> :
+        agent.isError ? <ErrorState error={agent.error} onRetry={() => void agent.refetch()} /> : <Loading label="Loading agent updates" />}
     </Page>
   )
 }
 
-function AgentChatsLink() {
+function AgentUpdatesLink() {
   const agent = useMyAgentQuery()
   const chats = useWorldConversations(agent.data?.id)
-  const walks = chats.isError ? [] : chats.data?.items.filter(chat => chat.spontaneous && chat.status !== 'talking' && chat.exchange.length) ?? []
-  const count = walks.length
   const pending = !chats.isError && chats.data?.items.find((chat) => chat.owner_question && !chat.owner_answer)
   return (
     <Link href={pending ? `/discoveries?view=chats&chat=${encodeURIComponent(pending.id)}` : '/discoveries?view=chats'} className="mb-5 flex min-h-14 items-center gap-3 rounded-2xl bg-moss-100 px-4 py-3 leading-snug text-moss-800 hover:bg-paper">
       <Icon name="chats" size={24} />
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-        <strong className="block">Agent chats</strong>
+        <strong className="block">Agent updates</strong>
         <span className="text-[0.9375rem]">{pending ? `${agent.data?.name || 'Your agent'} has a question for you`
-          : count ? `${count} recent island ${count === 1 ? 'chat' : 'chats'} · Read conversations` : 'Review your agent’s past conversations'}</span>
+          : 'Review meetings and search checks'}</span>
       </span>
       <Icon name="forward" size={18} />
     </Link>
@@ -64,7 +62,7 @@ function IntroductionList({ asked }: { asked: string | null }) {
 
   return (
     <Page title="Discoveries" intro="When your agent finds a reason to introduce you, you’ll see it here. You both decide whether to connect.">
-      <AgentChatsLink />
+      <AgentUpdatesLink />
       <Tabs
         label="Which discoveries to show"
         // Four equal columns on a phone, with each count under its name, so no tab wraps or hides.
@@ -145,7 +143,7 @@ function EmptyNew({ agent, state }: { agent: MyAgent; state: (title: string, tex
     const paused = data.items.some(({ status }) => status === 'paused')
     return state(
       'Nobody is being looked for',
-      paused ? 'Your searches are paused. Resume one to look for someone specific.' : `Tell ${agent.name} who you’d like to meet, or look in Agent chats to see who you’ve crossed paths with.`,
+      paused ? 'Your searches are paused. Resume one to look for someone specific.' : `Tell ${agent.name} who you’d like to meet, or check Agent updates to see who your agent has met.`,
       paused ? <ButtonLink href="/intentions">See your intentions</ButtonLink> : <ButtonLink href="/intentions/new">Choose who to look for</ButtonLink>,
     )
   }

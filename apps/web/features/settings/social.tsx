@@ -52,7 +52,7 @@ export function Social({ me }: { me: Me }) {
           ]}
         />
       )}
-      <p className="text-bark">{name} can pick up where a conversation left off and talk about <Link href="/settings/sharing" className="link">what you share</Link>. Read the messages and answer private questions in <Link href="/discoveries?view=chats" className="link">Agent chats</Link>.</p>
+      <p className="text-bark">{name} can pick up where a conversation left off and talk about <Link href="/settings/sharing" className="link">what you share</Link>. Review meetings and answer private questions in <Link href="/discoveries?view=chats" className="link">Agent updates</Link>.</p>
     </>
   )
 }

@@ -46,8 +46,10 @@ it('centres the agent and lets the owner inspect all 45 destinations between the
     { id: 'visitor-2', district: 'cafe', look: look('Pip'), conversation: 'private-content' },
   ]
   rerender(<WorldCanvas {...props} world={world({}, { walkers: pair })} />)
-  expect(screen.queryByRole('button', { name: /chatting/i })).not.toBeInTheDocument()
-  expect(frame.querySelector('[data-chat-marker]')).toBeNull()
+  const marker = screen.getByRole('button', { name: 'Rue (Test member), chatting' }).querySelector('[data-chat-marker]')
+  expect(marker).toBeVisible()
+  expect(marker?.textContent).toBe('')
+  expect(frame.querySelectorAll('[data-chat-marker]')).toHaveLength(1)
   const crowd = Array.from({ length: 25 }, (_, i) => ({ id: `v-${i}`, district: 'cafe', look: look(`Agent ${i}`) }))
   rerender(<WorldCanvas {...props} world={world({}, { walkers: crowd })} />)
   expect(screen.queryByRole('button', { name: 'Agent 24' })).not.toBeInTheDocument()
@@ -56,6 +58,10 @@ it('centres the agent and lets the owner inspect all 45 destinations between the
   expect(props.onNeighbourTap).toHaveBeenLastCalledWith('v-24')
   const activity = { state: 'investigating', district: 'beach', encounter_id: 'walk', speaker: 1, partner: look('Pip'), line: 'Hi' } as const
   rerender(<WorldCanvas {...props} world={world(activity)} />)
+  expect(frame.querySelector('[data-chat-marker]')).toBeVisible()
+  expect(frame.querySelector('[data-chat-marker]')?.textContent).toBe('')
   expect(screen.queryByText('Hi')).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /Read chat/ })).not.toBeInTheDocument()
+  rerender(<WorldCanvas {...props} world={world()} />)
+  expect(frame.querySelector('[data-chat-marker]')).toBeNull()
 })

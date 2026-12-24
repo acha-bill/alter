@@ -323,6 +323,10 @@ func (s *Service) district(category string) string {
 // Follow-up questions one member may ask about one person.
 const maxQuestions = 10
 
+func followUpID(discovery uuid.UUID, text string) uuid.UUID {
+	return uuid.NewSHA1(discovery, []byte("question/"+strings.ToLower(text)))
+}
+
 // Question passes a member's question on. It is also what their agent calls when
 // they ask in conversation. The words are sent as typed: nothing else is added.
 func (s *Service) Question(ctx context.Context, tx pgx.Tx, me, id uuid.UUID, text string) error {
@@ -356,7 +360,7 @@ func (s *Service) Question(ctx context.Context, tx pgx.Tx, me, id uuid.UUID, tex
 	case !open || x.Status == "closed" || x.Status == "passed":
 		return closed
 	}
-	question := uuid.NewSHA1(x.ID, []byte("question/"+strings.ToLower(text)))
+	question := followUpID(x.ID, text)
 	var before bool
 	var asked int
 	if err := tx.QueryRow(ctx, `SELECT COALESCE(bool_or(id = $3), false), count(*) FILTER (WHERE kind = 'question' AND created_at > $4)

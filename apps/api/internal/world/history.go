@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"alter/internal/match"
+	"alter/internal/memory"
 	"alter/internal/platform/auth"
 )
 
@@ -45,7 +46,7 @@ type ConversationTurn struct {
 
 // Rank by the last message, never a decision or a visit to the other person's
 // card. Before a discovery, only the seeker and anyone asked for confirmation
-// can see the activity. Both get actions without the words or certainty.
+// can see the activity. Only status and permitted checks are returned.
 const historySQL = `
 WITH visible AS (
 	SELECT v.id, v.category, v.checks, v.seeker_id = $1 AS seeker,
@@ -87,35 +88,13 @@ WITH visible AS (
 	ORDER BY last.created_at DESC, v.id LIMIT 30
 )
 SELECT h.id, h.category, h.own_objective, h.checks, h.seeker, h.name, h.avatar_id, h.accent, h.accessory,
-       h.synthetic, h.discovery_id, h.status, h.created_at, turns.exchange
+       h.synthetic, h.discovery_id, h.status, h.created_at, turns.redacted
 FROM visible h
 CROSS JOIN LATERAL (
-	SELECT jsonb_agg(jsonb_build_object(
-		'from', CASE WHEN m.sender_id = $1 THEN 'mine' ELSE 'theirs' END,
-		'kind', m.kind, 'created_at', m.created_at,
-		'body', CASE WHEN m.readable THEN m.body END,
-		'certainty', CASE WHEN m.readable THEN m.certainty ELSE 'unknown' END
-	) ORDER BY m.created_at, m.id) AS exchange
+	SELECT COALESCE(bool_or(NOT m.readable),false) AS redacted
 	FROM (
-		-- A recorded turn may outlive approval, a memory edit or deletion.
-		-- Check references only. The sole source of text is the original exchange.
-		SELECT t.*, h.discovery_id IS NOT NULL AND NOT EXISTS (
-			SELECT 1 FROM unnest(t.memory_ids) f(id)
-			LEFT JOIN memories x ON x.id = f.id AND x.profile_id = t.sender_id
-			LEFT JOIN disclosure_overrides o ON o.profile_id = x.profile_id
-				AND o.memory_category = x.category AND o.intention_category = h.category
-			LEFT JOIN disclosure_requests r ON r.investigation_id = h.id
-				AND r.owner_id = t.sender_id AND r.recipient_id = CASE WHEN t.sender_id = h.seeker_id
-					THEN h.candidate_id ELSE h.seeker_id END
-				AND COALESCE(r.memory_id, r.id) = f.id AND r.state = 'approved'
-				AND r.decided_at <= t.created_at AND r.expires_at > $2
-			WHERE (
-				(x.updated_at <= t.created_at AND x.visibility <> 'restricted'
-				 AND (COALESCE(o.visibility, x.visibility) = 'shareable'
-				      OR (COALESCE(o.visibility, x.visibility) = 'ask' AND r.memory_id = x.id)))
-				OR (r.id = f.id AND r.memory_id IS NULL AND r.answer IS NOT NULL)
-			) IS NOT TRUE
-		) AS readable
+		-- Check labels can reveal facts that are no longer shared.
+		SELECT h.discovery_id IS NOT NULL AND ` + memory.DisclosureStillAllowedSQL + ` AS readable
 		FROM investigation_messages t WHERE t.investigation_id = h.id AND t.created_at >= h.started_at
 		ORDER BY t.created_at DESC, t.id DESC LIMIT 60
 	) m
@@ -129,10 +108,10 @@ func (s *Service) conversations(ctx context.Context, _ *http.Request) (any, erro
 	}
 	items, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (c Conversation, err error) {
 		var category, objective string
-		var seeker bool
+		var seeker, redacted bool
 		p := &c.Partner
 		if err = row.Scan(&c.ID, &category, &objective, &c.Checks, &seeker, &p.Name, &p.AvatarID, &p.Accent, &p.Accessory,
-			&p.TestMember, &c.DiscoveryID, &c.Status, &c.UpdatedAt, &c.Exchange); err != nil {
+			&p.TestMember, &c.DiscoveryID, &c.Status, &c.UpdatedAt, &redacted); err != nil {
 			return c, err
 		}
 		c.District = s.cat.Destination(category, objective)
@@ -143,11 +122,8 @@ func (s *Service) conversations(ctx context.Context, _ *http.Request) (any, erro
 		c.Checks = slices.DeleteFunc(c.Checks, func(ch match.Check) bool {
 			return ch.For != "" && ch.For != role
 		})
-		// Check labels can describe the same facts as the withheld words.
-		redacted := c.DiscoveryID != nil && slices.ContainsFunc(c.Exchange, func(turn ConversationTurn) bool {
-			return turn.Body == nil
-		})
-		if c.Checks == nil || redacted || !seeker && c.DiscoveryID == nil {
+		c.Exchange = []ConversationTurn{}
+		if c.Checks == nil || c.DiscoveryID != nil && redacted || !seeker && c.DiscoveryID == nil {
 			c.Checks = []match.Check{}
 		}
 		for i := range c.Checks {

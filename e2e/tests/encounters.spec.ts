@@ -4,7 +4,7 @@ import { signUp } from '../support/member'
 
 test.use({ trace: 'off', screenshot: 'off' })
 
-test('A walk keeps live turns private and completed chats and decisions available', async ({ page }, info) => {
+test('A walk shows a wordless bubble and private decisions without live or finished transcripts', async ({ page }, info) => {
   if (info.project.name === 'phone') await page.setViewportSize({ width: 320, height: 640 })
   const agent = { id: 'walk-test', name: 'Fern', avatar_id: 'moss', accent: 'default', accessory: 'none', autonomy: 'balanced' }
   const partner = { ...agent, name: 'Sol', test_member: true }
@@ -22,7 +22,7 @@ test('A walk keeps live turns private and completed chats and decisions availabl
   await page.route('**/v1/world', route => route.fulfill({ json: {
     agent, neighbours: [], last_seq: 0, totals: { exploring_now: null },
     activity: { state: 'investigating', encounter_id: 'walk', phase: 'talking', partner,
-      district: 'cafe', companions: [partner, guest], speaker: 2, line: exchange[2]!.body, text: 'Fern stopped to chat.' },
+      district: 'cafe', companions: [partner, guest], speaker: 0, line: exchange[0]!.body, text: 'Fern stopped to chat.' },
   } }))
   await page.route('**/v1/world/events?*', route => route.fulfill({ json: { items: [] } }))
   await page.route('**/v1/world/conversations', route => route.fulfill({ json: { items: [{
@@ -46,23 +46,18 @@ test('A walk keeps live turns private and completed chats and decisions availabl
   })
   const { email } = await signUp(page)
   await page.goto(await newestLink(page.request, email))
-  // A cached map response may still include the former speaker and line fields.
-  const history = page.getByRole('button', { name: 'Agent chats', exact: true })
-  await expect(history).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Read chat' })).toHaveCount(0)
-  await expect(page.locator('[data-speaking=true]')).toHaveCount(0)
-  await expect(page.getByText(exchange[2]!.body)).toHaveCount(0)
-  await history.click()
-  const dialog = page.getByRole('dialog')
-  await dialog.getByRole('button', { name: /Sol.*Pip/ }).click()
-  await expect(dialog.getByText(exchange[2]!.body, { exact: true })).toBeVisible()
-  await expect(dialog.getByRole('button', { name: /Waiting for you/ })).toHaveAttribute('aria-expanded', 'false')
-  await page.keyboard.press('Escape')
-  await expect(dialog).toBeHidden()
+  // Older map and history responses can still contain chat text.
+  const bubble = page.locator('[data-chat-marker]')
+  await expect(bubble).toBeInViewport()
+  await expect(bubble).toHaveText('')
+  await expect(page.getByRole('button', { name: /Agent chats|Read chat|Watch.*live chat/i })).toHaveCount(0)
+  await expect(page.getByText(exchange[0]!.body)).toHaveCount(0)
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /Discoveries/ }).click()
-  await page.getByRole('link', { name: /Agent chats.*question for you/ }).click()
+  await page.getByRole('link', { name: /Agent updates.*question for you/ }).click()
   await expect(page).toHaveURL(/discoveries\?view=chats&chat=check$/)
-  await expect(page.getByRole('button', { name: /Sol.*Pip/ })).toHaveAttribute('aria-expanded', 'false')
+  const past = page.getByRole('button', { name: /Sol.*Pip/ })
+  await expect(past).toHaveAttribute('aria-expanded', 'false')
+  for (const turn of exchange) await expect(page.getByText(turn.body)).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Private question' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'View introduction' })).toHaveCount(0)
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
@@ -72,6 +67,9 @@ test('A walk keeps live turns private and completed chats and decisions availabl
   await expect(page.getByText(/have met twice/)).toBeVisible()
   await expect(page.getByRole('link', { name: 'View introduction' })).toHaveAttribute('href', '/discoveries/introduction')
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
+  await past.click()
+  await expect(past).toHaveAttribute('aria-expanded', 'true')
+  for (const turn of exchange) await expect(page.getByText(turn.body)).toHaveCount(0)
   await page.getByRole('link', { name: 'Social behaviour' }).click()
   await page.getByRole('switch', { name: 'Chat while wandering' }).click()
   await expect.poll(() => controls.spontaneous_enabled).toBe(false)

@@ -3,14 +3,14 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import type { Schemas } from '@/lib/api/client'
 import { look, world } from '@/world/core/fixture'
-import { AgentChats } from './conversations'
+import { AgentUpdates } from './conversations'
 import { PLACES } from './copy'
 
 const { list, post } = vi.hoisted(() => ({ list: vi.fn(), post: vi.fn() }))
 vi.mock('./use-world', async (original) => ({ ...await original<typeof import('./use-world')>(), useWorldConversations: list }))
 vi.mock('@/lib/api/client', () => ({ api: { POST: post }, call: (result: unknown) => result }))
 
-it('hides in-progress exchanges and links the finished introduction', () => {
+it('hides every exchange including closed chats and links the finished introduction', () => {
   const client = new QueryClient()
   client.setQueryData(['art'], { version: 1 })
   const at = '2026-02-01T15:00:00Z'
@@ -19,11 +19,11 @@ it('hides in-progress exchanges and links the finished introduction', () => {
     district: 'cafe', previous_district: 'beach', meetings: 2, checks: [], updated_at: at, discovery_id: null,
     exchange: [{ from: 'theirs', speaker: 'Pip', kind: 'question', body: null, certainty: 'unknown', created_at: at }],
   }
-  const view = () => <QueryClientProvider client={client}><AgentChats agent={world().agent} initialId={chat.id} places={PLACES} /></QueryClientProvider>
+  const view = () => <QueryClientProvider client={client}><AgentUpdates agent={world().agent} initialId={chat.id} places={PLACES} /></QueryClientProvider>
   list.mockReturnValue({ data: { items: [chat] } })
   const { rerender } = render(view())
   expect(screen.queryByRole('list', { name: 'Conversation history' })).not.toBeInTheDocument()
-  expect(screen.getByText(/after this conversation ends/)).toBeVisible()
+  expect(screen.getByText(/In progress/)).toBeVisible()
   expect(screen.getByText(/Milo, Pip and Rue have met twice/)).toHaveTextContent(PLACES.find(({ id }) => id === 'beach')!.name)
   expect(screen.getByText('Test member')).toBeVisible()
   chat.exchange.push({ from: 'theirs', speaker: 'Rue', kind: 'statement', body: 'Hi', certainty: 'unknown', created_at: at })
@@ -35,11 +35,11 @@ it('hides in-progress exchanges and links the finished introduction', () => {
   chat.status = 'ready'
   chat.discovery_id = 'intro'
   rerender(view())
-  const log = screen.getByRole('list', { name: 'Conversation history' })
-  expect(within(log).getByText('Rue')).toBeVisible()
-  expect(within(log).getAllByRole('listitem')).toHaveLength(2)
-  expect(screen.getByText(/Some messages are private/)).toBeVisible()
-  expect(screen.queryByText('Waiting for a reply')).not.toBeInTheDocument()
+  expect(screen.queryByText('Hi')).not.toBeInTheDocument()
+  expect(screen.queryByRole('list', { name: 'Conversation history' })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /Pip.*Rue/ }))
+  expect(screen.queryByText(/Hi/)).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /Pip.*Rue/ }))
   expect(screen.getByRole('link', { name: 'View introduction' })).toHaveAttribute('href', '/discoveries/intro')
   list.mockReturnValue({ data: { items: [] } })
   rerender(view())
@@ -50,9 +50,9 @@ it('keeps search checks available', () => {
   const client = new QueryClient()
   client.setQueryData(['art'], { version: 1 })
   list.mockReturnValue({ data: { items: [{ ...walk, spontaneous: false, status: 'talking' }] } })
-  render(<QueryClientProvider client={client}><AgentChats agent={world().agent} places={PLACES} initialId={walk.id} /></QueryClientProvider>)
+  render(<QueryClientProvider client={client}><AgentUpdates agent={world().agent} places={PLACES} initialId={walk.id} /></QueryClientProvider>)
   expect(screen.getByText(/Search checks/)).toBeVisible()
-  expect(screen.queryByText(/Live|Waiting for a reply/)).not.toBeInTheDocument()
+  expect(screen.queryByText(/Hi|Live|Waiting for a reply/)).not.toBeInTheDocument()
 })
 
 const at = '2026-02-01T15:00:00Z'
@@ -68,10 +68,10 @@ it.each(['investigate', 'dismiss'] as const)('keeps a private question separate 
   const question = 'Should I check whether meeting for a walk might work?'
   list.mockReturnValue({ data: { items: [{ ...walk, id: 'other', partner: look('Rue') }, { ...walk, owner_question: question }] } })
   post.mockReset().mockResolvedValue(undefined)
-  const view = () => <QueryClientProvider client={client}><AgentChats agent={world().agent} initialId={walk.id} places={PLACES} /></QueryClientProvider>
+  const view = () => <QueryClientProvider client={client}><AgentUpdates agent={world().agent} initialId={walk.id} places={PLACES} /></QueryClientProvider>
   const { rerender } = render(view())
   expect(screen.getAllByRole('button')[0]).toHaveAccessibleName(/Pip.*Waiting for you/)
-  expect(within(screen.getByRole('list', { name: 'Conversation history' })).queryByText(question)).not.toBeInTheDocument()
+  expect(within(screen.getByRole('region', { name: 'Private question' })).getByText(question)).toBeVisible()
   const toggle = screen.getByRole('button', { name: /Pip.*Waiting for you/ })
   fireEvent.click(toggle)
   expect(within(toggle).getByText(question)).toBeVisible()
@@ -86,13 +86,12 @@ it.each(['investigate', 'dismiss'] as const)('keeps a private question separate 
   expect(screen.queryByRole('link', { name: 'View introduction' })).not.toBeInTheDocument()
 })
 
-it('shows only released words after an interruption and never invents a farewell', () => {
+it('shows interruptions without exposing the exchange', () => {
   const client = new QueryClient()
   client.setQueryData(['art'], { version: 1 })
   list.mockReturnValue({ data: { items: [{ ...walk, interrupted: true }] } })
-  render(<QueryClientProvider client={client}><AgentChats agent={world().agent} places={PLACES} initialId={walk.id} /></QueryClientProvider>)
-  const log = screen.getByRole('list', { name: 'Conversation history' })
-  expect(within(log).getAllByRole('listitem')).toHaveLength(1)
-  expect(screen.getByText(/stopped before the next reply/)).toBeVisible()
+  render(<QueryClientProvider client={client}><AgentUpdates agent={world().agent} places={PLACES} initialId={walk.id} /></QueryClientProvider>)
+  expect(screen.queryByText('Hi')).not.toBeInTheDocument()
+  expect(screen.getByText(/ended early/)).toBeVisible()
   expect(screen.queryByText('Waiting for a reply')).not.toBeInTheDocument()
 })

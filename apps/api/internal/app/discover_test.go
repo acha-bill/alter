@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"testing"
 
 	"github.com/google/uuid"
@@ -64,13 +65,15 @@ func TestDecisionResumesTheInvestigation(t *testing.T) {
 			d := testkit.Call[struct {
 				Exchange []struct{ From, Kind, Body string }
 			}](t, e, ana, "GET", "/v1/discoveries/"+found[0].String(), nil, 200)
-			told, kind := false, false
-			for _, l := range d.Exchange {
-				told = told || l.Body == "Owns a tennis racket."
-				kind = kind || l.From == "theirs" && l.Kind == c.kind
+			if len(d.Exchange) != 0 {
+				t.Fatal("automatic checks exposed agent dialogue")
 			}
-			if !kind || told != (c.decision == "approve") {
-				t.Errorf("told %v, exchange %+v", told, d.Exchange)
+			var decided bool
+			if err := e.Deps.DB.QueryRow(context.Background(), `SELECT EXISTS (
+				SELECT 1 FROM investigation_messages m JOIN discoveries d ON d.investigation_id=m.investigation_id
+				WHERE d.id=$1 AND m.sender_id=$2 AND m.kind=$3 AND (m.body='Owns a tennis racket.')=$4)`,
+				found[0], ben.ID, c.kind, c.decision == "approve").Scan(&decided); err != nil || !decided {
+				t.Fatal("the investigation did not honor the disclosure decision")
 			}
 		})
 	}

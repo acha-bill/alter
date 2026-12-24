@@ -243,7 +243,7 @@ func TestInterruptedInvestigations(t *testing.T) {
 
 func TestFollowUpQuestion(t *testing.T) {
 	e := networktest.New(t)
-	ana, ben, mine, _ := introduced(t, e)
+	ana, ben, mine, theirs := introduced(t, e)
 	question := map[string]any{"question": "Does Ben prefer indoor courts?"}
 	for range 2 { // a repeated tap asks once
 		if d := testkit.Call[discovery.Discovery](t, e.Env, ana, "POST", mine+"/questions", question, 200); d.Status != "investigating" {
@@ -261,7 +261,14 @@ func TestFollowUpQuestion(t *testing.T) {
 	testkit.Call[any](t, e.Env, ben, "POST", "/v1/disclosure/requests/"+list[0].ID.String(), map[string]any{"decision": "approve", "answer": "Prefers outdoor courts"}, 200)
 	e.WorkJobs(t)
 	d := view(t, e, ana, mine)
-	if last := d.Exchange[len(d.Exchange)-1]; d.Status != "seen" || last.Kind != "answer" || last.Body != "Prefers outdoor courts." {
-		t.Errorf("%s %+v", d.Status, last)
+	if d.Status != "seen" || len(d.Exchange) != 0 || len(d.FollowUps) != 2 || d.FollowUps[0].Body != question["question"] || d.FollowUps[1].Kind != "answer" || d.FollowUps[1].Body != "Prefers outdoor courts." {
+		t.Fatal("expected only the member's question and its answer")
+	}
+	if other := view(t, e, ben, theirs); len(other.Exchange) != 0 || len(other.FollowUps) != 0 {
+		t.Fatal("the other member saw a private follow-up")
+	}
+	e.Exec(t, "UPDATE disclosure_requests SET state='revoked' WHERE id=$1", list[0].ID)
+	if redacted := view(t, e, ana, mine); len(redacted.FollowUps) != 1 || redacted.FollowUps[0].Kind != "question" {
+		t.Fatal("revoked answer remained visible in follow-ups")
 	}
 }

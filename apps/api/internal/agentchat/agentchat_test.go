@@ -452,75 +452,32 @@ func TestPrivateConversationRecaps(t *testing.T) {
 	}
 	e.Exec(t, "UPDATE island_encounters SET state='closed' WHERE id=$1", id)
 	e.Exec(t, "UPDATE island_seats SET active=false WHERE encounter_id=$1", id)
-	clientID := uuid.New()
-	ask := func() sent {
-		return say(t, e, ana, "What did you and jo O’Neil talk about?", body{"client_id": clientID})
-	}
-	got := ask()
-	place, _ := e.Cat.District("pier")
-	if !strings.Contains(got.Reply.Body, place.Name) || !strings.Contains(got.Reply.Body, "Jo O’Neil (test agent) said, “"+reply+"”") || !strings.Contains(got.Reply.Body, "I asked, “"+first+"”") || got.Message.Remember || got.Reply.Remember || got.Reply.Card != nil {
-		t.Fatal("expected speaker-labelled, permission-checked quotes and place")
-	}
-	if e.Count(t, `SELECT count(*) FROM agent_messages WHERE strpos(body,$1)>0 OR strpos(card::text,$1)>0`, reply) != 0 {
-		t.Fatal("transcript persisted another agent's words")
-	}
-	for _, question := range []string{"What did you talk about?", "What did you talk about with Jo O’Neil today?"} {
-		if !strings.Contains(say(t, e, ana, question).Reply.Body, reply) {
-			t.Fatal("expected latest chat excerpt")
+	for _, member := range []testkit.Member{ana, ben, cy} {
+		for _, question := range []string{"What did you talk about?", "What did you talk about with Jo O’Neil today?"} {
+			got := say(t, e, member, question)
+			if !strings.Contains(got.Reply.Body, "private") || strings.Contains(got.Reply.Body, first) || strings.Contains(got.Reply.Body, reply) || got.Message.Remember || got.Reply.Remember {
+				t.Fatal("a request for a completed transcript was not handled privately")
+			}
 		}
 	}
-	if strings.Contains(say(t, e, cy, "What did you and Jo O’Neil talk about?").Reply.Body, reply) || strings.Contains(say(t, e, ana, "What did you and % talk about?").Reply.Body, reply) {
-		t.Fatal("another account or a wildcard could select a name")
-	}
-	transcript := func() map[uuid.UUID]string {
-		type page struct{ Items []agentchat.Message }
-		got := testkit.Call[page](t, e.Env, ana, "GET", "/v1/agent/messages", nil, 200)
-		bodies := map[uuid.UUID]string{}
-		for _, m := range got.Items {
-			bodies[m.ID] = m.Body
+	// Cards created before removal of transcripts cannot restore private dialogue.
+	e.Exec(t, `UPDATE agent_messages SET card=jsonb_build_object('excerpt',$1::uuid),body='obsolete link' WHERE id=$2`, id, early.Reply.ID)
+	page := testkit.Call[struct{ Items []agentchat.Message }](t, e.Env, ana, "GET", "/v1/agent/messages", nil, 200)
+	found := false
+	for _, message := range page.Items {
+		if message.ID == early.Reply.ID {
+			found = true
 		}
-		return bodies
+		if strings.Contains(message.Body, "obsolete link") || strings.Contains(message.Body, first) || strings.Contains(message.Body, reply) {
+			t.Fatal("a stored recap revealed an obsolete link or private dialogue")
+		}
 	}
-	if current := transcript(); current[early.Reply.ID] != early.Reply.Body || current[got.Reply.ID] != got.Reply.Body {
-		t.Fatal("recap did not stay pinned to the original time")
-	}
-	e.Exec(t, "INSERT INTO blocks(blocker_id,blocked_id) VALUES($1,$2)", ben.ID, ana.ID)
-	if strings.Contains(ask().Reply.Body, reply) || strings.Contains(transcript()[got.Reply.ID], reply) || s.last.Message != "" {
-		t.Fatal("blocked quote or model use")
+	if !found || s.last.Message != "" {
+		t.Fatal("legacy card missing or a private question reached the model")
 	}
 	say(t, e, ana, "How are things?")
 	if s.last.Message == "" || len(s.last.Window) != 0 {
 		t.Fatal("private excerpts reached the model context")
-	}
-}
-
-func TestPrivateConversationAvoidsScriptsAndAmbiguousNames(t *testing.T) {
-	s := &spy{}
-	e := networktest.WithEngine(t, s)
-	s.Engine = e.Rules
-	ana, ben, cy := e.Person(t, "Ana"), e.Person(t, "Ben"), e.Person(t, "Cy")
-	e.Exec(t, "UPDATE agents SET name='Robin' WHERE profile_id IN ($1,$2)", ben.ID, cy.ID)
-	add := func(other testkit.Member, live bool) string {
-		id := uuid.New()
-		line := uuid.NewString()
-		e.Exec(t, `INSERT INTO island_encounters(live,id,district,category,state,started_at,updated_at,next_at,expires_at)
- VALUES($1,$2,'pier','community','closed',now(),now(),now(),now())`, live, id)
-		e.Exec(t, `INSERT INTO island_seats(encounter_id,profile_id,seat,active) VALUES($1,$2,0,false),($1,$3,1,false)`, id, ana.ID, other.ID)
-		e.Exec(t, `INSERT INTO island_turns(encounter_id,ordinal,speaker_id,body,published_at) VALUES($1,0,$2,$3,$4)`, id, other.ID, line, e.Clock.Now())
-		return line
-	}
-	first := add(ben, true)
-	legacy := add(cy, false)
-	ask := func() string { return say(t, e, ana, "What did you and Robin talk about?").Reply.Body }
-	if reply := ask(); !strings.Contains(reply, first) || strings.Contains(reply, legacy) {
-		t.Fatal("an old script affected recall")
-	}
-	second := add(cy, true)
-	if reply := ask(); strings.Contains(reply, first) || strings.Contains(reply, second) || !strings.Contains(reply, "more than one") {
-		t.Fatal("an ambiguous name selected a conversation")
-	}
-	if s.last.Message != "" {
-		t.Fatal("a private recap reached the model")
 	}
 }
 

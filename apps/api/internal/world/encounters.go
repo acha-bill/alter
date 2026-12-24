@@ -13,18 +13,19 @@ import (
 type encounter struct {
 	Conversation
 	greeting bool
+	speaker  int // zero is the viewer, others follow Participants in seat order
 }
 
 // The map and history read the same snapshot of the seats, permissions and
-// published turns. Only closed encounters include the exchange.
+// published turns. Only the speaker index leaves SQL, never the dialogue.
 // A reunion only counts meetings that every current participant attended.
 const encountersSQL = `
 WITH eligible AS (
 	SELECT e.id, e.district, e.state, e.investigation_id, e.started_at, last.published_at,
-	       last.ordinal = 0 AS greeting, (e.state = 'talking' AND e.ending) AS ending,
-	       CASE WHEN e.state = 'closed' AND
+	       last.ordinal = 0 AS greeting, last.speaker_id, (e.state = 'talking' AND e.ending) AS ending,
+	       CASE WHEN e.state = 'closed' AND mine.owner_question IS NOT NULL AND
 	           (mine.owner_answer IS NOT NULL OR NOT mine.goal_required OR goal.id IS NOT NULL)
-	            THEN mine.owner_question END AS owner_question,
+	            THEN 'Should I explore an introduction?' END AS owner_question,
 	       CASE WHEN e.state = 'closed' THEN mine.owner_answer END AS owner_answer,
 	       (e.state = 'closed' AND e.interrupted) AS interrupted
 	FROM island_seats mine
@@ -32,7 +33,7 @@ WITH eligible AS (
 	LEFT JOIN intentions goal ON goal.id = mine.goal_id AND goal.profile_id = mine.profile_id
 		AND goal.status = 'active' AND (goal.expires_at IS NULL OR goal.expires_at > $3)
 	CROSS JOIN LATERAL (
-		SELECT published_at, ordinal FROM island_turns
+		SELECT published_at, ordinal, speaker_id FROM island_turns
 		WHERE encounter_id = e.id AND published_at IS NOT NULL ORDER BY ordinal DESC LIMIT 1
 	) last
 	WHERE mine.profile_id = $1 AND (NOT $2 OR (mine.active AND e.state = 'talking' AND e.expires_at > $3))
@@ -42,13 +43,13 @@ WITH eligible AS (
 	         published_at DESC, id LIMIT 30
 )
 SELECT e.id, e.district, e.published_at, peers.looks,
-       e.greeting,
+       e.greeting, COALESCE(array_position(peers.ids, e.speaker_id), 0),
        e.ending, e.owner_question, e.owner_answer, e.interrupted,
        CASE WHEN e.state = 'talking' THEN 'talking'
             WHEN d.status = 'connected' THEN 'connected'
             WHEN d.status = 'investigating' THEN 'waiting'
             WHEN d.id IS NOT NULL THEN 'ready' ELSE 'closed' END,
-       d.id, past.meetings + 1, past.previous_district, COALESCE(turns.exchange, '[]'::jsonb)
+       d.id, past.meetings + 1, past.previous_district
 FROM recent e
 CROSS JOIN LATERAL (
 	SELECT array_agg(s.profile_id ORDER BY s.seat) AS ids,
@@ -70,15 +71,6 @@ CROSS JOIN LATERAL (
 		  SELECT 1 FROM island_seats third WHERE third.encounter_id = prev.id AND third.profile_id = peers.ids[2]
 	  ))
 ) past
-CROSS JOIN LATERAL (
-	SELECT jsonb_agg(jsonb_build_object(
-		'from', CASE WHEN t.speaker_id = $1 THEN 'mine' ELSE 'theirs' END,
-		'speaker', a.name, 'kind', CASE WHEN right(rtrim(t.body), 1) = '?' THEN 'question' ELSE 'statement' END,
-		'body', t.body, 'certainty', 'unknown', 'created_at', t.published_at
-	) ORDER BY t.ordinal) AS exchange
-	FROM island_turns t JOIN agents a ON a.profile_id = t.speaker_id
-	WHERE e.state = 'closed' AND t.encounter_id = e.id AND t.published_at IS NOT NULL
-) turns
 ORDER BY e.published_at DESC, e.id`
 
 func (s *Service) encounters(ctx context.Context, me uuid.UUID, live bool) ([]encounter, error) {
@@ -87,9 +79,9 @@ func (s *Service) encounters(ctx context.Context, me uuid.UUID, live bool) ([]en
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (e encounter, err error) {
-		err = row.Scan(&e.ID, &e.District, &e.UpdatedAt, &e.Participants, &e.greeting, &e.Ending,
+		err = row.Scan(&e.ID, &e.District, &e.UpdatedAt, &e.Participants, &e.greeting, &e.speaker, &e.Ending,
 			&e.OwnerQuestion, &e.OwnerAnswer, &e.Interrupted,
-			&e.Status, &e.DiscoveryID, &e.Meetings, &e.PreviousDistrict, &e.Exchange)
+			&e.Status, &e.DiscoveryID, &e.Meetings, &e.PreviousDistrict)
 		if err != nil {
 			return e, err
 		}
@@ -97,6 +89,7 @@ func (s *Service) encounters(ctx context.Context, me uuid.UUID, live bool) ([]en
 		if e.PreviousDistrict != nil {
 			*e.PreviousDistrict = s.cat.DistrictID(*e.PreviousDistrict)
 		}
+		e.Exchange = []ConversationTurn{}
 		e.Spontaneous, e.Partner, e.Checks = true, e.Participants[0], []match.Check{}
 		return e, nil
 	})
@@ -116,6 +109,6 @@ func (e encounter) activity(name string) activity {
 	return activity{
 		State: "investigating", District: &e.District, Text: name + " is chatting with " + strings.Join(names, " and ") + ".",
 		EncounterID: &e.ID, Partner: &e.Partner, Companions: e.Participants, Checks: e.Checks, Phase: phase,
-		Meetings: e.Meetings,
+		Speaker: &e.speaker, Meetings: e.Meetings,
 	}
 }

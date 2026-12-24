@@ -47,16 +47,8 @@ func TestWorldConversations(t *testing.T) {
 		b.Checks[1].Key != "b" || a.Checks[1].For != "" || b.Checks[1].For != "" {
 		t.Fatal("checks were not restricted to the viewer")
 	}
-	if len(a.Exchange) < 3 || len(a.Exchange) != len(b.Exchange) || a.Exchange[0].From != "mine" ||
-		a.Exchange[0].Kind != "statement" || !a.UpdatedAt.Equal(a.Exchange[len(a.Exchange)-1].CreatedAt) {
-		t.Fatal("expected the actual opening and the most recent turn's time")
-	}
-	for i, turn := range a.Exchange {
-		other := b.Exchange[i]
-		if turn.From == other.From || turn.Body == nil || other.Body == nil || *turn.Body != *other.Body ||
-			turn.Kind != other.Kind || i > 0 && !turn.CreatedAt.After(a.Exchange[i-1].CreatedAt) {
-			t.Fatal("directions, order or recorded words did not match")
-		}
+	if a.Exchange == nil || b.Exchange == nil || len(a.Exchange) != 0 || len(b.Exchange) != 0 || a.UpdatedAt.IsZero() {
+		t.Fatal("expected only status and timing without dialogue")
 	}
 	if cards := e.Cards(t, ana, "new"); len(cards) != 1 || cards[0].ID != *a.DiscoveryID {
 		t.Fatal("reading history should leave the discovery unread")
@@ -81,13 +73,8 @@ func TestWorldConversationAwaitingConfirmation(t *testing.T) {
 	e.Explore(t, e.Want(t, ana, w))
 	for _, m := range []testkit.Member{ana, ben} {
 		items := history(t, e, m)
-		if len(items) != 1 || items[0].Checks == nil || items[0].Status != "waiting" || items[0].DiscoveryID != nil || len(items[0].Exchange) == 0 {
+		if len(items) != 1 || items[0].Checks == nil || items[0].Status != "waiting" || items[0].DiscoveryID != nil || len(items[0].Exchange) != 0 {
 			t.Fatal("expected activity awaiting confirmation")
-		}
-		for _, turn := range items[0].Exchange {
-			if turn.Body != nil || turn.Certainty != "unknown" {
-				t.Fatal("a turn revealed more than the action before discovery")
-			}
 		}
 	}
 	e.Exec(t, "UPDATE disclosure_requests SET expires_at = now() - interval '1 second'")
@@ -122,16 +109,7 @@ func TestWorldConversationVisibility(t *testing.T) {
 	}
 	testkit.Call[any](t, e.Env, ben, "PATCH", "/v1/memories/"+fact.String(), map[string]string{"visibility": "restricted"}, 200)
 	after := history(t, e, ana)
-	if len(after) != 1 || len(after[0].Exchange) != len(before[0].Exchange) {
-		t.Fatal("expected a record of the actions after revoking permission")
-	}
-	redacted := false
-	for i, turn := range after[0].Exchange {
-		if turn.Body == nil && before[0].Exchange[i].Body != nil && turn.Certainty == "unknown" {
-			redacted = true
-		}
-	}
-	if !redacted || len(after[0].Checks) != 0 {
+	if len(after) != 1 || len(after[0].Exchange) != 0 || len(before[0].Exchange) != 0 || len(after[0].Checks) != 0 {
 		t.Fatal("the revoked fact is still readable")
 	}
 	// Even a stale approval cannot override a restricted fact.

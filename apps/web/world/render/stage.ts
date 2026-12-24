@@ -675,19 +675,20 @@ export class Stage {
       const feet = toScreen(camera, view, actor)
       const height = figure.height * camera.zoom * figure.container.scale.y
       const width = figure.width * camera.zoom * figure.container.scale.x
-      if (overview && !lead) {
+      const label = this.labels.get(actor.id)
+      const chat = label?.element.hasAttribute('data-chatting')
+      if (overview && !lead && !chat) {
         faces.push({ x: feet.x - 4, y: feet.y - height * 0.75, width: 8, height: 7 })
         continue
       }
       if ((lead || actor.id === this.selectedWalker || (!this.selectedArea && actor.kind === 'walker')) && !compact) bodies.push({ x: feet.x - width / 2, y: feet.y - height * 0.9, width, height: height * 0.9 })
-      const label = this.labels.get(actor.id)
       // In the narrow strip above a short phone’s controls, give the ten
       // neighbourhoods priority over name tags. The figure remains tappable.
-      if (compact && this.focused !== actor.id) continue
+      if (!chat && compact && this.focused !== actor.id) continue
       // Let the silhouettes carry the middle zoom. Names return on closer
       // inspection, on keyboard focus, or when locating a specific walker.
-      if (!lead && height < 37 && actor.id !== this.selectedWalker && actor.id !== this.focused) continue
-      if (label) boxes.push({ id: actor.id, x: feet.x, y: feet.y - height - 3, width: label.width, height: label.height, priority: actor.kind === 'agent' ? 90 : lead ? 80 : 5 })
+      if (!lead && !chat && height < 37 && actor.id !== this.selectedWalker && actor.id !== this.focused) continue
+      if (label) boxes.push({ id: actor.id, x: feet.x, y: feet.y - height - (chat ? 5 : 3), width: label.width, height: label.height, priority: chat ? 96 : actor.kind === 'agent' ? 90 : lead ? 80 : 5 })
     }
     for (const group of overview ? this.areas : []) {
       const label = this.labels.get(group.id)

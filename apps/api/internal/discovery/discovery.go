@@ -97,7 +97,7 @@ type Summary struct {
 	CreatedAt   time.Time      `json:"created_at"`
 }
 
-// Line is one thing the two agents told each other.
+// Line is a member’s explicit follow-up question or the response to it.
 type Line struct {
 	From      string    `json:"from"`
 	Kind      string    `json:"kind"`
@@ -115,6 +115,7 @@ type Discovery struct {
 	Mismatches    []string       `json:"mismatches"`
 	Checks        []match.Check  `json:"checks"`
 	Exchange      []Line         `json:"exchange"`
+	FollowUps     []Line         `json:"follow_ups,omitempty"`
 	MyDecision    string         `json:"my_decision"`
 	Conversation  *uuid.UUID     `json:"conversation_id"`
 	NextStep      string         `json:"next_step"`
@@ -298,19 +299,46 @@ func (s *Service) view(ctx context.Context, me, id uuid.UUID) (Discovery, error)
 	for i := range x.Checks {
 		x.Checks[i].For = ""
 	}
-	rows, err := s.DB.Query(ctx, `SELECT CASE WHEN sender_id = $2 THEN 'mine' ELSE 'theirs' END, kind, body, certainty, created_at
-		FROM investigation_messages WHERE investigation_id = $1 ORDER BY created_at, id`, x.investigation, me)
-	if err != nil {
+	// The discovery explains the result without revealing agent dialogue.
+	x.Exchange = []Line{}
+	if x.FollowUps, err = s.followUps(ctx, x); err != nil {
 		return Discovery{}, err
-	}
-	if x.Exchange, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Line]); err != nil {
-		return Discovery{}, err
-	}
-	if x.Exchange == nil {
-		x.Exchange = []Line{}
 	}
 	x.NextStep = nextStep(x)
 	return x.Discovery, nil
+}
+
+// Follow-ups are identified by the same IDs used by Question and network.settleOne.
+// Timestamps and message kinds alone cannot distinguish automated checks.
+func (s *Service) followUps(ctx context.Context, x row) ([]Line, error) {
+	rows, err := s.DB.Query(ctx, `SELECT id,body FROM investigation_messages
+		WHERE investigation_id=$1 AND sender_id=$2 AND kind='question'`, x.investigation, x.owner)
+	if err != nil {
+		return nil, err
+	}
+	var ids []uuid.UUID
+	var id uuid.UUID
+	var body string
+	_, err = pgx.ForEachRow(rows, []any{&id, &body}, func() error {
+		if id == followUpID(x.ID, body) {
+			ids = append(ids, id, uuid.NewSHA1(id, []byte("answer")))
+		}
+		return nil
+	})
+	if err != nil || len(ids) == 0 {
+		return nil, err
+	}
+	rows, err = s.DB.Query(ctx, `SELECT CASE WHEN t.sender_id=$1 THEN 'mine' ELSE 'theirs' END,
+        t.kind, t.body, t.certainty, t.created_at
+		FROM investigation_messages t JOIN investigations h ON h.id=t.investigation_id
+		WHERE h.id=$3 AND t.id=ANY($4)
+		AND ((t.sender_id=$1 AND t.kind='question') OR (t.sender_id=$5 AND t.kind IN ('answer','declined')))
+		AND `+memory.DisclosureStillAllowedSQL+`
+		ORDER BY t.created_at,t.id`, x.owner, s.Clock(), x.investigation, ids, x.other)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[Line])
 }
 
 // nextStep says plainly where things stand and what would happen.

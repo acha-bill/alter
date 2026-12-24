@@ -135,6 +135,7 @@ type look struct {
 }
 
 type activity struct {
+	Speaker     *int          `json:"speaker,omitempty"`
 	EncounterID *uuid.UUID    `json:"encounter_id,omitempty"`
 	Companions  []look        `json:"companions,omitempty"`
 	Meetings    int           `json:"meetings,omitempty"`

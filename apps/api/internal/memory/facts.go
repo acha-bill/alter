@@ -220,3 +220,24 @@ func requestsFor(ctx context.Context, q db.Querier, owner, recipient, investigat
 	}
 	return asked, answers, err
 }
+
+// DisclosureStillAllowedSQL rechecks each fact referenced by an investigation
+// message. The query supplies investigation h, message t and current time $2.
+// An expired approval, a changed fact or a missing reference fails closed.
+const DisclosureStillAllowedSQL = `NOT EXISTS (
+	SELECT 1 FROM unnest(t.memory_ids) f(id)
+	LEFT JOIN memories x ON x.id = f.id AND x.profile_id = t.sender_id
+	LEFT JOIN disclosure_overrides o ON o.profile_id = x.profile_id
+		AND o.memory_category = x.category AND o.intention_category = h.category
+	LEFT JOIN disclosure_requests r ON r.investigation_id = h.id
+		AND r.owner_id = t.sender_id AND r.recipient_id = CASE WHEN t.sender_id = h.seeker_id
+			THEN h.candidate_id ELSE h.seeker_id END
+		AND COALESCE(r.memory_id, r.id) = f.id AND r.state = 'approved'
+		AND r.decided_at <= t.created_at AND r.expires_at > $2
+	WHERE (
+		(x.updated_at <= t.created_at AND x.visibility <> 'restricted'
+		 AND (COALESCE(o.visibility, x.visibility) = 'shareable'
+		      OR (COALESCE(o.visibility, x.visibility) = 'ask' AND r.memory_id = x.id)))
+		OR (r.id = f.id AND r.memory_id IS NULL AND r.answer IS NOT NULL)
+	) IS NOT TRUE
+)`

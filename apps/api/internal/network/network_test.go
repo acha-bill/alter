@@ -35,8 +35,8 @@ func TestTennisEndToEnd(t *testing.T) {
 	}
 	d := testkit.Call[discovery.Discovery](t, e.Env, ana, "GET", "/v1/discoveries/"+mine[0].ID.String(), nil, 200)
 	t.Logf("%s\n%s\nreasons %v\nopen %v\nchecks %v", d.Headline, d.Message, d.Reasons, d.OpenQuestions, d.Checks)
-	for _, l := range d.Exchange {
-		t.Logf("%s %s: %s", l.From, l.Kind, l.Body)
+	if d.Exchange == nil || len(d.Exchange) != 0 || len(d.FollowUps) != 0 {
+		t.Fatal("automatic investigation exposed dialogue")
 	}
 	if d.Status != "seen" || d.MyDecision != "pending" || d.Conversation != nil {
 		t.Fatalf("unexpected card: %+v", d)

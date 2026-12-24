@@ -38,7 +38,7 @@ export const views: Record<View, { label: string; about: string }> = {
   history: { label: 'History', about: 'Introductions that are settled.' },
 }
 
-export type Exchange = Discovery['exchange']
+export type Exchange = NonNullable<Discovery['follow_ups']>
 
 /** Questions of mine that have no reply yet. Replies come in the order the questions were asked. */
 export function unanswered(exchange: Exchange): number {

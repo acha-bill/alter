@@ -35,10 +35,7 @@ export function discovery(n: number, person = 0, over: Json = {}): Json {
     open_questions: ['Whether Daniel would like to play every week'],
     mismatches: ['You prefer “Has a car”. Their agent says: Travels by train'],
     checks: [{ key: 'topic', label: 'You are both looking for tennis', state: 'met' }, { key: 'car', label: 'Has a car', state: 'unmet' }, { key: 'weekly', label: 'Plays every week', state: 'unknown' }],
-    exchange: [
-      { from: 'mine', kind: 'statement', body: 'My person is looking for a beginner to play tennis with on Saturday mornings.', certainty: 'confirmed', created_at: ago(95) },
-      { from: 'theirs', kind: 'statement', body: 'Mine started this year and is free on Saturday mornings.', certainty: 'confirmed', created_at: ago(94) },
-    ],
+    exchange: [], follow_ups: [],
     my_decision: 'pending', conversation_id: null, next_step: 'Ask for an introduction and a chat opens only if Daniel also says yes. Pass and Daniel won’t be told.', ...over,
   }
 }
@@ -154,7 +151,7 @@ function discoveries(world: World, method: string, key: string | undefined, acti
   switch (action) {
     case 'feedback': return { status: 204 }
     case 'questions':
-      ;(found.exchange as Json[]).push({ from: 'mine', kind: 'question', body: body!.question, certainty: 'unknown', created_at: ago(0) })
+      ;(found.follow_ups as Json[]).push({ from: 'mine', kind: 'question', body: body!.question, certainty: 'unknown', created_at: ago(0) })
       return ok(Object.assign(found, { status: 'investigating', next_step: 'I’ve passed on your question. I’ll tell you when there is an answer. You can also decide now.' }))
     case 'save': return ok(Object.assign(found, { status: 'saved' }))
     case 'unsave': return ok(Object.assign(found, { status: 'seen' }))

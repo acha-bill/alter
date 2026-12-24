@@ -475,15 +475,15 @@ func TestExportIsCompleteAndPrivate(t *testing.T) {
 		t.Fatalf("%d %s", res.Status, res.Body)
 	}
 	text := string(res.Body)
-	for _, want := range []string{"mine-walk", "mine-summary", "mine-memory", "mine-intention", "mine-chat", "mine-notice", "mine-event", "mine-said", "mine-question",
+	for _, want := range []string{"mine-summary", "mine-memory", "mine-intention", "mine-chat", "mine-notice", "mine-event", "mine-question",
 		"mine-card", "mine-reminder", "mine-group", "mine-message", "mine-plan", "mine-report", "mine-note", "Noah", "photo_url", maya.Email} {
 		if !strings.Contains(text, want) {
 			t.Errorf("missing %s", want)
 		}
 	}
-	for _, private := range []string{"unpublished-walk", guest.ID.String(), "theirs-", noah.ID.String(), noah.Email} {
+	for _, private := range []string{"mine-walk", "mine-said", "unpublished-walk", guest.ID.String(), "theirs-", noah.ID.String(), noah.Email} {
 		if strings.Contains(text, private) {
-			t.Errorf("another member's %s is in the export", private)
+			t.Errorf("private data %s is in the export", private)
 		}
 	}
 	var sections map[string]json.RawMessage

@@ -20,12 +20,99 @@ const near = art.characterHeight * 2.6
 describe('public island walkers', () => {
   const walker = (district: string, id = 'w1') => ({ id, district, look: look('Rue') })
   const snapshot = (district: string) => world({}, { walkers: [walker(district)] })
+  const group = (district: string, conversation: string, speaker: number, size = 2) =>
+    Array.from({ length: size }, (_, i) => ({ ...walker(district, conversation + i), conversation, speaking: i === speaker }))
 
-  it('ignores old public speaker markers and never animates visitors talking', () => {
+  it('keeps the same walkers through live turns and removes the marker as soon as the group ends', () => {
     const director = new Director(art)
-    const walkers = ['a', 'b'].map(id => ({ ...walker('cafe', id), conversation: 'old', speaking: id === 'a' }))
+    const show = (speaker: number) => world({}, { walkers: group('cafe', 'chat', speaker).reverse() })
+    const solo = world({}, { walkers: [walker('cafe', 'chat0'), walker('cafe', 'chat1')] })
+    director.setWorld(solo)
+    run(director, 1)
+    const before = director.walkerPosition('chat0')
+    director.setWorld(show(0))
+    expect(director.walkerPosition('chat0')).toBe(before)
+    const visitors = () => director.views().filter(view => view.kind === 'walker')
+    const positions = () => visitors().map(({ x, y }) => [x, y])
+    const initial = positions()
+    expect(visitors()).toMatchObject([
+      { id: 'chat0', alpha: 1, facing: 1, conversation: 'chat', motion: 'talk', speaking: true },
+      { id: 'chat1', alpha: 1, facing: -1, conversation: 'chat', motion: 'idle', speaking: false },
+    ])
+    run(director, 12)
+    const turn = visitors()
+    director.setWorld(world({}, { walkers: group('cafe', 'chat', 0) }))
+    expect(visitors()).toEqual(turn)
+    director.setWorld(show(1))
+    expect(positions()).toEqual(initial)
+    expect(visitors().filter(v => v.motion === 'talk').map(v => v.id)).toEqual(['chat1'])
+    director.setWorld(solo)
+    expect(visitors()).toHaveLength(2)
+    expect(visitors().every(v => v.motion === 'idle' && !v.conversation && !v.speaking)).toBe(true)
+  })
+
+  it('interrupts a distant walk for an actual trio and keeps listeners facing the latest speaker', () => {
+    const director = new Director(art)
+    director.setWorld(snapshot('pier'))
+    director.setWorld(snapshot('gym'))
+    run(director, 1)
+    expect(director.views().find(v => v.id === 'w1')?.motion).toBe('walk')
+    for (const speaker of [0, 2, 1]) {
+      director.setWorld(world({}, { walkers: group('gym', 'w', speaker, 3) }))
+      const trio = director.views().filter(v => v.conversation === 'w')
+      expect(trio).toHaveLength(3)
+      const voice = trio[speaker]!
+      expect(voice).toMatchObject({ speaking: true, motion: 'talk' })
+      const door = director.spot('gym').at
+      for (const member of trio) {
+        expect(Math.hypot(member.x - door.x, member.y - door.y)).toBeLessThan(near)
+        if (member !== voice) expect(member.facing).toBe(Math.sign(voice.x - member.x))
+      }
+    }
+  })
+
+  it('makes room for a selected trio at every public stop even alongside the member’s own chat', () => {
+    const director = new Director(art, { still: true })
+    for (const { id } of art.districts.filter(d => !['home', 'garden', 'worship'].includes(d.id))) {
+      const walkers = [...group(id, 'a', 0, 3), ...group(id, 'b', 2, 3), walker(id)]
+      const crowd = world({ state: 'investigating', district: id, partner: look('Bea') }, { walkers })
+      director.setWorld(crowd, 'b2')
+      run(director, 0.5)
+      const actors = director.views()
+      expect(actors.filter(v => v.conversation === 'b'), id).toHaveLength(3)
+      expect([0, 3]).toContain(actors.filter(v => v.conversation === 'a').length)
+      for (const actor of actors.filter(v => v.conversation === 'b')) {
+        for (const other of actors.filter(v => v !== actor)) {
+          expect(Math.hypot(actor.x - other.x, actor.y - other.y), id).toBeGreaterThanOrEqual(art.characterHeight * 0.8)
+        }
+      }
+    }
+  })
+
+  it('separates two conversations at the same stop and never splits a selected party to admit a crowd', () => {
+    const director = new Director(art)
+    const walkers = [...group('cafe', 'left', 0), ...group('cafe', 'right', 1)]
     director.setWorld(world({}, { walkers }))
-    expect(director.views().filter(v => v.kind === 'walker').map(v => v.motion)).toEqual(['idle', 'idle'])
+    const guests = director.views().filter(v => v.kind === 'walker')
+    expect(guests.map(v => v.conversation)).toEqual(['left', 'left', 'right', 'right'])
+    expect(guests.filter(v => v.motion === 'talk').map(v => v.id)).toEqual(['left0', 'right1'])
+    const crowd = world({}, { walkers: Array.from({ length: 12 }, (_, i) => group('cafe', 'table' + i + '-', 0)).flat() })
+    director.setWorld(crowd)
+    expect(director.walkerPosition('table11-0')).toBeUndefined()
+    expect(director.selectWalker('table11-0')).toBeDefined()
+    expect(director.walkerPosition('table11-1')).toBeDefined()
+    const visible = director.views().filter(v => v.kind === 'walker')
+    for (const guest of visible) expect(visible.filter(v => v.conversation === guest.conversation)).toHaveLength(2)
+  })
+
+  it('never invents speech for incomplete groups, closed places, or a missing speaker', () => {
+    const director = new Director(art, { still: true })
+    director.setWorld(world({}, { walkers: [
+      group('gym', 'orphan', 0)[0]!, group('plaza', 'different', 0)[0]!, group('cafe', 'different', 0)[1]!,
+      ...group('garden', 'private', 0), ...group('pier', 'unknown', -1),
+    ] }))
+    expect(director.views().every(v => v.motion !== 'talk' && !v.speaking)).toBe(true)
+    expect(director.views().filter(v => v.conversation).map(v => v.id)).toEqual(['unknown0', 'unknown1'])
   })
 
   it('keeps a walker at their reported stop until it changes, then follows the paths without restarting on refresh', () => {
@@ -199,24 +286,28 @@ describe('director', () => {
     expect(partner(director)).toBeUndefined()
   })
 
-  it('stops to greet two agents, keeps speakers private, then parts ways', () => {
+  it('stops to greet two agents, faces the real speaker, then parts ways', () => {
     const director = new Director(art)
     const luna = look('Luna')
     const pip = { ...look('Pip'), test_member: true }
     const scene = { state: 'investigating', district: 'plaza', encounter_id: 'walk', partner: luna } as const
-    const snapshot = (phase: 'greeting' | 'talking' | 'goodbye') =>
-      world({ ...scene, companions: [luna, pip], phase })
+    const snapshot = (speaker: number, phase: 'greeting' | 'talking' | 'goodbye') =>
+      world({ ...scene, companions: [luna, pip], speaker, phase })
     director.setWorld(world({ state: 'exploring', district: 'plaza' }))
-    director.setWorld(snapshot('greeting'))
+    director.setWorld(snapshot(1, 'greeting'))
     run(director, 0.2)
     expect(director.views().some((view) => view.motion === 'walk')).toBe(true)
     run(director, 4)
     expect(director.views().map((view) => view.motion)).toEqual(['greet', 'greet', 'greet'])
     expect(new Set(director.views().map((view) => view.x)).size).toBe(3)
-    director.setWorld(snapshot('talking'))
-    run(director, 10)
-    expect(director.views().every(view => view.motion === 'idle')).toBe(true)
-    director.setWorld(snapshot('goodbye'))
+    for (const [i, id] of ['agent', 'partner', 'companion'].entries()) {
+      director.setWorld(snapshot(i, 'talking'))
+      run(director, 10)
+      const speaker = director.views().filter((view) => view.motion === 'talk')
+      expect(speaker.map((view) => view.id)).toEqual([id])
+      if (i) expect(agent(director).facing).toBe(Math.sign(speaker[0]!.x - agent(director).x))
+    }
+    director.setWorld(snapshot(1, 'goodbye'))
     run(director, 0.2)
     expect(agent(director).motion).toBe('greet')
     director.setWorld(world({ state: 'exploring', district: 'plaza' }))
@@ -226,7 +317,7 @@ describe('director', () => {
     expect(director.views()).toHaveLength(1)
   })
 
-  it('never guesses a live line or a speaker for a redacted or incomplete encounter', () => {
+  it('never guesses a speaker for an incomplete encounter', () => {
     const scene = { state: 'investigating', encounter_id: 'walk', partner: look('Luna') } as const
     const director = new Director(art, { still: true })
     director.setWorld(world(scene))

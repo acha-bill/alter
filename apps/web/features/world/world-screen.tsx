@@ -1,13 +1,13 @@
 'use client'
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { Avatar, Banner, Button, ButtonLink, ConfirmAction, cx, ErrorState, Icon, Loading, TestMemberBadge, useOnline } from '@/components'
+import { Avatar, Banner, Button, ButtonLink, ConfirmAction, cx, ErrorState, Loading, TestMemberBadge, useOnline } from '@/components'
 import { errorMessage } from '@/lib/api/errors'
 import { useArt } from '@/lib/art'
 import { useMe } from '@/lib/me'
 import { buildReplay, companions, eventsAfter, noInsets, summarise, WorldCanvas, type Insets, type Replay, type World, type WorldEvent, type WorldHandle } from '@/world'
 import { WalkerSheet } from './walkers'
-import { ConversationsSheet, WorldInfoSheet } from './conversations'
+import { AgentUpdatesSheet, WorldInfoSheet } from './conversations'
 import { activityTitle, isOut, isStrolling, PLACES, when } from './copy'
 import { ActivitySheet, DistrictSheet, FindPlaceSheet, NeighbourSheet, WordsSheet } from './sheets'
 import { useIntentionList, usePause, usePlaces, useResume, useWorldEvents, useWorldState } from './use-world'
@@ -99,7 +99,7 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
 
   const unavailable = stale || !online
   // Public presence is only meaningful on a connected, live map.
-  const mapWorld = useMemo(() => unavailable || playing ? { ...world, walkers: [] } : world, [unavailable, playing, world])
+  const mapWorld = useMemo(() => unavailable || playing ? { ...world, activity: { ...activity, speaker: undefined }, walkers: [] } : world, [unavailable, playing, world, activity])
   const canShowWalker = !unavailable && mode !== 'loading' && !playing
   const focusWalker = (id: string, district: string) => {
     close()
@@ -185,9 +185,6 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
             <span aria-hidden="true" className={cx('size-2.5 shrink-0 rounded-full', !unavailable && count ? 'bg-moss-600 ring-4 ring-moss-100' : 'bg-bark/50')} />
             {unavailable || count === undefined ? 'World stats' : count === null ? 'Under 10 online' : `${count.toLocaleString()} online`}
           </button>
-          <button type="button" className="flex min-h-11 items-center justify-center gap-2 rounded-full bg-moss-700 px-3.5 text-paper hover:bg-moss-800" onClick={() => setOpen({ kind: 'conversations' })}>
-            <Icon name="chats" size={20} /> Agent chats
-          </button>
         </div>
         {(stale || !online) && (
           <Banner tone="warning" className="max-w-xl shadow-lift" action={online ? <Button variant="secondary" onClick={onRetry}>Check again</Button> : undefined}>
@@ -213,7 +210,7 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
 
       {open?.kind === 'find' && <FindPlaceSheet onVisit={(id) => { close(); map.current?.lookAt(id) }} onClose={close} />}
       {open?.kind === 'info' && <WorldInfoSheet world={world} stale={unavailable} onShow={showWalker} onClose={close} />}
-      {open?.kind === 'conversations' && <ConversationsSheet agent={agent} places={places} timezone={me?.timezone} onShow={visit} onClose={close} />}
+      {open?.kind === 'conversations' && <AgentUpdatesSheet agent={agent} places={places} timezone={me?.timezone} onShow={visit} onClose={close} />}
       {open?.kind === 'activity' && <ActivitySheet onTalks={() => setOpen({ kind: 'conversations' })} world={world} intention={intention} onClose={close} onShow={show} onWords={() => setOpen({ kind: 'words' })} />}
       {open?.kind === 'words' && (
         <WordsSheet

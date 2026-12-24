@@ -57,9 +57,10 @@ func TestIslandChatPerspectives(t *testing.T) {
 				t.Fatal("expected conversation status without live turns")
 			}
 			c, live := items[0], at(member).Activity
+			speaker := [][]int{{1, 0, 2}, {2, 2, 0}, {0, 1, 1}}[ordinal][i]
 			if live.EncounterID == nil || *live.EncounterID != id || live.State != "investigating" || live.District != "theatre" || c.District != "theatre" ||
 				c.Ending != (phase == "goodbye") || live.Phase != phase || live.Partner == nil || live.Partner.Name != c.Partner.Name || len(live.Companions) != 2 ||
-				live.Companions[0].Name != c.Partner.Name || live.Speaker != nil || live.Line != nil {
+				live.Companions[0].Name != c.Partner.Name || live.Speaker == nil || *live.Speaker != speaker || live.Line != nil {
 				t.Fatal("map exposed live speech or disagreed with conversation status")
 			}
 			if (i == 0 && !c.Partner.TestMember) || live.Meetings != c.Meetings || c.Meetings != 2 ||
@@ -80,16 +81,10 @@ func TestIslandChatPerspectives(t *testing.T) {
 	if items := history(t, e, ana); len(items) != 3 || items[0].Status != "closed" || at(ana).Activity.EncounterID != nil {
 		t.Fatal("closed chat should remain in history only")
 	}
-	for i, member := range members {
+	for _, member := range members {
 		items := history(t, e, member)
-		if len(items) == 0 || items[0].ID != id || len(items[0].Exchange) != 3 {
-			t.Fatal("a participant lost the completed exchange")
-		}
-		for ordinal, turn := range items[0].Exchange {
-			if turn.Body == nil || (turn.From == "mine") != ((ordinal+1)%3 == i) ||
-				turn.Speaker != []string{"Benbot", "Cybot", "Anabot"}[ordinal] {
-				t.Fatal("incorrect speaker in completed conversation")
-			}
+		if len(items) == 0 || items[0].ID != id || items[0].Exchange == nil || len(items[0].Exchange) != 0 {
+			t.Fatal("completed chat must retain status without dialogue")
 		}
 	}
 	if len(history(t, e, bystander)) != 0 {
@@ -176,8 +171,8 @@ func TestIslandChatOwnerQuestions(t *testing.T) {
 		t.Fatal("pending question about a paused goal")
 	}
 	e.Exec(t, "UPDATE intentions SET status='active' WHERE id=$1", goal)
-	if got := history(t, e, ana); len(got) != 1 || got[0].OwnerQuestion == nil {
-		t.Fatal("resumed goal did not restore its question")
+	if got := history(t, e, ana); len(got) != 1 || got[0].OwnerQuestion == nil || *got[0].OwnerQuestion == "question" {
+		t.Fatal("resumed goal did not provide a safe decision prompt")
 	}
 	e.Exec(t, "DELETE FROM intentions WHERE id=$1", goal)
 	if got := history(t, e, ana); len(got) != 1 || got[0].OwnerQuestion != nil {

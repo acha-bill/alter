@@ -56,13 +56,18 @@ test('four views with counts, and the way back to each', async ({ page }) => {
   await check(page, 'discoveries-history')
 })
 
-test('ask a question, see the answer arrive, say yes, and meet', async ({ page }) => {
-  const one = discovery(10)
+test('ask a question and see the answer without disclosing agent dialogue, say yes, and meet', async ({ page }) => {
+  const privateLine = crypto.randomUUID()
+  const one = discovery(10, 0, {
+    // A stale response might still include automated dialogue alongside follow-ups.
+    exchange: [{ from: 'theirs', kind: 'answer', body: privateLine, certainty: 'confirmed', created_at: new Date().toISOString() }],
+  })
   const world = await enter(page, { discoveries: [one] })
   await page.goto(at(one))
   await expect(page.getByRole('heading', { level: 1, name: one.headline as string })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'A guess' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'What does not fit' })).toBeVisible()
+  await expect(page.getByText(privateLine)).toHaveCount(0)
   await check(page, 'discovery')
 
   await page.getByRole('button', { name: /^Write this question/ }).click()
@@ -70,11 +75,12 @@ test('ask a question, see the answer arrive, say yes, and meet', async ({ page }
   await page.getByRole('button', { name: 'Send this question' }).click()
   await expect(page.getByText('Waiting for Luna to answer.')).toBeVisible()
   await check(page, 'discovery-asked')
-  ;(one.exchange as unknown[]).push({ from: 'theirs', kind: 'answer', body: 'Yes, every week if the weather allows.', certainty: 'confirmed', created_at: new Date().toISOString() })
+  ;(one.follow_ups as unknown[]).push({ from: 'theirs', kind: 'answer', body: 'Yes, every week if the weather allows.', certainty: 'confirmed', created_at: new Date().toISOString() })
   one.status = 'seen'
   world.push('discovery.updated', { id: one.id })
   await expect(page.getByText('Luna answered your question.')).toBeVisible()
   await expect(page.getByText('Yes, every week if the weather allows.')).toBeVisible()
+  await expect(page.getByText(privateLine)).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Ask for an introduction' }).click()
   await expect(page.getByRole('heading', { name: 'You said yes' })).toBeVisible()

@@ -14,6 +14,9 @@ export type ActorView = Point & {
   /** Seconds spent in this motion, already scaled so feet and ground agree. */
   time: number
   alpha: number
+  /** Only present on a complete, visible group with published conversation. */
+  conversation?: string
+  speaking?: boolean
 }
 
 /** Seconds one pass of the walk frames takes, and the ground it covers as a share of a character's height. */
@@ -22,6 +25,7 @@ const STRIDE = 0.79
 const REPLAY_PACE = 1.8
 
 type Spot = { node: string; at: Point }
+type Walker = NonNullable<World['walkers']>[number]
 type Step = { do: 'walk'; to: string; pair?: boolean } | { do: 'act'; motion: AvatarMotion; seconds: number }
 
 class Actor {
@@ -32,6 +36,7 @@ class Actor {
   time = 0
   alpha = 0
   leaving = false
+  conversation?: string
   private route: Route | null = null
   private travelled = 0
 
@@ -92,7 +97,12 @@ class Actor {
   }
 
   view(): ActorView {
-    return { id: this.id, kind: this.kind, look: this.look, x: this.x, y: this.y, facing: this.facing, motion: this.motion, time: this.time, alpha: this.alpha }
+    const view: ActorView = { id: this.id, kind: this.kind, look: this.look, x: this.x, y: this.y, facing: this.facing, motion: this.motion, time: this.time, alpha: this.alpha }
+    if (this.conversation) {
+      view.conversation = this.conversation
+      view.speaking = this.motion === 'talk'
+    }
+    return view
   }
 }
 
@@ -336,7 +346,7 @@ export class Director {
 
   private settle(immediately: boolean) {
     const agent = this.agent!
-    const { state, encounter_id, phase } = this.world!.activity
+    const { state, encounter_id, speaker, phase } = this.world!.activity
     const pose = this.pose()
     const atPose = Math.hypot(agent.x - pose.at.x, agent.y - pose.at.y) < 2
     const others = companions(this.world!.activity)
@@ -360,7 +370,7 @@ export class Director {
       }
       const group = [agent, ...this.partners]
       // Search snapshots have no turn information. Only those use the legacy idle animation.
-      const speaking = encounter_id ? undefined : this.clock % 9 < 4.5 ? 0 : 1
+      const speaking = encounter_id ? speaker : this.clock % 9 < 4.5 ? 0 : 1
       const voice = speaking === undefined ? undefined : group[speaking]
       const approaching = this.partners.find((actor) => actor.walking)
       for (const actor of group) {
@@ -477,15 +487,35 @@ export class Director {
     const next: typeof this.walkers = new Map()
     const stops = new Map<string, Spot[]>()
     const free = ({ at }: Spot) => occupied.every((other) => Math.hypot(at.x - other.x, at.y - other.y) >= height * 0.8)
-    const visitors = publicWalkers(world, this.art)
-    const focus = visitors.findIndex(visitor => visitor.id === selectedWalker)
-    if (focus > 0) visitors.unshift(...visitors.splice(focus, 1))
-    for (const { id, district, look } of visitors) {
+    for (const visitors of visitingGroups(publicWalkers(world, this.art), selectedWalker)) {
+      const { id, district, look } = visitors[0]!
       const door = this.spot(district)
       let candidates = stops.get(district)
       if (!candidates) {
         candidates = this.localStops(door)
         stops.set(district, candidates)
+      }
+      if (visitors.length > 1) {
+        // Reserve the whole group before placing anybody. At a packed stop
+        // the finder can bring the selected conversation to the front.
+        const row = this.conversationRow(candidates, visitors.length, free)
+        if (!row) continue
+        const speaker = visitors.findIndex(visitor => visitor.speaking)
+        visitors.forEach((visitor, i) => {
+          const destination = row[i]!
+          const actor = this.walkers.get(visitor.id)?.actor ?? new Actor(visitor.id, 'walker', visitor.look, height)
+          actor.look = visitor.look
+          // A published turn supersedes any in-progress stroll, including
+          // a long walk from a previous stop. Keep the same sprite and alpha.
+          if (actor.walking || actor.x !== destination.at.x || actor.y !== destination.at.y) actor.stand(destination.at)
+          actor.conversation = visitor.conversation
+          const other = speaker >= 0 && i !== speaker ? speaker : i === 0 ? 1 : i - 1
+          actor.face(row[other]!.at)
+          actor.play(i === speaker ? 'talk' : 'idle')
+          occupied.push(destination.at)
+          next.set(visitor.id, { actor, destination })
+        })
+        continue
       }
       const previous = this.walkers.get(id)
       const keep = previous && candidates.some((stop) => stop.node === previous.destination.node) && free(previous.destination)
@@ -495,6 +525,8 @@ export class Director {
       if (!destination) continue
       const actor = previous?.actor ?? new Actor(id, 'walker', look, height)
       actor.look = look
+      actor.conversation = undefined
+      if (actor.motion === 'talk') actor.play('idle')
       if (!previous) {
         actor.stand(destination.at)
         actor.time = (next.size * 1.37) % 3.5
@@ -509,6 +541,23 @@ export class Director {
       next.set(id, { actor, destination })
     }
     this.walkers = next
+  }
+
+  /** Stand shoulder to shoulder on an approach to this venue, like the
+   * member's own chat. A slight step down the path can clear another group. */
+  private conversationRow(stops: Spot[], count: number, free: (spot: Spot) => boolean) {
+    const height = this.art.characterHeight
+    const entrance = stops[0]!.at
+    for (const { node, at } of stops) {
+      for (const offset of [0, 0.2]) {
+        const row = Array.from({ length: count }, (_, i) => ({
+          node, at: { x: at.x + (i - (count - 1) / 2) * height * 0.88, y: at.y + height * offset },
+        }))
+        if (row.every(spot => free(spot)
+          && Math.hypot(spot.at.x - entrance.x, spot.at.y - entrance.y) <= height * 2.5
+          && !this.art.occluders.some(item => hides(item, spot.at, height, height * 0.32)))) return row
+      }
+    }
   }
 
   /** Both the canvas and keyboard controls use the same bounded, stable selection. */
@@ -530,6 +579,34 @@ export class Director {
       return actor
     })
   }
+}
+
+/** Keep a conversation together through roster reordering, turn changes and
+ * selection. Incomplete or inconsistent snapshots show no conversation. */
+function visitingGroups(visitors: Walker[], selected?: string) {
+  const chats = new Map<string, Walker[]>()
+  const singles: Walker[][] = []
+  for (const visitor of visitors) {
+    if (!visitor.conversation) singles.push([visitor])
+    else {
+      const group = chats.get(visitor.conversation) ?? []
+      group.push(visitor)
+      chats.set(visitor.conversation, group)
+    }
+  }
+  const groups: Walker[][] = []
+  for (const group of chats.values()) {
+    if (group.length < 2 || group.length > 3 || group.some(v => v.district !== group[0]!.district)
+      || new Set(group.map(v => v.id)).size !== group.length || group.filter(v => v.speaking).length > 1) {
+      for (const visitor of group) singles.push([visitor])
+      continue
+    }
+    groups.push(group.sort((a, b) => a.id.localeCompare(b.id)))
+  }
+  groups.push(...singles)
+  const focus = groups.findIndex(group => group.some(visitor => visitor.id === selected))
+  if (focus > 0) groups.unshift(...groups.splice(focus, 1))
+  return groups
 }
 
 const lookOfAgent = ({ name, avatar_id, accent = '', accessory = '' }: World['agent']): AgentLook => ({ name, avatar_id, accent, accessory })

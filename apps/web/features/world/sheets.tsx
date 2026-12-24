@@ -71,7 +71,7 @@ export function ActivitySheet({ onTalks, world, intention, onClose, onShow, onWo
         {(ask.isError || change.isError) && <Banner tone="problem">{errorMessage(ask.error ?? change.error)}</Banner>}
 
         <div className="grid gap-3">
-          {partner && <Button block icon="chats" variant="secondary" onClick={onTalks}>See {name}’s conversations</Button>}
+          {partner && <Button block icon="chats" variant="secondary" onClick={onTalks}>See {name}’s updates</Button>}
           {(activity.encounter_id || isStrolling(world)) && <ButtonLink block replace variant="secondary" href="/settings/social">Change social behaviour</ButtonLink>}
           {working ? (
             <>

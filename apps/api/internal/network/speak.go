@@ -310,7 +310,7 @@ func (s *Service) finish(ctx context.Context, tx pgx.Tx, c chatState, interrupte
 			return err
 		}
 		if question {
-			err = s.notes.Send(ctx, tx, owner, notify.Notice{Kind: notify.Clarification, Title: "Your agent has a question", Body: "Review the conversation and decide whether to explore an introduction.", Link: "/discoveries?view=chats&chat=" + c.ID.String(), DedupeKey: "walk/" + c.ID.String()})
+			err = s.notes.Send(ctx, tx, owner, notify.Notice{Kind: notify.Clarification, Title: "Your agent has a question", Body: "Decide whether your agent should explore an introduction.", Link: "/discoveries?view=chats&chat=" + c.ID.String(), DedupeKey: "walk/" + c.ID.String()})
 			if err != nil {
 				return err
 			}
