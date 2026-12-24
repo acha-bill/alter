@@ -24,8 +24,8 @@ export function RemindersScreen() {
       {!reminders.data ? (
         reminders.isError ? <ErrorState error={reminders.error} onRetry={() => void reminders.refetch()} /> : <Loading label="Loading your reminders" className="space-y-3"><Skeleton className="h-32" /><Skeleton className="h-32" /></Loading>
       ) : reminders.data.length === 0 ? (
-        <EmptyState title="No reminders waiting" action={<ButtonLink href="/chats" variant="secondary">Go to your chats</ButtonLink>}>
-          Open a chat, choose About, then Remind me. Or tell your agent, for example, “Remind me to book the court tomorrow”.
+        <EmptyState title="No reminders waiting" action={<ButtonLink href="/agent" variant="secondary">Talk to your agent</ButtonLink>}>
+          Ask your agent to remind you about something, like booking a court tomorrow.
         </EmptyState>
       ) : (
         <ul className="space-y-3">

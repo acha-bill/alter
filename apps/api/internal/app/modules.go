@@ -49,7 +49,7 @@ func Modules(d platform.Deps) []platform.Module {
 		groups,
 		connection.New(d, people, chats, network.EndContact),
 		activities,
-		safety.New(d, chats, groups, notices, network.EndContact, events),
+		safety.New(d, chats, notices, events),
 		people, memories, agents, accounts,
 	}, discover(d, cat, engine, people, memories, plans, notices, events, chats, activities)...))
 }

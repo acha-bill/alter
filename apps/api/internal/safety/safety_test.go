@@ -23,7 +23,36 @@ func say() map[string]any { return map[string]any{"client_id": uuid.New(), "body
 
 type items[T any] struct{ Items []T }
 
-func TestBlockStopsEverythingAtOnce(t *testing.T) {
+func TestMembersCannotCreateBlocks(t *testing.T) {
+	t.Parallel()
+	e := peopletest.New(t)
+	maya, noah := e.Member(t, "Maya"), e.Member(t, "Noah")
+	_, id := e.Introduce(t, maya, noah, "sports")
+	subject := map[string]any{"kind": "conversation", "id": id}
+	if res := e.Do(t, maya, "POST", "/v1/blocks", subject); res.Status != 404 {
+		t.Fatalf("retired route returned %d", res.Status)
+	}
+	if res := e.Do(t, maya, "POST", "/v1/reports", map[string]any{"subject": subject, "reason": "spam", "also_block": true}); res.Status != 422 {
+		t.Fatalf("retired report option returned %d", res.Status)
+	}
+	if e.Count(t, `SELECT count(*) FROM reports`) != 0 {
+		t.Fatal("rejected option filed a report")
+	}
+	testkit.Call[any](t, e.Env, maya, "POST", "/v1/reports", map[string]any{"subject": subject, "reason": "spam"}, 201)
+	if e.Count(t, `SELECT count(*) FROM blocks`) != 0 {
+		t.Fatal("a new block was created")
+	}
+	if e.Count(t, `SELECT count(*) FROM reports WHERE reporter_id=$1 AND subject_id=$2`, maya.ID, noah.ID) != 1 {
+		t.Fatal("missing report")
+	}
+	for _, m := range []testkit.Member{maya, noah} {
+		if c := testkit.Call[chat.Conversation](t, e.Env, m, "GET", "/v1/conversations/"+id.String(), nil, 200); !c.CanSend {
+			t.Fatal("a report closed the chat")
+		}
+	}
+}
+
+func TestExistingBlockProtectsContact(t *testing.T) {
 	t.Parallel()
 	e := peopletest.New(t)
 	maya, noah := e.MemberWithAgent(t, "Maya", "Milo"), e.MemberWithAgent(t, "Noah", "Luna")
@@ -37,9 +66,7 @@ func TestBlockStopsEverythingAtOnce(t *testing.T) {
 	peopletest.Until(t, hers, "message.created")
 	e.Drain(t, noah, his)
 
-	if res := e.Do(t, maya, "POST", "/v1/blocks", map[string]any{"kind": "conversation", "id": id}); res.Status != 204 {
-		t.Fatalf("%d %s", res.Status, res.Body)
-	}
+	e.SeedBlock(t, maya, noah)
 	// Both sockets were open the whole time.
 	for _, m := range []testkit.Member{noah, maya} {
 		if res := e.Do(t, m, "POST", path+"/messages", say()); res.Status != 409 || res.ErrorCode() != "conversation_closed" || strings.Contains(strings.ToLower(string(res.Body)), "block") {
@@ -115,11 +142,7 @@ func TestBlockDuringSend(t *testing.T) {
 			}
 		})
 	}
-	wg.Go(func() {
-		if res := e.Do(t, maya, "POST", "/v1/blocks", map[string]any{"kind": "conversation", "id": id}); res.Status != 204 {
-			t.Errorf("block: %d %s", res.Status, res.Body)
-		}
-	})
+	wg.Go(func() { e.SeedBlock(t, maya, noah) })
 	wg.Wait()
 	closed := false
 	for _, ev := range e.Drain(t, maya, hers) {
@@ -152,10 +175,10 @@ func TestSubjects(t *testing.T) {
 		"themselves":                  {maya, map[string]any{"kind": "profile", "id": maya.ID}, 404},
 		"a group without a person":    {maya, map[string]any{"kind": "group", "id": uuid.New()}, 422},
 		"nonsense":                    {maya, map[string]any{"kind": "planet", "id": uuid.New()}, 422},
-		"their own discovery":         {maya, map[string]any{"kind": "discovery", "id": d}, 204},
-		"a profile they met":          {maya, map[string]any{"kind": "profile", "id": noah.ID}, 204},
+		"their own discovery":         {maya, map[string]any{"kind": "discovery", "id": d}, 201},
+		"a profile they met":          {maya, map[string]any{"kind": "profile", "id": noah.ID}, 201},
 	} {
-		if res := e.Do(t, tc.who, "POST", "/v1/blocks", tc.body); res.Status != tc.status {
+		if res := e.Do(t, tc.who, "POST", "/v1/reports", map[string]any{"subject": tc.body, "reason": "spam"}); res.Status != tc.status {
 			t.Errorf("%s: %d %s", name, res.Status, res.Body)
 		}
 	}
@@ -176,13 +199,10 @@ func TestModeration(t *testing.T) {
 	link, other := e.Introduce(t, ines, noah, "sports")
 	filed := testkit.Call[struct{ ID uuid.UUID }](t, e.Env, maya, "POST", "/v1/reports", map[string]any{
 		"subject": map[string]any{"kind": "conversation", "id": id}, "reason": "harassment", "details": "Kept writing."}, 201)
-	if n := e.Count(t, `SELECT count(*) FROM blocks WHERE blocker_id = $1`, maya.ID); n != 1 {
-		t.Fatal("a report blocks unless told otherwise")
-	}
 	kept := testkit.Call[struct{ ID uuid.UUID }](t, e.Env, ines, "POST", "/v1/reports", map[string]any{
 		"subject": map[string]any{"kind": "conversation", "id": other}, "reason": "spam", "also_block": false}, 201)
-	if n := e.Count(t, `SELECT count(*) FROM blocks`); n != 1 {
-		t.Fatal("also_block: false still blocked")
+	if n := e.Count(t, `SELECT count(*) FROM blocks`); n != 0 {
+		t.Fatal("reports must never block")
 	}
 
 	act := "/v1/moderation/reports/" + filed.ID.String() + "/actions"

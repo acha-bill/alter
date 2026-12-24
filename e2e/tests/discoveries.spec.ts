@@ -122,25 +122,25 @@ test('withdrawing and a closed introduction never say who or why', async ({ page
   expect(world.calls.some(({ path }) => path.endsWith('/withdraw'))).toBe(true)
 })
 
-test('block and report from a person’s page', async ({ page }) => {
-  const world = await enter(page, { discoveries: [discovery(10), discovery(11, 1)] })
-  await page.goto(at(world.discoveries[0]!))
-  await page.getByRole('button', { name: 'Block or report Daniel' }).click()
+test('report from a person’s page leaves the introduction available', async ({ page }) => {
+  const one = discovery(10)
+  const world = await enter(page, { discoveries: [one] })
+  await page.goto(at(one))
+  await expect(page.getByRole('button', { name: /\bblock\b/i })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Report Daniel' }).click()
   const sheet = page.getByRole('dialog')
-  await sheet.getByRole('button', { name: /^Report Daniel/ }).click()
   await sheet.getByRole('radio', { name: /^Selling, spam or a scam/ }).check()
+  await expect(sheet).not.toContainText(/\bblock\b/i)
   await check(page, 'safety')
-  await sheet.getByRole('button', { name: 'Send report and block' }).click()
+  await sheet.getByRole('button', { name: 'Send report', exact: true }).click()
   await sheet.getByRole('button', { name: 'Done' }).click()
-  await expect(page).toHaveURL(/\/discoveries$/)
-  await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(1)
-  expect(world.calls.find(({ path }) => path === '/reports')?.body).toMatchObject({ subject: { kind: 'discovery', id: '00000000-0000-4000-8000-000000000010' }, reason: 'spam', also_block: true })
-  await page.goto(at(world.discoveries[0]!))
-  await page.getByRole('button', { name: 'Block or report Priya' }).click()
-  await sheet.getByRole('button', { name: /^Block Priya/ }).click()
-  await sheet.getByRole('button', { name: 'Block Priya' }).click()
-  await sheet.getByRole('button', { name: 'Done' }).click()
-  await expect(page.getByRole('heading', { name: 'Nobody is being looked for' })).toBeVisible()
+  await expect(sheet).toHaveCount(0)
+  await expect(page).toHaveURL(at(one))
+  await expect(page.getByRole('button', { name: 'Ask for an introduction' })).toBeVisible()
+  expect(world.calls.find(({ path }) => path === '/reports')?.body).toEqual({
+    subject: { kind: 'discovery', id: one.id }, reason: 'spam', details: '',
+  })
+  expect(world.calls.filter(({ path, method }) => path === '/blocks' && method === 'POST')).toHaveLength(0)
 })
 
 test('empty views give the real reason', async ({ page }) => {
@@ -272,7 +272,7 @@ test('with the real services: search, question, introduction and open chat', asy
   }
 })
 
-test('with the real services: save, pass, undo, a silent no, a full plan and a block', async ({ page }) => {
+test('with the real services: save, pass, undo, a silent no, a full plan and reporting', async ({ page }) => {
   test.setTimeout(170_000)
   await needsTestMembers(page)
   const { send } = await newcomer(page)
@@ -326,14 +326,12 @@ test('with the real services: save, pass, undo, a silent no, a full plan and a b
     await check(page, 'real-intentions')
 
     await page.goto(address)
-    await page.getByRole('button', { name: 'Block or report Wes' }).click()
+    await page.getByRole('button', { name: 'Report Wes' }).click()
     const sheet = page.getByRole('dialog')
-    await sheet.getByRole('button', { name: /^Block Wes/ }).click()
-    await sheet.getByRole('button', { name: 'Block Wes' }).click()
-    await sheet.getByRole('button', { name: 'Done' }).click()
-    await expect(page).toHaveURL(/\/discoveries$/)
-    await page.getByRole('tab', { name: /^History/ }).click()
-    await expect(page.getByRole('listitem').filter({ hasText: 'Wes' })).toHaveCount(0)
+    await expect(sheet.getByRole('button', { name: 'Send report', exact: true })).toBeVisible()
+    await expect(sheet).not.toContainText(/\bblock\b/i)
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('heading', { name: 'This introduction is not going ahead' })).toBeVisible()
   } finally {
     await hide(send)
   }

@@ -3,16 +3,12 @@
 import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
-import { Banner, Button } from '@/components'
+import { Banner } from '@/components'
 import { EndContact } from '@/features/connections/end-contact'
 import { PeoplePicture, personFacts, PersonName, PersonPicture, type Person } from '@/features/connections/person'
 import { useCategories } from '@/features/connections/use-connections'
-import { PersonReminders } from '@/features/notifications/remind-me'
-import { openPlans, type Plan } from '@/features/plans/plan'
-import { PlanCard } from '@/features/plans/plan-card'
 import { useNow } from '@/features/plans/use-now'
 import { longDay } from '@/features/plans/when'
-import type { SafetyStep } from '@/features/safety'
 import { Switch } from '@/features/settings/switch'
 import { api, call } from '@/lib/api/client'
 import { errorMessage } from '@/lib/api/errors'
@@ -22,20 +18,13 @@ import { useUpdateConversation, type Conversation } from './use-chat'
 type Props = {
   chat: Conversation
   me: string
-  plans?: readonly Plan[]
-  onPlan: () => void
-  onRemind: () => void
-  onSafety: (person: Person, step: SafetyStep) => void
+  onReport: (person: Person) => void
 }
 
 /** Everything about a chat that is not a message. A sheet on small screens, a column on wide ones. */
-export function ChatDetails({ chat, me, plans = [], onPlan, onRemind, onSafety }: Props) {
-  const now = useNow()
+export function ChatDetails({ chat, me, onReport }: Props) {
   const group = chat.kind === 'group'
   const person = group ? undefined : chat.members[0]
-  const current = openPlans(plans, me, now)
-  const past = plans.filter((plan) => !current.some((item) => item.plan.id === plan.id))
-  const card = (plan: Plan) => <li key={plan.id}><PlanCard plan={plan} me={me} members={chat.members} group={group} canAnswer={chat.can_send} /></li>
   return (
     <div className="space-y-8 leading-snug">
       {person ? (
@@ -55,30 +44,15 @@ export function ChatDetails({ chat, me, plans = [], onPlan, onRemind, onSafety }
 
       <Introduction chat={chat} plain />
 
-      <Part title="Plans">
-        {current.length > 0 && <ul className="space-y-3">{current.map(({ plan }) => card(plan))}</ul>}
-        {!plans.length && <p className="text-bark">No plans yet.{chat.can_send && ' Suggest one, and they can say yes, maybe or no.'}</p>}
-        {chat.can_send && <Button block variant="secondary" className="mt-3" onClick={onPlan}>Suggest a plan</Button>}
-        {past.length > 0 && (
-          <details className="mt-3">
-            <summary className="link min-h-11 cursor-pointer py-2.5 font-bold">Earlier plans ({past.length})</summary>
-            <ul className="mt-2 space-y-3">{past.map(card)}</ul>
-          </details>
-        )}
-      </Part>
-
-      {person && chat.can_send && chat.connection_id && <Part title="Reminders"><PersonReminders connectionId={chat.connection_id} name={person.first_name} onAdd={onRemind} /></Part>}
-
       {chat.can_send && <Part title="Your agent"><AgentAccess chat={chat} me={me} /></Part>}
 
       {person && (
         <Part title={`You and ${person.first_name}`}>
           <div className="flex flex-col items-start">
             {chat.can_send && chat.connection_id && <EndContact connectionId={chat.connection_id} name={person.first_name} trigger={(open) => <TextButton onClick={open}>End contact</TextButton>} />}
-            <TextButton onClick={() => onSafety(person, 'block')}>Block {person.first_name}</TextButton>
-            <TextButton onClick={() => onSafety(person, 'report')}>Report {person.first_name}</TextButton>
+            <TextButton onClick={() => onReport(person)}>Report {person.first_name}</TextButton>
           </div>
-          <p className="mt-1 text-[0.9375rem] text-bark">Each one explains what happens before you confirm.</p>
+          <p className="mt-1 text-[0.9375rem] text-bark">You’ll see what happens before you confirm.</p>
         </Part>
       )}
       {group && (
@@ -88,7 +62,7 @@ export function ChatDetails({ chat, me, plans = [], onPlan, onRemind, onSafety }
               <li key={member.id} className="flex items-center gap-3">
                 <PersonPicture person={member} size={44} />
                 <PersonName person={member} className="flex-1" />
-                <button type="button" onClick={() => onSafety(member, 'menu')} className="link min-h-11 text-[0.9375rem]">Block or report<span className="sr-only"> {member.first_name}</span></button>
+                <button type="button" onClick={() => onReport(member)} className="link min-h-11 text-[0.9375rem]">Report<span className="sr-only"> {member.first_name}</span></button>
               </li>
             ))}
           </ul>

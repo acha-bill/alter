@@ -1,7 +1,6 @@
 package chat_test
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -10,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 
 	"alter/internal/chat"
 	"alter/internal/peopletest"
@@ -101,7 +99,7 @@ func TestSameClientIDSendsOnce(t *testing.T) {
 		t.Fatal("client ids collide between senders")
 	}
 	// A retry after the chat closed still reports the message that was sent.
-	e.Tx(t, func(tx pgx.Tx) error { return e.Safety.Block(context.Background(), tx, noah.ID, maya.ID) })
+	e.SeedBlock(t, noah, maya)
 	if m := testkit.Call[chat.Message](t, e.Env, maya, "POST", path, body, 201); m.ID != ids[0] {
 		t.Fatal("the retry did not return the first message")
 	}

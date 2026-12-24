@@ -94,7 +94,7 @@ Contains:
 
 ### Chats
 
-Direct human communication.
+Chats opens to a single Messages inbox, including existing group conversations. Group details and invitations have their own pages. Conversations have no plan or reminder controls.
 
 Contains:
 
@@ -103,7 +103,7 @@ Contains:
 - Introduction context.
 - Shared activity discussions.
 - Optional private agent assistance.
-- Safety and reporting controls.
+- Report a member or end direct contact.
 
 ### Intentions
 

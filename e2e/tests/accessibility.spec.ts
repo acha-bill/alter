@@ -22,7 +22,7 @@ async function member(page: Page) {
 const routes = {
   agent: ['/agent', '/agent?tab=memories', '/agent?tab=requests', '/agent?tab=look'],
   discovery: ['/discoveries', `/discoveries/${uid(61)}`, '/intentions', '/intentions/new', `/intentions/${uid(1)}`, `/intentions/${uid(1)}/edit`],
-  people: ['/chats', `/chats/${uid(1)}`, '/groups/new', `/groups/${uid(400)}`],
+  people: ['/chats', `/chats/${uid(1)}`, '/groups', '/groups/new', `/groups/${uid(400)}`],
   account: ['/notifications', '/notifications/reminders', '/billing', '/moderation', '/settings'],
   profile: ['/settings/sharing', '/settings/profile', '/settings/area', '/settings/discoverability', '/settings/notifications'],
   privacy: ['/settings/blocked', '/settings/data', '/settings/devices', '/settings/delete', '/settings/nonsense'],

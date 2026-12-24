@@ -423,19 +423,13 @@ paths:
     post: {tags: [groups], operationId: actOnGroup, description: Leaving removes access to live messages and history., responses: {'200': {$ref: '#/components/responses/Group'}, '409': {$ref: '#/components/responses/Conflict'}}}
 
   /v1/blocks:
-    get: {tags: [safety], operationId: listBlocks, responses: {'200': {description: 'Blocked people, newest first', content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, maxItems: 500, items: {$ref: '#/components/schemas/BlockedPerson'}}}}}}}}}
-    post:
-      tags: [safety]
-      operationId: blockPerson
-      description: Immediate everywhere. The other person is not told.
-      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Subject'}}}}
-      responses: {'204': {description: Blocked}}
+    get: {tags: [safety], operationId: listBlocks, responses: {'200': {description: 'Previously blocked people, newest first', content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, maxItems: 500, items: {$ref: '#/components/schemas/BlockedPerson'}}}}}}}}}
   /v1/blocks/{id}: {parameters: [{name: id, in: path, required: true, description: The id returned by listBlocks for this entry., schema: {type: string, format: uuid}}], delete: {tags: [safety], operationId: unblockPerson, responses: {'204': {description: Unblocked. Past introductions stay closed}}}}
   /v1/reports:
     post:
       tags: [safety]
       operationId: reportPerson
-      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [subject, reason], properties: {subject: {$ref: '#/components/schemas/Subject'}, reason: {enum: [harassment, fake_profile, unsafe_meeting, inappropriate, underage, spam, other]}, details: {type: string, maxLength: 2000}, also_block: {type: boolean, default: true}}}}}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [subject, reason], properties: {subject: {$ref: '#/components/schemas/Subject'}, reason: {enum: [harassment, fake_profile, unsafe_meeting, inappropriate, underage, spam, other]}, details: {type: string, maxLength: 2000}}}}}}
       responses: {'201': {description: Received, content: {application/json: {schema: {type: object, required: [id], properties: {id: {type: string, format: uuid}}}}}}}
   /v1/moderation/reports: {get: {tags: [safety], operationId: listReports, description: Moderators only. Others get 404., parameters: [{name: state, in: query, schema: {enum: [open, reviewing, actioned, dismissed]}}], responses: {'200': {description: Queue, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/Report'}}}}}}}}}}
   /v1/moderation/reports/{id}/actions:

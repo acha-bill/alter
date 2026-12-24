@@ -1,5 +1,5 @@
-// Package safety owns blocks, reports and moderation. See README.md for how to
-// appoint a moderator.
+// Package safety owns reports, moderation and the management of existing blocks.
+// See README.md for how to appoint a moderator.
 package safety
 
 import (
@@ -12,7 +12,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/riverqueue/river"
 
 	"alter/internal/analytics"
@@ -26,30 +25,19 @@ import (
 	"alter/internal/profile"
 )
 
-// EndContact is network.EndContact.
-type EndContact func(ctx context.Context, tx pgx.Tx, a, b uuid.UUID) error
-
-// Groups is the group package.
-type Groups interface {
-	Separate(ctx context.Context, tx pgx.Tx, blocker, blocked uuid.UUID) error
-}
-
 type Service struct {
 	platform.Deps
-	chat       *chat.Service
-	groups     Groups
-	notices    *notify.Service
-	endContact EndContact
-	events     chat.Tracker
+	chat    *chat.Service
+	notices *notify.Service
+	events  chat.Tracker
 }
 
-func New(d platform.Deps, chats *chat.Service, groups Groups, notices *notify.Service, end EndContact, events chat.Tracker) *Service {
-	return &Service{d, chats, groups, notices, end, events}
+func New(d platform.Deps, chats *chat.Service, notices *notify.Service, events chat.Tracker) *Service {
+	return &Service{d, chats, notices, events}
 }
 
 func (s *Service) Routes(r httpx.Router) {
 	r.Handle("GET /v1/blocks", httpx.Handle(s.blocked))
-	r.Handle("POST /v1/blocks", httpx.Handle(s.block))
 	r.Handle("DELETE /v1/blocks/{id}", httpx.Handle(s.unblock))
 	r.Handle("POST /v1/reports", httpx.Limit(httpx.Rate{Count: 20, Per: time.Hour}, httpx.Handle(s.report)))
 	r.Handle("GET /v1/moderation/reports", auth.Moderator(httpx.Handle(s.queue)))
@@ -117,58 +105,6 @@ func (s *Service) resolve(ctx context.Context, q db.Querier, me uuid.UUID, sub S
 		err = notFound
 	}
 	return other, err
-}
-
-func (s *Service) block(ctx context.Context, r *http.Request) (any, error) {
-	in, err := httpx.Decode[Subject](r)
-	if err != nil {
-		return nil, err
-	}
-	me := auth.Profile(ctx).ID
-	other, err := s.resolve(ctx, s.DB, me, in)
-	if err != nil {
-		return nil, err
-	}
-	return nil, s.retry(ctx, func(tx pgx.Tx) error { return s.Block(ctx, tx, me, other) })
-}
-
-// retry runs fn again when PostgreSQL chose it to break a deadlock. A block must
-// not fail because the other person happened to be accepting something.
-func (s *Service) retry(ctx context.Context, fn func(pgx.Tx) error) error {
-	for attempt := 1; ; attempt++ {
-		err := db.Tx(ctx, s.DB, fn)
-		var pg *pgconn.PgError
-		if attempt == 4 || !errors.As(err, &pg) || pg.Code != "40P01" {
-			return err
-		}
-	}
-}
-
-// Block stops every kind of contact between two members in the caller's
-// transaction. A message, invitation or acceptance that races with it either
-// finished first or is refused. The other person is not told: they see the same
-// as when contact ends.
-func (s *Service) Block(ctx context.Context, tx pgx.Tx, me, other uuid.UUID) error {
-	if err := chat.LockContact(ctx, tx, me, other); err != nil {
-		return err
-	}
-	tag, err := tx.Exec(ctx, `INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, me, other, s.Clock())
-	if err != nil {
-		return err
-	}
-	if err := s.endContact(ctx, tx, me, other); err != nil {
-		return err
-	}
-	if err := s.chat.CloseBetween(ctx, tx, me, other); err != nil {
-		return err
-	}
-	if err := s.groups.Separate(ctx, tx, me, other); err != nil {
-		return err
-	}
-	if err := s.notices.ForgetBetween(ctx, tx, me, other); err != nil || tag.RowsAffected() == 0 {
-		return err
-	}
-	return s.events.Track(ctx, tx, me, analytics.MemberBlocked, nil)
 }
 
 func (s *Service) blocked(ctx context.Context, _ *http.Request) (any, error) {
@@ -246,13 +182,16 @@ var reasons = map[string]bool{"harassment": true, "fake_profile": true, "unsafe_
 
 func (s *Service) report(ctx context.Context, r *http.Request) (any, error) {
 	in, err := httpx.Decode[struct {
-		Subject   Subject `json:"subject"`
-		Reason    string  `json:"reason"`
-		Details   string  `json:"details"`
-		AlsoBlock *bool   `json:"also_block"`
+		Subject     Subject `json:"subject"`
+		Reason      string  `json:"reason"`
+		Details     string  `json:"details"`
+		LegacyBlock bool    `json:"also_block"` // Accept false from older clients.
 	}](r)
 	if err != nil {
 		return nil, err
+	}
+	if in.LegacyBlock {
+		return nil, httpx.Invalid("Blocking is no longer available. Send the report on its own.")
 	}
 	in.Details = strings.TrimSpace(in.Details)
 	if !reasons[in.Reason] {
@@ -267,13 +206,8 @@ func (s *Service) report(ctx context.Context, r *http.Request) (any, error) {
 		return nil, err
 	}
 	var id uuid.UUID
-	err = s.retry(ctx, func(tx pgx.Tx) error {
+	err = db.Tx(ctx, s.DB, func(tx pgx.Tx) error {
 		now := s.Clock()
-		if in.AlsoBlock == nil || *in.AlsoBlock {
-			if err := s.Block(ctx, tx, me, other); err != nil {
-				return err
-			}
-		}
 		if err := tx.QueryRow(ctx, `INSERT INTO reports (reporter_id, subject_id, subject_kind, subject_ref, reason, details, created_at, delete_after)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`, me, other, in.Subject.Kind, in.Subject.ID, in.Reason, in.Details,
 			now, now.AddDate(1, 0, 0)).Scan(&id); err != nil {

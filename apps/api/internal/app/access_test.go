@@ -134,14 +134,10 @@ func TestAnotherMembersIDsLookUnknown(t *testing.T) {
 	// Ids that travel in a body or a query.
 	for _, x := range slices.Concat(ids["profiles"], ids["conversations"], ids["discoveries"], ids["groups"], ids["connections"], ids["intentions"]) {
 		for _, kind := range []string{"discovery", "conversation", "group", "profile"} {
-			for _, path := range []string{"/v1/blocks", "/v1/reports"} {
-				body := map[string]any{"kind": kind, "id": x, "profile_id": maya.ID}
-				if path == "/v1/reports" {
-					body = map[string]any{"subject": body, "reason": "spam", "details": ""}
-				}
-				if got := send("POST", path, body); got.Status/100 == 2 || got.Status == 403 {
-					t.Errorf("POST %s about a %s she cannot see: %d %s", path, kind, got.Status, got.Body)
-				}
+			subject := map[string]any{"kind": kind, "id": x, "profile_id": maya.ID}
+			body := map[string]any{"subject": subject, "reason": "spam", "details": ""}
+			if got := send("POST", "/v1/reports", body); got.Status/100 == 2 || got.Status == 403 {
+				t.Errorf("POST /v1/reports about a %s she cannot see: %d", kind, got.Status)
 			}
 		}
 		for path, body := range map[string]any{

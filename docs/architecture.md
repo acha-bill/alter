@@ -58,7 +58,7 @@ Owners implement these first, with exactly these names, so other domains can com
 | `world` | `Record(ctx, tx, profile uuid.UUID, e Event) error` | Network |
 | `network` | `EndContact(ctx, tx, a, b uuid.UUID) error` closes investigations, discoveries and introductions between two members | Network |
 
-`is_blocked(x, y)` in SQL is the source of truth for blocks. Every query that crosses two members uses it.
+`is_blocked(x, y)` in SQL remains the source of truth for existing blocks. Every query that crosses two members uses it. Members can list and remove previous blocks. There is no block creation endpoint. Reporting never changes contact permissions or group membership.
 
 ## Go conventions
 

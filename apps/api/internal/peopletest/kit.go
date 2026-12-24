@@ -55,9 +55,36 @@ func New(t testing.TB) *Env {
 	v.Chat = chat.New(e.Deps, people, events)
 	v.Group = group.New(e.Deps, cat, people, v.Chat, v.Notify, events)
 	v.Plan = plan.New(e.Deps, cat, v.Chat, v.Notify, memory.New(e.Deps, people), spy, events)
-	v.Safety = safety.New(e.Deps, v.Chat, v.Group, v.Notify, network.EndContact, events)
+	v.Safety = safety.New(e.Deps, v.Chat, v.Notify, events)
 	e.Use(v.Notify, v.Chat, v.Group, v.Plan, v.Safety, connection.New(e.Deps, people, v.Chat, network.EndContact))
 	return v
+}
+
+// SeedBlock recreates the state of an existing block for privacy regressions.
+// New blocks cannot be created through the member API.
+func (e *Env) SeedBlock(t testing.TB, a, b testkit.Member) {
+	t.Helper()
+	ctx := t.Context()
+	if err := db.Tx(ctx, e.Deps.DB, func(tx pgx.Tx) error {
+		if err := chat.LockContact(ctx, tx, a.ID, b.ID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES ($1, $2, $3)`, a.ID, b.ID, e.Clock.Now()); err != nil {
+			return err
+		}
+		if err := network.EndContact(ctx, tx, a.ID, b.ID); err != nil {
+			return err
+		}
+		if err := e.Chat.CloseBetween(ctx, tx, a.ID, b.ID); err != nil {
+			return err
+		}
+		if err := e.Group.Separate(ctx, tx, a.ID, b.ID); err != nil {
+			return err
+		}
+		return e.Notify.ForgetBetween(ctx, tx, a.ID, b.ID)
+	}); err != nil {
+		t.Errorf("seed existing block: %v", err)
+	}
 }
 
 // Connect introduces two members as an accepted introduction does.

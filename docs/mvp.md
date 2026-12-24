@@ -36,7 +36,7 @@ The MVP must demonstrate the complete journey from onboarding to a meaningful hu
 | Mutual introduction consent | Essential |
 | Human messaging | Essential |
 | Basic group formation | Essential |
-| Blocking and reporting | Essential |
+| Reporting and ending contact | Essential |
 | In-app notifications | Essential |
 | Email notifications | Essential |
 | Subscription management | Essential |

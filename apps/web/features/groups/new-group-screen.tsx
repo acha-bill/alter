@@ -13,7 +13,7 @@ import { useCreateGroup } from './use-groups'
 export function NewGroupScreen() {
   const connections = useConnections()
   const back = (
-    <Link href="/chats?view=groups" className="safe-top -ml-1 inline-flex min-h-11 items-center gap-1.5 font-bold"><Icon name="back" size={20} />Your groups</Link>
+    <Link href="/groups" className="safe-top -ml-1 inline-flex min-h-11 items-center gap-1.5 font-bold"><Icon name="back" size={20} />Your groups</Link>
   )
   return (
     <>

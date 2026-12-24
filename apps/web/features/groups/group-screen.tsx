@@ -5,7 +5,7 @@ import { useState, type ReactNode } from 'react'
 import { Banner, Button, ButtonLink, ConfirmAction, EmptyState, ErrorState, Icon, Loading, Sheet, Skeleton, useToast } from '@/components'
 import { personFacts, PersonName, PersonPicture, type Person } from '@/features/connections/person'
 import { useCategories, useConnections } from '@/features/connections/use-connections'
-import { SafetySheet, type SafetyStep } from '@/features/safety'
+import { SafetySheet } from '@/features/safety'
 import { api, call } from '@/lib/api/client'
 import { errorMessage, isApiError } from '@/lib/api/errors'
 import { keys } from '@/lib/api/keys'
@@ -18,30 +18,21 @@ import { useGroup, useGroupAction, useInvite } from './use-groups'
 
 export function GroupScreen({ id }: { id: string }) {
   const group = useGroup(id)
-  const [safety, setSafety] = useState<{ person: Person; owner: boolean; step?: SafetyStep }>()
+  const [safety, setSafety] = useState<Person>()
   const missingGroup = isApiError(group.error) && group.error.status === 404
   return (
     <div className="mx-auto w-full max-w-5xl px-5 pb-14 sm:px-8">
-      <Link href="/chats?view=groups" className="safe-top -ml-1 inline-flex min-h-11 items-center gap-1.5 font-bold"><Icon name="back" size={20} />Your groups</Link>
-      {missingGroup ? <Gone /> : group.data ? <View group={group.data} onSafety={(person) => setSafety({ person, owner: group.data.is_owner, step: 'menu' })} />
+      <Link href="/groups" className="safe-top -ml-1 inline-flex min-h-11 items-center gap-1.5 font-bold"><Icon name="back" size={20} />Your groups</Link>
+      {missingGroup ? <Gone /> : group.data ? <View group={group.data} onSafety={setSafety} />
         : group.isError ? <ErrorState error={group.error} onRetry={() => void group.refetch()} />
           : <Loading label="Loading the group" className="space-y-4 pt-6"><Skeleton className="h-12 w-2/3" /><Skeleton className="h-72" /></Loading>}
-      {/* Outside the group, because blocking someone can end the member's own access to it. */}
-      {safety && (
-        <SafetySheet
-          step={safety.step}
-          onClose={() => setSafety({ ...safety, step: undefined })}
-          name={safety.person.first_name}
-          subject={{ kind: 'group', id, profile_id: safety.person.id }}
-          blockAlso={safety.owner ? `${safety.person.first_name} is removed from this group, because you run it.` : 'You leave this group and lose its chat, because you do not run it.'}
-        />
-      )}
+      {safety && <SafetySheet name={safety.first_name} subject={{ kind: 'group', id, profile_id: safety.id }} onClose={() => setSafety(undefined)} />}
     </div>
   )
 }
 
 const Gone = () => (
-  <EmptyState title="This group is not here" action={<ButtonLink href="/chats?view=groups" variant="secondary">Go to your groups</ButtonLink>}>
+  <EmptyState title="This group is not here" action={<ButtonLink href="/groups" variant="secondary">Go to your groups</ButtonLink>}>
     It ended, your invitation ran out, or you are no longer part of it.
   </EmptyState>
 )
@@ -66,7 +57,7 @@ function View({ group, onSafety }: { group: Group; onSafety: (person: Person) =>
 
   if (left) {
     return (
-      <EmptyState title={group.my_state === 'declined' ? 'You said no to this group' : 'You are not in this group'} action={<ButtonLink href="/chats?view=groups" variant="secondary">Go to your groups</ButtonLink>}>
+      <EmptyState title={group.my_state === 'declined' ? 'You said no to this group' : 'You are not in this group'} action={<ButtonLink href="/groups" variant="secondary">Go to your groups</ButtonLink>}>
         {group.my_state === 'declined' ? 'Nobody is told that you said no.' : `You no longer have access to “${group.name}” or its chat.`}
       </EmptyState>
     )
@@ -124,7 +115,7 @@ function View({ group, onSafety }: { group: Group; onSafety: (person: Person) =>
                   {person.headline && <p className="text-[0.9375rem]">{person.headline}</p>}
                   <p className="text-[0.9375rem] text-bark">{personFacts(person).join(' · ')}</p>
                 </div>
-                <button type="button" onClick={() => onSafety(person)} className="link min-h-11 shrink-0 text-[0.9375rem]">Block or report<span className="sr-only"> {person.first_name}</span></button>
+                <button type="button" onClick={() => onSafety(person)} className="link min-h-11 shrink-0 text-[0.9375rem]">Report<span className="sr-only"> {person.first_name}</span></button>
               </li>
             ))}
           </ul>

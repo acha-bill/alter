@@ -76,7 +76,7 @@ export function Thread({ chat, me, history, older, onOlder, outgoing, onRetry, o
     before.current = { first: firstSeq, height: box.scrollHeight, sending }
   }, [entries, firstSeq, sending])
 
-  // The keyboard, a plan above or a taller message field all change the height.
+  // The keyboard and a taller message field both change the height.
   useEffect(() => {
     const box = scroller.current!
     const observer = new ResizeObserver(() => {

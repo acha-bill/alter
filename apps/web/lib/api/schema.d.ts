@@ -992,8 +992,7 @@ export interface paths {
         };
         get: operations["listBlocks"];
         put?: never;
-        /** @description Immediate everywhere. The other person is not told. */
-        post: operations["blockPerson"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3828,7 +3827,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Blocked people, newest first */
+            /** @description Previously blocked people, newest first */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3838,28 +3837,6 @@ export interface operations {
                         items: components["schemas"]["BlockedPerson"][];
                     };
                 };
-            };
-        };
-    };
-    blockPerson: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Subject"];
-            };
-        };
-        responses: {
-            /** @description Blocked */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };
@@ -3898,8 +3875,6 @@ export interface operations {
                     /** @enum {unknown} */
                     reason: "harassment" | "fake_profile" | "unsafe_meeting" | "inappropriate" | "underage" | "spam" | "other";
                     details?: string;
-                    /** @default true */
-                    also_block?: boolean;
                 };
             };
         };

@@ -45,7 +45,8 @@ export function SettingsScreen() {
       <div className="space-y-9">
         <Group title="You">{rows(['profile', 'area', 'sharing'])}</Group>
         <Group title="Who can reach you">
-          {rows(['social', 'discoverability', 'blocked'])}
+          {rows(['social', 'discoverability'])}
+          {!!blocks.data?.length && rows(['blocked'])}
         </Group>
         <Group title="What you hear about">{rows(['notifications'])}</Group>
         <Group title="Your account">

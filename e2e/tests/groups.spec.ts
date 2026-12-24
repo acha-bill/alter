@@ -5,7 +5,7 @@ const connections = [connectionTo(1001, people.daniel), connectionTo(1002, peopl
 
 test('start a group with your own connections', async ({ page }) => {
   const world = await enter(page, { connections })
-  await page.goto('/chats?view=groups')
+  await page.goto('/groups')
   await expect(page.getByRole('heading', { name: 'No groups yet' })).toBeVisible()
   await check(page, 'groups-empty')
   await page.getByRole('link', { name: 'Start a group' }).click()
@@ -41,7 +41,7 @@ test('nobody to invite yet', async ({ page }) => {
 test('answer an invitation', async ({ page }) => {
   const invited = (n: number) => group(n, { my_state: 'invited', is_owner: false, joined_count: 2, members: [people.daniel, people.priya], pending_count: 1 })
   await enter(page, { groups: [invited(41), invited(42)] })
-  await page.goto('/chats?view=groups')
+  await page.goto('/groups')
   await expect(page.getByRole('heading', { name: 'Waiting for your answer' })).toBeVisible()
   await check(page, 'groups-invited')
   await page.goto(`/groups/${uid(41)}`)
@@ -55,27 +55,28 @@ test('answer an invitation', async ({ page }) => {
   await check(page, 'group-declined')
 })
 
-test('says who leaves before a block, then leave and close', async ({ page }) => {
+test('members and owners can report, leave or close a group', async ({ page }) => {
   const active = { state: 'active', joined_count: 3, pending_count: 0, members: [people.daniel, people.priya], conversation_id: uid(2) }
   await enter(page, { groups: [group(41, active), group(42, { ...active, is_owner: false })] })
   await page.goto(`/groups/${uid(42)}`)
   await check(page, 'group-active')
   await expect(page.getByRole('button', { name: 'Close it for everyone' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Invite people' })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Block or report Priya' }).click()
-  await page.getByRole('button', { name: /^Block Priya/ }).click()
-  await expect(page.getByText('You leave this group and lose its chat, because you do not run it.')).toBeVisible()
-  await check(page, 'group-block')
-  await page.getByRole('button', { name: 'Do not block' }).click()
+  await expect(page.getByRole('button', { name: /\bblock\b/i })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Report Priya' }).click()
+  await expect(page.getByRole('dialog', { name: 'Report Priya' })).toBeVisible()
+  await expect(page.getByRole('dialog')).not.toContainText(/\bblock\b/i)
+  await check(page, 'group-report')
+  await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Leave the group' }).click()
   await expect(page.getByText('You lose the group chat at once')).toBeVisible()
   await page.getByRole('dialog').getByRole('button', { name: 'Leave the group' }).click()
   await expect(page.getByRole('heading', { name: 'You are not in this group' })).toBeVisible()
 
   await page.goto(`/groups/${uid(41)}`)
-  await page.getByRole('button', { name: 'Block or report Priya' }).click()
-  await page.getByRole('button', { name: /^Block Priya/ }).click()
-  await expect(page.getByText('Priya is removed from this group, because you run it.')).toBeVisible()
+  await page.getByRole('button', { name: 'Report Priya' }).click()
+  await expect(page.getByRole('button', { name: 'Send report' })).toBeVisible()
+  await expect(page.getByRole('dialog')).not.toContainText(/\bblock\b/i)
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Close it for everyone' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Close the group' }).click()

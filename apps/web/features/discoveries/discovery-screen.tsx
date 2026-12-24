@@ -1,9 +1,8 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Avatar, Banner, Button, ButtonLink, ConfirmAction, cx, Icon, SpeechBubble, TestMemberBadge, TextArea, useToast } from '@/components'
-import { SafetyMenu } from '@/features/safety'
+import { SafetySheet } from '@/features/safety'
 import { errorMessage, isApiError } from '@/lib/api/errors'
 import { isLimit, useMyAgent, type MyAgent } from '@/features/intentions/api'
 import { moment } from '@/features/intentions/words'
@@ -41,7 +40,7 @@ function Introduction({ discovery, agent }: Props) {
   const name = person.first_name
   const over = status === 'passed' || status === 'closed'
   const undecided = !over && status !== 'connected' && status !== 'accepted'
-  const router = useRouter()
+  const [reporting, setReporting] = useState(false)
   const decision = useRef<HTMLDivElement>(null)
   const last = useRef(status)
   useEffect(() => {
@@ -98,14 +97,8 @@ function Introduction({ discovery, agent }: Props) {
           <Section title="Help me search better"><Feedback key={String(over)} id={discovery.id} name={name} open={status === 'passed'} /></Section>
         )}
         <div className="mt-10 border-t-2 border-dashed border-ink/15 pt-4">
-          <SafetyMenu
-            subject={{ kind: 'discovery', id: discovery.id }}
-            name={name}
-            blockAlso="This introduction disappears from your discoveries."
-            // The closing sheet first takes its own step out of the history. Leaving at the same moment would be undone by it.
-            onDone={() => setTimeout(() => router.replace('/discoveries'), 120)}
-            trigger={(open) => <Button variant="quiet" icon="alert" onClick={() => open()}>Block or report {name}</Button>}
-          />
+          <Button variant="quiet" icon="alert" onClick={() => setReporting(true)}>Report {name}</Button>
+          {reporting && <SafetySheet key={discovery.id} subject={{ kind: 'discovery', id: discovery.id }} name={name} onClose={() => setReporting(false)} />}
         </div>
       </div>
     </div>

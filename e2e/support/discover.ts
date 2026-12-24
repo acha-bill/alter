@@ -96,8 +96,7 @@ function respond(world: World, method: string, path: string, query: URLSearchPar
     case 'GET /billing': return ok({ plan: 'free', enabled: false, price: { amount: 999, currency: 'cad', interval: 'month' }, renews_at: null, cancels_at_period_end: false, usage: { intentions: { used: 1, limit: 1, resets_at: null }, discoveries: world.allowance, messages: { used: 0, limit: 100, resets_at: null }, investigations: { used: 3, limit: 10, resets_at: null } } })
     case 'GET /discovery-controls': return ok({ serendipity_enabled: true, serendipity_categories: [], excluded_categories: [], excluded_topics: [], max_distance_km: 25, frequency: 'weekly' })
     case 'PUT /discovery-controls': return ok(body)
-    case 'POST /blocks': world.discoveries = world.discoveries.filter((d) => d.id !== body!.id); return { status: 204 }
-    case 'POST /reports': if (body!.also_block) world.discoveries = world.discoveries.filter((d) => d.id !== (body!.subject as Json).id); return { status: 201, json: { id: id(777) } }
+    case 'POST /reports': return { status: 201, json: { id: id(777) } }
   }
   if (root === 'intentions') return intentions(world, method, key, action, body, ok, missing)
   if (root === 'discoveries') return discoveries(world, method, key, action, query, body, ok, missing)

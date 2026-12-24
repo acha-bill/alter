@@ -256,10 +256,7 @@ func TestBlockedPeopleAreNeverTogether(t *testing.T) {
 	// Blocking inside a group: the blocker steps out, unless they run it.
 	e.Introduce(t, noah, sam, "sports")
 	sock := e.Connect(t, noah)
-	res := e.Do(t, sam, "POST", "/v1/blocks", map[string]any{"kind": "group", "id": g.ID, "profile_id": noah.ID})
-	if res.Status != 204 {
-		t.Fatalf("%d %s", res.Status, res.Body)
-	}
+	e.SeedBlock(t, sam, noah)
 	if e.Do(t, sam, "GET", "/v1/groups/"+g.ID.String(), nil).Status != 404 || e.Do(t, noah, "GET", "/v1/groups/"+g.ID.String(), nil).Status != 200 {
 		t.Fatal("the wrong person left")
 	}
@@ -268,9 +265,7 @@ func TestBlockedPeopleAreNeverTogether(t *testing.T) {
 			t.Errorf("%s", raw)
 		}
 	}
-	if res := e.Do(t, maya, "POST", "/v1/blocks", map[string]any{"kind": "group", "id": g.ID, "profile_id": noah.ID}); res.Status != 204 {
-		t.Fatal(res.Status)
-	}
+	e.SeedBlock(t, maya, noah)
 	if e.Do(t, noah, "GET", "/v1/groups/"+g.ID.String(), nil).Status != 404 {
 		t.Fatal("the owner blocked Noah and he is still in the group")
 	}
@@ -286,11 +281,7 @@ func TestBlockRacesWithJoin(t *testing.T) {
 		act(t, e, noah, g, "join", 200)
 		var wg sync.WaitGroup
 		wg.Go(func() { e.Do(t, ines, "POST", "/v1/groups/"+g.ID.String()+"/join", nil) })
-		wg.Go(func() {
-			if res := e.Do(t, ines, "POST", "/v1/blocks", map[string]any{"kind": "group", "id": g.ID, "profile_id": noah.ID}); res.Status != 204 {
-				t.Errorf("block: %d %s", res.Status, res.Body)
-			}
-		})
+		wg.Go(func() { e.SeedBlock(t, ines, noah) })
 		wg.Wait()
 		if n := e.Count(t, `SELECT count(*) FROM group_members a JOIN group_members b USING (group_id)
 			WHERE a.state = 'joined' AND b.state = 'joined' AND is_blocked(a.profile_id, b.profile_id)`); n != 0 {
@@ -335,10 +326,8 @@ func TestInvitationEndedByABlockIsNotADecline(t *testing.T) {
 	if undecided(ines) != 1 {
 		t.Error("Ines was dropped when Noah joined, and looks as if she declined")
 	}
-	_, chat := e.Introduce(t, noah, lea, "sports")
-	if res := e.Do(t, noah, "POST", "/v1/blocks", map[string]any{"kind": "conversation", "id": chat}); res.Status != 204 {
-		t.Fatalf("%d %s", res.Status, res.Body)
-	}
+	e.Introduce(t, noah, lea, "sports")
+	e.SeedBlock(t, noah, lea)
 	if undecided(lea) != 1 {
 		t.Error("Lea was dropped by a block, and looks as if she declined")
 	}

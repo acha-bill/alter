@@ -57,6 +57,14 @@ test('notification choices, quiet hours and the message kind', async ({ page }) 
   await check(page, 'settings-notifications')
 })
 
+test('settings omit blocked people when there are no historical entries', async ({ page }) => {
+  await enter(page)
+  const loaded = page.waitForResponse('**/v1/blocks')
+  await page.goto('/settings')
+  await loaded
+  await expect(page.getByRole('link', { name: /Blocked people/ })).toHaveCount(0)
+})
+
 test('unblock says what it does and does not do', async ({ page }) => {
   await enter(page, { blocks: [people.priya] })
   await page.goto('/settings/blocked')

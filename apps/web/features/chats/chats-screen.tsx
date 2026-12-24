@@ -1,34 +1,15 @@
 'use client'
 
-import { useRouter, useSearchParams } from 'next/navigation'
-import { ButtonLink, EmptyState, ErrorState, Loading, Page, Tabs } from '@/components'
-import { PeopleList } from '@/features/connections/people-list'
-import { GroupList } from '@/features/groups/group-list'
-import { useGroups } from '@/features/groups/use-groups'
+import { ButtonLink, EmptyState, ErrorState, Loading, Page } from '@/components'
 import { useMe } from '@/lib/me'
 import { ChatList, ChatListSkeleton } from './chat-list'
 import { useConversations } from './use-chat'
 
-const views = ['chats', 'groups', 'people'] as const
-type View = (typeof views)[number]
-
 export function ChatsScreen() {
-  const router = useRouter()
-  const asked = useSearchParams().get('view')
-  const view: View = views.find((name) => name === asked) ?? 'chats'
-  const invitations = useGroups().data?.filter((group) => group.my_state === 'invited').length
   return (
-    <Page title="Chats" intro="Everyone here said yes to meeting you. Writing to people you have met is always free.">
-      <Tabs<View>
-        label="Messages, groups and people"
-        value={view}
-        onChange={(next) => router.replace(next === 'chats' ? '/chats' : `/chats?view=${next}`, { scroll: false })}
-        tabs={[
-          { value: 'chats', label: 'Messages', panel: <Messages /> },
-          { value: 'groups', label: 'Groups', count: invitations, panel: <GroupList /> },
-          { value: 'people', label: 'People', panel: <PeopleList /> },
-        ]}
-      />
+    <Page title="Chats">
+      <h2 className="display mb-4 text-[1.5rem]">Messages</h2>
+      <Messages />
     </Page>
   )
 }

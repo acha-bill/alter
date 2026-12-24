@@ -4,30 +4,31 @@ import { chat, check, connectionTo, enter, expect, message, ME, people, plan, re
 const DANIEL = uid(901)
 const daniel = (page: import('@playwright/test').Page) => page.getByRole('region', { name: 'Messages with Daniel' })
 
-test('empty chats and people say what fills them', async ({ page }) => {
-  await enter(page)
-  await page.goto('/chats')
-  await expect(page.getByRole('heading', { name: 'No chats yet' })).toBeVisible()
+test('Chats opens directly to Messages, including links to retired tabs', async ({ page }) => {
+  const world = await enter(page)
+  for (const path of ['/chats', '/chats?view=people', '/chats?view=groups']) {
+    await page.goto(path)
+    await expect(page.getByRole('heading', { name: 'Messages', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'No chats yet' })).toBeVisible()
+    await expect(page.getByRole('tab')).toHaveCount(0)
+    await expect(page.getByRole('link', { name: /^(Groups|People)$/ })).toHaveCount(0)
+  }
+  expect(sent(world, 'GET', /^\/(groups|connections)$/)).toEqual([])
   await check(page, 'chats-empty')
-  await page.getByRole('tab', { name: 'People' }).click()
-  await expect(page.getByRole('heading', { name: 'Nobody yet' })).toBeVisible()
 })
 
-test('list shows unread, closed and group chats, and the people behind them', async ({ page }) => {
+test('Messages keeps unread, closed and group chats together', async ({ page }) => {
   await enter(page, {
     chats: [chat(1, { unread: 2 }), chat(2, { title: 'Sunday runners', kind: 'group', members: [people.priya, people.maximiliana], connection_id: null, group_id: uid(40) }), chat(3, { title: 'Priya', members: [people.priya], can_send: false })],
     messages: { [uid(1)]: [message(1, DANIEL, 'Shall we say nine?', 3)], [uid(2)]: [message(2, uid(902), 'See you Sunday', 4000)] },
-    connections: [connectionTo(1001, people.daniel), connectionTo(1002, people.maximiliana, uid(2))],
   })
   await page.goto('/chats')
   await expect(page.getByRole('link', { name: /Daniel.*Shall we say nine/ })).toContainText('2')
   await expect(page.getByText('Priya: See you Sunday')).toBeVisible()
   await expect(page.getByText('Closed. You can still read it.')).toBeVisible()
   await check(page, 'chats')
-  await page.getByRole('tab', { name: 'People' }).click()
-  await expect(page).toHaveURL(/view=people/)
-  await expect(page.getByRole('link', { name: 'Open your chat with Daniel' })).toBeVisible()
-  await check(page, 'people')
+  await page.getByRole('link', { name: /Sunday runners/ }).click()
+  await expect(page.getByRole('region', { name: 'Messages with Sunday runners' })).toBeVisible()
 })
 
 test('a lost answer is shown as unconfirmed, and sending again never doubles the message', async ({ page }) => {
@@ -88,38 +89,24 @@ test('says exactly what the agent can read, and keeps its ideas private', async 
   await page.getByRole('button', { name: 'Private ideas' }).click()
   await expect(page.getByText('Only you can see this')).toBeVisible()
   await check(page, 'ideas')
-  await page.getByRole('button', { name: 'Turn this into a plan' }).click()
-  await expect(page.getByLabel('What would you like to do?')).toHaveValue('Play tennis on Saturday')
-  expect(sent(world, 'POST', /messages$|\/activities$/)).toEqual([])
+  await expect(page.getByText('Play tennis on Saturday')).toBeVisible()
+  await expect(page.getByRole('button', { name: /plan|remind/i })).toHaveCount(0)
+  expect(sent(world, 'POST', /messages$|\/activities$|\/reminders$/)).toEqual([])
 })
 
-test('suggest a plan with taps, answer one, and say privately how it went', async ({ page }) => {
+test('existing plans and reminders stay out of chat and its details', async ({ page, viewport }) => {
   const one = chat(1)
-  const world = await enter(page, { chats: [one], plans: [plan(60, one)] })
+  const world = await enter(page, { chats: [one], plans: [plan(60, one)], reminders: [reminder(1, { connection_id: one.connection_id })] })
   await page.goto(`/chats/${uid(1)}`)
-  await page.getByRole('button', { name: /Tennis for beginners.*Answer/ }).click()
-  await page.getByRole('dialog').getByRole('radio', { name: 'Yes' }).click()
-  await expect(page.getByRole('dialog').getByText('It is on. You both said yes.')).toBeVisible()
-  await check(page, 'plan-confirmed')
-  await page.keyboard.press('Escape')
-
-  await page.getByRole('button', { name: 'Suggest a plan' }).first().click()
-  const send = page.getByRole('button', { name: 'Send this plan to Daniel' })
-  await send.click()
-  await expect(page.getByText('Say what you would like to do.')).toBeVisible()
-  await page.getByRole('button', { name: 'Coffee' }).click()
-  await page.getByRole('radio', { name: 'Tomorrow' }).click()
-  await page.getByRole('radio', { name: /^10:00/ }).click()
-  await page.getByRole('radio', { name: 'A café' }).click()
-  await check(page, 'plan-form')
-  await send.click()
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-  expect(sent(world, 'POST', /activities$/)).toEqual([expect.objectContaining({ title: 'Coffee', place: 'A café' })])
-
-  Object.assign(world.plans[0]!, { state: 'done', starts_at: new Date(Date.now() - 86_400_000).toISOString() })
-  world.push('conversation.updated', { conversation_id: uid(1) })
-  await page.getByRole('button', { name: /How did “Tennis for beginners” go/ }).click()
-  await check(page, 'plan-review')
+  await expect(page.getByLabel('Message to Daniel')).toBeVisible()
+  const removed = /Suggest a plan|Tennis for beginners|Remind me|Book the court|^Plans$|^Reminders$|\bBlock\b/i
+  await expect(page.getByRole('button', { name: removed })).toHaveCount(0)
+  if (viewport!.width < 1280) await page.getByRole('button', { name: /^About/ }).click()
+  await expect(page.getByRole('button', { name: 'Report Daniel' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'End contact' })).toBeVisible()
+  await expect(page.getByRole('button', { name: removed })).toHaveCount(0)
+  await expect(page.getByText(removed)).toHaveCount(0)
+  expect(sent(world, 'GET', /\/(activities|reminders)$/)).toEqual([])
 })
 
 test('ending contact closes the chat neutrally', async ({ page, viewport }) => {
@@ -162,32 +149,13 @@ test('the message field stays on screen on a small phone with its keyboard open'
   await check(page, 'chat-keyboard')
 })
 
-test('remind me sets a reminder from the chat, and Reminders shows and cancels it', async ({ page, viewport }) => {
-  const world = await enter(page, { chats: [chat(1)], connections: [connectionTo(1001, people.daniel)], reminders: [reminder(1), reminder(2, { body: 'Already arrived', sent: true })] })
-  await page.goto(`/chats/${uid(1)}`)
-  if (viewport!.width < 1280) await page.getByRole('button', { name: /^About/ }).click()
-  await page.getByRole('button', { name: 'Remind me', exact: true }).click()
-  const form = page.getByRole('dialog', { name: 'Remind me about Daniel' })
-  await expect(form.getByText('It is not emailed, because your emails are off.')).toBeVisible()
-  await form.getByRole('button', { name: 'Set reminder' }).click()
-  await expect(form.getByText('Choose when.')).toBeVisible()
-  await form.getByRole('radio', { name: /^Pick a day/ }).click()
-  await form.getByLabel('Day', { exact: true }).fill('1')
-  await form.getByLabel('Month', { exact: true }).fill('1')
-  await form.getByLabel('Year', { exact: true }).fill('2020')
-  await expect(form.getByText('That time has already passed.')).toBeVisible()
-  await check(page, 'reminder-form')
-  expect(sent(world, 'POST', '/reminders')).toEqual([])
-  await form.getByRole('radio', { name: /^In a week/ }).click()
-  await form.getByRole('radio', { name: /^Evening/ }).click()
-  await form.getByRole('button', { name: 'Set reminder' }).click()
-  await expect(form).toHaveCount(0)
-  const [made] = sent(world, 'POST', '/reminders') as { due_at: string }[]
-  const due = new Date()
-  due.setDate(due.getDate() + 7)
-  due.setHours(19, 0, 0, 0)
-  expect(made).toEqual({ connection_id: uid(1001), body: 'Write to Daniel', due_at: due.toISOString() })
-
+test('Notifications still shows and cancels existing reminders', async ({ page }) => {
+  await enter(page, {
+    connections: [connectionTo(1001, people.daniel)],
+    reminders: [reminder(1), reminder(2, { body: 'Already arrived', sent: true }), reminder(3, {
+      connection_id: uid(1001), body: 'Write to Daniel', due_at: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+    })],
+  })
   await page.goto('/notifications')
   await page.getByRole('link', { name: 'See your reminders' }).click()
   await expect(page).toHaveURL(/\/notifications\/reminders$/)

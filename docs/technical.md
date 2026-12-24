@@ -83,14 +83,14 @@ Codex writes code, builds assets and runs tests locally. External development se
 | Files | Store uploads and World assets in Railway Buckets. The Go API checks permissions before issuing short-lived URLs for private files. |
 | Matching | Railway PostgreSQL and PostGIS for eligibility and distance. Add pgvector when testing semantic ranking against structured matching. |
 | Jobs and notifications | Run River in a Railway worker. Store in-app alerts in PostgreSQL and send opt-in email through the Resend API. Deduplicate retries. |
-| Safety operations | Provide a restricted report queue with review history. Enforce blocks immediately across discovery and messaging. |
+| Safety operations | Provide a restricted report queue with review history. Enforce existing blocks across discovery and messaging. |
 | Product analytics | Use PostgreSQL events and SQL reports for activation, mutual acceptance, reciprocal conversations and inference cost. Exclude message bodies and private memories. |
 | Billing | Use Stripe Checkout and Customer Portal. Process signed webhook events idempotently and preserve free messaging after downgrade. |
 
 #### Release checks
 
 - **Prototype** — Complete onboarding, create an intention and open a clearly labelled demo discovery on a phone-sized screen.
-- **Network pilot** — Test with two accounts. Matching-only details stay private, chat opens only after both accept, and blocking stops further contact. Verify group invitations and email opt-outs.
+- **Network pilot** — Test with two accounts. Matching-only details stay private, chat opens only after both accept, and ending contact closes the chat. Verify that reports preserve contact and historical blocks remain effective. Verify group invitations and email opt-outs.
 - **Commercial validation** — Replay a billing event and confirm entitlements change only once. Check free limits and confirm incoming introductions remain free.
 
 ### High-level architecture

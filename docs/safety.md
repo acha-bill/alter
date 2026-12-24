@@ -44,12 +44,11 @@ Geographical matching may use approximate areas and distance bands.
 
 Exact meeting details should be disclosed only when participants choose to share them.
 
-## Blocking and reporting
+## Reporting and ending contact
 
 Users must be able to:
 
-- Block another person.
-- Block future interaction between the corresponding agents.
+- End contact in a direct conversation.
 - Report inappropriate conduct.
 - Withdraw from introductions.
 - Leave groups.
@@ -57,7 +56,7 @@ Users must be able to:
 - Pause their agent.
 - Delete their account.
 
-Blocking must apply throughout the platform, including autonomous discovery.
+Reports go to moderators without closing the chat or changing group membership. Members cannot create new blocks. Existing blocks still apply throughout the platform, including autonomous discovery, until their owner lifts them. Removing a block does not reopen an old chat.
 
 ## Dating and sensitive intentions
 

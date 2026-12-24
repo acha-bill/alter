@@ -96,11 +96,6 @@ function respond(world: Related, method: string, path: string, query: URLSearchP
       world.connections = world.connections.filter((c) => c.id !== key)
       return done
     case 'GET /reminders': return ok({ items: world.reminders })
-    case 'POST /reminders': {
-      const made = reminder(9000 + world.reminders.length, body)
-      world.reminders.push(made)
-      return { status: 201, json: made }
-    }
     case 'DELETE /reminders':
       if (!world.reminders.some((r) => r.id === key)) return missing
       world.reminders = world.reminders.filter((r) => r.id !== key)
@@ -108,7 +103,6 @@ function respond(world: Related, method: string, path: string, query: URLSearchP
     case 'GET /billing': return ok(world.billing)
     case 'POST /billing': return world.billing.enabled ? ok({ url: '/billing?checkout=cancelled' }) : problem(503, 'billing_disabled', 'Premium cannot be bought here yet. Everything on the Free plan keeps working.')
     case 'GET /blocks': return ok({ items: world.blocks })
-    case 'POST /blocks': world.blocks.push(people.daniel); for (const item of world.chats) item.can_send = false; return done
     case 'DELETE /blocks': world.blocks = world.blocks.filter((p) => p.id !== key); return done
     case 'POST /reports': return { status: 201, json: { id: uid(777) } }
     case 'POST /unsubscribe': return key === 'good' ? done : missing
@@ -122,16 +116,6 @@ function respond(world: Related, method: string, path: string, query: URLSearchP
   }
   if (path === '/me/export') return ok({ profile: world.me })
   if (root === 'conversations') return conversations(world, method, key, action, query, body)
-  if (root === 'activities' && method !== 'GET') {
-    const found = world.plans.find((p) => p.id === key)!
-    if (body.cancel) found.state = 'cancelled'
-    if (body.feedback) found.my_feedback = body.feedback
-    if (body.response) {
-      found.responses = [...(found.responses as Json[]).filter((r) => r.profile_id !== ME), { profile_id: ME, response: body.response }]
-      found.state = (found.responses as Json[]).filter((r) => r.response === 'yes').length > 1 ? 'confirmed' : 'proposed'
-    }
-    return ok(found)
-  }
   if (root === 'groups') return groups(world, method, key, action, body)
   if (root === 'notifications') {
     if (key === 'preferences') return ok(method === 'PUT' ? Object.assign(world.preferences, body) : world.preferences)
@@ -158,12 +142,7 @@ function conversations(world: Related, method: string, key: string | undefined, 
   const all = (world.messages[key] ??= [])
   if (!action) return ok(view(method === 'PATCH' ? Object.assign(found, body, body.last_read_seq ? { unread: 0 } : { agents_reading: body.agent_access ? [ME] : [] }) : found))
   if (action === 'suggestions') return ok({ items: world.ideas })
-  if (action === 'activities') {
-    if (method === 'GET') return ok({ items: world.plans.filter((p) => p.conversation_id === key) })
-    const made = plan(8000 + world.plans.length, found, { ...body, proposed_by: ME, responses: [{ profile_id: ME, response: 'yes' }] })
-    world.plans.push(made)
-    return { status: 201, json: made }
-  }
+  if (action === 'activities' && method === 'GET') return ok({ items: world.plans.filter((p) => p.conversation_id === key) })
   if (method === 'GET') {
     const limit = Number(query.get('limit') ?? 40)
     const after = query.get('after'), before = query.get('before')

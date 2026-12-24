@@ -19,17 +19,6 @@ export function useReminders() {
   })
 }
 
-export function useAddReminder() {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: (body: { connection_id: string; body: string; due_at: string }) => call(api.POST('/v1/reminders', { body })),
-    onSuccess: (made) => {
-      client.setQueryData<Reminder[]>(key, (all) => all && [made, ...all])
-      void client.invalidateQueries({ queryKey: key })
-    },
-  })
-}
-
 export function useCancelReminder() {
   const client = useQueryClient()
   return useMutation({

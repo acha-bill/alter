@@ -3,9 +3,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { Avatar, Banner, Button, Icon, Loading, Sheet } from '@/components'
-import type { PlanDraft } from '@/features/plans/propose-plan'
-import { useNow } from '@/features/plans/use-now'
-import { capital, whenLabel } from '@/features/plans/when'
 import { api, call, type Schemas } from '@/lib/api/client'
 import { errorMessage } from '@/lib/api/errors'
 
@@ -14,7 +11,6 @@ type Props = {
   onClose: () => void
   chat: Schemas['Conversation']
   agent?: Schemas['Agent']
-  onPlan: (draft: PlanDraft) => void
 }
 
 /** What the member's own agent suggests. Private, and nothing here sends anything by itself. */
@@ -22,8 +18,7 @@ export function AgentIdeas({ open, onClose, ...props }: Props) {
   return <Sheet open={open} onClose={onClose} title={`Ideas from ${props.agent?.name ?? 'your agent'}`}><Ideas {...props} /></Sheet>
 }
 
-function Ideas({ chat, agent, onPlan }: Omit<Props, 'open' | 'onClose'>) {
-  const now = useNow()
+function Ideas({ chat, agent }: Omit<Props, 'open' | 'onClose'>) {
   const ask = useMutation({ mutationFn: () => call(api.POST('/v1/conversations/{id}/suggestions', { params: { path: { id: chat.id } } })) })
   const { mutate } = ask
   useEffect(() => mutate(), [mutate])
@@ -48,13 +43,10 @@ function Ideas({ chat, agent, onPlan }: Omit<Props, 'open' | 'onClose'>) {
         {ask.data?.items.map((idea, i) => (
           <li key={i} className="animate-rise rounded-lg bg-paper p-4.5 leading-snug shadow-clay ring-1 ring-ink/10" style={{ animationDelay: `${i * 70}ms` }}>
             <h3 className="text-[1.125rem] font-bold">{idea.title}</h3>
-            {idea.starts_at && <p>{capital(whenLabel(new Date(idea.starts_at), now))}</p>}
-            <p className="mt-1 mb-3.5 text-bark">{idea.why}</p>
-            <Button variant="secondary" onClick={() => onPlan({ title: idea.title, startsAt: idea.starts_at })}>Turn this into a plan</Button>
+            <p className="mt-1 text-bark">{idea.why}</p>
           </li>
         ))}
       </ul>
-      {Boolean(ask.data?.items.length) && <p className="text-[0.9375rem] text-bark">You can change everything before it is sent.</p>}
     </div>
   )
 }

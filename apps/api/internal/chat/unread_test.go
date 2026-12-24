@@ -148,7 +148,7 @@ func TestLosingContactCancelsTheNotice(t *testing.T) {
 	ctx := context.Background()
 	for name, end := range map[string]func(*testing.T, *peopletest.Env, testkit.Member, testkit.Member, uuid.UUID){
 		"block": func(t *testing.T, e *peopletest.Env, maya, noah testkit.Member, _ uuid.UUID) {
-			e.Tx(t, func(tx pgx.Tx) error { return e.Safety.Block(ctx, tx, maya.ID, noah.ID) })
+			e.SeedBlock(t, maya, noah)
 		},
 		"end contact": func(t *testing.T, e *peopletest.Env, maya, noah testkit.Member, connection uuid.UUID) {
 			if s := e.Do(t, noah, "DELETE", "/v1/connections/"+connection.String(), nil).Status; s != 204 {

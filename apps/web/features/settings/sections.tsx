@@ -4,6 +4,7 @@ import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { cx, Icon, type IconName } from '@/components'
 import { Glyph, type GlyphName } from '@/features/connections/glyph'
+import { useBlocks } from './use-settings'
 
 /** Everything under /settings, in the order it is listed. */
 export const sections = [
@@ -27,12 +28,13 @@ export function SectionIcon({ slug, size = 24 }: { slug: Section; size?: number 
 }
 
 export function SettingsLayout({ current, title, intro, children }: { current: Section; title: string; intro?: ReactNode; children: ReactNode }) {
+  const blocks = useBlocks()
   return (
     <div className="mx-auto grid w-full max-w-5xl gap-x-14 px-5 pt-2 pb-14 sm:px-8 lg:grid-cols-[17rem_1fr] lg:pt-12">
       <nav aria-label="Settings" className="hidden lg:block">
         <Link href="/settings" className="display text-[1.75rem]">Settings</Link>
         <ul className="mt-5 space-y-1">
-          {sections.map(({ slug, title: name }) => (
+          {sections.filter(({ slug }) => slug !== 'blocked' || blocks.data?.length).map(({ slug, title: name }) => (
             <li key={slug}>
               <Link href={`/settings/${slug}`} aria-current={slug === current ? 'page' : undefined} className={cx('flex min-h-11 items-center gap-3 rounded-md px-3 py-2 leading-snug transition-colors', slug === current ? 'bg-paper font-bold shadow-clay' : 'hover:bg-oat')}>
                 <span className={slug === current ? 'text-clay-600' : 'text-bark'}><SectionIcon slug={slug} size={21} /></span>{name}

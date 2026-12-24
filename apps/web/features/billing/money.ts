@@ -20,5 +20,5 @@ export const comparison = [
   { what: 'Chance conversations on the island', free: 'No limit', premium: 'No limit' },
   { what: 'Writing to people you have met', free: 'Always free', premium: 'Always free' },
   { what: 'Answering introductions, plans and groups', free: 'Always free', premium: 'Always free' },
-  { what: 'Privacy, blocking and reporting', free: 'The same', premium: 'The same' },
+  { what: 'Privacy and reporting', free: 'The same', premium: 'The same' },
 ] as const

@@ -25,7 +25,7 @@ Each person has an AI agent that looks for compatible people on their behalf. Us
 | [Personal agent](agent.md) | Personality, autonomy, memory and notifications |
 | [Intentions and discovery](discovery.md) | Matching, agent conversations, recommendations and consent |
 | [Groups and relationships](relationships.md) | Group formation and follow-up after introductions |
-| [Trust, privacy and safety](safety.md) | Verification, permissions, location, blocking and reporting |
+| [Trust, privacy and safety](safety.md) | Verification, permissions, location, contact controls and reporting |
 | [Technical specification](technical.md) | Platform, tools, architecture and background processing |
 | [Business model](business.md) | Plans, limits, revenue, costs and retention |
 | [Market strategy](strategy.md) | Audience, positioning, competition and launch |

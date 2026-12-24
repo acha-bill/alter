@@ -252,9 +252,7 @@ func TestOutdatedEmailIsDropped(t *testing.T) {
 	about("discoveries", d3.String()) // still true
 	about("chats", alive.String())    // still true
 	e.Exec(t, `UPDATE discoveries SET status = 'closed' WHERE id = $1`, d2)
-	if res := e.Do(t, maya, "POST", "/v1/blocks", map[string]any{"kind": "discovery", "id": d1}); res.Status != 204 {
-		t.Fatal(res.Status)
-	}
+	e.SeedBlock(t, maya, noah)
 	e.WorkJobs(t)
 	if n := len(e.Mail.Take()); n != 2 {
 		t.Fatalf("%d emails, want the 2 that still hold", n)
