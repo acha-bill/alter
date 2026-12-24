@@ -116,7 +116,7 @@ export function FirstIntention({ catalog, onStarted }: { catalog: Catalog; onSta
 
   const { draft = {}, question, understood } = state
   const complete = Boolean(draft.category && draft.objective)
-  const invalid = needsReview(draft)
+  const invalid = needsReview(draft, true)
   const needsCity = complete && !me.has_location && !draft.remote_ok
   return (
     <Frame
@@ -141,7 +141,7 @@ export function FirstIntention({ catalog, onStarted }: { catalog: Catalog; onSta
           <Button block variant="secondary" onClick={() => setDraft({ ...state, draft: { ...draft, remote_ok: true, max_distance_km: undefined } })}>Look online instead</Button>
         </section>}
         {complete && <section className="space-y-3">
-          <ApproachSummary value={draft} />
+          <ApproachSummary value={draft} onboarding />
           <Segmented label="Priority for this search" value={String(draft.priority ?? 2)}
             onChange={value => setDraft({ ...state, draft: { ...draft, priority: Number(value) } })}
             options={[{ value: '1', label: 'Low' }, { value: '2', label: 'Normal' }, { value: '3', label: 'High' }]} />

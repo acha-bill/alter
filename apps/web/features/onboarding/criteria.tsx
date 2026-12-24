@@ -60,11 +60,13 @@ export function IntentCriteria({ fromReview = false }: { fromReview?: boolean })
     },
   })
   const busy = parse.isPending || save.isPending
-  const incomplete = ready && needsReview(value)
+  const incomplete = ready && needsReview(value, true)
   const editingQuestion = ready && open !== null
   const title = ready ? 'What matters in a match?' : showing ? 'Let’s clarify your goal' : 'What’s your goal?'
   const prompt = ready
-    ? 'Tell me your answer and what you’d accept. I’ll check both privately.'
+    ? editingQuestion && value.match_questions?.[open]?.ask
+      ? 'I may ask their agent this question if needed. Your answers stay private.'
+      : 'Tell me your answer and what you’d accept. I’ll check both privately.'
     : showing ? 'A little more detail will help me pick the right questions.' : 'I can help you find a date, a co-founder or a new friend.'
   const intro = !showing
     ? <>An <strong>intent</strong> tells your agent who to look for. You can create several, each with its own matching criteria.</>

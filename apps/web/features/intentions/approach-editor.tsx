@@ -55,7 +55,11 @@ export function MatchQuestionsEditor({ value, onChange: update, guided }: {
   const available = [...new Set([...prompts, ...extra])].filter(text => !questions.some(q => q.question.trim().toLowerCase() === text.toLowerCase()))
   function add(question?: string) {
     setOpen(questions.length)
-    update([...questions, newQuestion(question)])
+    // Auto-follow-up applies only to a newly picked, built-in prompt. Never
+    // infer permission from an existing draft, free text or generated wording.
+    const next = newQuestion(question)
+    next.ask = !!guided && prompts.includes(next.question)
+    update([...questions, next])
   }
   return (
     <section className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
@@ -69,7 +73,7 @@ export function MatchQuestionsEditor({ value, onChange: update, guided }: {
       </div>}
       {questions.map((question, i) => {
         if (guided && open !== null && i !== open) return null
-        const error = questionError(question, questions)
+        const error = questionError(question, questions, !!guided)
         const editing = open === i
         const suggested = ideas.find(([text]) => text === question.question)?.slice(1) ?? []
         return (
@@ -81,7 +85,7 @@ export function MatchQuestionsEditor({ value, onChange: update, guided }: {
               </button>
               <IconButton icon="close" label={`Remove question ${i + 1}`} onClick={() => { update(questions.filter((_, index) => i !== index)); setOpen(null) }} />
             </div>
-            {editing ? <QuestionEditor compact={!!guided} item={question} options={suggested} onChange={next => update(questions.map((q, index) => index === i ? next : q))} /> : <AnswerSummary item={question} />}
+            {editing ? <QuestionEditor onboarding={!!guided} item={question} options={suggested} onChange={next => update(questions.map((q, index) => index === i ? next : q))} /> : <AnswerSummary item={question} onboarding={!!guided} />}
             {error && <p className="mt-3 text-[0.9375rem] leading-snug text-bark" role="status">{error}</p>}
             {editing && <Button variant={guided ? "primary" : "secondary"} block icon="check" disabled={!!error} className="mt-4" onClick={() => setOpen(null)}>Done with this question</Button>}
           </div>
@@ -122,8 +126,7 @@ export function MatchQuestionsEditor({ value, onChange: update, guided }: {
   )
 }
 
-function QuestionEditor({ item, options, onChange, compact }: { compact: boolean; item: MatchQuestion; options: string[]; onChange: (item: MatchQuestion) => void }) {
-  const [showSettings, setShowSettings] = useState(!compact)
+function QuestionEditor({ item, options, onChange, onboarding }: { onboarding: boolean; item: MatchQuestion; options: string[]; onChange: (item: MatchQuestion) => void }) {
   const [editPrompt, setEditPrompt] = useState(!item.question)
   const [writeAnswer, setWriteAnswer] = useState(!!item.answer && !options.includes(item.answer))
   const answers = item.acceptable
@@ -134,7 +137,7 @@ function QuestionEditor({ item, options, onChange, compact }: { compact: boolean
   if (!options.length && !custom.length) custom.push('')
   const updateCustom = (items: string[]) => onChange({ ...item, acceptable: [...selected, ...items] })
   return (
-    <div className={compact ? "space-y-3" : "space-y-4"}>
+    <div className={onboarding ? "space-y-3" : "space-y-4"}>
       {!editPrompt
         ? <Button variant="quiet" className="-ml-3" onClick={() => setEditPrompt(true)}>Edit question</Button>
         : <TextArea label="Your question" rows={2} maxLength={160} value={item.question}
@@ -154,10 +157,10 @@ function QuestionEditor({ item, options, onChange, compact }: { compact: boolean
         {(!options.length || writeAnswer) && <TextField label={options.length ? 'In your own words' : 'Your answer'} optional value={item.answer} maxLength={120}
           onChange={e => onChange({ ...item, answer: e.target.value })} />}
       </div>
-      <div className={compact ? "space-y-2 border-t border-ink/10 pt-3" : "space-y-2 rounded-lg bg-moss-50 p-3 sm:p-4"}>
-        {!!options.length && <ChoiceGroup multiple layout="wrap" legend={compact ? "Answers you’d accept" : "What works for you in a match?"}
-          className={compact ? '[&_[data-choice]]:min-h-11 [&_[data-choice]]:px-3 [&_[data-choice]]:py-2 [&_[data-choice]]:shadow-none' : undefined}
-          hint={item.required ? 'Pick at least one answer you’d accept.' : compact ? 'Leave blank if any answer works.' : 'Pick all that fit. Leave blank if you’re open to any answer.'} value={selected}
+      <div className={onboarding ? "space-y-2 border-t border-ink/10 pt-3" : "space-y-2 rounded-lg bg-moss-50 p-3 sm:p-4"}>
+        {!!options.length && <ChoiceGroup multiple layout="wrap" legend={onboarding ? "Answers you’d accept" : "What works for you in a match?"}
+          className={onboarding ? '[&_[data-choice]]:min-h-11 [&_[data-choice]]:px-3 [&_[data-choice]]:py-2 [&_[data-choice]]:shadow-none' : undefined}
+          hint={item.required ? 'Pick at least one answer you’d accept.' : onboarding ? 'Leave blank if any answer works.' : 'Pick all that fit. Leave blank if you’re open to any answer.'} value={selected}
           onChange={values => onChange({ ...item, acceptable: [...values, ...custom] })}
           options={choices.map(option => ({ ...option, disabled: answers.length >= 8 && !selected.includes(option.value) }))} />}
         {custom.map((answer, i) => <div key={i} className="flex items-end gap-2">
@@ -168,16 +171,8 @@ function QuestionEditor({ item, options, onChange, compact }: { compact: boolean
         </div>)}
         {answers.length < 8 && !custom.some(a => !a.trim()) && <Button variant="quiet" icon="plus" onClick={() => updateCustom([...custom, ''])}>Add another answer</Button>}
       </div>
-      {compact && <button type="button" aria-expanded={showSettings} onClick={() => setShowSettings(!showSettings)}
-        className="flex min-h-12 w-full items-center justify-between gap-2 border-t border-ink/10 pt-3 text-left">
-        <span>
-          <span className="block font-bold">Match settings</span>
-          {!showSettings && <span className="block text-sm text-bark">{item.required ? 'Required' : 'Preferred'} · {item.ask ? 'Follow-up allowed' : 'No follow-up'}</span>}
-        </span>
-        <Icon name="forward" size={18} className={showSettings ? 'rotate-90' : ''} />
-      </button>}
-      {showSettings && <div className="space-y-4">
-        <div>
+      <div className="space-y-4">
+        <div className="border-t border-ink/10 pt-3">
           <p className="mb-2 font-bold">How much does this matter?</p>
           <Segmented label="How much does this matter?" value={item.required ? 'must' : 'prefer'}
             onChange={choice => onChange({ ...item, required: choice === 'must' })}
@@ -186,7 +181,7 @@ function QuestionEditor({ item, options, onChange, compact }: { compact: boolean
             {item.required ? 'I’ll only suggest an introduction if their answer fits.' : 'I’ll favour people whose answers fit. I can still suggest others.'}
           </p>
         </div>
-        <div>
+        {!onboarding && <div>
           <p className="mb-2 font-bold">If their answer is missing</p>
           <Segmented label="If their answer is missing" value={item.ask ? 'allow' : 'private'}
             onChange={choice => onChange({ ...item, ask: choice === 'allow' })}
@@ -198,30 +193,30 @@ function QuestionEditor({ item, options, onChange, compact }: { compact: boolean
                 ? 'I won’t bring up the question. Without an answer that fits, I’ll skip the introduction.'
                 : 'I’ll check existing answers privately. I won’t bring up the question with their agent.'}
           </p>
-        </div>
-      </div>}
+        </div>}
+      </div>
     </div>
   )
 }
 
-function AnswerSummary({ item }: { item: MatchQuestion }) {
+function AnswerSummary({ item, onboarding }: { item: MatchQuestion; onboarding: boolean }) {
   return (
     <div className="space-y-1 text-[0.9375rem] text-bark">
       <p>Your answer · {item.answer.trim() || 'Not answered'}</p>
       <p>{item.required ? 'Required' : 'Preferred'} · {item.acceptable.filter(a => a.trim()).join(' or ') || 'Any answer'}</p>
-      <p>{item.ask ? 'Follow-up allowed' : 'No follow-up'}</p>
+      {!onboarding && <p>{item.ask ? 'Follow-up allowed' : 'No follow-up'}</p>}
     </div>
   )
 }
 
-export function ApproachSummary({ value }: { value: IntentionInput }) {
+export function ApproachSummary({ value, onboarding = false }: { value: IntentionInput; onboarding?: boolean }) {
   const { match_questions, priority } = approachFor(value)
   return (
     <div className="space-y-3 rounded-lg bg-moss-100 p-4 [overflow-wrap:anywhere]">
       <p className="font-bold">{['Low', 'Normal', 'High'][priority - 1]} priority</p>
       {match_questions.map(item => <div key={item.question} className="border-t border-ink/15 pt-3">
         <p className="font-bold">{item.question}</p>
-        <AnswerSummary item={item} />
+        <AnswerSummary item={item} onboarding={onboarding} />
       </div>)}
     </div>
   )

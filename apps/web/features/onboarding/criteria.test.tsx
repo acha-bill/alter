@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
+import type { MatchQuestion } from '@/features/intentions/approach'
 import type { Me } from '@/lib/me'
 import { IntentCriteria } from './criteria'
 import { FlowContext } from './flow'
@@ -16,14 +17,15 @@ vi.mock('./flow', async importOriginal => ({
 vi.mock('./goal', () => ({ saveGoal: vi.fn(async goal => goal), parseGoal: vi.fn() }))
 vi.mock('./agent-stage', () => ({ GuideStage: ({ says }: { says: string }) => <p>{says}</p> }))
 
+const askNotice = 'I may ask their agent this question if needed. Your answers stay private.'
 const button = (name: string) => screen.getByRole('button', { name })
-function setup(category?: string) {
+function setup(category?: string, saved?: MatchQuestion[]) {
   const next = vi.fn()
   const patch = vi.fn()
   vi.mocked(saveGoal).mockClear()
   function Screen() {
     const [goal, update] = useState<Draft | undefined>(category ? {
-      part: 'review', text: 'My goal', draft: { category, objective: 'My goal', priority: 3 },
+      part: 'review', text: 'My goal', draft: { category, objective: 'My goal', priority: 3, ...(saved && { match_questions: saved }) },
     } : undefined)
     return <FlowContext value={{ me: { id: 'member', plan: 'free' } as Me, goal, go: next, writeGoal: value => {
       patch(value?.draft)
@@ -91,7 +93,7 @@ it('can continue with a goal alone without assigning answers or a tone', async (
   expect(vi.mocked(saveGoal).mock.calls[0]?.[0].draft).toEqual({ category: 'dating', objective: 'My goal', priority: 3 })
 })
 
-it('supports complementary roles and resets follow-up permission on edits', () => {
+it('allows the agent to clarify a suggested question but keeps edited wording private', () => {
   const { patch } = setup('entrepreneurship')
   const done = () => button('Done with this question')
   expect(screen.queryByText(/kind of relationship/)).toBeNull()
@@ -99,25 +101,42 @@ it('supports complementary roles and resets follow-up permission on edits', () =
   fireEvent.click(button(question))
   expect(screen.queryByRole('button', { name: 'Meet my agent' })).toBeNull()
   expect(done()).toBeDisabled()
+  expect(screen.queryByText(/If their answer is missing|follow-up|Keep private|Match settings/i)).toBeNull()
+  expect(screen.getByText('Add your answer or choose what you’d accept.')).toBeVisible()
+  expect(screen.getByText(askNotice)).toBeVisible()
+  expect(screen.getByRole('radio', { name: 'Preferred' })).toBeChecked()
   fireEvent.click(button('Engineering'))
-  expect(screen.getByText('Preferred · No follow-up')).toBeVisible()
-  expect(screen.queryByRole('radio', { name: 'Required' })).toBeNull()
-  const settings = screen.getByRole('button', { name: /Match settings/ })
-  fireEvent.click(settings)
-  expect(screen.getByRole('radio', { name: 'Keep private' })).toBeChecked()
   fireEvent.click(screen.getByRole('radio', { name: 'Required' }))
   expect(done()).toBeDisabled()
   fireEvent.click(screen.getByRole('checkbox', { name: 'Sales' }))
   expect(done()).toBeEnabled()
   expect(screen.queryByRole('button', { name: 'Meet my agent' })).toBeNull()
   expect(patch).toHaveBeenLastCalledWith(expect.objectContaining({
-    match_questions: [{ question, answer: 'Engineering', acceptable: ['Sales'], required: true, ask: false }],
+    match_questions: [{ question, answer: 'Engineering', acceptable: ['Sales'], required: true, ask: true }],
   }))
-  const ask = screen.getByRole('radio', { name: 'Allow follow-up' })
-  fireEvent.click(ask)
   fireEvent.click(button('Edit question'))
   fireEvent.change(screen.getByRole('textbox', { name: 'Your question' }), { target: { value: 'What role do you prefer?' } })
-  expect(ask).not.toBeChecked()
+  expect(patch).toHaveBeenLastCalledWith(expect.objectContaining({
+    match_questions: [expect.objectContaining({ question: 'What role do you prefer?', ask: false })],
+  }))
+  expect(screen.queryByText(askNotice)).toBeNull()
+  fireEvent.click(done())
+  expect(screen.queryByText(/follow-up/i)).toBeNull()
+})
+
+it.each([false, true])('keeps an existing question’s saved permission (%s) when editing its criteria', async ask => {
+  const question = 'What kind of relationship are you looking for?'
+  const { next } = setup('dating', [{ question, answer: 'Long-term', acceptable: ['Long-term'], required: false, ask }])
+  expect(screen.queryByText(/follow-up/i)).toBeNull()
+  fireEvent.click(button(question))
+  expect(!!screen.queryByText(askNotice)).toBe(ask)
+  fireEvent.click(screen.getByRole('radio', { name: 'Required' }))
+  fireEvent.click(button('Done with this question'))
+  fireEvent.click(button('Meet my agent'))
+  await waitFor(() => expect(next).toHaveBeenCalledWith('look'))
+  expect(vi.mocked(saveGoal).mock.calls[0]?.[0].draft?.match_questions).toEqual([
+    { question, answer: 'Long-term', acceptable: ['Long-term'], required: true, ask },
+  ])
 })
 
 it('restores the next action when a question is closed, removed or completed', () => {

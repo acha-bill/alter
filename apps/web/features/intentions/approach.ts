@@ -39,19 +39,22 @@ export function suggestions(category?: string): Idea[] {
 
 export const newQuestion = (question = ''): MatchQuestion => ({ question, answer: '', acceptable: [], required: false, ask: false })
 
-export function questionError(item: MatchQuestion, questions: MatchQuestion[]) {
+export function questionError(item: MatchQuestion, questions: MatchQuestion[], onboarding = false) {
   const key = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase()
   if (!item.question.trim()) return 'Write a question or remove it.'
   if (questions.filter(q => key(q.question) === key(item.question)).length > 1) return 'Use each question only once.'
   const answers = item.acceptable.map(key).filter(Boolean)
   if (new Set(answers).size !== answers.length) return 'Use each answer only once.'
   if (item.required && !answers.length) return 'Add an answer you’d accept or choose Preferred.'
-  if (!item.ask && !item.answer.trim() && !answers.length) return 'Add your answer, choose what works for you or allow a follow-up.'
+  if (!item.answer.trim() && !answers.length) {
+    if (onboarding) return 'Add your answer or choose what you’d accept.'
+    if (!item.ask) return 'Add your answer, choose what works for you or allow a follow-up.'
+  }
 }
 
-export function needsReview(value: Approach) {
+export function needsReview(value: Approach, onboarding = false) {
   const questions = value.match_questions ?? []
-  return questions.some(q => questionError(q, questions))
+  return questions.some(q => questionError(q, questions, onboarding))
 }
 
 export function cleanApproach(draft: IntentionInput): Required<Approach> {
