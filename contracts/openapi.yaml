@@ -63,7 +63,7 @@ paths:
       tags: [profile]
       operationId: completeOnboardingStep
       description: Marks the current step complete and returns the next. Steps cannot be skipped ahead of their required data.
-      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [step], properties: {step: {$ref: '#/components/schemas/OnboardingStep'}}}}}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [step], properties: {step: {$ref: '#/components/schemas/OnboardingStep'}, skip_intention: {type: boolean, description: Finish without starting a search. Only valid on the final intention step.}}}}}}
       responses: {'200': {$ref: '#/components/responses/Me'}}
   /v1/me/photo:
     post:
@@ -495,7 +495,7 @@ components:
     Lines: {type: array, items: {type: string}}
     Visibility: {enum: [private, matching, ask, shareable, restricted]}
     Autonomy: {enum: [selective, balanced, exploratory]}
-    OnboardingStep: {enum: [eligibility, personality, agent, about, privacy, intention, done]}
+    OnboardingStep: {enum: [eligibility, about, criteria, voice, agent, privacy, intention, done]}
     MemoryCategory: {enum: [identity, background, interests, personality, objectives, availability, relationships, experiences, preferences, boundaries, feedback]}
     AvailabilitySlot: {enum: [weekday_morning, weekday_afternoon, weekday_evening, sat_morning, sat_afternoon, sat_evening, sun_morning, sun_afternoon, sun_evening]}
     Allowance: {type: object, required: [used, limit, resets_at], properties: {used: {type: integer}, limit: {type: [integer, 'null'], description: null means no fixed limit}, resets_at: {type: [string, 'null'], format: date-time}}}

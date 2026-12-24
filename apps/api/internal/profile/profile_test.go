@@ -77,7 +77,7 @@ func TestEligibility(t *testing.T) {
 	}
 	good := map[string]string{"first_name": " Ada "}
 	me := testkit.Call[profile.Me](t, e, m, "POST", "/v1/me/eligibility", good, 200)
-	if me.FirstName != "Ada" || me.OnboardingStep != "personality" || me.Plan != "free" {
+	if me.FirstName != "Ada" || me.OnboardingStep != "about" || me.Plan != "free" {
 		t.Fatalf("%+v", me)
 	}
 	testkit.Call[profile.Me](t, e, m, "POST", "/v1/me/eligibility", good, 200)
@@ -103,11 +103,8 @@ func TestOnboardingOrder(t *testing.T) {
 		t.Fatalf("eligibility without a name: %d", res.Status)
 	}
 	me := testkit.Call[profile.Me](t, e, m, "POST", "/v1/me/eligibility", map[string]string{"first_name": "Ada"}, 200)
-	order := []string{"personality", "agent", "about", "privacy", "intention", "done"}
+	order := []string{"about", "criteria", "voice", "agent", "privacy", "intention", "done"}
 	supply := map[string]func(){
-		"personality": func() {
-			e.Exec(t, `INSERT INTO personality_results (profile_id, bank_version, answers, dimensions, archetype_id, summary) VALUES ($1, 1, '[]', '{}', 'x', 'x')`, me.ID)
-		},
 		"agent": func() {
 			e.Exec(t, `INSERT INTO agents (profile_id, name, avatar_id, personality_id) VALUES ($1, 'Pip', 'moss', 'warm_encourager')`, me.ID)
 		},
@@ -115,7 +112,7 @@ func TestOnboardingOrder(t *testing.T) {
 			e.Exec(t, `INSERT INTO intentions (profile_id, category, objective, status) VALUES ($1, 'sports', 'Tennis', 'active')`, me.ID)
 		},
 	}
-	for i, step := range order[:5] {
+	for i, step := range order[:len(order)-1] {
 		for _, later := range order[i+1:] {
 			if res := post(later); res.ErrorCode() != "step_not_ready" {
 				t.Errorf("at %s, skipping to %s gave %d", step, later, res.Status)
@@ -384,4 +381,23 @@ func TestPlaceSharingFollowsMemberChoice(t *testing.T) {
 		t.Fatalf("remove area memory: %d", got)
 	}
 	check(false)
+}
+
+func TestFinishWithoutSearchOrPersonalityQuiz(t *testing.T) {
+	e, _ := setup(t)
+	m := newcomer(e)
+	me := testkit.Call[profile.Me](t, e, m, "POST", "/v1/me/eligibility", map[string]string{"first_name": "Ari"}, 200)
+	for _, step := range []string{"about", "criteria", "voice"} {
+		testkit.Call[profile.Me](t, e, m, "POST", "/v1/me/onboarding", map[string]string{"step": step}, 200)
+	}
+	if r := e.Do(t, m, "POST", "/v1/me/onboarding", map[string]any{"step": "agent", "skip_intention": true}); r.Status != 422 {
+		t.Fatal("skip must not bypass agent creation", r.Status)
+	}
+	e.Exec(t, `INSERT INTO agents(profile_id,name,avatar_id,personality_id) VALUES ($1,'Pip','moss','warm_encourager')`, me.ID)
+	for _, step := range []string{"agent", "privacy", "intention"} {
+		me = testkit.Call[profile.Me](t, e, m, "POST", "/v1/me/onboarding", map[string]any{"step": step, "skip_intention": step == "intention"}, 200)
+	}
+	if me.OnboardingStep != "done" || scalar[int](t, e, `SELECT count(*) FROM personality_results WHERE profile_id=$1`, me.ID) != 0 || scalar[int](t, e, `SELECT count(*) FROM intentions WHERE profile_id=$1`, me.ID) != 0 {
+		t.Fatal("skipping must leave the member without a quiz result or a search")
+	}
 }

@@ -1217,7 +1217,7 @@ export interface components {
         /** @enum {unknown} */
         Autonomy: "selective" | "balanced" | "exploratory";
         /** @enum {unknown} */
-        OnboardingStep: "eligibility" | "personality" | "agent" | "about" | "privacy" | "intention" | "done";
+        OnboardingStep: "eligibility" | "about" | "criteria" | "voice" | "agent" | "privacy" | "intention" | "done";
         /** @enum {unknown} */
         MemoryCategory: "identity" | "background" | "interests" | "personality" | "objectives" | "availability" | "relationships" | "experiences" | "preferences" | "boundaries" | "feedback";
         /** @enum {unknown} */
@@ -2285,6 +2285,8 @@ export interface operations {
             content: {
                 "application/json": {
                     step: components["schemas"]["OnboardingStep"];
+                    /** @description Finish without starting a search. Only valid on the final intention step. */
+                    skip_intention?: boolean;
                 };
             };
         };

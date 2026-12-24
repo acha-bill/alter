@@ -54,7 +54,7 @@ var (
 var events = map[string]event{
 	AppOpened: {member: true},
 	OnboardingStep: {true, map[string]rule{
-		"step": oneOf("eligibility", "personality", "agent", "about", "privacy", "intention", "done")}},
+		"step": oneOf("eligibility", "about", "criteria", "voice", "agent", "privacy", "intention", "done")}},
 	PersonalityDone:    {true, map[string]rule{"answered": number(100), "skipped": number(100)}},
 	AgentCreated:       {member: true},
 	AgentMessageSent:   {member: true},

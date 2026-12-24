@@ -28,34 +28,33 @@ func (s *Service) confirmEligibility(ctx context.Context, r *http.Request) (any,
 		if me.OnboardingStep != "eligibility" {
 			return nil
 		}
-		_, err := tx.Exec(ctx, `UPDATE profiles SET first_name = $2, onboarding_step = 'personality', updated_at = $3
+		_, err := tx.Exec(ctx, `UPDATE profiles SET first_name = $2, onboarding_step = 'about', updated_at = $3
    WHERE id = $1`, me.ID, name, s.Clock())
 		return err
 	})
 }
 
-var steps = []string{"eligibility", "personality", "agent", "about", "privacy", "intention", "done"}
+var steps = []string{"eligibility", "about", "criteria", "voice", "agent", "privacy", "intention", "done"}
 
 // requirements says what must exist before a step counts as complete, and what to
 // tell the member until then. A step that is not listed needs only their tap.
 var requirements = map[string]struct{ sql, message string }{
-	"personality": {`SELECT EXISTS (SELECT 1 FROM personality_results WHERE profile_id = $1)`,
-		"Finish the personality check first. You can skip any question."},
 	"agent": {`SELECT EXISTS (SELECT 1 FROM agents WHERE profile_id = $1)`,
-		"Choose your agent's look and personality and give it a name first."},
+		"Choose your agent’s look and name first."},
 	"intention": {`SELECT EXISTS (SELECT 1 FROM intentions WHERE profile_id = $1 AND status NOT IN ('draft', 'cancelled'))`,
-		"Choose what your agent should look for first and confirm it."},
+		"Confirm your first search or choose to finish without a search."},
 }
 
 func (s *Service) completeStep(ctx context.Context, r *http.Request) (any, error) {
 	in, err := httpx.Decode[struct {
-		Step string `json:"step"`
+		Step          string `json:"step"`
+		SkipIntention bool   `json:"skip_intention"`
 	}](r)
 	if err != nil {
 		return nil, err
 	}
 	wanted := slices.Index(steps, in.Step)
-	if wanted < 0 {
+	if wanted < 0 || (in.SkipIntention && in.Step != "intention") {
 		return nil, httpx.Invalid("That is not a setup step.")
 	}
 	return s.change(ctx, func(tx pgx.Tx, me Me) error {
@@ -69,7 +68,7 @@ func (s *Service) completeStep(ctx context.Context, r *http.Request) (any, error
 		if me.OnboardingStep == "eligibility" {
 			return errNameFirst
 		}
-		if need, ok := requirements[me.OnboardingStep]; ok {
+		if need, ok := requirements[me.OnboardingStep]; ok && !in.SkipIntention {
 			var met bool
 			if err := tx.QueryRow(ctx, need.sql, me.ID).Scan(&met); err != nil {
 				return err
