@@ -99,6 +99,7 @@ type Stripe struct {
 }
 
 type Email struct {
+	Disabled     bool // EMAIL_DELIVERY=off keeps notifications in the inbox only
 	From         string
 	ResendAPIKey string
 	SMTPAddr     string // used when there is no Resend key
@@ -220,13 +221,20 @@ func From(getenv func(string) string) (Config, error) {
 			WebhookSecret: get("STRIPE_WEBHOOK_SECRET"),
 			PriceID:       get("STRIPE_PRICE_ID"),
 		},
-		Email: Email{
+		SeedMembers:   flag("SEED_MEMBERS"),
+		SeedAutopilot: flag("SEED_AUTOPILOT"),
+	}
+	switch get("EMAIL_DELIVERY") {
+	case "", "on":
+		c.Email = Email{
 			From:         required("EMAIL_FROM", "Alter <hello@alter.test>"),
 			ResendAPIKey: get("RESEND_API_KEY"),
 			SMTPAddr:     get("SMTP_ADDR"),
-		},
-		SeedMembers:   flag("SEED_MEMBERS"),
-		SeedAutopilot: flag("SEED_AUTOPILOT"),
+		}
+	case "off":
+		c.Email.Disabled = true
+	default:
+		fail("EMAIL_DELIVERY must be on or off")
 	}
 	priority, err := strconv.Atoi(optional("INTRODUCTION_PRIORITY", "60"))
 	if err != nil || priority < 0 || priority > 100 {
@@ -291,7 +299,7 @@ func From(getenv func(string) string) (Config, error) {
 		if c.Auth.ServiceRoleKey == "" && c.Auth.JWTSecret != "" && c.Auth.JWKSURL == "" {
 			c.Auth.ServiceRoleKey = devServiceRoleKey(c.Auth)
 		}
-		if c.Email.ResendAPIKey == "" && c.Email.SMTPAddr == "" {
+		if !c.Email.Disabled && c.Email.ResendAPIKey == "" && c.Email.SMTPAddr == "" {
 			c.Email.SMTPAddr = "127.0.0.1:1025"
 		}
 	} else {
@@ -304,7 +312,7 @@ func From(getenv func(string) string) (Config, error) {
 		if c.Auth.ServiceRoleKey == "" {
 			fail("SUPABASE_SERVICE_ROLE_KEY is required in %s to erase deleted accounts", env)
 		}
-		if c.Email.ResendAPIKey == "" {
+		if !c.Email.Disabled && c.Email.ResendAPIKey == "" {
 			fail("RESEND_API_KEY is required in %s", env)
 		}
 	}

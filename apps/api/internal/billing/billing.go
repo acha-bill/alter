@@ -117,7 +117,7 @@ func (s *Service) Schedules() []*river.PeriodicJob {
 }
 
 var errDisabled = httpx.Error{Status: http.StatusServiceUnavailable, Code: "billing_disabled",
-	Message: "Premium cannot be bought here yet. Everything on the Free plan keeps working."}
+	Message: "Payments are disabled. You can keep using your current plan."}
 
 type price struct {
 	Amount   int    `json:"amount"`

@@ -202,7 +202,7 @@ func (s *Service) needPremium(ctx context.Context, q db.Querier, me uuid.UUID) e
 		}
 	}
 	return httpx.Error{Status: http.StatusPaymentRequired, Code: "premium_required",
-		Message: "That accessory is part of Premium. Choose another one, or upgrade to use it."}
+		Message: "That accessory is unavailable on your plan. Choose a different accessory."}
 }
 
 func cleanName(name string) (string, error) {

@@ -153,7 +153,7 @@ func TestRetriesCountOnce(t *testing.T) {
 		db.Tx(ctx, e.Deps.DB, func(tx pgx.Tx) error {
 			if err := s.Consume(ctx, tx, me, entitlement.AgentMessage, "new"); !entitlement.LimitReached(err) {
 				t.Errorf("got %v", err)
-			} else if !strings.Contains(err.Error(), "100 messages") || !strings.Contains(err.Error(), "Premium") {
+			} else if !strings.Contains(err.Error(), "100 messages") || strings.Contains(err.Error(), "Premium") || !strings.Contains(err.Error(), "resets on") {
 				t.Error(err)
 			}
 			return nil
@@ -176,7 +176,7 @@ func TestMonthlyLimitResetsInUTC(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := consume(e, s, me, entitlement.Investigation, "11"); !entitlement.LimitReached(err) {
+	if err := consume(e, s, me, entitlement.Investigation, "11"); !entitlement.LimitReached(err) || !strings.Contains(err.Error(), "10 follow-up questions") || !strings.Contains(err.Error(), "February 1") || strings.Contains(err.Error(), "Premium") {
 		t.Fatal(err)
 	}
 	february := time.Date(2027, 2, 1, 0, 0, 0, 0, time.UTC)
@@ -216,6 +216,10 @@ func TestOneActiveIntentionOnFree(t *testing.T) {
 	}
 	if ok, limited, err := parallel(30, activate); ok != 1 || limited != 29 || err != nil {
 		t.Fatal(ok, limited, err)
+	}
+	extra := intention(t, e, me, "draft", 2, e.Clock.Now())
+	if err := consume(e, s, me, entitlement.Intention, extra.String()); !entitlement.LimitReached(err) || !strings.Contains(err.Error(), "Pause or finish") || strings.Contains(err.Error(), "Premium") {
+		t.Fatalf("expected a way to free an intent slot: %v", err)
 	}
 	e.Exec(t, `INSERT INTO subscriptions (profile_id, status) VALUES ($1, 'active')`, me)
 	if ok, _, err := parallel(30, activate); ok < 10 || err != nil {

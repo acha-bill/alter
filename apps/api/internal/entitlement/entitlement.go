@@ -140,7 +140,7 @@ func (s *Service) Consume(ctx context.Context, tx pgx.Tx, profile uuid.UUID, kin
 			return err
 		}
 		if others >= limit {
-			return s.limitReached(plan, kind, others, limit)
+			return s.limitReached(kind, others, limit)
 		}
 		return nil
 	}
@@ -157,7 +157,7 @@ func (s *Service) Consume(ctx context.Context, tx pgx.Tx, profile uuid.UUID, kin
 		return err
 	}
 	if n >= limit {
-		return s.limitReached(plan, kind, n, limit)
+		return s.limitReached(kind, n, limit)
 	}
 	return recordUse(ctx, tx, profile, kind, ref, now)
 }
@@ -209,13 +209,13 @@ func LimitReached(err error) bool {
 
 const limitCode = "limit_reached"
 
-func (s *Service) limitReached(plan, kind string, used, limit int) error {
+func (s *Service) limitReached(kind string, used, limit int) error {
 	a := Allowance{Used: used, Limit: &limit}
 	if kind != Intention {
 		_, end := month(s.Clock())
 		a.ResetsAt = &end
 	}
-	return httpx.Error{Status: http.StatusPaymentRequired, Code: limitCode, Message: s.policy.message(plan, kind, limit, s.Clock()), Allowance: a}
+	return httpx.Error{Status: http.StatusPaymentRequired, Code: limitCode, Message: limitMessage(kind, limit, s.Clock()), Allowance: a}
 }
 
 // lock makes one member's uses and plan changes take turns until the transaction ends.

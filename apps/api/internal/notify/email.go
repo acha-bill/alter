@@ -34,6 +34,9 @@ type digestArgs struct {
 func (digestArgs) Kind() string { return "notify.digest" }
 
 func (s *Service) queueEmail(ctx context.Context, tx pgx.Tx, profile, id uuid.UUID, kind string, now time.Time) error {
+	if s.Config.Email.Disabled {
+		return nil
+	}
 	p, err := loadPreferences(ctx, tx, profile)
 	if err != nil || !p.EmailEnabled || slices.Contains(p.MutedKinds, kind) {
 		return err
@@ -129,6 +132,10 @@ func (s *Service) queued(ctx context.Context, q db.Querier, r recipient, only *u
 }
 
 func (s *Service) email(ctx context.Context, job *river.Job[emailArgs]) error {
+	if s.Config.Email.Disabled {
+		// Finish jobs queued before the switch without sending or retrying.
+		return s.settle(ctx, []uuid.UUID{job.Args.NotificationID}, "suppressed", "")
+	}
 	var profile uuid.UUID
 	err := s.DB.QueryRow(ctx, `SELECT n.profile_id FROM notifications n JOIN email_deliveries e ON e.notification_id = n.id
 		WHERE n.id = $1 AND e.state = 'queued'`, job.Args.NotificationID).Scan(&profile)
@@ -157,6 +164,9 @@ func (s *Service) email(ctx context.Context, job *river.Job[emailArgs]) error {
 }
 
 func (s *Service) digest(ctx context.Context, job *river.Job[digestArgs]) error {
+	if s.Config.Email.Disabled {
+		return s.dropEmails(ctx, s.DB, job.Args.ProfileID)
+	}
 	r, err := s.recipient(ctx, s.DB, job.Args.ProfileID)
 	if err != nil {
 		return err

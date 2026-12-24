@@ -101,7 +101,11 @@ func loadPreferences(ctx context.Context, q db.Querier, profile uuid.UUID) (Pref
 }
 
 func (s *Service) preferences(ctx context.Context, _ *http.Request) (any, error) {
-	return loadPreferences(ctx, s.DB, auth.Profile(ctx).ID)
+	p, err := loadPreferences(ctx, s.DB, auth.Profile(ctx).ID)
+	if s.Config.Email.Disabled {
+		p.EmailEnabled = false
+	}
+	return p, err
 }
 
 func (s *Service) savePreferences(ctx context.Context, r *http.Request) (any, error) {
@@ -109,6 +113,9 @@ func (s *Service) savePreferences(ctx context.Context, r *http.Request) (any, er
 	in, err := httpx.Decode[Preferences](r)
 	if err != nil {
 		return nil, err
+	}
+	if in.EmailEnabled && s.Config.Email.Disabled {
+		return nil, httpx.Invalid("Notifications are available in Alter only. Turn off email to save these preferences.")
 	}
 	if in.EmailMode != "immediate" && in.EmailMode != "summary" {
 		return nil, httpx.Invalid("Choose emails right away or one daily summary.")
@@ -180,8 +187,8 @@ func (s *Service) unsubscribe(ctx context.Context, r *http.Request) (any, error)
 	})
 }
 
-func (s *Service) dropEmails(ctx context.Context, tx pgx.Tx, profile uuid.UUID) error {
-	_, err := tx.Exec(ctx, `UPDATE email_deliveries d SET state = 'suppressed', updated_at = $2
+func (s *Service) dropEmails(ctx context.Context, q db.Querier, profile uuid.UUID) error {
+	_, err := q.Exec(ctx, `UPDATE email_deliveries d SET state = 'suppressed', updated_at = $2
 		FROM notifications n WHERE n.id = d.notification_id AND n.profile_id = $1 AND d.state = 'queued'`, profile, s.Clock())
 	return err
 }

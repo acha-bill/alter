@@ -460,3 +460,44 @@ func TestSMTP(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 }
+
+func TestInAppOnlyNotifications(t *testing.T) {
+	t.Parallel()
+	e := peopletest.New(t)
+	maya, noah := e.Member(t, "Maya"), e.Member(t, "Noah")
+	save(t, e, maya, nil)
+	save(t, e, noah, map[string]any{"email_mode": "summary"})
+	send(t, e, maya, notice("old-immediate"))
+	send(t, e, noah, notice("old-summary"))
+	if e.Count(t, `SELECT count(*) FROM email_deliveries WHERE state = 'queued'`) != 2 {
+		t.Fatal("expected pending immediate and summary deliveries")
+	}
+
+	e.Notify.Config.Email.Disabled = true
+	send(t, e, maya, notice("new-immediate"))
+	send(t, e, noah, notice("new-summary"))
+	if e.Count(t, `SELECT count(*) FROM email_deliveries`) != 2 || e.Count(t, `SELECT count(*) FROM river_job WHERE kind IN ('notify.email','notify.digest')`) != 2 {
+		t.Fatal("in-app notifications created a delivery backlog")
+	}
+	e.Clock.Advance(26 * time.Hour)
+	e.WorkJobs(t)
+	if len(e.Mail.Take()) != 0 || e.Count(t, `SELECT count(*) FROM email_deliveries WHERE state = 'suppressed' AND attempts = 0`) != 2 {
+		t.Fatal("pending mail must be suppressed without contacting a provider")
+	}
+	for _, member := range []testkit.Member{maya, noah} {
+		if got := testkit.Call[inbox](t, e.Env, member, "GET", "/v1/notifications", nil, 200); got.Unread != 2 || len(got.Items) != 2 {
+			t.Fatal("in-app notices must still be delivered")
+		}
+		if got := testkit.Call[notify.Preferences](t, e.Env, member, "GET", "/v1/notifications/preferences", nil, 200); got.EmailEnabled {
+			t.Fatal("must not show email delivery as active")
+		}
+	}
+	if res := e.Do(t, maya, "PUT", "/v1/notifications/preferences", prefs(nil)); res.Status != 422 {
+		t.Fatalf("email opt-in returned %d", res.Status)
+	}
+	save(t, e, maya, map[string]any{"email_enabled": false, "muted_kinds": []string{"discovery"}})
+	send(t, e, maya, notice("muted"))
+	if e.Count(t, `SELECT count(*) FROM notifications`) != 4 {
+		t.Fatal("in-app mute preferences were ignored")
+	}
+}

@@ -201,3 +201,39 @@ func TestIntroductionPriority(t *testing.T) {
 		}
 	}
 }
+
+func TestEmailDeliveryRequiresExplicitOptOut(t *testing.T) {
+	for _, mode := range []string{Staging, Production} {
+		m := production()
+		m["APP_ENV"] = mode
+		delete(m, "EMAIL_FROM")
+		delete(m, "RESEND_API_KEY")
+		for _, delivery := range []string{"", "on"} {
+			m["EMAIL_DELIVERY"] = delivery
+			if _, err := From(env(m)); err == nil || !strings.Contains(err.Error(), "EMAIL_FROM") || !strings.Contains(err.Error(), "RESEND_API_KEY") {
+				t.Fatalf("%s must require email credentials by default and when enabled", mode)
+			}
+		}
+		m["EMAIL_DELIVERY"] = "off"
+		c, err := From(env(m))
+		if err != nil || !c.Email.Disabled {
+			t.Fatalf("%s in-app only: %v", mode, err)
+		}
+		delete(m, "SUPABASE_SERVICE_ROLE_KEY")
+		if _, err := From(env(m)); err == nil || !strings.Contains(err.Error(), "SUPABASE_SERVICE_ROLE_KEY") {
+			t.Fatal("email opt-out must not disable account erasure checks")
+		}
+	}
+	m := production()
+	m["EMAIL_DELIVERY"] = "of"
+	if _, err := From(env(m)); err == nil || !strings.Contains(err.Error(), "EMAIL_DELIVERY") {
+		t.Fatal("unknown delivery mode must fail startup")
+	}
+	m["EMAIL_DELIVERY"], m["SMTP_ADDR"] = "off", "localhost:1025"
+	for _, mode := range []string{Production, Development} {
+		m["APP_ENV"] = mode
+		if c, err := From(env(m)); err != nil || c.Email != (Email{Disabled: true}) {
+			t.Fatalf("disabled mode must ignore mail credentials and local defaults: %v", err)
+		}
+	}
+}

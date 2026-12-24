@@ -87,30 +87,17 @@ func (p Policy) cap(plan, kind string) int {
 	return 0
 }
 
-// message says what ran out, when it returns and what the member can do now.
-func (p Policy) message(plan, kind string, limit int, now time.Time) string {
-	_, end := month(now)
-	resets := end.Format("January 2")
+// limitMessage explains how to free an intent slot or when monthly usage resets.
+func limitMessage(kind string, limit int, now time.Time) string {
 	if kind == Intention {
-		first := fmt.Sprintf("Your plan includes %s at a time.", count(limit, "active intention", "active intentions"))
-		if plan == Premium {
-			return first + " Pause or finish one to start this one."
-		}
-		return first + fmt.Sprintf(" Pause it to start this one, or keep up to %d active with Premium.", p.Premium.ActiveIntentions)
+		return fmt.Sprintf("You can have %s at a time. Pause or finish one to start another.", count(limit, "active intent", "active intents"))
 	}
-	var what, more string
-	switch kind {
-	case AgentMessage:
-		what = "sent your agent " + count(limit, "message", "messages")
-		more = fmt.Sprintf("Premium includes %d a month.", p.Premium.AgentMessages)
-	case Investigation:
-		what = "used " + count(limit, "follow-up question", "follow-up questions")
-		more = fmt.Sprintf("Premium includes %d a month.", p.Premium.Investigations)
+	_, end := month(now)
+	what := count(limit, "message", "messages") + " to your agent"
+	if kind == Investigation {
+		what = count(limit, "follow-up question", "follow-up questions")
 	}
-	if plan == Premium {
-		return fmt.Sprintf("You have %s this month, which is the fair-use limit. It resets on %s.", what, resets)
-	}
-	return fmt.Sprintf("You have %s this month. This resets on %s. %s", what, resets, more)
+	return fmt.Sprintf("You’ve reached your monthly limit of %s. Your limit resets on %s.", what, end.Format("January 2"))
 }
 
 func count(n int, one, many string) string {
