@@ -49,15 +49,20 @@ deploy() {
   return 1
 }
 
-for path in apps/api apps/web infra/gateway; do
+for path in apps/api apps/web infra/gateway apps/admin; do
   [[ -s "$path/Dockerfile" ]] || { echo "Missing $path/Dockerfile" >&2; exit 1; }
 done
 
-# Both Go services run the existing serialized /alter migrate pre-deploy step.
+[[ -s apps/api/Dockerfile.admin ]] || { echo "Missing admin API Dockerfile" >&2; exit 1; }
+
+# Both member Go services run the existing serialized /alter migrate pre-deploy step.
 deploy api apps/api
 deploy worker apps/api
 deploy web apps/web
 deploy gateway infra/gateway
+# admin-api uses Dockerfile.admin in Railway. The one-off bootstrap job never runs here.
+deploy admin-api apps/api
+deploy admin apps/admin
 
 unset RAILWAY_TOKEN
 curl_args=(--silent --show-error --max-time 20 --retry 3 --retry-delay 3)
@@ -68,3 +73,7 @@ curl "${curl_args[@]}" --fail "$site/v1/config" |
 code=$(curl "${curl_args[@]}" --output /dev/null --write-out '%{http_code}' "$site/v1/me")
 [[ "$code" == 401 ]] || { echo "Unexpected anonymous member status $code" >&2; exit 1; }
 report "Verified $site health, production configuration and authentication."
+
+redirect=$(curl "${curl_args[@]}" --output /dev/null --write-out '%{http_code} %{redirect_url}' https://admin.sayhiforme.com/admin-api/session)
+[[ "$redirect" == '302 https://sayhiforme.cloudflareaccess.com/'* ]] || { echo "Expected Cloudflare Access on the admin API" >&2; exit 1; }
+report "Verified Cloudflare Access protects the admin API."

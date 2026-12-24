@@ -41,7 +41,7 @@ jobs:
           tar -xzf railway.tar.gz -C railway-bin railway
           echo "$RUNNER_TEMP/railway-bin" >> "$GITHUB_PATH"
 
-      - name: Build, deploy and verify the four app services
+      - name: Build, deploy and verify the member and admin services
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
         run: bash scripts/deploy-railway.sh
