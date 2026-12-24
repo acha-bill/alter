@@ -4,11 +4,11 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { Avatar, Button, ButtonLink, cx, ErrorState, Icon, Loading, Sheet, SpeechBubble, TestMemberBadge, useOnline } from '@/components'
 import type { Schemas } from '@/lib/api/client'
-import { errorMessage } from '@/lib/api/errors'
+import { errorMessage, isApiError } from '@/lib/api/errors'
 import type { World } from '@/world'
 import { checkWords, inSentence, when, type Place } from './copy'
 import { WalkerFinder, type ShowWalker } from './walkers'
-import { useWalkDecision, useWorldConversations } from './use-world'
+import { useIslandTranscript, useWalkDecision, useWorldConversations } from './use-world'
 
 type Conversation = Schemas['WorldConversation']
 const names = new Intl.ListFormat('en-GB')
@@ -36,7 +36,7 @@ export function AgentUpdatesSheet({ onClose, ...props }: UpdateProps & { onClose
   )
 }
 
-export function AgentUpdates({ agent, places, timezone, initialId, onShow }: UpdateProps) {
+export function AgentUpdates({ agent, places, timezone, initialId, onShow, showTranscripts = false }: UpdateProps & { showTranscripts?: boolean }) {
   const query = useWorldConversations(agent.id)
   const online = useOnline()
   const [selected, select] = useState<string | null>(initialId ?? null)
@@ -58,7 +58,7 @@ export function AgentUpdates({ agent, places, timezone, initialId, onShow }: Upd
         </div>
       ) : (
         <>
-          <p className="mb-3 text-bark">Agent conversations stay private. <Link className="link" href="/settings/social">Social behaviour</Link></p>
+          <p className="mb-3 text-bark">{showTranscripts ? `Open a finished island chat to read what ${agent.name} and the other agents said.` : `See who ${agent.name} has met and review search checks.`} <Link className="link" href="/settings/social">Social behaviour</Link></p>
           {initialId && !linked && <p role="status" className="mb-3">That update is no longer available.</p>}
           <ul className="divide-y divide-ink/10">
             {ordered.map((item) => {
@@ -98,6 +98,12 @@ export function AgentUpdates({ agent, places, timezone, initialId, onShow }: Upd
                         <p className="rounded-xl bg-moss-100 px-4 py-3 text-[0.9375rem]">{names.format([agent.name, ...others.map((look) => look.name)])} have met {item.meetings === 2 ? 'twice' : `${item.meetings} times`}.{previous && ` Last time they were at ${inSentence(previous)}.`}</p>
                       )}
                       {item.interrupted && <p role="status" className="text-[0.9375rem] text-bark">The conversation ended early.</p>}
+                      {item.spontaneous && (active
+                        ? showTranscripts && <p className="text-bark">The transcript will be available after this conversation ends.</p>
+                        : showTranscripts
+                          ? <Transcript agentId={agent.id} id={id} timezone={timezone} />
+                          : <ButtonLink block replace variant="secondary" href={`/discoveries?view=chats&chat=${encodeURIComponent(id)}`}>Read transcript in Agent updates</ButtonLink>
+                      )}
                       {checks.length > 0 && (
                         <ul aria-label="What the agents checked" className="space-y-1">
                           {checks.map((check) => <li key={check.key} className="flex justify-between gap-3"><span>{check.label}</span><strong className="text-right">{checkWords[check.state]}</strong></li>)}
@@ -114,6 +120,38 @@ export function AgentUpdates({ agent, places, timezone, initialId, onShow }: Upd
         </>
       )}
     </>
+  )
+}
+
+function Transcript({ agentId, id, timezone }: { agentId: string; id: string; timezone?: string }) {
+  const query = useIslandTranscript(agentId, id)
+  if (query.isError) {
+    if (isApiError(query.error) && [403, 404, 410].includes(query.error.status)) {
+      return <p role="status" className="text-bark">This transcript is no longer available.</p>
+    }
+    return (
+      <div role="alert" className="space-y-2">
+        <p>We couldn’t load this transcript.</p>
+        <Button variant="secondary" onClick={() => void query.refetch()}>Try again</Button>
+      </div>
+    )
+  }
+  if (!query.isFetchedAfterMount || !query.data) return <p role="status">Loading transcript…</p>
+  if (!query.data.items.length) return <p role="status">There are no messages to show.</p>
+  const now = new Date()
+  return (
+    <section className="space-y-3">
+      <h3 className="font-bold">Transcript</h3>
+      <ol aria-label="Conversation history" className="space-y-3">
+        {query.data.items.map((turn, i) => (
+          <li key={i} className={cx('w-fit max-w-[94%] rounded-2xl px-4 py-3', turn.from === 'mine' ? 'ml-auto rounded-br-sm bg-moss-100' : 'rounded-bl-sm bg-paper')}>
+            <p className="text-[0.9375rem] font-bold">{turn.speaker}{turn.from === 'mine' && <span className="text-sm font-normal"> · Your agent</span>}</p>
+            <p className="mt-1 whitespace-pre-line">{turn.body}</p>
+            <time className="block text-sm text-bark" dateTime={turn.created_at}>{when(turn.created_at, timezone, now)}</time>
+          </li>
+        ))}
+      </ol>
+    </section>
   )
 }
 

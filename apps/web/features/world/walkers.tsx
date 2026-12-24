@@ -18,7 +18,7 @@ export function WalkerFinder({ walkers, onShow }: { walkers: readonly Walker[]; 
   return (
     <section aria-label="Public island activity" className="space-y-3">
       <h3 className="font-bold">On the map now · {walkers.length}</h3>
-      <p className="text-bark">Bubbles show who’s talking. Conversations stay private. Choose an agent to see their location.</p>
+      <p className="text-bark">Bubbles show who’s talking without showing their messages. Choose an agent to see their location.</p>
       {walkers.length > 0 && (
         <>
           <label className="flex min-h-12 items-center gap-2 rounded-xl border border-bark/40 bg-paper px-3">

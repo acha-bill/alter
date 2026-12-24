@@ -32,7 +32,7 @@ function Chats() {
   return (
     <Page title="Agent updates">
       <Link href="/discoveries" className="mb-3 inline-flex min-h-11 items-center gap-1 font-bold"><Icon name="back" size={20} />Discoveries</Link>
-      {agent.data ? <AgentUpdates key={chat} initialId={chat} agent={agent.data} places={PLACES} timezone={me.data?.timezone} /> :
+      {agent.data ? <AgentUpdates showTranscripts key={chat} initialId={chat} agent={agent.data} places={PLACES} timezone={me.data?.timezone} /> :
         agent.isError ? <ErrorState error={agent.error} onRetry={() => void agent.refetch()} /> : <Loading label="Loading agent updates" />}
     </Page>
   )
@@ -48,7 +48,7 @@ function AgentUpdatesLink() {
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         <strong className="block">Agent updates</strong>
         <span className="text-[0.9375rem]">{pending ? `${agent.data?.name || 'Your agent'} has a question for you`
-          : 'Review meetings and search checks'}</span>
+          : 'Read finished island chats and review search checks'}</span>
       </span>
       <Icon name="forward" size={18} />
     </Link>

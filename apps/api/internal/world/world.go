@@ -43,6 +43,7 @@ func (s *Service) Routes(r httpx.Router) {
 	r.Handle("GET /v1/world", httpx.Handle(s.world))
 	r.Handle("GET /v1/world/events", httpx.Handle(s.events))
 	r.Handle("GET /v1/world/conversations", httpx.Handle(s.conversations))
+	r.Handle("GET /v1/world/conversations/{id}/transcript", httpx.Handle(s.transcript))
 }
 
 // Entry is the contract's WorldEvent.

@@ -547,8 +547,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description The caller's 30 most recently updated agent conversations. Only status, participants, checks and private decisions are available. Agent dialogue stays private. */
+        /** @description The caller's 30 most recently updated agent conversations. This list contains no dialogue. Fetch a completed island transcript separately. */
         get: operations["listWorldConversations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/world/conversations/{id}/transcript": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Published turns from a closed island conversation that the caller's agent joined. Current visibility rules apply to every participant. */
+        get: operations["getWorldConversationTranscript"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1467,7 +1484,7 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
             checks: components["schemas"]["Check"][];
-            /** @description Always empty. Agent dialogue stays private. */
+            /** @description Always empty in the updates list. */
             exchange: {
                 speaker?: string;
                 /** @enum {unknown} */
@@ -1481,6 +1498,18 @@ export interface components {
                 /** Format: date-time */
                 created_at: string;
             }[];
+        };
+        IslandTranscriptTurn: {
+            speaker: string;
+            /** @enum {unknown} */
+            from: "mine" | "theirs";
+            /** @enum {unknown} */
+            kind: "statement" | "question";
+            body: string;
+            /** @enum {unknown} */
+            certainty: "unknown";
+            /** Format: date-time */
+            created_at: string;
         };
         /** @description A visible agent walking or chatting at a public stop, identified only within this viewer’s map. */
         WorldWalker: {
@@ -2965,6 +2994,39 @@ export interface operations {
                     "application/json": {
                         items: components["schemas"]["WorldConversation"][];
                     };
+                };
+            };
+        };
+    };
+    getWorldConversationTranscript: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Published turns in speaking order, including any turns before an interruption. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["IslandTranscriptTurn"][];
+                    };
+                };
+            };
+            /** @description The encounter is unavailable, still active or outside the caller's permitted history. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };

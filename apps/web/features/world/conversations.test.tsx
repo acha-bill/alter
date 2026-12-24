@@ -1,16 +1,19 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import type { Schemas } from '@/lib/api/client'
+import { ApiError } from '@/lib/api/errors'
+import { keys } from '@/lib/api/keys'
 import { look, world } from '@/world/core/fixture'
 import { AgentUpdates } from './conversations'
 import { PLACES } from './copy'
 
-const { list, post } = vi.hoisted(() => ({ list: vi.fn(), post: vi.fn() }))
+const { list, post, get } = vi.hoisted(() => ({ list: vi.fn(), post: vi.fn(), get: vi.fn() }))
 vi.mock('./use-world', async (original) => ({ ...await original<typeof import('./use-world')>(), useWorldConversations: list }))
-vi.mock('@/lib/api/client', () => ({ api: { POST: post }, call: (result: unknown) => result }))
+vi.mock('@/lib/api/client', () => ({ api: { POST: post, GET: get }, call: (result: unknown) => result }))
 
-it('hides every exchange including closed chats and links the finished introduction', () => {
+it('keeps the World sheet free of transcripts and links to the finished chat in Agent updates', () => {
+  get.mockReset()
   const client = new QueryClient()
   client.setQueryData(['art'], { version: 1 })
   const at = '2026-02-01T15:00:00Z'
@@ -41,6 +44,8 @@ it('hides every exchange including closed chats and links the finished introduct
   expect(screen.queryByText(/Hi/)).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: /Pip.*Rue/ }))
   expect(screen.getByRole('link', { name: 'View introduction' })).toHaveAttribute('href', '/discoveries/intro')
+  expect(screen.getByRole('link', { name: 'Read transcript in Agent updates' })).toHaveAttribute('href', '/discoveries?view=chats&chat=walk')
+  expect(get).not.toHaveBeenCalled()
   list.mockReturnValue({ data: { items: [] } })
   rerender(view())
   expect(screen.queryByRole('list', { name: 'Conversation history' })).not.toBeInTheDocument()
@@ -94,4 +99,72 @@ it('shows interruptions without exposing the exchange', () => {
   expect(screen.queryByText('Hi')).not.toBeInTheDocument()
   expect(screen.getByText(/ended early/)).toBeVisible()
   expect(screen.queryByText('Waiting for a reply')).not.toBeInTheDocument()
+})
+
+const transcript: Schemas['IslandTranscriptTurn'][] = [
+  { from: 'theirs', speaker: 'Pip', body: 'Which trail?', kind: 'question', certainty: 'unknown', created_at: at },
+  { from: 'mine', speaker: 'Milo', body: 'The lakeshore path.', kind: 'statement', certainty: 'unknown', created_at: at },
+  { from: 'theirs', speaker: 'Rue', body: 'Thanks for the tip!', kind: 'statement', certainty: 'unknown', created_at: at },
+]
+
+it('requests only an expanded finished chat and discards the transcript on revocation', async () => {
+  const client = new QueryClient()
+  client.setQueryData(['art'], { version: 1 })
+  const agent = world().agent
+  list.mockReturnValue({ data: { items: [{ ...walk, participants: [look('Pip'), look('Rue')] }] } })
+  get.mockReset().mockResolvedValueOnce({ items: transcript }).mockRejectedValue(new ApiError(404, 'missing', 'Unavailable'))
+  render(<QueryClientProvider client={client}><AgentUpdates showTranscripts agent={agent} places={PLACES} /></QueryClientProvider>)
+  const toggle = screen.getByRole('button', { name: /Pip.*Rue/ })
+  expect(get).not.toHaveBeenCalled()
+  expect(screen.queryByText('Hi')).not.toBeInTheDocument()
+  fireEvent.click(toggle)
+  const history = await screen.findByRole('list', { name: 'Conversation history' })
+  expect(get).toHaveBeenCalledExactlyOnceWith('/v1/world/conversations/{id}/transcript', {
+    params: { path: { id: walk.id } }, cache: 'no-store', signal: expect.any(AbortSignal),
+  })
+  const lines = within(history).getAllByRole('listitem')
+  expect(lines).toHaveLength(3)
+  transcript.forEach((turn, i) => {
+    expect(lines[i]).toHaveTextContent(turn.speaker)
+    expect(lines[i]).toHaveTextContent(turn.body)
+  })
+  expect(screen.queryByText('Hi')).not.toBeInTheDocument()
+  await act(() => client.invalidateQueries({ queryKey: keys.world }))
+  expect(await screen.findByText('This transcript is no longer available.')).toBeVisible()
+  expect(screen.queryByText(transcript[0]!.body)).not.toBeInTheDocument()
+})
+
+it('rechecks a deep link before showing an interrupted chat and clears it when collapsed', async () => {
+  const client = new QueryClient()
+  const agent = world().agent
+  client.setQueryData(['art'], { version: 1 })
+  client.setQueryData([...keys.world, 'transcript', agent.id, walk.id], { items: [transcript[2]] })
+  list.mockReturnValue({ data: { items: [{ ...walk, interrupted: true }] } })
+  get.mockReset().mockResolvedValueOnce({ items: transcript.slice(0, 2) }).mockRejectedValueOnce(new ApiError(403, 'denied', 'Unavailable'))
+  render(<QueryClientProvider client={client}><AgentUpdates showTranscripts initialId={walk.id} agent={agent} places={PLACES} /></QueryClientProvider>)
+  expect(screen.queryByText(transcript[2]!.body)).not.toBeInTheDocument()
+  expect(await screen.findByText(transcript[0]!.body)).toBeVisible()
+  const toggle = screen.getByRole('button', { name: /Pip.*Interrupted/ })
+  fireEvent.click(toggle)
+  expect(screen.queryByText(transcript[0]!.body)).not.toBeInTheDocument()
+  fireEvent.click(toggle)
+  expect(screen.queryByText(transcript[0]!.body)).not.toBeInTheDocument()
+  expect(await screen.findByText('This transcript is no longer available.')).toBeVisible()
+  expect(get).toHaveBeenCalledTimes(2)
+})
+
+it('never requests active chats or search checks, including when stale list data contains text', () => {
+  const client = new QueryClient()
+  client.setQueryData(['art'], { version: 1 })
+  list.mockReturnValue({ data: { items: [
+    { ...walk, status: 'talking', ending: true },
+    { ...walk, id: 'search', spontaneous: false, partner: look('Rue') },
+  ] } })
+  get.mockReset()
+  render(<QueryClientProvider client={client}><AgentUpdates showTranscripts initialId={walk.id} agent={world().agent} places={PLACES} /></QueryClientProvider>)
+  expect(screen.getByText(/transcript will be available after/)).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: /Rue/ }))
+  expect(screen.getByText(/automatic checks/)).toBeVisible()
+  expect(screen.queryByText('Hi')).not.toBeInTheDocument()
+  expect(get).not.toHaveBeenCalled()
 })

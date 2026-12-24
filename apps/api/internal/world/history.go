@@ -12,6 +12,7 @@ import (
 	"alter/internal/match"
 	"alter/internal/memory"
 	"alter/internal/platform/auth"
+	"alter/internal/platform/httpx"
 )
 
 // Conversation is the member's view of an agent exchange, never a human chat.
@@ -34,7 +35,7 @@ type Conversation struct {
 	Exchange         []ConversationTurn `json:"exchange"`
 }
 
-// A nil body permits showing the action only. Never reconstruct it from a profile.
+// ConversationTurn is returned only by the participant transcript endpoint.
 type ConversationTurn struct {
 	Speaker   string    `json:"speaker,omitempty"`
 	From      string    `json:"from"`
@@ -164,6 +165,36 @@ func (s *Service) conversations(ctx context.Context, _ *http.Request) (any, erro
 	items = items[:min(30, len(items))]
 	if items == nil {
 		items = []Conversation{}
+	}
+	return map[string]any{"items": items}, nil
+}
+
+// Check participation, closure and current sharing permissions in the same
+// snapshot as the published turns. A known ID never grants access by itself.
+func (s *Service) transcript(ctx context.Context, r *http.Request) (any, error) {
+	id, err := httpx.PathID(r, "id")
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.DB.Query(ctx, `SELECT a.name,
+		CASE WHEN t.speaker_id=mine.profile_id THEN 'mine' ELSE 'theirs' END,
+		CASE WHEN right(rtrim(t.body),1)='?' THEN 'question' ELSE 'statement' END,
+		t.body, 'unknown', t.published_at
+	FROM island_seats mine
+	JOIN visible_island_encounters e ON e.id=mine.encounter_id
+	JOIN island_turns t ON t.encounter_id=e.id
+	JOIN agents a ON a.profile_id=t.speaker_id
+	WHERE mine.profile_id=$1 AND e.id=$2 AND e.state='closed' AND t.published_at<=$3
+	ORDER BY t.ordinal`, auth.Profile(ctx).ID, id, s.Clock())
+	if err != nil {
+		return nil, err
+	}
+	items, err := pgx.CollectRows(rows, pgx.RowToStructByPos[ConversationTurn])
+	if err != nil {
+		return nil, err
+	}
+	if len(items) == 0 {
+		return nil, httpx.NotFound("This conversation is unavailable.")
 	}
 	return map[string]any{"items": items}, nil
 }

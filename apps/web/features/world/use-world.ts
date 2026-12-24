@@ -32,6 +32,22 @@ export const useWorldConversations = (agentId?: string) =>
     staleTime: 0,
   })
 
+// Mount only for an expanded, finished encounter in Discoveries. A new
+// visit must check current permissions even if the previous query still exists.
+export function useIslandTranscript(agentId: string, id: string) {
+  return useQuery({
+    queryKey: [...keys.world, 'transcript', agentId, id],
+    queryFn: ({ signal }) => call(api.GET('/v1/world/conversations/{id}/transcript', {
+      params: { path: { id } }, signal, cache: 'no-store',
+    })),
+    gcTime: 0,
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchInterval: 20_000,
+    retry: false,
+  })
+}
+
 export function useWalkDecision(id: string) {
   const client = useQueryClient()
   return useMutation({

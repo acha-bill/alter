@@ -139,6 +139,8 @@ func TestIslandChatDiscoveryLinks(t *testing.T) {
 	}
 	e.Exec(t, `INSERT INTO investigation_messages (investigation_id,sender_id,kind,body)
 		VALUES ($1,$2,'statement',gen_random_uuid()::text)`, v, ana.ID)
+	transcript(t, e, ana, v, 404) // An automated search has no island transcript.
+	transcript(t, e, ana, id, 200)
 	if got := history(t, e, ana); len(got) != 2 || got[0].ID != v || got[1].ID != id {
 		t.Fatal("a follow-up should appear alongside the original chat, latest first")
 	}
