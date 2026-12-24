@@ -1,0 +1,618 @@
+{
+  "districts": {
+    "trail": [
+      0.526225,
+      0.126812
+    ],
+    "waterfall": [
+      0.632333,
+      0.141002
+    ],
+    "campground": [
+      0.724638,
+      0.166063
+    ],
+    "gym": [
+      0.29158,
+      0.232488
+    ],
+    "park": [
+      0.507246,
+      0.228714
+    ],
+    "garden": [
+      0.624569,
+      0.240036
+    ],
+    "worship": [
+      0.127674,
+      0.345713
+    ],
+    "community": [
+      0.226018,
+      0.336655
+    ],
+    "greenhouse": [
+      0.326087,
+      0.328351
+    ],
+    "museum": [
+      0.427881,
+      0.324577
+    ],
+    "library": [
+      0.622843,
+      0.339674
+    ],
+    "university": [
+      0.717736,
+      0.35779
+    ],
+    "workshop": [
+      0.900621,
+      0.328351
+    ],
+    "supermarket": [
+      0.196687,
+      0.437802
+    ],
+    "dogpark": [
+      0.294168,
+      0.431763
+    ],
+    "theatre": [
+      0.491718,
+      0.442331
+    ],
+    "studio": [
+      0.595238,
+      0.437802
+    ],
+    "district": [
+      0.802277,
+      0.454408
+    ],
+    "residential": [
+      0.107833,
+      0.549517
+    ],
+    "home": [
+      0.212215,
+      0.533665
+    ],
+    "station": [
+      0.312284,
+      0.541969
+    ],
+    "bakery": [
+      0.424431,
+      0.535175
+    ],
+    "plaza": [
+      0.5245,
+      0.552536
+    ],
+    "cafe": [
+      0.615942,
+      0.539704
+    ],
+    "bowling": [
+      0.714286,
+      0.569143
+    ],
+    "arcade": [
+      0.810904,
+      0.551781
+    ],
+    "airport": [
+      0.133713,
+      0.655193
+    ],
+    "travel": [
+      0.228606,
+      0.636322
+    ],
+    "hotel": [
+      0.329538,
+      0.647645
+    ],
+    "mall": [
+      0.436508,
+      0.640097
+    ],
+    "market": [
+      0.543478,
+      0.660477
+    ],
+    "restaurant": [
+      0.634921,
+      0.6484
+    ],
+    "pub": [
+      0.728088,
+      0.6718
+    ],
+    "nightclub": [
+      0.819531,
+      0.656703
+    ],
+    "spa": [
+      0.222567,
+      0.751812
+    ],
+    "bookshop": [
+      0.427881,
+      0.744263
+    ],
+    "boardwalk": [
+      0.541753,
+      0.774457
+    ],
+    "surf": [
+      0.648723,
+      0.756341
+    ],
+    "lighthouse": [
+      0.769496,
+      0.788043
+    ],
+    "amusement": [
+      0.26225,
+      0.852959
+    ],
+    "games": [
+      0.365769,
+      0.865036
+    ],
+    "aquarium": [
+      0.467564,
+      0.852959
+    ],
+    "harbour": [
+      0.577985,
+      0.880133
+    ],
+    "beach": [
+      0.681504,
+      0.862017
+    ],
+    "pier": [
+      0.786749,
+      0.884662
+    ]
+  },
+  "avatars": {
+    "moss": {
+      "name": "Moss",
+      "accents": {
+        "moss-woodland": {
+          "name": "Woodland",
+          "color": "#6F8A5B",
+          "image": "moss"
+        },
+        "moss-lichen": {
+          "name": "Lichen",
+          "color": "#9DAE8C",
+          "image": "moss-lichen"
+        },
+        "moss-juniper": {
+          "name": "Juniper",
+          "color": "#3F5F5A",
+          "image": "moss-juniper"
+        },
+        "moss-heather": {
+          "name": "Heather",
+          "color": "#8B7A93",
+          "image": "moss-heather"
+        },
+        "moss-autumn": {
+          "name": "Autumn",
+          "color": "#A8743F",
+          "image": "moss-autumn"
+        }
+      },
+      "accessories": {
+        "moss-satchel": "Satchel",
+        "moss-scarf": "Scarf",
+        "moss-field-notebook": "Field notebook",
+        "moss-rain-cape": "Rain cape"
+      }
+    },
+    "reed": {
+      "name": "Reed",
+      "accents": {
+        "reed-estuary": {
+          "name": "Estuary",
+          "color": "#64798A",
+          "image": "reed"
+        },
+        "reed-dawn": {
+          "name": "Dawn",
+          "color": "#C98F86",
+          "image": "reed-dawn"
+        },
+        "reed-ink": {
+          "name": "Ink",
+          "color": "#2F3B4C",
+          "image": "reed-ink"
+        },
+        "reed-saltmarsh": {
+          "name": "Saltmarsh",
+          "color": "#8C9A78",
+          "image": "reed-saltmarsh"
+        },
+        "reed-pearl": {
+          "name": "Pearl",
+          "color": "#C9C7C4",
+          "image": "reed-pearl"
+        }
+      },
+      "accessories": {
+        "reed-neck-ribbon": "Neck ribbon",
+        "reed-spectacles": "Spectacles",
+        "reed-rolled-chart": "Rolled chart",
+        "reed-reed-hat": "Reed hat"
+      }
+    },
+    "ember": {
+      "name": "Ember",
+      "accents": {
+        "ember-candlelight": {
+          "name": "Candlelight",
+          "color": "#E9A24C",
+          "image": "ember"
+        },
+        "ember-persimmon": {
+          "name": "Persimmon",
+          "color": "#D9653B",
+          "image": "ember-persimmon"
+        },
+        "ember-moonlit": {
+          "name": "Moonlit",
+          "color": "#A9BBD0",
+          "image": "ember-moonlit"
+        },
+        "ember-jade-paper": {
+          "name": "Jade paper",
+          "color": "#8DB59B",
+          "image": "ember-jade-paper"
+        },
+        "ember-plum-paper": {
+          "name": "Plum paper",
+          "color": "#94647F",
+          "image": "ember-plum-paper"
+        }
+      },
+      "accessories": {
+        "ember-silk-tassel": "Silk tassel",
+        "ember-paper-charm": "Paper charm",
+        "ember-brass-bell": "Brass bell",
+        "ember-travel-strap": "Travel strap"
+      }
+    },
+    "cairn": {
+      "name": "Cairn",
+      "accents": {
+        "cairn-riverbed": {
+          "name": "Riverbed",
+          "color": "#8E8C86",
+          "image": "cairn"
+        },
+        "cairn-sandstone": {
+          "name": "Sandstone",
+          "color": "#C59A72",
+          "image": "cairn-sandstone"
+        },
+        "cairn-basalt": {
+          "name": "Basalt",
+          "color": "#45484D",
+          "image": "cairn-basalt"
+        },
+        "cairn-rose-quartz": {
+          "name": "Rose quartz",
+          "color": "#C79A97",
+          "image": "cairn-rose-quartz"
+        },
+        "cairn-blue-slate": {
+          "name": "Blue slate",
+          "color": "#5F7488",
+          "image": "cairn-blue-slate"
+        }
+      },
+      "accessories": {
+        "cairn-fern-sprig": "Fern sprig",
+        "cairn-copper-band": "Copper band",
+        "cairn-wool-cap": "Wool cap",
+        "cairn-pebble-pendant": "Pebble pendant"
+      }
+    },
+    "sprig": {
+      "name": "Sprig",
+      "accents": {
+        "sprig-conservatory": {
+          "name": "Conservatory",
+          "color": "#4F8A6B",
+          "image": "sprig"
+        },
+        "sprig-citrus": {
+          "name": "Citrus",
+          "color": "#8FA83F",
+          "image": "sprig-citrus"
+        },
+        "sprig-blue-glaze": {
+          "name": "Blue glaze",
+          "color": "#5C8F7B",
+          "image": "sprig-blue-glaze"
+        },
+        "sprig-burgundy-leaf": {
+          "name": "Burgundy leaf",
+          "color": "#7C3F4E",
+          "image": "sprig-burgundy-leaf"
+        },
+        "sprig-silver-leaf": {
+          "name": "Silver leaf",
+          "color": "#93A79B",
+          "image": "sprig-silver-leaf"
+        }
+      },
+      "accessories": {
+        "sprig-plant-label": "Plant label",
+        "sprig-woven-sleeve": "Woven sleeve",
+        "sprig-watering-can": "Watering can",
+        "sprig-trailing-vine": "Trailing vine"
+      }
+    },
+    "quill": {
+      "name": "Quill",
+      "accents": {
+        "quill-chestnut": {
+          "name": "Chestnut",
+          "color": "#5A4A42",
+          "image": "quill"
+        },
+        "quill-frost": {
+          "name": "Frost",
+          "color": "#8796A3",
+          "image": "quill-frost"
+        },
+        "quill-saffron": {
+          "name": "Saffron",
+          "color": "#C98A2B",
+          "image": "quill-saffron"
+        },
+        "quill-nightfall": {
+          "name": "Nightfall",
+          "color": "#383A55",
+          "image": "quill-nightfall"
+        },
+        "quill-thistle": {
+          "name": "Thistle",
+          "color": "#7C6A92",
+          "image": "quill-thistle"
+        }
+      },
+      "accessories": {
+        "quill-pocket-watch": "Pocket watch",
+        "quill-berry-pin": "Berry pin",
+        "quill-tool-roll": "Tool roll",
+        "quill-linen-collar": "Linen collar"
+      }
+    },
+    "coil": {
+      "name": "Coil",
+      "accents": {
+        "coil-shoreline": {
+          "name": "Shoreline",
+          "color": "#D8B48A",
+          "image": "coil"
+        },
+        "coil-abalone": {
+          "name": "Abalone",
+          "color": "#6FA3A0",
+          "image": "coil-abalone"
+        },
+        "coil-terracotta": {
+          "name": "Terracotta",
+          "color": "#BF6E50",
+          "image": "coil-terracotta"
+        },
+        "coil-ivory": {
+          "name": "Ivory",
+          "color": "#E4DCCB",
+          "image": "coil-ivory"
+        },
+        "coil-midnight": {
+          "name": "Midnight",
+          "color": "#3B4C68",
+          "image": "coil-midnight"
+        }
+      },
+      "accessories": {
+        "coil-shell-garland": "Shell garland",
+        "coil-tiny-signpost": "Tiny signpost",
+        "coil-gold-seam": "Gold seam",
+        "coil-travel-blanket": "Travel blanket"
+      }
+    },
+    "fold": {
+      "name": "Fold",
+      "accents": {
+        "fold-vermilion": {
+          "name": "Vermilion",
+          "color": "#D8734A",
+          "image": "fold"
+        },
+        "fold-indigo-print": {
+          "name": "Indigo print",
+          "color": "#3F5686",
+          "image": "fold-indigo-print"
+        },
+        "fold-sage-sheet": {
+          "name": "Sage sheet",
+          "color": "#93A887",
+          "image": "fold-sage-sheet"
+        },
+        "fold-newsprint": {
+          "name": "Newsprint",
+          "color": "#CFCBC0",
+          "image": "fold-newsprint"
+        },
+        "fold-marigold": {
+          "name": "Marigold",
+          "color": "#E2A93B",
+          "image": "fold-marigold"
+        }
+      },
+      "accessories": {
+        "fold-paper-crane": "Paper crane",
+        "fold-wax-seal": "Wax seal",
+        "fold-pinwheel": "Pinwheel",
+        "fold-string-bow": "String bow"
+      }
+    },
+    "skein": {
+      "name": "Skein",
+      "accents": {
+        "skein-madder": {
+          "name": "Madder",
+          "color": "#B65C6B",
+          "image": "skein"
+        },
+        "skein-oatmeal": {
+          "name": "Oatmeal",
+          "color": "#CDB99A",
+          "image": "skein-oatmeal"
+        },
+        "skein-loch": {
+          "name": "Loch",
+          "color": "#3F7480",
+          "image": "skein-loch"
+        },
+        "skein-moor": {
+          "name": "Moor",
+          "color": "#77698C",
+          "image": "skein-moor"
+        },
+        "skein-pine-wool": {
+          "name": "Pine wool",
+          "color": "#4B6B4F",
+          "image": "skein-pine-wool"
+        }
+      },
+      "accessories": {
+        "skein-knitting-needles": "Knitting needles",
+        "skein-big-button": "Big button",
+        "skein-felt-patch": "Felt patch",
+        "skein-thimble-hat": "Thimble hat"
+      }
+    },
+    "umber": {
+      "name": "Umber",
+      "accents": {
+        "umber-forest-floor": {
+          "name": "Forest floor",
+          "color": "#A65E3E",
+          "image": "umber"
+        },
+        "umber-chanterelle": {
+          "name": "Chanterelle",
+          "color": "#DDA043",
+          "image": "umber-chanterelle"
+        },
+        "umber-inkcap": {
+          "name": "Inkcap",
+          "color": "#4A4850",
+          "image": "umber-inkcap"
+        },
+        "umber-lilac-cap": {
+          "name": "Lilac cap",
+          "color": "#9C86AE",
+          "image": "umber-lilac-cap"
+        },
+        "umber-verdigris": {
+          "name": "Verdigris",
+          "color": "#5B8F84",
+          "image": "umber-verdigris"
+        }
+      },
+      "accessories": {
+        "umber-walking-stick": "Walking stick",
+        "umber-cap-ribbon": "Cap ribbon",
+        "umber-lantern": "Lantern",
+        "umber-knitted-vest": "Knitted vest"
+      }
+    },
+    "dusk": {
+      "name": "Dusk",
+      "accents": {
+        "dusk-twilight": {
+          "name": "Twilight",
+          "color": "#7B6A8E",
+          "image": "dusk"
+        },
+        "dusk-luna": {
+          "name": "Luna",
+          "color": "#A9C49A",
+          "image": "dusk-luna"
+        },
+        "dusk-tapestry": {
+          "name": "Tapestry",
+          "color": "#8C4B3F",
+          "image": "dusk-tapestry"
+        },
+        "dusk-ash": {
+          "name": "Ash",
+          "color": "#8F8D8B",
+          "image": "dusk-ash"
+        },
+        "dusk-deep-water": {
+          "name": "Deep water",
+          "color": "#2F5668",
+          "image": "dusk-deep-water"
+        }
+      },
+      "accessories": {
+        "dusk-fur-collar-clip": "Fur collar clip",
+        "dusk-night-cloak": "Night cloak",
+        "dusk-letter-pouch": "Letter pouch",
+        "dusk-star-thread": "Star thread"
+      }
+    },
+    "orbit": {
+      "name": "Orbit",
+      "accents": {
+        "orbit-observatory": {
+          "name": "Observatory",
+          "color": "#C09A55",
+          "image": "orbit"
+        },
+        "orbit-copper": {
+          "name": "Copper",
+          "color": "#B66E4B",
+          "image": "orbit-copper"
+        },
+        "orbit-silver": {
+          "name": "Silver",
+          "color": "#A7AFB5",
+          "image": "orbit-silver"
+        },
+        "orbit-black-steel": {
+          "name": "Black steel",
+          "color": "#3D4146",
+          "image": "orbit-black-steel"
+        },
+        "orbit-enamel": {
+          "name": "Enamel",
+          "color": "#3E7F8C",
+          "image": "orbit-enamel"
+        }
+      },
+      "accessories": {
+        "orbit-tiny-moon": "Tiny moon",
+        "orbit-compass-needle": "Compass needle",
+        "orbit-ribbon-trail": "Ribbon trail",
+        "orbit-glass-beads": "Glass beads"
+      }
+    }
+  }
+}

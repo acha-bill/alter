@@ -1,0 +1,33 @@
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+:8080 {
+	header {
+		Cache-Control "private, no-store"
+		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+		X-Frame-Options DENY
+		X-Content-Type-Options nosniff
+		X-Robots-Tag "noindex, nofollow"
+		Referrer-Policy no-referrer
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+	@wrongHost not host admin.sayhiforme.com
+	route {
+		respond /readyz "ok" 200
+		respond @wrongHost 404
+		request_header -Cookie
+		request_header -Authorization
+		reverse_proxy /admin-api/* admin-api.railway.internal:8080
+		forward_auth admin-api.railway.internal:8080 {
+			uri /admin-api/check
+		}
+		root * /srv
+		try_files {path} /index.html
+		encode gzip
+		file_server
+	}
+}
