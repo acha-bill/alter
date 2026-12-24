@@ -5,5 +5,5 @@ import { ConfirmLink } from '@/features/auth/confirm-link'
 export const metadata: Metadata = { title: 'Opening your link', referrer: 'no-referrer', robots: { index: false } }
 
 export default function Page() {
-  return <ConfirmLink />
+  return <ConfirmLink siteKey={process.env.TURNSTILE_SITE_KEY} />
 }

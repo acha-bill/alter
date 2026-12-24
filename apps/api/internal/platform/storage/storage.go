@@ -40,10 +40,11 @@ var Photo = Kind{Name: "photo", MaxSize: 5 << 20, Types: map[string]string{
 var errNoFile = httpx.NotFound("We could not find that file. Upload it again.")
 
 type Files struct {
-	bucket string
-	server *minio.Client // reads, keeps and deletes
-	signer *minio.Client // signs URLs for the public address; makes no requests
-	prefix string        // public path in front of the bucket
+	bucket     string
+	server     *minio.Client // reads, keeps and deletes
+	signer     *minio.Client // signs URLs for the public address; makes no requests
+	prefix     string        // public path in front of the bucket
+	browserURL string        // optional proxy base, including the prefix stripped by the gateway
 }
 
 // New makes no network request.
@@ -60,7 +61,7 @@ func open(cfg config.S3, transport http.RoundTripper) (*Files, error) {
 	if err != nil {
 		return nil, fmt.Errorf("S3_PUBLIC_URL: %w", err)
 	}
-	return &Files{bucket: cfg.Bucket, server: server, signer: signer, prefix: prefix}, nil
+	return &Files{bucket: cfg.Bucket, server: server, signer: signer, prefix: prefix, browserURL: cfg.BrowserURL}, nil
 }
 
 // Client connects to an endpoint, which may be behind a proxy that strips a path
@@ -244,6 +245,11 @@ func Owner(key string) (uuid.UUID, bool) {
 }
 
 func (f *Files) public(u *url.URL) string {
+	if f.browserURL != "" {
+		// The gateway restores the signed Host and removes its prefix. Keep
+		// the escaped object path and signed query exactly as MinIO sent them.
+		return f.browserURL + u.RequestURI()
+	}
 	v := *u
 	v.Path = f.prefix + v.Path
 	if v.RawPath != "" {

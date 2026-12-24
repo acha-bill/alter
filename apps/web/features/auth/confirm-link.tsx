@@ -8,14 +8,15 @@ import { finishGoogleSignIn } from '@/lib/auth/google'
 import { openEmailLink, parseEmailLink, type LinkKind } from '@/lib/auth/link'
 import { useSession } from '@/lib/auth/session'
 import { pendingEmail } from './form'
+import { GoogleCheck } from './google-check'
 import { AuthFrame } from './frame'
 import { sendConfirmation } from './resend'
 import { emailProblem } from './validate'
 
-type Outcome = { state: 'working' } | { state: 'google-failed' } | { state: 'missing' } | { state: 'unreachable' } | { state: 'expired'; kind: LinkKind }
+type Outcome = { state: 'google-check'; url: URL; siteKey: string } | { state: 'working' } | { state: 'google-failed' } | { state: 'missing' } | { state: 'unreachable' } | { state: 'expired'; kind: LinkKind }
 
 /** Email links and Google callbacks share the allowlisted confirmation route. */
-export function ConfirmLink() {
+export function ConfirmLink({ siteKey }: { siteKey?: string }) {
   const router = useRouter()
   const toast = useToast()
   const { status } = useSession()
@@ -33,6 +34,7 @@ export function ConfirmLink() {
     async function run(): Promise<Outcome | null> {
       if (url.searchParams.get('flow') === 'google') {
         clean()
+        if (siteKey && url.searchParams.has('code')) return { state: 'google-check', url, siteKey }
         const next = await finishGoogleSignIn(url).catch(() => null)
         if (!next) return { state: 'google-failed' }
         router.replace(next)
@@ -61,8 +63,9 @@ export function ConfirmLink() {
       return null
     }
     void run().then((result) => result && setOutcome(result))
-  }, [router, toast])
+  }, [router, toast, siteKey])
 
+  if (outcome.state === 'google-check') return <GoogleCheck url={outcome.url} siteKey={outcome.siteKey} />
   if (outcome.state === 'working') {
     return <AuthFrame title="Opening your link" says="Just checking it is really you."><Loading label="Checking your link" /></AuthFrame>
   }
@@ -76,7 +79,7 @@ export function ConfirmLink() {
   if (outcome.state === 'unreachable') {
     return (
       <AuthFrame title="We could not check your link" says="The link is still good. We just need a connection.">
-        <p>We could not reach Alter. Check your connection and try again.</p>
+        <p>We could not reach Say Hi For Me. Check your connection and try again.</p>
         <div className="mt-6"><Button onClick={() => window.location.reload()}>Try again</Button></div>
       </AuthFrame>
     )

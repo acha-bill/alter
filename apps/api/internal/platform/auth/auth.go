@@ -107,6 +107,7 @@ func New(ctx context.Context, cfg config.Auth, pool *pgxpool.Pool, now func() ti
 
 type claims struct {
 	jwt.RegisteredClaims
+	SessionID string `json:"session_id"`
 	Email     string `json:"email"`
 	Role      string `json:"role"`
 	Anonymous bool   `json:"is_anonymous"`
@@ -144,6 +145,21 @@ func (s *Service) Authenticate(ctx context.Context, token string) (Caller, time.
 	c, err := s.verify(token)
 	if err != nil {
 		return Caller{}, time.Time{}, err
+	}
+	// Both HTTP and WebSocket handshakes (including refresh) pass this gate.
+	// Do not load, update or provision a profile until the session is verified.
+	if s.cfg.TurnstileSecret != "" {
+		id, err := sessionID(c)
+		if err != nil {
+			return Caller{}, time.Time{}, err
+		}
+		var verified bool
+		if err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM verified_sessions WHERE session_id = $1)`, id).Scan(&verified); err != nil {
+			return Caller{}, time.Time{}, err
+		}
+		if !verified {
+			return Caller{}, time.Time{}, errVerificationRequired
+		}
 	}
 	caller, err := s.load(ctx, c)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -202,16 +218,24 @@ func (s *Service) Active(ctx context.Context, id uuid.UUID) (bool, error) {
 	return ok, err
 }
 
+func bearer(r *http.Request) string {
+	scheme, token, _ := strings.Cut(r.Header.Get("Authorization"), " ")
+	if !strings.EqualFold(scheme, "Bearer") {
+		return ""
+	}
+	return strings.TrimSpace(token)
+}
+
 // Middleware authenticates HTTP requests from the Authorization header only.
 func (s *Service) Middleware(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		scheme, token, _ := strings.Cut(r.Header.Get("Authorization"), " ")
-		if !strings.EqualFold(scheme, "Bearer") || token == "" {
+		token := bearer(r)
+		if token == "" {
 			w.Header().Set("WWW-Authenticate", "Bearer")
 			httpx.WriteError(w, r, ErrUnauthenticated)
 			return
 		}
-		caller, _, err := s.Authenticate(r.Context(), strings.TrimSpace(token))
+		caller, _, err := s.Authenticate(r.Context(), token)
 		if err != nil {
 			if errors.Is(err, ErrUnauthenticated) {
 				w.Header().Set("WWW-Authenticate", `Bearer error="invalid_token"`)

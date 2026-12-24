@@ -8,13 +8,22 @@ const config = publicConfig({ PUBLIC_AUTH_URL: 'https://project.supabase.co', PU
 const callback = window.location.origin + '/auth/confirm?flow=google'
 const calls: string[] = []
 let enabled = true
+let proofStatus = 204
 
 beforeEach(() => {
   enabled = true
+  proofStatus = 204
   calls.length = 0
   vi.stubGlobal('crypto', webcrypto)
   vi.stubGlobal('fetch', async (input: string | Request, init?: RequestInit) => {
     if (input === '/config.json') return Response.json(config)
+    if (input === '/v1/auth/verify') {
+      expect(init?.method).toBe('POST')
+      expect(new Headers(init?.headers).get('Authorization')).toMatch(/^Bearer /)
+      expect(JSON.parse(String(init?.body))).toEqual({ token: 'widget-response' })
+      calls.push(input)
+      return new Response(null, { status: proofStatus })
+    }
     const req = new Request(input, init)
     const url = new URL(req.url)
     expect(url.origin).toBe(config.auth_url)
@@ -57,6 +66,14 @@ it('rejects unsolicited, cancelled and replayed callbacks', async () => {
   expect(calls).toEqual(['/auth/v1/settings'])
 })
 
+it('never stores an unverified session when the managed check fails', async () => {
+  await googleSignInUrl('/world')
+  proofStatus = 403
+  expect(await finishGoogleSignIn(new URL(callback + '&code=single-use'), 'widget-response')).toBeNull()
+  expect(calls.at(-1)).toBe('/v1/auth/verify')
+  expect(localStorage.getItem(sessionKey(config.auth_url))).toBeNull()
+})
+
 it('exchanges a Google code with PKCE, then establishes the ordinary project session', async () => {
   const url = new URL((await googleSignInUrl('/discoveries?view=chats'))!)
   expect(url.origin + url.pathname).toBe(config.auth_url + '/auth/v1/authorize')
@@ -66,9 +83,9 @@ it('exchanges a Google code with PKCE, then establishes the ordinary project ses
   expect(url.searchParams.get('code_challenge')).toBeTruthy()
   expect(url.href).not.toContain('discoveries')
   const response = new URL(callback + '&code=single-use&next=https://other.invalid')
-  expect(await finishGoogleSignIn(response)).toBe('/discoveries?view=chats')
+  expect(await finishGoogleSignIn(response, 'widget-response')).toBe('/discoveries?view=chats')
   expect(await finishGoogleSignIn(response)).toBeNull()
-  expect(calls).toEqual(['/auth/v1/settings', '/auth/v1/token?grant_type=pkce', '/auth/v1/user'])
+  expect(calls).toEqual(['/auth/v1/settings', '/auth/v1/token?grant_type=pkce', '/v1/auth/verify', '/auth/v1/user'])
   const kept = JSON.parse(localStorage.getItem(sessionKey(config.auth_url))!)
   expect(kept.user.id).toBe('fixture')
   expect(kept.provider_token).toBeUndefined()

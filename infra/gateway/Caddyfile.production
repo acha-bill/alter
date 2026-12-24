@@ -1,4 +1,4 @@
-# The public entrance on Railway. Railway ends HTTPS in front of it.
+# Private Railway gateway. Only the Cloudflare Tunnel connects to it.
 # scripts/check-gateway.sh tests this file. docs/operations.md explains the setup.
 {
 	auto_https off
@@ -8,15 +8,17 @@
 		level WARN
 	}
 	servers {
-		# Believe client addresses only from Railway's own proxy. Its X-Real-IP comes
-		# first; in X-Forwarded-For the last address that is not a proxy counts.
+		# Only a private connector can supply the client address. No Railway public domain.
 		trusted_proxies static private_ranges 100.64.0.0/10
 		trusted_proxies_strict
-		client_ip_headers X-Real-IP X-Forwarded-For
+		client_ip_headers CF-Connecting-IP X-Real-IP X-Forwarded-For
 	}
 }
 
 :{$PORT:8088} {
+	@www host www.sayhiforme.com
+	redir @www https://sayhiforme.com{uri} 308
+
 	header {
 		-Server
 		# On every answer, including static files. ">" replaces what a service sent and
@@ -26,12 +28,44 @@
 		?Referrer-Policy strict-origin-when-cross-origin
 	}
 
+	# Browser Auth traffic stays on the site. Google returns to Supabase's
+	# registered callback, which returns a one-use PKCE code to /auth/confirm.
+	@auth path /auth/v1/authorize /auth/v1/token /auth/v1/settings /auth/v1/user /auth/v1/logout
+	handle @auth {
+		header >Cache-Control "private, no-store"
+		reverse_proxy https://{$AUTH_HOST:auth.invalid} {
+			header_up Host {$AUTH_HOST:auth.invalid}
+			header_up X-Forwarded-Host {$AUTH_HOST:auth.invalid}
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-For {client_ip}
+			header_up -Cookie
+			header_down -Set-Cookie
+		}
+	}
+
+	# Restore the original S3 signed request, without app cookies or bearer tokens.
+	handle_path /files/* {
+		@badMethod not method GET PUT HEAD
+		respond @badMethod 405
+		header >Cache-Control "private, no-store"
+		header >Content-Security-Policy "default-src 'none'; sandbox"
+		reverse_proxy https://{$BUCKET_HOST:bucket.invalid} {
+			header_up Host {$BUCKET_HOST:bucket.invalid}
+			header_up -Authorization
+			header_up -Cookie
+			header_up -Origin
+			header_down -Set-Cookie
+		}
+	}
+
 	# REST and the WebSocket at /v1/realtime. The API limits requests by this address,
 	# so it gets the one decided above and nothing a client wrote.
 	handle /v1/* {
 		reverse_proxy api.railway.internal:8080 {
 			header_up X-Forwarded-For {client_ip}
 			header_up -X-Real-IP
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-Host {host}
 		}
 	}
 
@@ -39,6 +73,8 @@
 		reverse_proxy web.railway.internal:3000 {
 			header_up X-Forwarded-For {client_ip}
 			header_up -X-Real-IP
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-Host {host}
 		}
 	}
 }

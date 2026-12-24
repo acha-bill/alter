@@ -4,8 +4,7 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN --mount=type=cache,target=/root/.cache/go-build \
-    CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/alter ./cmd/alter
+RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/alter ./cmd/alter
 
 # Static distroless: CA certificates, time zones and a non-root user, no shell.
 FROM gcr.io/distroless/static-debian12:nonroot

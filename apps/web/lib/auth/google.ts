@@ -50,7 +50,7 @@ export async function googleSignInUrl(next: string): Promise<string | null> {
 }
 
 /** Only complete a flow started in this tab. The destination never travels to Google. */
-export async function finishGoogleSignIn(url: URL): Promise<string | null> {
+export async function finishGoogleSignIn(url: URL, proof?: string): Promise<string | null> {
   const config = await loadConfig()
   const key = flowKey(config)
   const next = sessionStorage.getItem(key + ':next')
@@ -65,6 +65,16 @@ export async function finishGoogleSignIn(url: URL): Promise<string | null> {
     if (error) return null
     // Use the same app session and auth state listeners as email sign-in.
     const { access_token, refresh_token } = data.session
+    // Do not persist or announce a session until the API has verified it.
+    if (proof !== undefined) {
+      const check = await fetch('/v1/auth/verify', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + access_token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: proof }),
+        redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(15000),
+      })
+      if (check.status !== 204) return null
+    }
     const result = await (await authClient()).auth.setSession({ access_token, refresh_token })
     return result.error ? null : safePath(next)
   } finally {

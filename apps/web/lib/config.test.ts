@@ -55,5 +55,9 @@ describe('content security policy', () => {
     expect(policy).toContain('wss://alter.example https://abc.supabase.co')
     expect(policy).toContain('upgrade-insecure-requests')
   })
+  it('only permits the challenge frame when enabled', () => {
+    expect(contentSecurityPolicy(base)).toContain("frame-src 'none'")
+    expect(contentSecurityPolicy({ ...base, turnstile: true })).toContain('frame-src https://challenges.cloudflare.com')
+  })
   it('ignores a forged host', () => expect(contentSecurityPolicy({ ...base, host: "x; script-src *" })).not.toContain('script-src *'))
 })

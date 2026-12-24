@@ -14,7 +14,7 @@ func production() map[string]string {
 		"SUPABASE_JWKS_URL":   "https://x.supabase.co/auth/v1/.well-known/jwks.json",
 		"SUPABASE_JWT_ISSUER": "https://x.supabase.co/auth/v1", "SUPABASE_ADMIN_URL": "https://x.supabase.co/auth/v1",
 		"SUPABASE_SERVICE_ROLE_KEY": "key", "S3_ENDPOINT": "https://bucket.example", "S3_BUCKET": "b",
-		"S3_ACCESS_KEY_ID": "a", "S3_SECRET_ACCESS_KEY": "s", "RESEND_API_KEY": "re", "EMAIL_FROM": "Alter <a@alter.example>",
+		"S3_ACCESS_KEY_ID": "a", "S3_SECRET_ACCESS_KEY": "s", "RESEND_API_KEY": "re", "EMAIL_FROM": "Say Hi For Me <a@alter.example>",
 	}
 }
 
@@ -139,6 +139,10 @@ func TestRefusals(t *testing.T) {
 		"dev hash key":       {"HASH_KEY", DevHashKey, "development-only"},
 		"short hash key":     {"HASH_KEY", "short-hash-key", "at least 32"},
 		"bucket style":       {"S3_URL_STYLE", "host-style", "S3_URL_STYLE must be"},
+		"plain file proxy":   {"S3_BROWSER_URL", "http://app.example/files", "S3_BROWSER_URL must use https"},
+		"file proxy user":    {"S3_BROWSER_URL", "https://user@app.example/files", "S3_BROWSER_URL must not contain"},
+		"file proxy query":   {"S3_BROWSER_URL", "https://app.example/files?a=b", "S3_BROWSER_URL must not contain"},
+		"file proxy hash":    {"S3_BROWSER_URL", "https://app.example/files#hash", "S3_BROWSER_URL must not contain"},
 		"open database":      {"DATABASE_URL", "postgres://u:p@db.example.com/alter", "sslmode=require"},
 		"database prefers":   {"DATABASE_URL", "postgres://u:p@db.example.com/alter?sslmode=prefer", "sslmode=require"},
 		"open public IP":     {"DATABASE_URL", "postgres://u:p@203.0.113.7/alter?sslmode=disable", "sslmode=require"},
@@ -170,6 +174,7 @@ func TestProductionAcceptsSafeVariants(t *testing.T) {
 		{"DATABASE_URL": "postgres://u:p@[fd12::1]:5432/alter?sslmode=disable"},
 		{"DATABASE_URL": "host=/var/run/postgresql dbname=alter"},
 		{"S3_URL_STYLE": "virtual"}, {"S3_URL_STYLE": "path"},
+		{"S3_URL_STYLE": "virtual", "S3_BROWSER_URL": "https://app.example/files/"},
 		{"STRIPE_SECRET_KEY": "sk_test_1", "STRIPE_WEBHOOK_SECRET": "w", "STRIPE_PRICE_ID": "p", "STRIPE_ALLOW_TEST": "true"},
 	} {
 		m := production()
@@ -182,6 +187,9 @@ func TestProductionAcceptsSafeVariants(t *testing.T) {
 		}
 		if c.S3.Virtual != (change["S3_URL_STYLE"] == "virtual") {
 			t.Errorf("%v: virtual is %v", change, c.S3.Virtual)
+		}
+		if c.S3.BrowserURL != strings.TrimRight(change["S3_BROWSER_URL"], "/") || c.S3.PublicURL != c.S3.Endpoint {
+			t.Error("browser proxy must be optional and leave the signing endpoint unchanged")
 		}
 	}
 }

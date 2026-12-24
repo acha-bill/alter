@@ -86,3 +86,42 @@ func TestURLStyles(t *testing.T) {
 		}
 	}
 }
+
+func TestVirtualBucketBrowserProxy(t *testing.T) {
+	const proxy = "https://app.example/files"
+	f, err := New(config.S3{
+		Endpoint: "https://s3.example", PublicURL: "https://s3.example", BrowserURL: proxy,
+		Region: "auto", Bucket: "pictures", Virtual: true, AccessKey: "a", SecretKey: "s",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	up, err := f.NewUpload(ctx, uuid.New(), Photo, "image/png", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	down, err := f.URL(ctx, up.Key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for method, raw := range map[string]string{"PUT": up.URL, "GET": down} {
+		u, err := url.Parse(raw)
+		if err != nil || u.Scheme != "https" || u.Host != "app.example" || u.Path != "/files/"+up.Key {
+			t.Fatalf("%s link must use the proxy and virtual bucket path", method)
+		}
+		if u.Query().Get("X-Amz-Signature") == "" || !strings.Contains(u.Query().Get("X-Amz-SignedHeaders"), "host") {
+			t.Fatalf("%s link is missing its signed host or signature", method)
+		}
+	}
+
+	// A request forwarded by the gateway must reproduce the original signed URL.
+	signed, err := f.signer.PresignedGetObject(ctx, f.bucket, "members/photo +%?.png", downloadLife, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	forwarded := "https://pictures.s3.example" + strings.TrimPrefix(f.public(signed), proxy)
+	if forwarded != signed.String() {
+		t.Fatal("proxy rewrite changed the signed host, escaped path or query")
+	}
+}

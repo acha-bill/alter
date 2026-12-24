@@ -59,13 +59,15 @@ type Config struct {
 // Auth describes Supabase Auth. HS256 tokens are checked against JWTSecret and
 // RS256 or ES256 tokens against JWKSURL. An algorithm with no key is refused.
 type Auth struct {
-	JWTSecret      string
-	JWKSURL        string
-	Issuer         string
-	Audience       string
-	AdminURL       string // server-to-server base for /admin/users
-	ServiceRoleKey string // never send to a browser
-	HashKey        string // keys the hash that recognises a blocked person's address
+	TurnstileSecret string // server only, empty disables the challenge
+	TurnstileHost   string // derived from PUBLIC_URL
+	JWTSecret       string
+	JWKSURL         string
+	Issuer          string
+	Audience        string
+	AdminURL        string // server-to-server base for /admin/users
+	ServiceRoleKey  string // never send to a browser
+	HashKey         string // keys the hash that recognises a blocked person's address
 }
 
 // SignAdmin authorizes a request to the admin API. A new secret key is not a token,
@@ -78,13 +80,14 @@ func (a Auth) SignAdmin(r *http.Request) {
 }
 
 type S3 struct {
-	Endpoint  string // used by the server; may include a path such as /files
-	PublicURL string // used in signed URLs handed to browsers; may include a path
-	Region    string
-	Bucket    string
-	AccessKey string
-	SecretKey string
-	Virtual   bool // the bucket is part of the host name instead of the path
+	Endpoint   string // used by the server; may include a path such as /files
+	PublicURL  string // host used to sign browser requests, with an optional path prefix
+	BrowserURL string // optional reverse proxy that restores the signed host and path
+	Region     string
+	Bucket     string
+	AccessKey  string
+	SecretKey  string
+	Virtual    bool // the bucket is part of the host name instead of the path
 }
 
 type OpenAI struct {
@@ -200,13 +203,14 @@ func From(getenv func(string) string) (Config, error) {
 		DatabaseURL: required("DATABASE_URL", DevDatabaseURL),
 		LogLevel:    optional("LOG_LEVEL", "info"),
 		Auth: Auth{
-			JWTSecret:      get("SUPABASE_JWT_SECRET"),
-			JWKSURL:        authEndpoint("SUPABASE_JWKS_URL", "/.well-known/jwks.json", ""),
-			Issuer:         authEndpoint("SUPABASE_JWT_ISSUER", "", localAuth),
-			Audience:       optional("SUPABASE_JWT_AUDIENCE", "authenticated"),
-			AdminURL:       strings.TrimRight(authEndpoint("SUPABASE_ADMIN_URL", "", optional("LOCAL_AUTH_ADMIN_URL", localAuth)), "/"),
-			ServiceRoleKey: get("SUPABASE_SERVICE_ROLE_KEY"),
-			HashKey:        required("HASH_KEY", DevHashKey),
+			TurnstileSecret: get("TURNSTILE_SECRET"),
+			JWTSecret:       get("SUPABASE_JWT_SECRET"),
+			JWKSURL:         authEndpoint("SUPABASE_JWKS_URL", "/.well-known/jwks.json", ""),
+			Issuer:          authEndpoint("SUPABASE_JWT_ISSUER", "", localAuth),
+			Audience:        optional("SUPABASE_JWT_AUDIENCE", "authenticated"),
+			AdminURL:        strings.TrimRight(authEndpoint("SUPABASE_ADMIN_URL", "", optional("LOCAL_AUTH_ADMIN_URL", localAuth)), "/"),
+			ServiceRoleKey:  get("SUPABASE_SERVICE_ROLE_KEY"),
+			HashKey:         required("HASH_KEY", DevHashKey),
 		},
 		S3: S3{
 			Endpoint:  strings.TrimRight(required("S3_ENDPOINT", "http://localhost:8088/files"), "/"),
@@ -227,7 +231,7 @@ func From(getenv func(string) string) (Config, error) {
 	switch get("EMAIL_DELIVERY") {
 	case "", "on":
 		c.Email = Email{
-			From:         required("EMAIL_FROM", "Alter <hello@alter.test>"),
+			From:         required("EMAIL_FROM", "Say Hi For Me <hello@alter.test>"),
 			ResendAPIKey: get("RESEND_API_KEY"),
 			SMTPAddr:     get("SMTP_ADDR"),
 		}
@@ -242,6 +246,7 @@ func From(getenv func(string) string) (Config, error) {
 	}
 	c.IntroductionPriority = priority
 	c.S3.PublicURL = strings.TrimRight(optional("S3_PUBLIC_URL", c.S3.Endpoint), "/")
+	c.S3.BrowserURL = strings.TrimRight(get("S3_BROWSER_URL"), "/")
 
 	switch get("S3_URL_STYLE") {
 	case "", "path":
@@ -267,7 +272,7 @@ func From(getenv func(string) string) (Config, error) {
 	}
 
 	for key, raw := range map[string]string{
-		"PUBLIC_URL": c.PublicURL, "S3_ENDPOINT": c.S3.Endpoint, "S3_PUBLIC_URL": c.S3.PublicURL,
+		"PUBLIC_URL": c.PublicURL, "S3_ENDPOINT": c.S3.Endpoint, "S3_PUBLIC_URL": c.S3.PublicURL, "S3_BROWSER_URL": c.S3.BrowserURL,
 		"SUPABASE_JWT_ISSUER": c.Auth.Issuer, "SUPABASE_ADMIN_URL": c.Auth.AdminURL, "SUPABASE_JWKS_URL": c.Auth.JWKSURL,
 	} {
 		if raw == "" {
@@ -278,11 +283,23 @@ func From(getenv func(string) string) (Config, error) {
 			fail("%s must be an http or https URL", key)
 			continue
 		}
+		if key == "PUBLIC_URL" {
+			c.Auth.TurnstileHost = strings.ToLower(u.Hostname())
+			if c.Auth.TurnstileSecret != "" && c.Auth.TurnstileHost == "" {
+				fail("PUBLIC_URL needs a hostname for Turnstile")
+			}
+		}
 		if !local && u.Scheme != "https" && key != "S3_ENDPOINT" {
 			fail("%s must use https in %s", key, env)
 		}
+		if key == "S3_BROWSER_URL" && (u.User != nil || strings.ContainsAny(raw, "?#")) {
+			fail("S3_BROWSER_URL must not contain credentials, a query or a fragment")
+		}
 	}
 
+	if flag("TURNSTILE_ENABLED") && c.Auth.TurnstileSecret == "" {
+		fail("TURNSTILE_SECRET is required when TURNSTILE_ENABLED is true")
+	}
 	if c.Auth.JWKSURL != "" && c.Auth.JWTSecret != "" {
 		fail("SUPABASE_JWT_SECRET must be empty when verifying Supabase signing keys")
 	}

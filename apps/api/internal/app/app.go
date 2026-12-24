@@ -93,6 +93,7 @@ func (a *App) Handler(verifier *auth.Service, hub *realtime.Hub) http.Handler {
 	mux.Public("GET /v1/config", httpx.Handle(func(context.Context, *http.Request) (any, error) {
 		return publicConfig{cfg.Env, cfg.AgentEngine(), cfg.BillingEnabled(), cfg.SeedMembers}, nil
 	}))
+	mux.Public("POST /v1/auth/verify", verifier.SessionVerifier(nil))
 	mux.Public("GET /v1/realtime", hub)
 	for _, m := range a.Modules {
 		m.Routes(mux)

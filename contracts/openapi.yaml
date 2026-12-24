@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: Alter API
+  title: Say Hi For Me API
   version: 1.0.0
   description: |
     Every path needs a Supabase access token (`Authorization: Bearer`) unless marked public.
@@ -27,6 +27,21 @@ paths:
   /healthz: {get: {tags: [system], operationId: healthz, security: [], responses: {'200': {description: Process is up}}}}
   /readyz: {get: {tags: [system], operationId: readyz, security: [], responses: {'200': {description: Dependencies are up}}}}
   /v1/config: {get: {tags: [system], operationId: getConfig, security: [], responses: {'200': {$ref: '#/components/responses/Config'}}}}
+  /v1/auth/verify:
+    post:
+      tags: [system]
+      operationId: verifySession
+      description: Verify the Google session with a one-use Turnstile token before the first member request.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [token], properties: {token: {type: string, minLength: 1, maxLength: 2048}}}
+      responses:
+        '204': {description: Session verified}
+        '400': {description: Invalid request}
+        '401': {description: Invalid sign-in}
+        '403': {description: Verification failed}
   /v1/places:
     get:
       tags: [system]

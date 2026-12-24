@@ -9,6 +9,7 @@ export function proxy(request: NextRequest) {
     secure,
     host: request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? '',
     authUrl: process.env.PUBLIC_AUTH_URL,
+    turnstile: !!process.env.TURNSTILE_SITE_KEY && request.nextUrl.pathname === '/auth/confirm',
     filesUrl: process.env.PUBLIC_FILES_URL,
     development: process.env.NODE_ENV === 'development',
   })
