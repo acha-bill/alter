@@ -4,7 +4,6 @@ import (
 	"context"
 	"hash/fnv"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -239,7 +238,16 @@ func (s *Service) reserve(ctx context.Context, d catalog.District, party []walke
 		if category == "" {
 			return nil
 		}
-		topic, facts, err := s.commonTopic(ctx, tx, free, category)
+		var goals []islandGoal
+		if s.Config.IntroductionPriority >= 75 {
+			// Only a pair can follow up. A compatible private request gives
+			// the first two walkers a chance to talk before adding a third.
+			goals, err = s.islandGoals(ctx, tx, ids[:2], ids[:2])
+			if err != nil || (len(ids) == 3 && len(goals) > 0) {
+				return err
+			}
+		}
+		topic, facts, err := s.commonTopic(ctx, tx, ids, category, now, goals)
 		if err != nil {
 			return err
 		}
@@ -269,44 +277,37 @@ func (s *Service) reserve(ctx context.Context, d catalog.District, party []walke
 
 // Only canonical, confirmed interests explicitly cleared toward every other
 // participant can be mentioned. No overlap is fine: talk about the place.
-func (s *Service) commonTopic(ctx context.Context, tx pgx.Tx, party []walker, category string) (string, map[uuid.UUID]*uuid.UUID, error) {
-	type proof map[uuid.UUID]*uuid.UUID
-	options := map[string]proof{}
-	counts := map[string]int{}
-	for _, a := range party {
-		for _, b := range party {
-			if a.ID == b.ID {
-				continue
+func (s *Service) commonTopic(ctx context.Context, tx pgx.Tx, party []uuid.UUID, category string, started time.Time, goals []islandGoal) (string, map[uuid.UUID]*uuid.UUID, error) {
+	options := map[string]map[uuid.UUID]*uuid.UUID{}
+	for _, owner := range party {
+		interests, err := s.approvedInterests(ctx, tx, owner, party, category, started)
+		if err != nil {
+			return "", nil, err
+		}
+		if len(interests) == 0 {
+			return "", nil, nil
+		}
+		for key, id := range interests {
+			if options[key] == nil {
+				options[key] = map[uuid.UUID]*uuid.UUID{}
 			}
-			facts, err := s.mem.Cleared(ctx, tx, a.ID, b.ID, uuid.Nil, category)
-			if err != nil {
-				return "", nil, err
-			}
-			for _, f := range facts.Shareable {
-				key, ok := strings.CutPrefix(f.Key, "interest.")
-				t, known := s.cat.Topic(key)
-				if !ok || !known || f.Category != "interests" || f.Certainty != "confirmed" || t.Sensitive || t.Group == "communities" || t.Group == "parenting" || slices.Contains(a.Avoid, key) {
-					continue
-				}
-				if options[key] == nil {
-					options[key] = proof{}
-				}
-				options[key][a.ID] = &f.ID
-				counts[key]++
+			options[key][owner] = &id
+		}
+	}
+	// A goal may prioritize a subject both parties already cleared.
+	for _, goal := range goals {
+		for _, key := range goal.topics {
+			if len(options[key]) == len(party) {
+				return key, options[key], nil
 			}
 		}
 	}
-	// A stable topic keeps a reunion grounded even at a different landmark.
-	var keys []string
-	for key := range options {
-		keys = append(keys, key)
-	}
-	slices.Sort(keys)
-	for _, key := range keys {
-		refs := options[key]
-		if len(refs) == len(party) && counts[key] == len(party)*(len(party)-1) {
-			return key, refs, nil
+	// A stable shared topic permits recall when the group meets again.
+	var topic string
+	for key, refs := range options {
+		if len(refs) == len(party) && (topic == "" || key < topic) {
+			topic = key
 		}
 	}
-	return "", nil, nil
+	return topic, options[topic], nil
 }

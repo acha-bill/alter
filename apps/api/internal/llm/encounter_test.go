@@ -107,6 +107,12 @@ func TestTurnDoesNotSpeakOnFailure(t *testing.T) {
 func TestTurnRejectsUntrustedInput(t *testing.T) {
 	s := newStub(t, raw(500, ""))
 	for i, change := range []func(*TurnInput){
+		func(in *TurnInput) { in.IntroductionPriority = -1 },
+		func(in *TurnInput) { in.IntroductionPriority = 101 },
+		func(in *TurnInput) { in.Interests = []string{"raw memory text"} },
+		func(in *TurnInput) { in.Interests = []string{"Christian community"} },
+		func(in *TurnInput) { in.Interests = []string{"Photography", "Photography"} },
+		func(in *TurnInput) { in.Interests = []string{"Photography", "Basketball", "Tennis", "Hiking"} },
 		func(in *TurnInput) { in.Place = "private place" },
 		func(in *TurnInput) { in.RecentStops = []string{"garden"} },
 		func(in *TurnInput) { in.RecentStops = []string{"a private address"} },
@@ -204,6 +210,9 @@ func TestTurnGroupAndLimits(t *testing.T) {
 		if err != nil || len(scene.Goals) != 0 {
 			t.Fatalf("wrong group context at %d", i)
 		}
+		if i == 2 && !askToJoin.MatchString(scene.Task) || i == 3 && !welcome.MatchString(scene.Task) {
+			t.Fatalf("group instructions omit the required invitation cue at %d", i)
+		}
 		got, err := s.WriteTurn(t.Context(), in)
 		if err != nil || got.Body != history[i] {
 			t.Fatalf("group turn %d: %v", i, err)
@@ -246,5 +255,141 @@ func TestTurnSpeechAndPrivateMetadata(t *testing.T) {
 	got, err := s.WriteTurn(t.Context(), in)
 	if err != nil || got.Body != safe.Body || got.Goal != 0 || got.Question != "" {
 		t.Fatal("public speech and private fields mixed")
+	}
+}
+
+func TestIslandPriorityAndApprovedTopics(t *testing.T) {
+	for _, tc := range []struct {
+		priority int
+		approach string
+	}{
+		{0, "curiosity first"}, {39, "curiosity first"},
+		{40, "Balance curiosity"}, {60, "Balance curiosity"}, {74, "Balance curiosity"},
+		{75, "Actively look"}, {100, "Actively look"},
+	} {
+		in := sampleTurn()
+		in.IntroductionPriority = tc.priority
+		in.Goals = []string{"Creative collaboration · Photography", "Sports · Basketball"}
+		in.Interests = []string{"Photography"}
+		request := make(chan turnContext, 1)
+		s := newStub(t, func(w http.ResponseWriter, r *http.Request) {
+			var payload struct{ Input, Instructions string }
+			var turn turnContext
+			if json.NewDecoder(r.Body).Decode(&payload) != nil || json.Unmarshal([]byte(payload.Input), &turn) != nil || !strings.Contains(payload.Instructions, "never the evidence or permission") {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			request <- turn
+			says(turnResponse{TurnResult: TurnResult{Body: "How would you use the light here for photography?", Action: "continue"}})(w, r)
+		})
+		if _, err := s.WriteTurn(t.Context(), in); err != nil {
+			t.Fatalf("approved subject rejected at %d: %v", tc.priority, err)
+		}
+		turn := <-request
+		if turn.Priority != tc.priority || !strings.Contains(turn.Approach, tc.approach) ||
+			!slices.Equal(turn.Interests, in.Interests) || turn.VoiceAvoid == "" || !strings.Contains(turn.Task, "genuine question") {
+			t.Fatalf("wrong priority, voice or topic context at %d", tc.priority)
+		}
+		if !s.c.leaksGoal(turn, "Which basketball shot would you try?") {
+			t.Fatalf("priority %d exposed an unapproved goal", tc.priority)
+		}
+	}
+}
+
+func TestIslandConversationDevelopmentAndEnding(t *testing.T) {
+	in := sampleTurn()
+	in.IntroductionPriority = 100
+	in.History = []TurnLine{
+		{0, "How would you photograph a busy cafe?"},
+		{1, "A slow shutter lets the crowd blur."},
+		{0, "What would you keep in focus?"},
+		{1, "The one cup left on the counter."},
+	}
+	s := newStub(t, raw(500, ""))
+	for i, want := range []string{"Open", "Answer", "Move beyond scenery", "Deepen", "Explore one remaining point"} {
+		step := in
+		step.History, step.Speaker = in.History[:i], i%2
+		scene, err := s.c.turnContext(step)
+		if err != nil || !strings.Contains(scene.Task, want) {
+			t.Fatalf("missing progression at turn %d", i)
+		}
+	}
+	for _, tc := range []struct {
+		count int
+		body  string
+		valid bool
+	}{
+		{3, "Good point about the lens. Take care!", false},
+		{4, "A single cup in focus.", false},
+		{4, "What about the spoon? Thanks!", false},
+		{4, "A still cup in a moving crowd. Thanks for the idea!", true},
+	} {
+		step := in
+		step.History, step.Speaker = in.History[:tc.count], tc.count%2
+		s := newStub(t, says(turnResponse{TurnResult: TurnResult{Body: tc.body, Action: "end"}}))
+		_, err := s.WriteTurn(t.Context(), step)
+		if tc.valid && err != nil || !tc.valid && !errors.Is(err, ErrTurnRejected) {
+			t.Fatalf("bad closing decision at %d, err %v", tc.count, err)
+		}
+	}
+}
+
+func TestIslandEchoesAndCounterevidence(t *testing.T) {
+	in := sampleTurn()
+	in.IntroductionPriority = 100
+	in.Topic = "Photography"
+	in.Speaker = 1
+	in.History = []TurnLine{{0, "Morning shadows frame the cafe window."}, {1, "What do you enjoy about that?"}, {0, "I enjoy photography in soft light."}}
+	s := newStub(t, raw(500, ""))
+	scene, err := s.c.turnContext(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	echo := turnResponse{TurnResult: TurnResult{Body: "The cafe window frames morning shadows!", Action: "continue"}}
+	if reason := s.c.turnIssue(scene, echo, []string{"continue"}); reason != "repeated_line" {
+		t.Fatalf("reordered echo accepted: %q", reason)
+	}
+	if !repeatsTurn(echo.Body, nil, scene.History) || repeatsTurn("The cafe window could frame a reflection of the street.", scene.History, nil) {
+		t.Fatal("failed to separate recall from topic development")
+	}
+	proposal := turnResponse{TurnResult: TurnResult{Body: "The soft light is a lovely touch. Take care!", Action: "suggest"}, Evidence: 3}
+	for _, body := range []string{"Would you try photography?", "I don’t like photography.", "I hate photography.", "I prefer painting. Do you enjoy photography?"} {
+		scene.History[2].Body = body
+		if reason := s.c.turnIssue(scene, proposal, []string{"suggest"}); reason != "off_topic" {
+			t.Fatalf("unsupported evidence accepted: %q", reason)
+		}
+	}
+	scene.History[2].Body = "Photography in soft light appeals to me. What about you?"
+	for _, priority := range []int{0, 60, 100} {
+		in.IntroductionPriority = priority
+		responder := newStub(t, says(proposal))
+		if _, err := responder.WriteTurn(t.Context(), in); err != nil {
+			t.Fatalf("grounded opportunity rejected at %d: %v", priority, err)
+		}
+	}
+}
+
+func TestIslandRejectedDraftGetsRepairGuidance(t *testing.T) {
+	in := sampleTurn()
+	in.History = []TurnLine{{0, "What would you photograph on the terrace?"}}
+	in.Speaker = 1
+	s := newStub(t, says(turnResponse{TurnResult: TurnResult{Action: "continue", Body: "Allow me to leave it there."}}))
+	if _, err := s.WriteTurn(t.Context(), in); !errors.Is(err, ErrTurnRejected) {
+		t.Fatal("a continue turned into a goodbye")
+	}
+	first, err := s.c.turnContext(in)
+	if err != nil || strings.Contains(first.Task, "rejected") {
+		t.Fatal("first attempt should only include normal guidance")
+	}
+	in.Retry = true
+	second, err := s.c.turnContext(in)
+	if err != nil || !strings.Contains(second.Task, "without a goodbye") || !strings.Contains(second.Task, "thanks or goodbye") ||
+		!strings.Contains(turnPrompt, "represent a person seeking connections") || strings.Contains(second.Task, "Allow me") {
+		t.Fatal("retry guidance missing or includes rejected speech")
+	}
+	for _, body := range []string{"Take care!", "Nice chatting with you.", "I should head off."} {
+		if reason := s.c.turnIssue(second, turnResponse{TurnResult: TurnResult{Action: "continue", Body: body}}, []string{"continue"}); reason != "premature_goodbye" {
+			t.Fatal("missed an early goodbye")
+		}
 	}
 }

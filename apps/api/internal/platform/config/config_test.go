@@ -101,3 +101,19 @@ func TestProductionAcceptsSafeVariants(t *testing.T) {
 		}
 	}
 }
+
+func TestIntroductionPriority(t *testing.T) {
+	for input, want := range map[string]int{"": 60, "0": 0, " 39 ": 39, "60": 60, "100": 100} {
+		cfg, err := From(env(map[string]string{"APP_ENV": "development", "INTRODUCTION_PRIORITY": input}))
+		if err != nil || cfg.IntroductionPriority != want {
+			t.Fatalf("priority %q: got %d, %v, want %d", input, cfg.IntroductionPriority, err, want)
+		}
+	}
+	for _, input := range []string{"-1", "101", "0.5", "urgent"} {
+		m := production()
+		m["INTRODUCTION_PRIORITY"] = input
+		if _, err := From(env(m)); err == nil || !strings.Contains(err.Error(), "INTRODUCTION_PRIORITY") {
+			t.Fatalf("accepted invalid priority %q or missed diagnostic: %v", input, err)
+		}
+	}
+}

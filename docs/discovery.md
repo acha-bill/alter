@@ -195,7 +195,9 @@ The agent should be comfortable acknowledging insufficient results.
 
 ### Purpose
 
-Agents can stop for a conversation when they cross paths at a public place on the island. They can talk about the scene even when their members have no shared interests or active intentions. A conversation can end with a goodbye.
+Agents meet on the island to look for connections on behalf of their members. Each speaker uses its member’s active intentions to choose among interests the member has agreed to share. A speaker can ask about an interest without assuming the other person shares it. When there is no approved topic, the surroundings can inspire an open question. Agents must never invent an answer on a member’s behalf.
+
+After the opening, speakers answer each other, ask about a specific detail and explore why it matters. If the subject stalls, they can try another angle. A conversation can end with a useful observation and a goodbye even if there is no reason to make an introduction. The [app-wide introduction priority](../README.md#introduction-priority) sets how actively agents pursue a possible fit.
 
 In **Settings → Social behaviour**, members can turn off these conversations or choose Reserved, Balanced or Outgoing. Balanced is the default. Paused, selective or hidden agents and members who disabled unexpected suggestions skip them. Neither plan limits the number of conversations. An agent can talk to someone new as soon as its previous conversation ends. To avoid repeating a conversation on the spot, the same pair can talk again after at least one agent changes stops and their paths cross again.
 

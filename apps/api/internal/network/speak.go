@@ -5,7 +5,6 @@ import (
 	"errors"
 	"reflect"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -42,7 +41,7 @@ func (s *Service) AdvanceEncounters(ctx context.Context) error {
 type chatState struct {
 	ID                            uuid.UUID
 	State, Place, Category, Topic string
-	Next, Expires                 time.Time
+	Started, Next, Expires        time.Time
 	Ending                        bool
 	Lease                         *uuid.UUID
 	Until                         *time.Time
@@ -64,9 +63,9 @@ func (s *Service) lockChat(ctx context.Context, tx pgx.Tx, id uuid.UUID) (c chat
 	if err != nil {
 		return c, err
 	}
-	err = tx.QueryRow(ctx, `SELECT state,district,category,COALESCE(topic,''),next_at,expires_at,ending,lease,lease_until,attempts
+	err = tx.QueryRow(ctx, `SELECT state,district,category,COALESCE(topic,''),started_at,next_at,expires_at,ending,lease,lease_until,attempts
  FROM island_encounters WHERE id=$1 AND live AND state IN ('preparing','talking') FOR UPDATE`, id).
-		Scan(&c.State, &c.Place, &c.Category, &c.Topic, &c.Next, &c.Expires, &c.Ending, &c.Lease, &c.Until, &c.Attempts)
+		Scan(&c.State, &c.Place, &c.Category, &c.Topic, &c.Started, &c.Next, &c.Expires, &c.Ending, &c.Lease, &c.Until, &c.Attempts)
 	if missing(err) {
 		return c, nil
 	}
@@ -74,15 +73,16 @@ func (s *Service) lockChat(ctx context.Context, tx pgx.Tx, id uuid.UUID) (c chat
 		return c, err
 	}
 	err = tx.QueryRow(ctx, `SELECT count(*),EXISTS(SELECT 1 FROM permitted_island_encounters WHERE id=$1)
- AND NOT EXISTS(SELECT 1 FROM island_seats x JOIN memories m ON m.id=x.memory_id WHERE x.encounter_id=$1 AND m.review_after<=$2)
+ AND NOT EXISTS(SELECT 1 FROM island_seats x JOIN memories m ON (m.id=x.memory_id OR m.id=ANY(x.interest_ids)) WHERE x.encounter_id=$1 AND m.review_after<=$2)
  FROM island_turns WHERE encounter_id=$1`, id, s.Clock()).Scan(&c.Ordinal, &c.Allowed)
 	return c, err
 }
 
 type turnContext struct {
-	Input llm.TurnInput
-	Goals []uuid.UUID
-	Prior uuid.UUID
+	Input   llm.TurnInput
+	Goals   []uuid.UUID
+	Prior   uuid.UUID
+	Sources map[uuid.UUID][]uuid.UUID
 }
 
 func (s *Service) contextForTurn(ctx context.Context, tx pgx.Tx, c chatState) (turnContext, error) {
@@ -99,6 +99,8 @@ func (s *Service) contextForTurn(ctx context.Context, tx pgx.Tx, c chatState) (t
 	}
 	me := c.Participants[in.Speaker]
 	in.ProfileID = me.String()
+	in.IntroductionPriority = s.Config.IntroductionPriority
+	in.Retry = c.Attempts > 0
 	if err := tx.QueryRow(ctx, `SELECT a.personality_id,COALESCE(w.stops[2:4],'{}') FROM agents a
  LEFT JOIN island_walks w ON w.agent_id=a.id AND w.stops[1]=$2
  WHERE a.profile_id=$1`, me, c.Place).Scan(&in.Personality, &in.RecentStops); err != nil {
@@ -129,6 +131,10 @@ func (s *Service) contextForTurn(ctx context.Context, tx pgx.Tx, c chatState) (t
 	if in.History, err = read(c.ID); err != nil {
 		return t, err
 	}
+	available, err := s.approvedInterests(ctx, tx, me, c.Participants, c.Category, c.Started)
+	if err != nil {
+		return t, err
+	}
 	var priorPlace string
 	err = tx.QueryRow(ctx, `SELECT e.id,e.district FROM visible_island_encounters e JOIN island_seats mine ON mine.encounter_id=e.id
  WHERE mine.profile_id=$1 AND e.state='closed' AND NOT e.interrupted
@@ -141,57 +147,40 @@ func (s *Service) contextForTurn(ctx context.Context, tx pgx.Tx, c chatState) (t
 		return t, err
 	}
 	if t.Prior != uuid.Nil {
+		t.Sources, err = s.recallSources(ctx, tx, c, t.Prior, me, available)
+		if err != nil {
+			return t, err
+		}
+		if t.Sources == nil {
+			t.Prior = uuid.Nil
+		}
+	}
+	if t.Sources == nil {
+		t.Sources = make(map[uuid.UUID][]uuid.UUID)
+	}
+	if t.Prior != uuid.Nil {
 		if in.Previous, err = read(t.Prior); err != nil {
 			return t, err
 		}
 		in.PreviousPlace = s.cat.DistrictID(priorPlace)
 	}
+	var goalTopics []string
 	if len(c.Participants) == 2 {
-		// Active requests are private decision context for this speaker only.
-		// Never use the member's original free text or another agent's goals.
-		rows, err := tx.Query(ctx, `SELECT i.id,i.category,i.topics,COALESCE(dc.excluded_topics,'{}')
-   FROM intentions i LEFT JOIN discovery_controls dc ON dc.profile_id=i.profile_id
-   WHERE i.profile_id=$1 AND i.status='active' AND (i.expires_at IS NULL OR i.expires_at>$2)
-   AND i.category<>'dating' AND NOT i.category=ANY(COALESCE(dc.excluded_categories,'{}'))
-   AND (COALESCE(cardinality(dc.serendipity_categories),0)=0 OR i.category=ANY(dc.serendipity_categories))
-   ORDER BY i.priority DESC,i.created_at DESC,i.id LIMIT 4`, me, s.Clock())
+		goals, err := s.islandGoals(ctx, tx, []uuid.UUID{me}, c.Participants)
 		if err != nil {
 			return t, err
 		}
-		defer rows.Close()
-		for rows.Next() {
-			var id uuid.UUID
-			var cat string
-			var topics, excluded, labels []string
-			if err = rows.Scan(&id, &cat, &topics, &excluded); err != nil {
-				return t, err
-			}
-			x, ok := s.cat.Category(cat)
-			if !ok || x.Sensitive {
-				continue
-			}
-			for _, key := range topics {
-				if v, ok := s.cat.Topic(key); ok && !v.Sensitive && v.Group != "communities" && v.Group != "parenting" && !slices.Contains(excluded, key) && !strings.Contains(v.Label, ", ") {
-					labels = append(labels, v.Label)
-				}
-				if len(labels) == 3 {
-					break
+		for _, goal := range goals {
+			t.Goals = append(t.Goals, goal.id)
+			in.Goals = append(in.Goals, goal.label)
+			for _, key := range goal.topics {
+				if available[key] != uuid.Nil && key != c.Topic {
+					goalTopics = append(goalTopics, key)
 				}
 			}
-			if len(topics) > 0 && len(labels) == 0 {
-				continue
-			}
-			label := x.Label
-			if len(labels) > 0 {
-				label += " · " + strings.Join(labels, ", ")
-			}
-			t.Goals = append(t.Goals, id)
-			in.Goals = append(in.Goals, label)
-		}
-		if err = rows.Err(); err != nil {
-			return t, err
 		}
 	}
+	s.selectInterests(&t, me, available, goalTopics)
 	return t, nil
 }
 
@@ -253,6 +242,15 @@ func (s *Service) TakeTurn(ctx context.Context, id uuid.UUID, ordinal int) error
 				return err
 			}
 			return s.finish(ctx, tx, c, true)
+		}
+		// Never store raw profile data. Record provenance before publication so
+		// future turns and reunions inherit revocation even after a paraphrase.
+		for owner, ids := range before.Sources {
+			if _, err = tx.Exec(ctx, `UPDATE island_seats SET interest_ids=ARRAY(
+				SELECT DISTINCT id FROM unnest(interest_ids || $3::uuid[]) AS ref(id) ORDER BY id)
+				WHERE encounter_id=$1 AND profile_id=$2 AND NOT interest_ids @> $3::uuid[]`, id, owner, ids); err != nil {
+				return err
+			}
 		}
 		speaker := c.Participants[before.Input.Speaker]
 		if result.Action == "ask_owner" || result.Action == "suggest" {

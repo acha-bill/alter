@@ -50,6 +50,8 @@ type Config struct {
 	Stripe Stripe
 	Email  Email
 
+	IntroductionPriority int // 0–100, shared by all island conversations
+
 	SeedMembers   bool // `alter migrate` also creates synthetic members
 	SeedAutopilot bool // synthetic members answer introductions and messages
 }
@@ -202,6 +204,11 @@ func From(getenv func(string) string) (Config, error) {
 		SeedMembers:   flag("SEED_MEMBERS"),
 		SeedAutopilot: flag("SEED_AUTOPILOT"),
 	}
+	priority, err := strconv.Atoi(optional("INTRODUCTION_PRIORITY", "60"))
+	if err != nil || priority < 0 || priority > 100 {
+		fail("INTRODUCTION_PRIORITY must be an integer from 0 to 100")
+	}
+	c.IntroductionPriority = priority
 	c.S3.PublicURL = strings.TrimRight(optional("S3_PUBLIC_URL", c.S3.Endpoint), "/")
 
 	switch get("S3_URL_STYLE") {
