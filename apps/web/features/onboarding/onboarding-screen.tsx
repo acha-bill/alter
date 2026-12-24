@@ -7,16 +7,13 @@ import { useCatalog } from '@/features/agent/data'
 import { useMe, type Me } from '@/lib/me'
 import { About } from './about'
 import { Arrival } from './arrival'
-import { Place, Welcome, You } from './basics'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { Place, You } from './basics'
+import { useQuery } from '@tanstack/react-query'
 import { useDraft } from '@/features/agent/draft'
 import { api, call } from '@/lib/api/client'
 import { keys } from '@/lib/api/keys'
-import { errorMessage } from '@/lib/api/errors'
 import { IntentCriteria } from './criteria'
-import { IntentVoice } from './voice'
-import { saveGoal } from './goal'
-import { FlowContext, finishStep, useFlow, useKeepMe } from './flow'
+import { FlowContext } from './flow'
 import { ShellContext } from './frame'
 import { FirstIntention, editable, type Draft, type Started } from './intention'
 import { Meet } from './meet'
@@ -61,18 +58,14 @@ function Flow({ me }: { me: Me }) {
   if (started) return <Arrival started={started} catalog={catalog.data} />
 
   if (recover && !drafts.data) return waiting
-  const skipping = goal?.part === 'skip' || (!goal && ['agent', 'privacy', 'intention'].includes(me.onboarding_step))
-  const screen = resolveScreen(wanted, me.onboarding_step, skipping)
-  const before = fromReview ? 'intention' : previousScreen(screen, skipping, me.onboarding_step)
+  const screen = resolveScreen(wanted, me.onboarding_step)
+  const before = fromReview ? 'intention' : previousScreen(screen, me.onboarding_step)
   return (
     <FlowContext value={flow}>
-      <ShellContext value={{ screen, skipping, back: before ? () => go(before) : null }}>
-        {screen === 'welcome' && <Welcome />}
+      <ShellContext value={{ screen, back: before ? () => go(before) : null }}>
         {screen === 'you' && <You />}
         {screen === 'place' && <Place />}
-        {(screen === 'criteria' || screen === 'voice') && (goal?.draft?.category && goal.draft.objective
-          ? <ApproachStep key={screen} step={screen} goal={goal} fromReview={fromReview} />
-          : <FirstIntention catalog={catalog.data} onStarted={setStarted} clarify />)}
+        {screen === 'criteria' && <IntentCriteria fromReview={fromReview} />}
         {(screen === 'look' || screen === 'name') && <Meet part={screen} catalog={catalog.data} />}
         {screen === 'about' && <About />}
         {screen === 'privacy' && <Privacy />}
@@ -80,22 +73,4 @@ function Flow({ me }: { me: Me }) {
       </ShellContext>
     </FlowContext>
   )
-}
-
-function ApproachStep({ step, goal, fromReview }: { step: 'criteria' | 'voice'; goal: Draft; fromReview: boolean }) {
-  const { go, writeGoal } = useFlow()
-  const keep = useKeepMe()
-  const save = useMutation({
-    mutationFn: async () => {
-      writeGoal(await saveGoal(goal))
-      return finishStep(step)
-    },
-    onSuccess: next => {
-      keep(next)
-      go(fromReview ? 'intention' : step === 'criteria' ? 'voice' : 'look')
-    },
-  })
-  const Screen = step === 'criteria' ? IntentCriteria : IntentVoice
-  return <Screen fromReview={fromReview} value={goal.draft!} onChange={patch => writeGoal({ ...goal, draft: { ...goal.draft, ...patch } })}
-    onContinue={() => save.mutate()} busy={save.isPending} error={save.error ? errorMessage(save.error) : undefined} />
 }

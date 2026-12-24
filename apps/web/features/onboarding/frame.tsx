@@ -5,7 +5,7 @@ import { Brand, cx, Icon } from '@/components'
 import { GuideStage } from './agent-stage'
 import { phases, type ScreenId } from './steps'
 
-type Shell = { skipping?: boolean; screen: ScreenId; back: (() => void) | null }
+type Shell = { screen: ScreenId; back: (() => void) | null }
 export const ShellContext = createContext<Shell | null>(null)
 
 /** The last panel shown. Kept outside the panels because each screen mounts its own frame. */
@@ -33,11 +33,11 @@ type Props = {
 
 /** A picture and one thing to do. Beside each other on a wide screen, above each other on a phone. */
 export function Frame({ title, intro, stage, stageHeight = stage ? 'middle' : 'low', pinned, part, onBack, inlineFooter, footer, children }: Props) {
-  const { screen, back, skipping } = useContext(ShellContext)!
+  const { screen, back } = useContext(ShellContext)!
   const goBack = onBack ?? back
   const heading = useRef<HTMLHeadingElement>(null)
-  const labels = skipping ? ['Your goal', 'About you', 'Your agent', 'Review'] : ['Your goal', 'About you', 'Compatibility', 'Personality', 'Your agent', 'Review']
-  const phase = phases[screen] - (skipping && phases[screen] > 4 ? 2 : 0)
+  const labels = ['About you', 'Your intent', 'Your agent', 'Review']
+  const phase = phases[screen]
   const key = `${screen}/${part ?? ''}`
 
   useEffect(() => {
@@ -58,7 +58,7 @@ export function Frame({ title, intro, stage, stageHeight = stage ? 'middle' : 'l
           pinned && screen !== 'name' && '@min-[22rem]:[@media(min-height:48rem)_and_(max-width:63.99rem)]:sticky max-lg:top-0 max-lg:z-20',
         )}
       >
-        {stage ?? <GuideStage opening={screen === 'welcome'} says={guideLine(screen)} />}
+        {stage ?? <GuideStage opening={screen === 'you'} says={guideLine(screen)} />}
         <div className="safe-top absolute top-0 left-3 lg:top-3 lg:left-6">
           {goBack ? (
             <button type="button" onClick={goBack} className="flex min-h-11 items-center gap-1.5 rounded-full bg-paper/95 pr-4 pl-3 font-bold shadow-clay hover:bg-paper">
@@ -93,8 +93,7 @@ export function Frame({ title, intro, stage, stageHeight = stage ? 'middle' : 'l
 
 function guideLine(screen: ScreenId) {
   switch (screen) {
-    case 'welcome': return 'Hi, I’m Pip. I’ll explore this map to find people you’d like to meet.'
-    case 'you': return 'I’ll use your first name when I introduce you.'
+    case 'you': return 'Hi, I’m Pip. I’ll explore this map to find people you’d like to meet.'
     case 'place': return 'I can look for people near you, too.'
     default: return 'Let’s see where to start.'
   }

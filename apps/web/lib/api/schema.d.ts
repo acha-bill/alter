@@ -1217,7 +1217,7 @@ export interface components {
         /** @enum {unknown} */
         Autonomy: "selective" | "balanced" | "exploratory";
         /** @enum {unknown} */
-        OnboardingStep: "eligibility" | "about" | "criteria" | "voice" | "agent" | "privacy" | "intention" | "done";
+        OnboardingStep: "eligibility" | "about" | "criteria" | "agent" | "privacy" | "intention" | "done";
         /** @enum {unknown} */
         MemoryCategory: "identity" | "background" | "interests" | "personality" | "objectives" | "availability" | "relationships" | "experiences" | "preferences" | "boundaries" | "feedback";
         /** @enum {unknown} */
@@ -1430,10 +1430,14 @@ export interface components {
             answer: string;
             acceptable: string[];
             required: boolean;
+            /** @description Only allows the question text to be raised when an answer is missing. Existing answers are always compared privately. */
             ask: boolean;
         };
         IntentionInput: {
-            /** @description The catalog personality used when pursuing this intention. */
+            /**
+             * @deprecated
+             * @description Legacy catalog field. Ignored in agent conversations.
+             */
             personality_id?: string;
             match_questions?: components["schemas"]["MatchQuestion"][];
             category?: string;

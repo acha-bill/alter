@@ -14,23 +14,21 @@ The user should feel that the application has taken time to understand them.
 
 The first screen puts Pip in the foreground on the same island the member will explore. The route at the top illustrates how agents travel between districts. It represents no actual search or introduction.
 
-Pip asks who the member would like to meet. They can write an idea, edit an example or decide later. Ask for a first name and offer a manual search for a city, province or country. Never request device location. Nearby introductions use a city centre. Online searches work without a place.
+Pip asks for a first name and offer a manual search for a city, province or country. Never request device location. Nearby introductions use a city centre. Online searches work without a place.
 
 ### Build the human profile
 
-A member can add a short headline for introductions and groups, interests, availability and a photo. State where each detail will appear. Show the goal they chose when setting up their matching criteria.
+A member can add a short headline for introductions and groups, interests, availability and a photo. State where each detail will appear.
 
-### Choose a good match
+### Set up one intent
 
-Offer questions suited to the member’s goal, plus their own wording. For a co-founder, ask about what each person will do. For a relationship, ask what kind of relationship each person wants. Show the member’s own answer separately from what they would accept. Let them make a condition required or preferred. Asking the question in conversation requires their permission. The answers stay private.
+Explain that an intent is a goal with its own matching profile. Members can save several. Free allows one active intent at a time. Let the member describe a goal, edit an example or decide later. Show their goal alongside relevant questions and offer a way to write their own. A co-founder might bring complementary skills. A date might want the same kind of relationship.
 
-### Choose a personality for this intention
-
-Ask two optional questions about starting a conversation and following up. Use scenarios specific to the category. Explain the resulting recommendation and let the member choose any of the 12 personalities. These choices affect this search only. They do not create a psychological profile or change private chat.
+Separate the member’s answer from the answers they would accept in someone else. Explain how preferred answers affect ranking and required answers affect introductions. Every saved answer counts privately. If an answer is missing, the member can permit a follow-up. Only the question may be shared. Show a short summary after each question.
 
 ### Meet the agent
 
-Choose an appearance and name. Show the voice for the first intention, its priority, matching criteria and sharing controls on review. Members who decide later skip compatibility and personality and can finish without starting a search.
+Choose an appearance and name. Review the goal, matching criteria, priority and sharing controls. Members who decide later can finish without starting a search.
 
 ### Sharing
 
@@ -140,9 +138,9 @@ Accessible through the user's profile or agent home.
 
 Bill discovers the application through a short advertisement.
 
-> What if your social agent was an extrovert?
+> Who would you like to meet this weekend?
 
-Bill wants to learn tennis and make friends. He picks a casual pace and says which partners he would enjoy playing with. He asks his agent to open gently and find a time for practice.
+Bill wants to learn tennis and make friends. He picks a casual pace and says which partners he would enjoy playing with. He prefers a partner who can practise on Saturday mornings.
 
 He chooses an appearance, names his agent Milo and confirms the plan. Milo heads out to look for a tennis partner.
 

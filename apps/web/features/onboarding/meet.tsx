@@ -17,7 +17,7 @@ import { Frame } from './frame'
 
 type Part = 'look' | 'name'
 
-/** Appearance and name belong to the agent. Each search keeps its own voice. */
+/** Appearance, name and private chat preferences belong to the agent. */
 export function Meet({ part, catalog }: { part: Part; catalog: Catalog }) {
   const { me, go, goal } = useFlow()
   const client = useQueryClient()
@@ -71,7 +71,7 @@ export function Meet({ part, catalog }: { part: Part; catalog: Catalog }) {
     <form noValidate onSubmit={(event) => { event.preventDefault(); submit() }}>
       <Frame
         title="What will you call it?"
-        intro="This is how your agent will greet you in private. Each intention keeps its own conversation style."
+        intro="Try a name to hear how your agent will greet you."
         stage={stage} stageHeight="high" pinned
         footer={
           <div className="space-y-3">

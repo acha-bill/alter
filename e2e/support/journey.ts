@@ -1,4 +1,4 @@
-import { keepApproach, reviewPlan } from './onboarding'
+import { reviewPlan, showQuestions } from './onboarding'
 import type { Browser, BrowserContext, Page, TestInfo, WebSocketRoute } from '@playwright/test'
 import { expectAccessible } from './axe'
 import { expect } from './fixtures'
@@ -106,9 +106,6 @@ export async function meetAgent(someone: Someone, { interest, hears, search }: S
   const { page, name, agent } = someone
   someone.member = await register(page)
 
-  await heading(page, /Who would you like to meet/)
-  await page.getByLabel('Tell me in your own words').fill(search)
-  await tap(page, 'Continue with this idea')
   await heading(page, 'What should I call you?')
   await page.getByLabel('First name').fill(name)
   await page.getByLabel(/City, province or country/).fill('Reykjavik')
@@ -120,7 +117,8 @@ export async function meetAgent(someone: Someone, { interest, hears, search }: S
   await expect(page.getByRole('checkbox', { name: interest })).toBeChecked()
   await page.getByRole('checkbox', { name: 'Saturday mornings' }).check()
   await tap(page, 'Continue')
-  await keepApproach(page)
+  await showQuestions(page, { text: search })
+  await tap(page, 'Meet my agent')
   await reviewPlan(page, agent)
   await tap(page, 'Change what I share')
 

@@ -34,7 +34,7 @@ func (s *Service) confirmEligibility(ctx context.Context, r *http.Request) (any,
 	})
 }
 
-var steps = []string{"eligibility", "about", "criteria", "voice", "agent", "privacy", "intention", "done"}
+var steps = []string{"eligibility", "about", "criteria", "agent", "privacy", "intention", "done"}
 
 // requirements says what must exist before a step counts as complete, and what to
 // tell the member until then. A step that is not listed needs only their tap.

@@ -17,10 +17,10 @@ import (
 // A reservation binds the selected request on each seat. The only text leaving
 // this layer is a catalog label or a question its author approved for speech.
 type islandGoal struct {
-	id                           uuid.UUID
-	revision                     int64
-	label, personality, followup string
-	topics, questions            []string
+	id                uuid.UUID
+	revision          int64
+	label, followup   string
+	topics, questions []string
 }
 type purpose struct {
 	category   string
@@ -161,7 +161,7 @@ func (s *Service) comparePurpose(ctx context.Context, tx pgx.Tx, ref, other inte
 	}
 	out := purpose{category: a.Category, goals: map[uuid.UUID]islandGoal{}, rank: res.Score, unresolved: res.A.PendingRequired || res.B.PendingRequired}
 	bind := func(w match.Want, r intentRef, v match.View) {
-		g := islandGoal{id: w.ID, revision: r.Revision, label: cat.Label, personality: w.PersonalityID, questions: v.Questions, followup: v.PendingQuestion}
+		g := islandGoal{id: w.ID, revision: r.Revision, label: cat.Label, questions: v.Questions, followup: v.PendingQuestion}
 		var labels []string
 		for _, key := range w.Topics {
 			if x, ok := s.cat.Topic(key); ok && !x.Sensitive && x.Group != "communities" && x.Group != "parenting" && !strings.Contains(x.Label, ", ") {

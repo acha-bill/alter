@@ -1,11 +1,16 @@
 import { expect, type Page } from '@playwright/test'
 
-/** Carry the current intention through both setup screens without customising it. */
-export async function keepApproach(page: Page) {
-  await expect(page.getByRole('heading', { level: 1, name: 'Who would be a good match?' })).toBeVisible()
-  await page.getByRole('button', { name: 'Choose a personality', exact: true }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'How should I approach them?' })).toBeVisible()
-  await page.getByRole('button', { name: 'Meet my agent', exact: true }).click()
+export async function showQuestions(page: Page, goal: { example: string } | { text: string }) {
+  const heading = page.getByRole('heading', { level: 1, name: 'Who would be a good match?' })
+  await expect(heading).toBeVisible()
+  const input = page.getByLabel('Tell me in your own words')
+  if ('text' in goal) await input.fill(goal.text)
+  else await page.getByRole('button', { name: goal.example, exact: true }).click()
+  await expect(input).not.toHaveValue('')
+  await page.getByRole('button', { name: 'Show matching questions', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Change goal', exact: true })).toBeVisible()
+  await expect(heading).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Choose a personality' })).toHaveCount(0)
 }
 
 export async function reviewPlan(page: Page, name = 'Pip') {

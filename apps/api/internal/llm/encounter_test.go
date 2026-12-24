@@ -13,7 +13,7 @@ import (
 )
 
 func sampleTurn() TurnInput {
-	return TurnInput{ProfileID: testProfile, Place: "Coffee Shop", Scene: "A coffee counter and outdoor tables", Personality: "quiet_observer", Speaker: 0, Participants: 2}
+	return TurnInput{ProfileID: testProfile, Place: "Coffee Shop", Scene: "A coffee counter and outdoor tables", Speaker: 0, Participants: 2}
 }
 
 func TestTurnRequestIsFromOneSpeaker(t *testing.T) {
@@ -45,7 +45,6 @@ func TestTurnRequestIsFromOneSpeaker(t *testing.T) {
 		if i == 1 {
 			in.ProfileID = "other-actor"
 			in.Speaker = 1
-			in.Personality = "playful_sidekick"
 			in.Goals = []string{"Creative collaboration · Photography"}
 		}
 		out, err := s.WriteTurn(t.Context(), in)
@@ -61,11 +60,16 @@ func TestTurnRequestIsFromOneSpeaker(t *testing.T) {
 			Store *bool
 		}
 		var data turnContext
-		if strings.Contains(raw, in.ProfileID) || strings.Contains(raw, in.Personality) || strings.Contains(raw, out.Body) || json.Unmarshal([]byte(raw), &payload) != nil || payload.Store == nil || *payload.Store || json.Unmarshal([]byte(payload.Input), &data) != nil {
+		if strings.Contains(raw, in.ProfileID) || strings.Contains(raw, out.Body) || json.Unmarshal([]byte(raw), &payload) != nil || payload.Store == nil || *payload.Store || json.Unmarshal([]byte(payload.Input), &data) != nil {
 			t.Fatal("request exposed internal data or future words")
 		}
-		if !slices.Equal(data.RecentStops, []string{"Public Library"}) || !slices.Equal(data.History, in.History) || !slices.Equal(data.Previous, in.Previous) || !slices.Equal(data.Goals, in.Goals) || data.Speaker != i || data.Voice != s.c.personality(in.Personality).Voice || data.Scene != in.Scene || data.PreviousPlace != in.PreviousPlace {
-			t.Fatal("missing dialogue, voice or speaker context")
+		for _, field := range []string{"your_voice", "voice_avoid", "tone", "voice", "personality", "personality_id"} {
+			if strings.Contains(payload.Input, `"`+field+`":`) {
+				t.Fatal("a speaking style reached the agent-to-agent model")
+			}
+		}
+		if !slices.Equal(data.RecentStops, []string{"Public Library"}) || !slices.Equal(data.History, in.History) || !slices.Equal(data.Previous, in.Previous) || !slices.Equal(data.Goals, in.Goals) || data.Speaker != i || data.Scene != in.Scene || data.PreviousPlace != in.PreviousPlace {
+			t.Fatal("missing dialogue or speaker context")
 		}
 		in.History = append(in.History, TurnLine{i, out.Body})
 	}
@@ -288,8 +292,8 @@ func TestIslandPriorityAndApprovedTopics(t *testing.T) {
 		}
 		turn := <-request
 		if turn.Priority != tc.priority || !strings.Contains(turn.Approach, tc.approach) ||
-			!slices.Equal(turn.Interests, in.Interests) || turn.VoiceAvoid == "" || !strings.Contains(turn.Task, "genuine question") {
-			t.Fatalf("wrong priority, voice or topic context at %d", tc.priority)
+			!slices.Equal(turn.Interests, in.Interests) || !strings.Contains(turn.Task, "genuine question") {
+			t.Fatalf("wrong priority or topic context at %d", tc.priority)
 		}
 		if !s.c.leaksGoal(turn, "Which basketball shot would you try?") {
 			t.Fatalf("priority %d exposed an unapproved goal", tc.priority)

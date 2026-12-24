@@ -14,7 +14,6 @@ import { GuideStage } from './agent-stage'
 import { Chips } from './chips'
 import { changesFor, chosenFrom, INTERESTS, isDislike } from './facts'
 import { finishStep, useFlow, useKeepMe } from './flow'
-import { saveGoal } from './goal'
 import { Frame } from './frame'
 import { uploadPhoto } from './photo'
 
@@ -45,7 +44,7 @@ export function useDetails() {
 }
 
 export function About() {
-  const { me, go, goal, writeGoal } = useFlow()
+  const { me, go } = useFlow()
   const [bio, writeBio] = useDraft<string>(`${me.id}.headline`)
   const headline = bio ?? me.headline
   const keep = useKeepMe()
@@ -57,16 +56,12 @@ export function About() {
         keep(await call(api.PATCH('/v1/me', { body: { headline: headline.trim() } })))
       }
       await save()
-      if (goal?.draft?.category && goal.draft.objective && !goal.id) writeGoal(await saveGoal(goal))
-      const profile = await finishStep('about')
-      if (goal?.part !== 'skip') return profile
-      await finishStep('criteria')
-      return finishStep('voice')
+      return finishStep('about')
     },
     onSuccess: next => {
       writeBio(null)
       keep(next)
-      go(goal?.part === 'skip' ? 'look' : 'criteria')
+      go('criteria')
     },
   })
   const stage = <GuideStage says={now.interests.some(isDislike) ? "I’ll keep what you dislike private." : now.interests.length ? `You like ${now.interests.slice(0, 2).join(' and ')}.` : `What do you enjoy, ${me.first_name}?`} />
@@ -87,11 +82,6 @@ export function About() {
       }
     >
       <div className="space-y-6">
-        {goal?.text && <div className="rounded-lg bg-moss-100 px-4 py-3 text-moss-900">
-          <p className="text-sm font-bold">Your first intention</p>
-          <p className="mt-1 leading-snug [overflow-wrap:anywhere]">{goal.text}</p>
-          <Button variant="quiet" className="-ml-3 mt-1" onClick={() => go('welcome')}>Change my goal</Button>
-        </div>}
         <TextArea label="About me" optional rows={2} maxLength={120} value={headline} onChange={e => writeBio(e.target.value)}
           hint="Shown under your name in introductions and groups. Leave out contact details."
           placeholder="Weekend climber, learning to cook Thai food" />

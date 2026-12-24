@@ -1,75 +1,100 @@
 import { useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
-import type { IntentionInput } from '@/features/intentions/api'
+import type { Me } from '@/lib/me'
 import { IntentCriteria } from './criteria'
+import { FlowContext } from './flow'
 import { ShellContext } from './frame'
+import { saveGoal } from './goal'
+import type { Draft } from './intention'
 
-vi.mock('./flow', () => ({ useFlow: () => ({ goal: { part: 'review' } }) }))
-
+vi.mock('./flow', async importOriginal => ({
+  ...await importOriginal<typeof import('./flow')>(),
+  finishStep: vi.fn().mockResolvedValue({ onboarding_step: 'agent' }),
+}))
+vi.mock('./goal', () => ({ saveGoal: vi.fn(async goal => goal), parseGoal: vi.fn() }))
 vi.mock('./agent-stage', () => ({ GuideStage: ({ says }: { says: string }) => <p>{says}</p> }))
 
-function setup(category: string, saving: { busy?: boolean; error?: string } = {}) {
+const button = (name: string) => screen.getByRole('button', { name })
+function setup(category?: string) {
   const next = vi.fn()
   const patch = vi.fn()
+  vi.mocked(saveGoal).mockClear()
   function Screen() {
-    const [value, setValue] = useState<IntentionInput>({ category, priority: 3, personality_id: 'quiet_observer' })
-    return <IntentCriteria {...saving} value={value} onChange={change => {
-      patch(change)
-      setValue({ ...value, ...change })
-    }} onContinue={next} />
+    const [goal, update] = useState<Draft | undefined>(category ? {
+      part: 'review', text: 'My goal', draft: { category, objective: 'My goal', priority: 3 },
+    } : undefined)
+    return <FlowContext value={{ me: { id: 'member', plan: 'free' } as Me, goal, go: next, writeGoal: value => {
+      patch(value?.draft)
+      update(value ?? undefined)
+    } }}><IntentCriteria /></FlowContext>
   }
   render(
     <QueryClientProvider client={new QueryClient()}>
       <ShellContext value={{ screen: 'criteria', back: vi.fn() }}><Screen /></ShellContext>
     </QueryClientProvider>,
   )
-  return { next, patch, proceed: screen.getByRole('button', { name: saving.busy ? 'Saving' : 'Choose a personality' }) }
+  return { next, patch }
 }
 
-it('can skip private questions without assigning answers, a personality or a priority', () => {
-  const { next, patch, proceed } = setup('dating')
-  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Who would be a good match?')
-  expect(screen.getByRole('button', { name: 'What kind of relationship are you looking for?' })).toBeVisible()
-  expect(screen.queryByText('Priority for this search')).toBeNull()
-  expect(screen.queryByText('Personality for this intention')).toBeNull()
-  fireEvent.click(proceed)
-  expect(next).toHaveBeenCalledTimes(1)
-  expect(patch).not.toHaveBeenCalled()
+it('explains separate matching profiles and lets a member decide later', async () => {
+  const { next } = setup()
+  expect(screen.getByText(/one intent can be active at a time/)).toHaveTextContent('each with its own matching profile')
+  expect(button('Show matching questions')).toBeDisabled()
+  fireEvent.click(button('Decide later'))
+  await waitFor(() => expect(next).toHaveBeenCalledWith('look'))
+  expect(saveGoal).not.toHaveBeenCalled()
 })
 
-it('supports complementary business roles and keeps the question private unless approved', () => {
-  const { patch, proceed } = setup('entrepreneurship')
+it('can continue with a goal alone without assigning answers or a tone', async () => {
+  const { next } = setup('dating')
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Who would be a good match?')
+  expect(button('What kind of relationship are you looking for?')).toBeVisible()
+  expect(screen.queryByText('Choose a personality')).toBeNull()
+  fireEvent.click(button('Meet my agent'))
+  await waitFor(() => expect(next).toHaveBeenCalledWith('look'))
+  expect(vi.mocked(saveGoal).mock.calls[0]?.[0].draft).toEqual({ category: 'dating', objective: 'My goal', priority: 3 })
+})
+
+it('supports complementary roles and resets follow-up permission on edits', () => {
+  const { patch } = setup('entrepreneurship')
+  const proceed = button('Meet my agent')
   expect(screen.queryByText(/kind of relationship/)).toBeNull()
   const question = 'Which part of the business would you lead?'
-  fireEvent.click(screen.getByRole('button', { name: question }))
+  fireEvent.click(button(question))
   expect(proceed).toBeDisabled()
-  fireEvent.click(screen.getByRole('button', { name: 'Engineering' }))
+  fireEvent.click(button('Engineering'))
   fireEvent.click(screen.getByRole('radio', { name: 'Required' }))
   expect(proceed).toBeDisabled()
   fireEvent.click(screen.getByRole('checkbox', { name: 'Sales' }))
   expect(proceed).toBeEnabled()
-  expect(patch).toHaveBeenLastCalledWith({
+  expect(patch).toHaveBeenLastCalledWith(expect.objectContaining({
     match_questions: [{ question, answer: 'Engineering', acceptable: ['Sales'], required: true, ask: false }],
-  })
-  const ask = screen.getByRole('checkbox', { name: /Let my agent ask/ })
+  }))
+  const ask = screen.getByRole('radio', { name: 'Allow follow-up' })
   fireEvent.click(ask)
-  fireEvent.click(screen.getByRole('button', { name: 'Edit question' }))
+  fireEvent.click(button('Edit question'))
   fireEvent.change(screen.getByRole('textbox', { name: 'Your question' }), { target: { value: 'What role do you prefer?' } })
   expect(ask).not.toBeChecked()
 })
 
-it('protects pending saves against extra clicks and edits', () => {
-  const { next, proceed } = setup('sports', { busy: true })
-  expect(screen.getByRole('button', { name: 'Write a question' })).toBeDisabled()
-  fireEvent.click(proceed)
+it('protects pending saves against extra clicks and edits', async () => {
+  vi.mocked(saveGoal).mockImplementationOnce(() => new Promise(() => {}))
+  const { next } = setup('sports')
+  fireEvent.click(button('Meet my agent'))
+  await waitFor(() => expect(button('Write a question')).toBeDisabled())
+  expect(button('Saving')).toHaveAttribute('aria-disabled', 'true')
+  fireEvent.click(button('Saving'))
+  expect(saveGoal).toHaveBeenCalledTimes(1)
   expect(next).not.toHaveBeenCalled()
 })
 
-it('keeps the editor available to retry a failed save', () => {
-  const { proceed } = setup('sports', { error: 'Could not save these questions.' })
-  expect(screen.getByText('Could not save these questions.')).toBeVisible()
-  expect(screen.getByRole('button', { name: 'Write a question' })).toBeEnabled()
-  expect(proceed).toBeEnabled()
+it('keeps the editor available to retry a failed save', async () => {
+  vi.mocked(saveGoal).mockRejectedValueOnce(new Error())
+  setup('sports')
+  fireEvent.click(button('Meet my agent'))
+  expect(await screen.findByText(/Something went wrong/)).toBeVisible()
+  expect(button('Write a question')).toBeEnabled()
+  expect(button('Meet my agent')).toBeEnabled()
 })

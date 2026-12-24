@@ -58,7 +58,7 @@ function IntentionCard({ id, agent }: { id: string; agent: Agent }) {
     <DraftSummary draft={found} category={category?.label}>
       <div className="mt-4 space-y-3">
         <ApproachSummary value={found} />
-        <Link className="link inline-flex min-h-11 items-center font-bold" href={`/intentions/${id}`}>Set personality and match questions</Link>
+        <Link className="link inline-flex min-h-11 items-center font-bold" href={`/intentions/${id}`}>Edit matching criteria</Link>
         {start.error && !full && <SaveProblem message={errorMessage(start.error)} />}
         <div className="flex flex-wrap gap-2.5">
           <Button busy={start.isPending} busyLabel="Starting" onClick={() => start.mutate()}>Start looking</Button>

@@ -154,3 +154,43 @@ func TestQuestionAnswersNeverReachDiscovery(t *testing.T) {
 		t.Fatal("a private question or answer leaked into discovery data")
 	}
 }
+
+func TestPrivateQuestionsCountRegardlessOfAskPermission(t *testing.T) {
+	cat, err := catalog.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := match.New(cat)
+	near := 100.0
+	left := match.Side{Want: &match.Want{Category: "sports", Topics: []string{"tennis"}, MaxDistanceKM: 25, MatchQuestions: []match.Question{
+		{Question: "Which day works for you?", Acceptable: []string{"Sunday"}},
+		{Question: "Singles or doubles?", Acceptable: []string{"Singles"}, Required: true},
+	}}}
+	right := match.Side{Want: &match.Want{Category: "sports", Topics: []string{"tennis"}, MaxDistanceKM: 25, MatchQuestions: []match.Question{
+		{Question: "Singles or doubles?", Answer: "Singles"},
+		{Question: "Which day works for you?", Answer: "Sunday"},
+	}}}
+	compare := func() match.Result { return m.CompareForEncounter("sports", left, right, &near) }
+	baseline := compare()
+	if !baseline.OK {
+		t.Fatal("matching private answers should qualify")
+	}
+	for _, ask := range []bool{false, true} {
+		for i := range left.Want.MatchQuestions {
+			left.Want.MatchQuestions[i].Ask = ask
+		}
+		if r := compare(); !r.OK || r.Score != baseline.Score || len(r.A.Questions) != 0 {
+			t.Fatal("asking permission changed compatibility or exposed a resolved question")
+		}
+		right.Want.MatchQuestions[1].Answer = "Monday"
+		if r := compare(); r.Score >= baseline.Score {
+			t.Fatal("private preference did not affect ranking")
+		}
+		right.Want.MatchQuestions[1].Answer = "Sunday"
+		right.Want.MatchQuestions[0].Answer = "Doubles"
+		if r := compare(); r.OK || r.Why != "incompatible_answers" {
+			t.Fatal("private requirement did not veto a mismatch")
+		}
+		right.Want.MatchQuestions[0].Answer = "Singles"
+	}
+}

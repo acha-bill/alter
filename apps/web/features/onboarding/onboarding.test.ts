@@ -7,31 +7,31 @@ import { currentScreen, previousScreen, resolveScreen } from './steps'
 
 const memory = (id: string, category: Memory['category'], body: string) => ({ id, category, body }) as Memory
 
-describe('intent-first onboarding', () => {
+describe('onboarding with one intent step', () => {
   it('takes new and returning members to the right step', () => {
-    expect(currentScreen('eligibility')).toBe('welcome')
+    expect(currentScreen('eligibility')).toBe('you')
     expect(currentScreen('about')).toBe('about')
     expect(currentScreen('criteria')).toBe('criteria')
-    expect(currentScreen('voice')).toBe('voice')
     expect(currentScreen('agent')).toBe('look')
     expect(currentScreen('intention')).toBe('intention')
   })
   it('resolves stale quiz links without reopening an assessment', () => {
-    for (const url of ['check', 'result', 'personality', 'nonsense', '__proto__', null]) {
-      expect(resolveScreen(url, 'about', false)).toBe('about')
+    for (const url of ['welcome', 'check', 'result', 'personality', 'nonsense', '__proto__', null]) {
+      expect(resolveScreen(url, 'about')).toBe('about')
     }
   })
   it('cannot skip the current checkpoint by changing the URL', () => {
-    expect(resolveScreen('voice', 'criteria', false)).toBe('criteria')
-    expect(resolveScreen('privacy', 'agent', true)).toBe('look')
-    expect(resolveScreen('intention', 'eligibility', false)).toBe('welcome')
+    expect(resolveScreen('voice', 'criteria')).toBe('criteria')
+    expect(resolveScreen('privacy', 'agent')).toBe('look')
+    expect(resolveScreen('intention', 'eligibility')).toBe('you')
   })
-  it('allows edits and skips goal-specific screens for people who chose to decide later', () => {
-    expect(resolveScreen('voice', 'intention', false)).toBe('voice')
-    expect(previousScreen('look', false, 'agent')).toBe('voice')
-    expect(previousScreen('look', true, 'agent')).toBe('about')
-    expect(previousScreen('place', false, 'about')).toBe('about')
-    expect(previousScreen('welcome', false, 'eligibility')).toBeNull()
+  it('returns to the combined intent step for edits and legacy links', () => {
+    expect(resolveScreen('voice', 'intention')).toBe('criteria')
+    expect(resolveScreen('voice', 'eligibility')).toBe('you')
+    expect(previousScreen('look', 'agent')).toBe('criteria')
+    expect(previousScreen('criteria', 'criteria')).toBe('about')
+    expect(previousScreen('place', 'about')).toBe('about')
+    expect(previousScreen('you', 'eligibility')).toBeNull()
   })
 })
 

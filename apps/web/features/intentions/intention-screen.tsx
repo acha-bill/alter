@@ -85,7 +85,7 @@ function Draft({ intention, agent, onLeaving }: { intention: Intention; agent: M
   return (
     <>
       <Heading intention={intention} label={category?.label} />
-      <AgentSays agent={agent} figure>Here’s what I understood. Choose how I should approach people for this intention. I haven’t contacted anyone yet.</AgentSays>
+      <AgentSays agent={agent} figure>Here’s what I understood. Add what matters to you before I start looking. I haven’t contacted anyone yet.</AgentSays>
       <Section title="Who I will look for" className="mt-6" action={<EditLink id={intention.id}>Change this</EditLink>}><Criteria intention={intention} agent={agent} /></Section>
       <div className="mt-6 space-y-4">
         <ApproachEditor value={{ ...intention, ...changes }} onChange={setChanges} disabled={busy} />
@@ -97,7 +97,7 @@ function Draft({ intention, agent, onLeaving }: { intention: Intention; agent: M
         <ol className="relative space-y-5 before:absolute before:top-3 before:bottom-3 before:left-[0.9375rem] before:border-l-2 before:border-dashed before:border-clay-400">
           {[
             ['I go out and compare', 'I look at people who chose to be found and are open to this. Most will not fit, and they never hear that I looked.'],
-            ['I ask their agent', 'When someone fits, I ask their agent about what is still unclear. I only tell it what is listed above.'],
+            ['I check what’s missing', 'I can bring up a match question if you allow a follow-up. Your answers and preferences stay private.'],
             ['I bring them to you', 'They appear in Discoveries with my reasons and what I do not know. You decide. A chat opens only if both of you say yes.'],
           ].map(([title, text], index) => (
             <li key={title} className="relative flex gap-4">
@@ -255,7 +255,7 @@ function Running({ intention, agent }: { intention: Intention; agent: MyAgent })
           <ButtonLink variant="secondary" href={`/intentions/${intention.id}/edit`} next="You can change who I look for, where and when.">Change the details</ButtonLink>
         </div>
       )}
-      <Section title="Personality and match questions"><ApproachSummary value={intention} /></Section>
+      <Section title="Matching criteria"><ApproachSummary value={intention} /></Section>
       <History id={intention.id} over={over} />
       <Section title={over ? 'Who I looked for' : active ? 'Who I am looking for' : 'Who you asked me to find'}><Criteria intention={intention} agent={agent} /></Section>
       {over ? (

@@ -2,7 +2,7 @@
 
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Button, TextArea, TextField } from '@/components'
+import { Button, TextField } from '@/components'
 import { CityPicker } from './city'
 import { SaveProblem } from '@/features/agent/look-panels'
 import { useDraft } from '@/features/agent/draft'
@@ -11,41 +11,8 @@ import { errorMessage } from '@/lib/api/errors'
 import { useFlow, useKeepMe } from './flow'
 import { Frame } from './frame'
 
-export const openings = [
-  ['Make friends', 'Find a friend to explore local cafés and go for a walk on Saturday mornings', 'friendship'],
-  ['Find a relationship', 'Find someone interested in a serious relationship', 'dating'],
-  ['Learn together', 'Find someone to practise Spanish with online after work', 'learning'],
-  ['Build something', 'Meet a co-founder who wants to build an app for independent artists', 'entrepreneurship'],
-  ['Find a mentor', 'Find a product design mentor who can give me feedback on my portfolio', 'mentorship'],
-] as const
-
-export function Welcome() {
-  const { go, goal, writeGoal: write } = useFlow()
-  const text = goal?.text ?? ''
-  const change = (value: string) => write({ id: goal?.id, part: 'describe', text: value, category: openings.find(([, idea]) => idea === value)?.[2] })
-  return (
-    <Frame title="Who would you like to meet?" stageHeight="high" inlineFooter
-      intro="This is your first intention. Next, you’ll decide who fits and how your agent should approach them."
-      footer={<Button size="lg" block onClick={() => { if (!text.trim()) write({ part: 'skip', text: '', id: goal?.id }); go('you') }}>
-        {text.trim() ? 'Continue with this idea' : 'Decide later'}
-      </Button>}
-    >
-      <TextArea label="Tell me in your own words" rows={2} maxLength={1000} value={text}
-        placeholder="I’d love to meet someone for a Saturday walk and coffee." onChange={(event) => change(event.target.value)} />
-      <p className="mt-3 mb-2 text-sm font-bold text-bark">Need an idea?</p>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2.5">
-        {openings.map(([label, idea]) => (
-          <button key={label} type="button" aria-pressed={text === idea}
-            className="min-h-12 rounded-full bg-paper px-2 py-2 text-[1rem] font-bold shadow-clay ring-1 ring-ink/15 hover:bg-moss-100 aria-pressed:bg-moss-700 aria-pressed:text-paper"
-            onClick={() => change(idea)}>{label}</button>
-        ))}
-      </div>
-    </Frame>
-  )
-}
-
 export function You() {
-  const { me, go, goal, writeGoal: write } = useFlow()
+  const { me, go } = useFlow()
   const keep = useKeepMe()
   const [draft, setDraft] = useDraft<{ name: string; place?: string }>(`${me.id}.you`)
   const [tried, setTried] = useState(false)
@@ -62,12 +29,7 @@ export function You() {
         ...(named.area_label !== place && { area_label: place }),
       } }))
     },
-    onSuccess: async (next) => {
-      if (goal?.part === 'describe' && goal.text.trim()) {
-        // A failed interpretation leaves the original sentence editable before matching.
-        const plan = await call(api.POST('/v1/intentions/parse', { body: { text: goal.text.trim(), ...(goal.category && { draft: { category: goal.category } }) } })).catch(() => null)
-        if (plan) write({ ...goal, ...plan, part: 'review' })
-      }
+    onSuccess: (next) => {
       setDraft(null)
       keep(next)
       go('about')
@@ -80,7 +42,8 @@ export function You() {
       setTried(true)
       if (name.trim()) save.mutate()
     }}>
-      <Frame title="What should I call you?"
+      <Frame title="What should I call you?" stageHeight="high" inlineFooter
+        intro="First, tell me a little about yourself. Then we’ll set up your first intent together."
         footer={<div className="space-y-3">
           <SaveProblem message={save.error ? errorMessage(save.error) : undefined} />
           <Button type="submit" size="lg" block busy={save.isPending} busyLabel="One moment">Continue</Button>

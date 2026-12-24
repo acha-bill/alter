@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { expectAccessible } from '../support/axe'
 import { expect, test } from '../support/fixtures'
 import { apiFor, enter, expectNoSidewaysScroll, shot } from '../support/me'
-import { keepApproach, reviewPlan } from '../support/onboarding'
+import { reviewPlan, showQuestions } from '../support/onboarding'
 
 test.use({ trace: 'off', screenshot: 'off' })
 
@@ -26,14 +26,10 @@ test('from a new account to the first search', async ({ page }) => {
   test.setTimeout(150_000)
   await enter(page)
 
-  await heading(page, /Who would you like to meet/)
-  await expect(page.getByText(/Hi, I’m Pip/)).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Find a relationship' })).toBeVisible()
-  await check(page, '01-welcome')
-  await page.getByLabel('Tell me in your own words').fill('Find a relaxed badminton partner at weekends')
-  await tap(page, 'Continue with this idea')
-
   await heading(page, 'What should I call you?')
+  await expect(page.getByText(/Hi, I’m Pip/)).toBeVisible()
+  await expect(page.getByLabel('Tell me in your own words')).toHaveCount(0)
+  await check(page, '01-welcome')
   await tap(page, 'Continue')
   await expect(page.getByText('Write your first name.')).toBeVisible()
   await check(page, '02-you')
@@ -65,15 +61,11 @@ test('from a new account to the first search', async ({ page }) => {
   await expect(page.getByLabel('About me')).toHaveValue(headline)
   await tap(page, 'Continue')
   await heading(page, 'Who would be a good match?')
+  await expect(page.getByRole('button', { name: 'Find a relationship' })).toBeVisible()
+  await check(page, '04-intent')
+  await showQuestions(page, { text: 'Find a relaxed badminton partner at weekends' })
   await expect(page.getByRole('button', { name: 'What pace of play do you enjoy?' })).toBeVisible()
-  await check(page, '04-criteria')
-  await tap(page, 'Choose a personality')
-  await heading(page, 'How should I approach them?')
-  await check(page, '05-voice')
-  await tap(page, 'Choose another personality')
-  const wit = page.getByRole('radio', { name: /Dry Wit/ })
-  await wit.check()
-  await expect(wit).toBeChecked()
+  await check(page, '05-criteria')
   await tap(page, 'Meet my agent')
   await heading(page, 'Meet your agent')
   await page.getByRole('radio', { name: 'Fold' }).check()
@@ -89,15 +81,14 @@ test('from a new account to the first search', async ({ page }) => {
   await tap(page, 'Review my plan')
   await expect(page.getByText('Give your agent a name first')).toBeVisible()
   await page.getByLabel('Your agent’s name').fill('Pip')
-  // Dry Wit belongs to this search. The greeting keeps the private chat voice.
+  // The agent still has a private chat voice, independent of matching.
   await expect(page.getByText(/I['’]m Pip, and I['’]m glad to help/).filter({ visible: true })).toBeVisible()
   await check(page, '07-name')
   await tap(page, 'Review my plan')
 
   await heading(page, 'Here’s my plan')
-  await expect(page.getByRole('button', { name: 'Edit match questions' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Edit personality' })).toBeVisible()
-  await expect(page.getByText(/Dry Wit/).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Edit intent' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Edit personality' })).toHaveCount(0)
   await check(page, '18-plan')
   await expect(page.getByRole('definition')).toHaveCount(0)
   await tap(page, 'Change what I share')
@@ -138,7 +129,6 @@ test('skipping everything still leads to an agent', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.setViewportSize({ width: 320, height: 640 })
   await enter(page)
-  await tap(page, 'Decide later')
   await giveName(page, 'Ada')
   await expectNoSidewaysScroll(page)
   await heading(page, 'Tell me about yourself')
@@ -146,6 +136,8 @@ test('skipping everything still leads to an agent', async ({ page }) => {
   await page.goto('/onboarding?at=result')
   await heading(page, 'Tell me about yourself')
   await tap(page, 'Continue')
+  await heading(page, 'Who would be a good match?')
+  await tap(page, 'Decide later')
   await heading(page, 'Meet your agent')
   await check(page, '20-look-small')
   // The address cannot be used to run ahead.
@@ -165,7 +157,6 @@ test('skipping everything still leads to an agent', async ({ page }) => {
 
 test('a failed save keeps what was typed and can be repeated', async ({ page }) => {
   await enter(page)
-  await tap(page, 'Decide later')
   await page.route('**/v1/me/eligibility', (route) => route.abort())
   await giveName(page, 'Noor')
   await expect(page.getByText('We could not reach Alter')).toBeVisible()
@@ -175,7 +166,7 @@ test('a failed save keeps what was typed and can be repeated', async ({ page }) 
   await heading(page, 'Tell me about yourself')
 })
 
-test('Pip turns the opening idea into a plan without a quiz or a second request', async ({ page }) => {
+test('Pip turns one intent into a plan without a quiz or early activation', async ({ page }) => {
   test.setTimeout(90_000)
   let starts = 0
   let quizRequests = 0
@@ -184,17 +175,13 @@ test('Pip turns the opening idea into a plan without a quiz or a second request'
     if (request.url().endsWith('/v1/personality/next')) quizRequests++
   })
   await enter(page)
-  await heading(page, 'Who would you like to meet?')
-  await shot(page, 'first-idea')
-  await tap(page, 'Find a mentor')
-  await expect(page.getByLabel('Tell me in your own words')).toHaveValue(/mentor/)
-  await tap(page, 'Continue with this idea')
   await giveName(page, 'Ari')
   await heading(page, 'Tell me about yourself')
   await check(page, 'first-preview')
   await page.reload()
   await tap(page, 'Continue')
-  await keepApproach(page)
+  await showQuestions(page, { example: 'Find a mentor' })
+  await tap(page, 'Meet my agent')
   await reviewPlan(page)
   await expect(page.getByText(/I’ll look for .*mentor/i)).toBeVisible()
   await tap(page, 'Look online instead')
@@ -213,14 +200,13 @@ test('a province is enough to finish setup and a local search still asks for a c
   await context.clearPermissions()
   await page.setViewportSize({ width: 320, height: 640 })
   await enter(page)
-  await tap(page, 'Make friends')
-  await tap(page, 'Continue with this idea')
   await page.getByLabel(/City, province or country/).fill('Ontario')
   await page.getByRole('button', { name: 'Ontario, Canada', exact: true }).click()
   await giveName(page, 'Mika')
   await heading(page, 'Tell me about yourself')
   await tap(page, 'Continue')
-  await keepApproach(page)
+  await showQuestions(page, { example: 'Make friends' })
+  await tap(page, 'Meet my agent')
   await reviewPlan(page)
   await expect(page.getByRole('button', { name: 'Send Pip out' })).toHaveCount(0)
   await tap(page, 'Choose my city')
@@ -233,25 +219,26 @@ test('a province is enough to finish setup and a local search still asks for a c
   await expectNoSidewaysScroll(page)
 })
 
-test('a legacy quiz link resumes the saved intention and keeps the member’s choices', async ({ page }) => {
+test('legacy quiz and tone links keep the current intent and its saved choices', async ({ page }) => {
   await enter(page)
-  await tap(page, 'Find a relationship')
-  await tap(page, 'Continue with this idea')
   await giveName(page)
   await heading(page, 'Tell me about yourself')
   await tap(page, 'Continue')
-  await heading(page, 'Who would be a good match?')
-  await tap(page, 'Choose a personality')
-  await heading(page, 'How should I approach them?')
-  const voice = page.getByRole('radio', { name: 'Ask gently about a perfect Sunday' })
-  await voice.check()
-  await page.goto('/onboarding?at=check')
-  await heading(page, 'How should I approach them?')
-  await expect(voice).toBeChecked()
+  await showQuestions(page, { example: 'Find a relationship' })
+  const relationship = 'What kind of relationship are you looking for?'
+  await tap(page, relationship)
+  await page.getByRole('button', { name: 'Long-term', exact: true }).click()
+  await tap(page, 'Done with this question')
+  for (const old of ['check', 'voice']) {
+    await page.goto('/onboarding?at=' + old)
+    await heading(page, 'Who would be a good match?')
+    await expect(page.getByText('Your answer · Long-term')).toBeVisible()
+  }
   await tap(page, 'Back')
+  await heading(page, 'Tell me about yourself')
+  await tap(page, 'Continue')
   await heading(page, 'Who would be a good match?')
-  await tap(page, 'Choose a personality')
-  await expect(voice).toBeChecked()
+  await expect(page.getByText('Your answer · Long-term')).toBeVisible()
 })
 
 test('the animated guide stays in the scene at phone and desktop widths', async ({ page }, info) => {

@@ -4,7 +4,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Banner, Button, ChoiceGroup, cx, ErrorState, Loading, Segmented, Skeleton, TextArea } from '@/components'
 import { useAgent, type Catalog } from '@/features/agent/data'
-import { useDraft } from '@/features/agent/draft'
 import type { IntentionInput } from '@/features/agent/draft-summary'
 import { ApproachSummary } from '@/features/intentions/approach-editor'
 import { needsReview } from '@/features/intentions/approach'
@@ -14,16 +13,15 @@ import { sentence } from '@/features/memories/copy'
 import { api, call, type Schemas } from '@/lib/api/client'
 import { errorMessage } from '@/lib/api/errors'
 import { keys } from '@/lib/api/keys'
-import { saveGoal } from './goal'
-import { AgentStage, GuideStage } from './agent-stage'
+import { parseGoal, saveGoal } from './goal'
+import { AgentStage } from './agent-stage'
 import { finishStep, useFlow } from './flow'
 import { Frame } from './frame'
 import { describePlan, districtName } from './plan'
-import { openings } from './basics'
 
 type Question = Schemas['ParsedIntention']['question']
 export type Draft = {
-  part: 'skip' | 'choose' | 'describe' | 'review'
+  part: 'skip' | 'describe' | 'review'
   category?: string
   text: string
   draft?: IntentionInput
@@ -35,44 +33,33 @@ export type Draft = {
 export type Started = { objective: string; district?: string }
 
 /** Only what the member's words decide. The rest of a saved search is bookkeeping. */
-export function editable({ category, objective, description, mode, group_size, topics, level, remote_ok, max_distance_km, availability, requirements, preferences, exclusions, priority, recurrence, autonomy, expires_at, personality_id, match_questions }: IntentionInput): IntentionInput {
-  return { category, objective, description, mode, group_size, topics, level, remote_ok, max_distance_km, availability, requirements, preferences, exclusions, priority, recurrence, autonomy, expires_at, personality_id, match_questions }
+export function editable({ category, objective, description, mode, group_size, topics, level, remote_ok, max_distance_km, availability, requirements, preferences, exclusions, priority, recurrence, autonomy, expires_at, match_questions }: IntentionInput): IntentionInput {
+  return { category, objective, description, mode, group_size, topics, level, remote_ok, max_distance_km, availability, requirements, preferences, exclusions, priority, recurrence, autonomy, expires_at, match_questions }
 }
 
-export function FirstIntention({ catalog, onStarted, clarify = false }: { catalog: Catalog; onStarted: (started: Started) => void; clarify?: boolean }) {
+export function FirstIntention({ catalog, onStarted }: { catalog: Catalog; onStarted: (started: Started) => void }) {
   const { me, go, goal: held, writeGoal: setDraft } = useFlow()
   const { data: agent } = useAgent()
   const client = useQueryClient()
   const list = useQuery({ queryKey: [...keys.intentions, 'onboarding'], queryFn: ({ signal }) => call(api.GET('/v1/intentions', { signal })) })
   const [editing, setEditing] = useState(false)
-  const [, clearVoice] = useDraft<unknown>(`${me.id}.voice`)
   const name = agent?.name ?? 'Pip'
   // A search saved on another device, or before a reload, is picked up again.
   const saved = list.data?.items.find(({ status }) => status === 'draft')
   const running = list.data?.items.find(({ status }) => status === 'active' || status === 'needs_input' || status === 'paused')
-  const state: Draft = held ?? (saved ? { part: 'review', text: '', draft: editable(saved), id: saved.id, understood: true } : { part: clarify ? 'choose' : 'skip', text: '' })
+  const state: Draft = held ?? (saved ? { part: 'review', text: '', draft: editable(saved), id: saved.id, understood: true } : { part: 'skip', text: '' })
   const category = catalog.categories.find(({ id }) => id === (state.draft?.category ?? state.category))
 
   const parse = useMutation({
-    mutationFn: async (text: string) => {
-      const preset = state.category ?? openings.find(([, idea]) => idea === text)?.[2]
-      // A refinement only needs the goal and ordinary search details.
-      const draft = state.part === 'review' ? { ...state.draft, match_questions: undefined } : preset ? { category: preset } : undefined
-      return call(api.POST('/v1/intentions/parse', { body: { text, ...(draft && { draft }) } }))
-    },
-    onSuccess: ({ draft, question, understood }) => {
-      setEditing(!understood)
-      const previous = state.draft
-      const next = previous && previous.category === draft.category
-        ? { ...draft, personality_id: previous.personality_id, match_questions: previous.match_questions, priority: previous.priority }
-        : draft
-      setDraft({ ...state, part: 'review', draft: next, question, understood })
-      if (!clarify && previous?.category !== draft.category) go('criteria')
+    mutationFn: (text: string) => parseGoal(state, text, true),
+    onSuccess: next => {
+      setEditing(!next.understood)
+      setDraft(next)
+      if (next.draft?.category !== state.draft?.category) go('criteria', true)
     },
   })
   const done = async (started: Started) => {
     await finishStep('intention', !started.objective)
-    clearVoice(null)
     setDraft(null)
     onStarted(started)
   }
@@ -93,10 +80,9 @@ export function FirstIntention({ catalog, onStarted, clarify = false }: { catalo
   const planIntro = category?.sensitive
     ? 'I’ll look privately for someone who’s also seeking a relationship. How does this sound?'
     : `I’d head to ${districtName(district?.name)} first. How does this sound?`
-  const Stage = clarify ? GuideStage : AgentStage
-  const stage = <Stage says={state.part === 'review' && category ? planIntro : 'Who would you like me to look for on the map?'} />
+  const stage = <AgentStage says={state.part === 'review' && category ? planIntro : 'Who would you like me to look for on the map?'} />
   if (list.isError && !list.data) return <Frame title="Your first search" stage={stage}><ErrorState error={list.error} onRetry={() => void list.refetch()} /></Frame>
-  if (!list.data || (!clarify && !agent)) return <Frame title="Your first search" stage={stage}><Loading label="Loading" className="space-y-3"><Skeleton className="h-28" /><Skeleton className="h-28" /></Loading></Frame>
+  if (!list.data || !agent) return <Frame title="Your first search" stage={stage}><Loading label="Loading" className="space-y-3"><Skeleton className="h-28" /><Skeleton className="h-28" /></Loading></Frame>
 
   if (running) {
     return (
@@ -122,40 +108,11 @@ export function FirstIntention({ catalog, onStarted, clarify = false }: { catalo
       </div>}>
       <p>{name} won’t start a search yet. You can add your first intention in Discoveries.</p>
       <div className="mt-5 flex flex-wrap gap-2">
-        <Button variant="secondary" onClick={() => go('welcome')}>Choose a goal now</Button>
+        <Button variant="secondary" onClick={() => go('criteria', true)}>Choose a goal now</Button>
         <Button variant="quiet" onClick={() => go('privacy')}>Change what I share</Button>
       </div>
     </Frame>
   )
-
-  if (state.part !== 'review') {
-    const back = () => { parse.reset(); go('about') }
-    const submit = () => parse.mutate(state.text.trim())
-    return (
-      <form noValidate onSubmit={(event) => { event.preventDefault(); if (state.text.trim()) submit() }}>
-        <Frame
-          part="describe" inlineFooter title={`What should ${name} look for first?`} stage={stage} onBack={back}
-          intro={category?.sensitive ? 'I’ll only look for people with an active relationship intention.' : undefined}
-          footer={
-            <div className="space-y-3">
-              <SaveProblem message={parse.error ? errorMessage(parse.error) : undefined} />
-              <Button type="submit" size="lg" block busy={parse.isPending} busyLabel={`${name} is reading`} disabled={!state.text.trim()}>Find matching questions</Button>
-            </div>
-          }
-        >
-          <TextArea label={`What should ${name} look for?`} rows={4} maxLength={1000} value={state.text} placeholder={category?.examples[0] ?? openings[0][1]} onChange={(event) => setDraft({ ...state, text: event.target.value })} />
-          <h2 className="mt-7 mb-3 font-bold">Or start from one of these</h2>
-          <ul className="grid gap-2.5">
-            {(category ? category.examples : openings.map(([, text]) => text)).map((example) => (
-              <li key={example}>
-                <button type="button" aria-label={`Use this example: ${example}`} onClick={() => setDraft({ ...state, text: example })} className={cx('min-h-13 w-full rounded-lg px-4.5 py-3 text-left leading-snug ring-1', state.text === example ? 'bg-moss-100 ring-moss-600' : 'bg-paper ring-ink/12 hover:bg-white')}>{example}</button>
-              </li>
-            ))}
-          </ul>
-        </Frame>
-      </form>
-    )
-  }
 
   const { draft = {}, question, understood } = state
   const complete = Boolean(draft.category && draft.objective)
@@ -164,7 +121,7 @@ export function FirstIntention({ catalog, onStarted, clarify = false }: { catalo
   return (
     <Frame
       part="review" inlineFooter title={complete ? 'Here’s my plan' : 'One more thing'} stage={stage}
-      onBack={complete ? undefined : () => go('welcome')}
+      onBack={complete ? undefined : () => go('criteria', true)}
       footer={complete && !needsCity ? (
         <div className="space-y-3">
           {invalid && <SaveProblem message="Check your match questions before starting." />}
@@ -188,10 +145,7 @@ export function FirstIntention({ catalog, onStarted, clarify = false }: { catalo
           <Segmented label="Priority for this search" value={String(draft.priority ?? 2)}
             onChange={value => setDraft({ ...state, draft: { ...draft, priority: Number(value) } })}
             options={[{ value: '1', label: 'Low' }, { value: '2', label: 'Normal' }, { value: '3', label: 'High' }]} />
-          <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={() => go('criteria', true)}>Edit match questions</Button>
-            <Button variant="secondary" onClick={() => go('voice', true)}>Edit personality</Button>
-          </div>
+          <Button variant="secondary" onClick={() => go('criteria', true)}>Edit intent</Button>
         </section>}
         {complete && <div className="flex flex-wrap gap-x-2">
           <Button variant="secondary" aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? 'Close changes' : 'Change the plan'}</Button>
@@ -205,7 +159,7 @@ export function FirstIntention({ catalog, onStarted, clarify = false }: { catalo
 }
 
 /** One question at a time. Times can be combined; everything else is one tap. */
-function Ask({ question, busy, optional, onAnswer }: { question: NonNullable<Question>; busy: boolean; optional: boolean; onAnswer: (value: string) => void }) {
+export function Ask({ question, busy, optional, onAnswer }: { question: NonNullable<Question>; busy: boolean; optional: boolean; onAnswer: (value: string) => void }) {
   const [picked, setPicked] = useState<string[]>([])
   const several = question.field === 'availability'
   const choices = question.choices.filter(({ value }, index, all) => all.findIndex((other) => other.value === value) === index)

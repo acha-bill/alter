@@ -1,16 +1,15 @@
 import type { OnboardingStep } from '@/lib/me'
 
 const access = {
-  welcome: 'eligibility', you: 'eligibility', about: 'about', place: 'about',
-  criteria: 'criteria', voice: 'voice', look: 'agent', name: 'agent',
-  privacy: 'privacy', intention: 'intention',
+  you: 'eligibility', about: 'about', place: 'about', criteria: 'criteria',
+  look: 'agent', name: 'agent', privacy: 'privacy', intention: 'intention',
 } as const satisfies Record<string, OnboardingStep>
 export type ScreenId = keyof typeof access
-const steps: OnboardingStep[] = ['eligibility', 'about', 'criteria', 'voice', 'agent', 'privacy', 'intention', 'done']
+const steps: OnboardingStep[] = ['eligibility', 'about', 'criteria', 'agent', 'privacy', 'intention', 'done']
 
 export function currentScreen(step: OnboardingStep): ScreenId {
   switch (step) {
-    case 'eligibility': return 'welcome'
+    case 'eligibility': return 'you'
     case 'agent': return 'look'
     case 'privacy':
     case 'done': return 'intention'
@@ -18,22 +17,19 @@ export function currentScreen(step: OnboardingStep): ScreenId {
   }
 }
 
-// Old check/result URLs land at the member's current checkpoint.
-export function resolveScreen(wanted: string | null, step: OnboardingStep, skipping: boolean): ScreenId {
+// Old tone links reopen the same intent, subject to the saved checkpoint.
+export function resolveScreen(wanted: string | null, step: OnboardingStep): ScreenId {
+  if (wanted === 'voice') wanted = 'criteria'
   const id = wanted && Object.hasOwn(access, wanted) ? wanted as ScreenId : currentScreen(step)
-  const screen = steps.indexOf(access[id]) > steps.indexOf(step) ? currentScreen(step) : id
-  if (skipping && (screen === 'criteria' || screen === 'voice')) return steps.indexOf(step) >= steps.indexOf('agent') ? 'look' : 'about'
-  return screen
+  return steps.indexOf(access[id]) > steps.indexOf(step) ? currentScreen(step) : id
 }
 
-export function previousScreen(id: ScreenId, skipping: boolean, step: OnboardingStep): ScreenId | null {
+export function previousScreen(id: ScreenId, step: OnboardingStep): ScreenId | null {
   switch (id) {
-    case 'welcome': return null
-    case 'you': return 'welcome'
+    case 'you': return null
     case 'about': return 'you'
     case 'criteria': return 'about'
-    case 'voice': return 'criteria'
-    case 'look': return skipping ? 'about' : 'voice'
+    case 'look': return 'criteria'
     case 'name': return 'look'
     case 'place': return step === 'intention' ? 'intention' : 'about'
     case 'privacy': return 'intention'
@@ -42,5 +38,5 @@ export function previousScreen(id: ScreenId, skipping: boolean, step: Onboarding
 }
 
 export const phases: Record<ScreenId, number> = {
-  welcome: 1, you: 2, about: 2, place: 2, criteria: 3, voice: 4, look: 5, name: 5, privacy: 6, intention: 6,
+  you: 1, about: 1, place: 1, criteria: 2, look: 3, name: 3, privacy: 4, intention: 4,
 }

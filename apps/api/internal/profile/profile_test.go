@@ -103,7 +103,7 @@ func TestOnboardingOrder(t *testing.T) {
 		t.Fatalf("eligibility without a name: %d", res.Status)
 	}
 	me := testkit.Call[profile.Me](t, e, m, "POST", "/v1/me/eligibility", map[string]string{"first_name": "Ada"}, 200)
-	order := []string{"about", "criteria", "voice", "agent", "privacy", "intention", "done"}
+	order := []string{"about", "criteria", "agent", "privacy", "intention", "done"}
 	supply := map[string]func(){
 		"agent": func() {
 			e.Exec(t, `INSERT INTO agents (profile_id, name, avatar_id, personality_id) VALUES ($1, 'Pip', 'moss', 'warm_encourager')`, me.ID)
@@ -387,7 +387,7 @@ func TestFinishWithoutSearchOrPersonalityQuiz(t *testing.T) {
 	e, _ := setup(t)
 	m := newcomer(e)
 	me := testkit.Call[profile.Me](t, e, m, "POST", "/v1/me/eligibility", map[string]string{"first_name": "Ari"}, 200)
-	for _, step := range []string{"about", "criteria", "voice"} {
+	for _, step := range []string{"about", "criteria"} {
 		testkit.Call[profile.Me](t, e, m, "POST", "/v1/me/onboarding", map[string]string{"step": step}, 200)
 	}
 	if r := e.Do(t, m, "POST", "/v1/me/onboarding", map[string]any{"step": "agent", "skip_intention": true}); r.Status != 422 {

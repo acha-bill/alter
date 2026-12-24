@@ -1,6 +1,7 @@
 package network_test
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
@@ -10,6 +11,7 @@ import (
 
 	"alter/internal/llm"
 	"alter/internal/match"
+	"alter/internal/network/networktest"
 	"alter/internal/platform/testkit"
 )
 
@@ -35,11 +37,11 @@ func TestIslandIntentBinding(t *testing.T) {
 			t.Fatal("more than one intent or wrong subject")
 		}
 		if in.ProfileID == a.ID.String() {
-			if in.Personality != "quiet_observer" || !slices.Equal(in.Questions, []string{q.Question}) {
-				t.Fatal("private criteria leaked or wrong voice")
+			if !slices.Equal(in.Questions, []string{q.Question}) {
+				t.Fatal("expected only approved question text")
 			}
-		} else if in.Personality != "straight_shooter" || len(in.Questions) != 0 {
-			t.Fatal("peer received owner's private criteria or voice")
+		} else if len(in.Questions) != 0 {
+			t.Fatal("peer received owner's private criteria")
 		}
 	}
 	if e.Count(t, `SELECT count(*) FROM island_seats WHERE encounter_id=$1 AND goal_revision=1 AND goal_id IN ($2,$3)`, id, ida, idb) != 2 {
@@ -54,10 +56,12 @@ func TestIslandIntentBinding(t *testing.T) {
 	e.Network.Island = fixedStop("pier")
 	finishWalk(t, e, prepareWalk(t, e))
 	for _, in := range writer.calls[4:] {
-		if in.MutualCategory != "dating" || in.Personality != "playful_sidekick" || len(in.Previous) > 0 || len(in.Questions) > 0 || in.Topic != "Cooking" {
+		if in.MutualCategory != "dating" || len(in.Previous) > 0 || len(in.Questions) > 0 || in.Topic != "Cooking" {
 			t.Fatal("fresh request overshadowed or previous context recalled")
 		}
 	}
+	// An old client changing the retired style should not create a new purpose.
+	e.Exec(t, `UPDATE intentions SET personality_id='curious_explorer' WHERE id=$1`, ida)
 	e.Clock.Advance(time.Hour)
 	e.Network.Island = fixedStop("market")
 	checkIsland(t, e.Network.Meet(t.Context()))
@@ -93,7 +97,7 @@ func TestIslandDatingReciprocity(t *testing.T) {
 	id := prepareWalk(t, e)
 	finishWalk(t, e, id)
 	for _, in := range e.Engine.(*testWriter).calls {
-		if in.MutualCategory != "dating" || in.Personality != "playful_sidekick" || len(in.Goals) != 1 || len(in.Questions) != 0 || strings.Contains(in.Goals[0], q.Answer) {
+		if in.MutualCategory != "dating" || len(in.Goals) != 1 || len(in.Questions) != 0 || strings.Contains(in.Goals[0], q.Answer) {
 			t.Fatal("unexpected relationship context")
 		}
 	}
@@ -113,7 +117,7 @@ func TestIslandRevisionRevokesInFlightReply(t *testing.T) {
 	e.Clock.Advance(16 * time.Minute)
 	writer := e.Engine.(*testWriter)
 	writer.next = func(in llm.TurnInput) (llm.TurnResult, error) {
-		e.Exec(t, `UPDATE intentions SET personality_id='quiet_observer' WHERE id=$1`, id)
+		e.Exec(t, `UPDATE intentions SET max_distance_km=max_distance_km+1 WHERE id=$1`, id)
 		return llm.TurnResult{Action: "continue", Body: uuid.NewString()}, nil
 	}
 	checkIsland(t, e.Network.Meet(t.Context()))
@@ -154,5 +158,30 @@ func TestIslandFollowupResumesPrivateMatching(t *testing.T) {
 	}
 	if e.Count(t, `SELECT count(*) FROM island_turns WHERE body ILIKE '%sunday%'`) != 0 || e.Count(t, `SELECT count(*) FROM discoveries WHERE to_jsonb(discoveries)::text ILIKE '%sunday%'`) != 0 {
 		t.Fatal("private answer appeared in dialogue or cards")
+	}
+}
+
+type discoveryRecorder struct {
+	llm.Engine
+	personalities []string
+}
+
+func (r *discoveryRecorder) ComposeDiscovery(ctx context.Context, in llm.DiscoveryInput) (llm.DiscoveryText, error) {
+	r.personalities = append(r.personalities, in.Persona.PersonalityID)
+	return r.Engine.ComposeDiscovery(ctx, in)
+}
+
+func TestDiscoveryKeepsMembersOwnAgentPersonality(t *testing.T) {
+	recorder := &discoveryRecorder{}
+	e := networktest.WithEngine(t, recorder)
+	recorder.Engine = e.Rules
+	a, b := e.Person(t, "Ana"), e.Person(t, "Ben")
+	e.Exec(t, `UPDATE agents SET personality_id='quiet_observer' WHERE profile_id=$1`, a.ID)
+	e.Exec(t, `UPDATE agents SET personality_id='curious_explorer' WHERE profile_id=$1`, b.ID)
+	w := match.Want{Category: "sports", Topics: []string{"hiking"}, PersonalityID: "straight_shooter"}
+	e.Want(t, b, w)
+	e.Explore(t, e.Want(t, a, w))
+	if !slices.Equal(recorder.personalities, []string{"quiet_observer", "curious_explorer"}) {
+		t.Fatal("discovery cards must use each member's private agent preference")
 	}
 }

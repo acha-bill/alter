@@ -2,17 +2,10 @@ import type { Schemas } from '@/lib/api/client'
 import type { IntentionInput } from './api'
 
 export type MatchQuestion = Schemas['MatchQuestion']
-export type Approach = Pick<IntentionInput, 'personality_id' | 'match_questions' | 'priority'>
-
-const defaults: Record<string, string> = {
-  dating: 'playful_sidekick', entrepreneurship: 'straight_shooter', professional_networking: 'straight_shooter',
-  travel: 'practical_planner', sports: 'practical_planner', fitness: 'practical_planner', shared_activities: 'practical_planner',
-  learning: 'curious_explorer', creative_collaboration: 'curious_explorer',
-}
+export type Approach = Pick<IntentionInput, 'match_questions' | 'priority'>
 
 export function approachFor(draft: IntentionInput): Required<Approach> {
   return {
-    personality_id: draft.personality_id || defaults[draft.category ?? ''] || 'warm_encourager',
     match_questions: draft.match_questions ?? [],
     priority: draft.priority ?? 2,
   }
@@ -53,7 +46,7 @@ export function questionError(item: MatchQuestion, questions: MatchQuestion[]) {
   const answers = item.acceptable.map(key).filter(Boolean)
   if (new Set(answers).size !== answers.length) return 'Use each answer only once.'
   if (item.required && !answers.length) return 'Add an answer you’d accept or choose Preferred.'
-  if (!item.ask && !item.answer.trim() && !answers.length) return 'Add your answer, choose what you’d accept or allow this question in conversation.'
+  if (!item.ask && !item.answer.trim() && !answers.length) return 'Add your answer, choose what works for you or allow a follow-up.'
 }
 
 export function needsReview(value: Approach) {

@@ -495,7 +495,7 @@ components:
     Lines: {type: array, items: {type: string}}
     Visibility: {enum: [private, matching, ask, shareable, restricted]}
     Autonomy: {enum: [selective, balanced, exploratory]}
-    OnboardingStep: {enum: [eligibility, about, criteria, voice, agent, privacy, intention, done]}
+    OnboardingStep: {enum: [eligibility, about, criteria, agent, privacy, intention, done]}
     MemoryCategory: {enum: [identity, background, interests, personality, objectives, availability, relationships, experiences, preferences, boundaries, feedback]}
     AvailabilitySlot: {enum: [weekday_morning, weekday_afternoon, weekday_evening, sat_morning, sat_afternoon, sat_evening, sun_morning, sun_afternoon, sun_evening]}
     Allowance: {type: object, required: [used, limit, resets_at], properties: {used: {type: integer}, limit: {type: [integer, 'null'], description: null means no fixed limit}, resets_at: {type: [string, 'null'], format: date-time}}}
@@ -608,11 +608,11 @@ components:
         answer: {type: string, maxLength: 120, description: An empty answer means unknown.}
         acceptable: {type: array, maxItems: 8, items: {type: string, minLength: 1, maxLength: 120}}
         required: {type: boolean}
-        ask: {type: boolean}
+        ask: {type: boolean, description: Only allows the question text to be raised when an answer is missing. Existing answers are always compared privately.}
     IntentionInput:
       type: object
       properties:
-        personality_id: {type: string, description: The catalog personality used when pursuing this intention.}
+        personality_id: {type: string, description: Legacy catalog field. Ignored in agent conversations., deprecated: true}
         match_questions: {type: array, maxItems: 8, items: {$ref: '#/components/schemas/MatchQuestion'}}
         category: {type: string}
         objective: {type: string, maxLength: 200}

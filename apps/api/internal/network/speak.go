@@ -102,9 +102,9 @@ func (s *Service) contextForTurn(ctx context.Context, tx pgx.Tx, c chatState) (t
 	in.ProfileID = me.String()
 	in.IntroductionPriority = s.Config.IntroductionPriority
 	in.Retry = c.Attempts > 0
-	if err := tx.QueryRow(ctx, `SELECT a.personality_id,COALESCE(w.stops[2:4],'{}') FROM agents a
+	if err := tx.QueryRow(ctx, `SELECT COALESCE(w.stops[2:4],'{}') FROM agents a
  LEFT JOIN island_walks w ON w.agent_id=a.id AND w.stops[1]=$2
- WHERE a.profile_id=$1`, me, c.Place).Scan(&in.Personality, &in.RecentStops); err != nil {
+ WHERE a.profile_id=$1`, me, c.Place).Scan(&in.RecentStops); err != nil {
 		return t, err
 	}
 	// Earlier walks can include several stops that now share one venue.
@@ -178,7 +178,6 @@ func (s *Service) contextForTurn(ctx context.Context, tx pgx.Tx, c chatState) (t
 	if goal, ok := selected.goals[me]; ok {
 		t.Goals = []uuid.UUID{goal.id}
 		in.Goals = []string{goal.label}
-		in.Personality = goal.personality
 		in.Questions = goal.questions
 		if len(selected.goals) == 2 {
 			in.MutualCategory = c.Category

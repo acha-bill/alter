@@ -203,7 +203,6 @@ async function newcomer(page: Page, city = 'Toronto'): Promise<{ name: string; s
   await send('PATCH', '/me', { area_label: `${city}, Ontario, Canada`, timezone: 'America/Toronto' })
   await step('about')
   await step('criteria')
-  await step('voice')
   await send('PUT', '/agent', { name: 'Fern', avatar_id: 'moss', personality_id: 'dry_wit' })
   await step('agent')
   await step('privacy')

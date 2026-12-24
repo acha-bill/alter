@@ -4,7 +4,6 @@ import Link from 'next/link'
 import { Banner, ButtonLink, cx, EmptyState, ErrorState, Icon, Loading, Page, Skeleton } from '@/components'
 import { useIntentions, useMyAgent, type Allowance, type Intention, type MyAgent } from './api'
 import { AgentSays, PlaceWindow, Section, useCategory } from './parts'
-import { useVoice } from './approach-editor'
 import { isOver, report, statusWords } from './words'
 
 export function IntentionsScreen() {
@@ -22,7 +21,7 @@ export function IntentionsScreen() {
   return (
     <Page
       title="Intentions"
-      intro={`An intention tells ${agent.name === 'Your agent' ? 'your agent' : agent.name} who to look for. Set a personality and private match questions for each search.`}
+      intro={`An intention tells ${agent.name === 'Your agent' ? 'your agent' : agent.name} who to look for. Each intention has its own matching criteria.${intentions.data?.capacity.limit === 1 ? ' You can run one at a time.' : ''}`}
       action={open && <ButtonLink href="/intentions/new" icon="plus">New intention</ButtonLink>}
     >
       {intentions.isPending ? (
@@ -100,7 +99,6 @@ const actions: Partial<Record<Intention['status'], string>> = {
 
 function Card({ intention, agent }: { intention: Intention; agent: MyAgent }) {
   const category = useCategory(intention.category)
-  const voice = useVoice(intention)
   const count = intention.match_questions?.length ?? 0
   const live = intention.status === 'active' && !agent.paused
   return (
@@ -111,8 +109,7 @@ function Card({ intention, agent }: { intention: Intention; agent: MyAgent }) {
           <p className="text-[0.9375rem] text-bark">{category?.label ?? 'Intention'}</p>
           <h3 className="display text-[1.5rem] sm:text-[1.75rem]">{intention.objective}</h3>
           <p className="mt-2 flex flex-wrap items-center gap-2 text-sm font-bold text-moss-800">
-            {voice && <span className="rounded-full bg-moss-100 px-3 py-1">{voice.name}</span>}
-            {count > 0 && <span>{count} match {count === 1 ? 'question' : 'questions'}</span>}
+            {count > 0 && <span className="rounded-full bg-moss-100 px-3 py-1">{count} match {count === 1 ? 'question' : 'questions'}</span>}
             {intention.priority === 3 && <span className="text-clay-700">High priority</span>}
           </p>
         </div>

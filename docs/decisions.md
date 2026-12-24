@@ -10,8 +10,8 @@ The following decisions require further design, technical or commercial explorat
 |---|---|
 | Product name | Undecided |
 | Brand identity | Undecided |
-| Character options | 12 avatars and 12 personalities, chosen independently. Start with Pip or choose another personality, appearance and name. Each intention has its own editable personality. |
-| First search | Start with a goal, then set up the human profile, private criteria and the voice for that goal. Choose appearance and name before review. A member can also finish without starting a search. |
+| Character options | Choose a name and appearance. The 12 personality options apply to private interactions with your agent. World conversations use the selected intent and approved topics. |
+| First search | Set up the human profile, then create an intent with its own goal and private matching criteria. Choose appearance and name before review. A member can also finish without starting a search. |
 | Character generation | Higgsfield, soft 3D illustrated style. Sprite sheets instead of video to control cost |
 | World visual direction | High-resolution isometric 2D artwork, no pixel art |
 | Final district names | Working concepts established |

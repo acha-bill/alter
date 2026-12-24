@@ -652,6 +652,8 @@ func (s *Service) prepare(ctx context.Context, q db.Querier, v investigation, a,
 	}{{a, b, res.A, "outgoing"}, {b, a, res.B, "incoming"}} {
 		c := card{profile: x.me.ID, direction: x.direction, reasons: []match.Reason{}, gaps: []string{}, open: []string{}}
 		c.input = llm.DiscoveryInput{ProfileID: v.Seeker.String(), Person: x.them.Name, Serendipitous: x.me.Want == nil}
+		// This card is addressed to the member. Only the agent's private-chat
+		// personality applies here, never a legacy intention-specific voice.
 		if err := q.QueryRow(ctx, `SELECT name, personality_id FROM agents WHERE profile_id = $1`, x.me.ID).
 			Scan(&c.input.Persona.AgentName, &c.input.Persona.PersonalityID); err != nil {
 			return nil, err
@@ -659,9 +661,6 @@ func (s *Service) prepare(ctx context.Context, q db.Querier, v investigation, a,
 		c.agent = c.input.Persona.AgentName
 		if x.me.Want != nil {
 			c.want, c.input.Objective = &x.me.Want.ID, x.me.Want.Objective
-			if x.me.Want.PersonalityID != "" {
-				c.input.Persona.PersonalityID = x.me.Want.PersonalityID
-			}
 		}
 		for _, k := range res.Shared {
 			if k.State == match.Met {
