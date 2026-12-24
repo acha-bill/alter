@@ -114,6 +114,7 @@ Goal: the complete product, running end to end with `docker compose up --build`.
 | [x] V48 | V47 | Make the notification quiet-hours test reliable before the first release. | Repeat the snooze test three times and run the Go suite. |
 | [x] V49 | V48 | Publish the first release through GitHub and verify all four Railway deployments. | Match deployment IDs to the workflow and check public HTTP and WebSocket responses. |
 | [x] V50 | V49 | Offer private push alerts for background updates and fall back to opted-in email. | Exercise device consent and removal, quiet hours, provider failures, privacy and the PWA worker. |
+| [x] V51 | V50 | Enable the free transactional sender in production. | Verify DNS, a restricted sending key, one approved delivery, and the production email option. |
 
 ## Needs from the user
 
@@ -121,7 +122,6 @@ Nothing here blocks local building. Each item is needed only before real people 
 
 | Item | Why |
 |---|---|
-| Transactional email provider | Cloudflare currently allows verified recipients only. Member email requires approval for Workers Paid or a sender with another provider. |
 | Stripe account | Payments. Test mode works without live activation |
 | Person who handles safety reports | The queue needs an owner before invitations |
 | Legal review of terms, privacy and retention | Public notices describe product behavior. Legal review remains unverified. |
@@ -195,6 +195,7 @@ Nothing here blocks local building. Each item is needed only before real people 
 | V47 | Verified | GitHub's tag-only production environment holds a Railway production project token. Both workflows passed actionlint. Eleven offline cases covered service order, exact deployment IDs, failures and site checks. |
 | V48 | Verified | Tested a change to quiet hours before advancing the simulated clock, so River's real-time snooze stays in the future. Three consecutive checks, all 31 Go packages and go vet passed. Production code is unchanged. |
 | V49 | Verified | [v0.1.0](https://github.com/acha-bill/alter/actions/runs/51632823988) deployed api, worker, web and gateway from the tagged source. All four deployment IDs matched Railway. The homepage, health, production configuration, anonymous denial and WebSocket upgrade passed through Cloudflare. |
-| V50 | Verified locally | The encrypted push worker and email adapters passed controlled provider tests, including expired subscriptions and fallback. Chrome displayed a generic notification from a simulated push. Six browser checks and 250 web tests passed. Private delivery credentials are excluded from account exports and removed on deletion. No real member messages were sent. |
+| V50 | Verified | [v0.1.1](https://github.com/acha-bill/alter/actions/runs/51634980007) deployed all four services. A synthetic account in an isolated database and a real River job delivered an encrypted alert to a fresh Chrome profile on the live site. No duplicate email was queued. Six browser checks, 250 web tests and 31 Go packages passed. Account exports exclude device credentials. Deletion removes them immediately. |
+| V51 | Verified | Cloudflare DNS verifies the dedicated Resend sender. The key is limited to sending from that domain and stored only on api and worker. Resend reported the single approved test delivered. The web app exposes email preferences. Tracking is off. |
 
 The earlier three-screen prototype and its evidence are preserved in commit `b0bf897`.

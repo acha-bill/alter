@@ -16,7 +16,7 @@ Only tags can use the GitHub `production` environment. To rotate access, create 
 
 ## What only the owner can do
 
-- Open and pay for the Railway, Supabase, Resend, Stripe and OpenAI accounts. Turn on two-step sign-in for each one.
+- Manage the Railway, Supabase, Resend, Stripe and OpenAI accounts. Turn on two-step sign-in for each one.
 - Keep the domain registration and Cloudflare account secure. Keep the Google ownership TXT record in DNS.
 - Copy each secret from its service into Railway. Never put one in the repository, a chat or a screenshot.
 - Set spending limits on OpenAI and Railway.
@@ -201,12 +201,12 @@ For [Cloudflare Email Sending](https://developers.cloudflare.com/email-service/p
 
 ## Resend
 
-1. Add your domain in Resend. A subdomain such as `mail.alter.example` protects the reputation of the main one.
-2. Copy the DNS records that Resend shows. Wait until it says verified.
-3. Add a DMARC record.
-4. Turn off open and click tracking. Members were not told about it.
-5. Create two keys: one for the API and one for Supabase.
-6. Send yourself a sign-up email and a notification. Check that they do not land in spam. Test the unsubscribe link.
+Production uses Resend Free for backup notifications. Its [transactional quota](https://resend.com/docs/knowledge-base/account-quotas-and-limits) is 100 emails per UTC day and 3,000 per month. Monitor usage before inviting more members. The inbox and Web Push remain available if the provider refuses mail.
+
+1. Keep `notify.sayhiforme.com` verified. Cloudflare hosts the DKIM, return-path and DMARC records. Keep the mail CNAMEs DNS-only.
+2. Leave open and click tracking off.
+3. Restrict the sending key to that subdomain. Store it on api and worker only. Google sign-in needs no Resend key.
+4. After rotation, verify one approved delivery and the production email setting. Use a controlled account for unsubscribe tests.
 
 ## Stripe
 
