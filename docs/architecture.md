@@ -81,7 +81,11 @@ Owners implement these first, with exactly these names, so other domains can com
 
 Members move through About you, Your intent, Your agent and Review. The API advances through eligibility, about, criteria, agent, privacy, intention and done. Each checkpoint is idempotent. Members can decide later, create their agent and confirm `skip_intention` at the final checkpoint. Migration 0019 moves unfinished voice checkpoints to criteria. Links to the old voice step reopen the combined intent step when permitted.
 
-The goal and matching questions belong to one private intention draft. Its ID survives edits. Incomplete work stays in session storage scoped to the member. Only the goal goes to the parser for suggestions. Every saved check contributes to reciprocal matching, regardless of follow-up permission. The final confirmation activates the search under the normal plan limit. A legacy intention personality ID has no effect on agent conversations or matching. Private chat uses the member’s agent preference.
+The goal and matching questions belong to one private intention draft. Its ID survives edits. Incomplete work stays in session storage scoped to the member. Only the goal goes to the parser for suggestions. Every saved check contributes to reciprocal matching, regardless of follow-up permission. The final confirmation activates the search under the normal plan limit.
+
+For an authored question the API requires an answer the matcher can compare, plus either a list of acceptable answers or explicit `accept_any`. A private response from Agent updates is stored with `answer_only` when it adds a new question. Only the API may create that marker. A member may keep the response unchanged, remove it, or set their own preferences to turn it into an authored question. Neither flag imposes a preference or triggers a follow-up. Old incomplete values never imply consent to accept any answer. The API validates new criteria, changed lists and draft activation without stopping older active searches.
+
+A legacy intention personality ID has no effect on agent conversations or matching. Private chat uses the member’s agent preference.
 
 ## Agent runtime and statistics
 

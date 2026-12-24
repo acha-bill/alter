@@ -79,6 +79,8 @@ it('explains compatibility in the main panel before the questions and restores i
   fireEvent.click(button(question))
   expect(panel.queryByText(/goes both ways/)).toBeNull()
   fireEvent.click(button('Long-term'))
+  expect(button('Done with this question')).toBeDisabled()
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Long-term' }))
   fireEvent.click(button('Done with this question'))
   expect(panel.getByText(/goes both ways/)).toAppearBefore(button(question))
 })
@@ -102,7 +104,7 @@ it('allows the agent to clarify a suggested question but keeps edited wording pr
   expect(screen.queryByRole('button', { name: 'Meet my agent' })).toBeNull()
   expect(done()).toBeDisabled()
   expect(screen.queryByText(/If their answer is missing|follow-up|Keep private|Match settings/i)).toBeNull()
-  expect(screen.getByText('Add your answer or choose what you’d accept.')).toBeVisible()
+  expect(screen.getByRole('checkbox', { name: 'Any answer is fine' })).not.toBeChecked()
   expect(screen.getByText(askNotice)).toBeVisible()
   expect(screen.getByRole('radio', { name: 'Preferred' })).toBeChecked()
   fireEvent.click(button('Engineering'))
@@ -112,7 +114,7 @@ it('allows the agent to clarify a suggested question but keeps edited wording pr
   expect(done()).toBeEnabled()
   expect(screen.queryByRole('button', { name: 'Meet my agent' })).toBeNull()
   expect(patch).toHaveBeenLastCalledWith(expect.objectContaining({
-    match_questions: [{ question, answer: 'Engineering', acceptable: ['Sales'], required: true, ask: true }],
+    match_questions: [expect.objectContaining({ question, answer: 'Engineering', acceptable: ['Sales'], required: true, ask: true })],
   }))
   fireEvent.click(button('Edit question'))
   fireEvent.change(screen.getByRole('textbox', { name: 'Your question' }), { target: { value: 'What role do you prefer?' } })
@@ -150,6 +152,41 @@ it('restores the next action when a question is closed, removed or completed', (
   expect(button('Meet my agent')).toBeEnabled()
   fireEvent.click(button(question))
   fireEvent.click(button('Long-term'))
+  fireEvent.click(button(question))
+  expect(button('Meet my agent')).toBeDisabled()
+  expect(screen.queryByText('Any answer is fine')).toBeNull()
+  fireEvent.click(button(question))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Long-term' }))
+  fireEvent.click(button('Done with this question'))
+  expect(button('Meet my agent')).toBeEnabled()
+})
+
+it('requires a personal answer even when the member explicitly welcomes any answer', async () => {
+  const { next } = setup('sports')
+  fireEvent.click(button('What pace of play do you enjoy?'))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Any answer is fine' }))
+  expect(button('Done with this question')).toBeDisabled()
+  expect(screen.queryByRole('radio', { name: 'Required' })).toBeNull()
+  expect(screen.queryByText(askNotice)).toBeNull()
+  fireEvent.click(button('Casual'))
+  fireEvent.click(button('Done with this question'))
+  expect(screen.getByText('Any answer is fine')).toBeVisible()
+  fireEvent.click(button('Meet my agent'))
+  await waitFor(() => expect(next).toHaveBeenCalledWith('look'))
+  expect(vi.mocked(saveGoal).mock.calls[0]?.[0].draft?.match_questions?.[0]).toMatchObject({
+    answer: 'Casual', acceptable: [], accept_any: true, required: false,
+  })
+})
+
+it('keeps an old answer without a preference incomplete until the member chooses one', () => {
+  const question = 'How often would you like to meet?'
+  setup('friendship', [{ question, answer: 'Weekly', acceptable: [], required: false, ask: false }])
+  expect(button('Meet my agent')).toBeDisabled()
+  expect(screen.queryByText(/^(?:Preferred · )?Any answer(?: is fine)?$/i)).toBeNull()
+  fireEvent.click(button(question))
+  expect(screen.getByRole('checkbox', { name: 'Any answer is fine' })).not.toBeChecked()
+  expect(button('Done with this question')).toBeDisabled()
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Monthly' }))
   fireEvent.click(button('Done with this question'))
   expect(button('Meet my agent')).toBeEnabled()
 })

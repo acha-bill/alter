@@ -60,11 +60,12 @@ export function IntentCriteria({ fromReview = false }: { fromReview?: boolean })
     },
   })
   const busy = parse.isPending || save.isPending
-  const incomplete = ready && needsReview(value, true)
+  const incomplete = ready && needsReview(value)
   const editingQuestion = ready && open !== null
+  const current = editingQuestion ? value.match_questions?.[open] : undefined
   const title = ready ? 'What matters in a match?' : showing ? 'Let’s clarify your goal' : 'What’s your goal?'
   const prompt = ready
-    ? editingQuestion && value.match_questions?.[open]?.ask
+    ? current?.ask && !current.accept_any
       ? 'I may ask their agent this question if needed. Your answers stay private.'
       : 'Tell me your answer and what you’d accept. I’ll check both privately.'
     : showing ? 'A little more detail will help me pick the right questions.' : 'I can help you find a date, a co-founder or a new friend.'

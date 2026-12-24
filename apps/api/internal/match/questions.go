@@ -16,6 +16,8 @@ type Question struct {
 	Acceptable []string `json:"acceptable"`
 	Required   bool     `json:"required"`
 	Ask        bool     `json:"ask"`
+	AcceptAny  bool     `json:"accept_any,omitempty"`
+	AnswerOnly bool     `json:"answer_only,omitempty"` // Private response collected in Agent updates.
 }
 
 // AnswerKnown excludes statements of uncertainty and explicit refusals.
@@ -108,6 +110,11 @@ func compareQuestions(mine, theirs *Want, view *View, t *tally) bool {
 		return true
 	}
 	for _, q := range mine.MatchQuestions {
+		// These answers can satisfy the other person's criteria, but impose
+		// no preference and never warrant a follow-up in this direction.
+		if q.AcceptAny || q.AnswerOnly {
+			continue
+		}
 		key := q.Key()
 		answer := ""
 		canAnswer := theirs != nil && len(theirs.MatchQuestions) < 8

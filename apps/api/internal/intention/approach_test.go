@@ -58,7 +58,7 @@ func TestIntentApproachLifecycle(t *testing.T) {
 func TestPrivateQuestionsStayWithTheirDraft(t *testing.T) {
 	e := networktest.New(t)
 	me := e.Person(t, "Ana")
-	q := match.Question{Question: "What pace do you prefer?", Answer: "Steady", Acceptable: []string{}, Ask: false}
+	q := match.Question{Question: "What pace do you prefer?", Answer: "Steady", Acceptable: []string{}, AcceptAny: true}
 	base := body{"category": "sports", "objective": "Find a tennis partner", "topics": []string{"tennis"}, "personality_id": "dry_wit", "match_questions": []match.Question{q}}
 	result := testkit.Call[struct{ Draft intention.Intention }](t, e.Env, me, "POST", "/v1/intentions/parse", body{"text": "Saturday mornings", "draft": base}, 200)
 	if result.Draft.PersonalityID != "dry_wit" || !reflect.DeepEqual(result.Draft.MatchQuestions, []match.Question{q}) {
@@ -77,7 +77,7 @@ func TestApproachValidation(t *testing.T) {
 	me := e.Person(t, "Ana")
 	d := draft(t, e, me, tennis)
 	path := "/v1/intentions/" + d.ID.String()
-	q := match.Question{Question: "What do you enjoy?", Answer: "", Acceptable: []string{}, Ask: true}
+	q := match.Question{Question: "What do you enjoy?", Answer: "Tennis", Acceptable: []string{"Squash"}, Ask: true}
 	bad := func(name string, payload body) {
 		t.Helper()
 		r := e.Do(t, me, "PATCH", path, payload)
@@ -96,8 +96,8 @@ func TestApproachValidation(t *testing.T) {
 		"too many options":  func(q *match.Question) { q.Acceptable = make([]string, 9) },
 		"blank option":      func(q *match.Question) { q.Acceptable = []string{" "} },
 		"long answer":       func(q *match.Question) { q.Answer = strings.Repeat("é", 121) },
-		"missing condition": func(q *match.Question) { q.Required = true },
-		"empty":             func(q *match.Question) { q.Ask = false },
+		"missing condition": func(q *match.Question) { q.Acceptable = []string{}; q.Required = true },
+		"empty":             func(q *match.Question) { q.Answer = ""; q.Acceptable = []string{}; q.Ask = false },
 	} {
 		v := q
 		update(&v)
@@ -139,4 +139,73 @@ func TestDatingNeedsVerifiedEmail(t *testing.T) {
 	d := draft(t, e, me, body{"category": "dating", "objective": "Find a partner"})
 	e.Exec(t, `UPDATE profiles SET email_verified_at=NULL WHERE id=$1`, me.ID)
 	act(t, e, me, d, "activate", 403)
+}
+
+func TestMatchingQuestionsRequireBothSides(t *testing.T) {
+	e := networktest.New(t)
+	me := e.Person(t, "Ana")
+	d := draft(t, e, me, tennis)
+	path := "/v1/intentions/" + d.ID.String()
+	base := match.Question{Question: "Which days work for you?", Answer: "Saturday", Acceptable: []string{"Sunday"}, Ask: true}
+	for name, change := range map[string]func(*match.Question){
+		"no answer":              func(q *match.Question) { q.Answer = "   " },
+		"uncertain":              func(q *match.Question) { q.Answer = "Not sure" },
+		"declined":               func(q *match.Question) { q.Answer = "Prefer not to say" },
+		"ask only":               func(q *match.Question) { q.Answer = ""; q.Acceptable = []string{} },
+		"no preference selected": func(q *match.Question) { q.Acceptable = []string{} },
+		"any without answer":     func(q *match.Question) { q.Answer = ""; q.Acceptable = []string{}; q.AcceptAny = true },
+		"required and any":       func(q *match.Question) { q.Required = true; q.Acceptable = []string{}; q.AcceptAny = true },
+		"list and any":           func(q *match.Question) { q.AcceptAny = true },
+		"forged response":        func(q *match.Question) { q.Ask = false; q.Acceptable = []string{}; q.AnswerOnly = true },
+	} {
+		q := base
+		change(&q)
+		payload := body{"category": "sports", "objective": "Find a tennis partner", "match_questions": []match.Question{q}}
+		for method, url := range map[string]string{"POST": "/v1/intentions", "PATCH": path} {
+			if r := e.Do(t, me, method, url, payload); r.Status != 422 {
+				t.Errorf("%s %s status %d, want 422", method, name, r.Status)
+			}
+		}
+	}
+	if e.Count(t, `SELECT count(*) FROM intentions WHERE match_questions <> '[]'`) != 0 {
+		t.Fatal("invalid criteria persisted")
+	}
+	base.Acceptable, base.AcceptAny = []string{}, true
+	updated := testkit.Call[intention.Intention](t, e.Env, me, "PATCH", path, body{"match_questions": []match.Question{base}}, 200)
+	base.Ask = false
+	if !reflect.DeepEqual(updated.MatchQuestions, []match.Question{base}) {
+		t.Fatal("an explicit any answer preference should be saved without requesting a follow-up")
+	}
+	act(t, e, me, d, "activate", 200)
+	goal, active, err := match.LoadWant(t.Context(), e.Deps.DB, d.ID, e.Clock.Now())
+	if err != nil || !active || !reflect.DeepEqual(goal.MatchQuestions, updated.MatchQuestions) {
+		t.Fatal("worker lost the explicit any-answer preference")
+	}
+}
+
+func TestLegacyQuestionNeedsCompletionBeforeActivation(t *testing.T) {
+	e := networktest.New(t)
+	me := e.Person(t, "Ana")
+	d := draft(t, e, me, tennis)
+	path := "/v1/intentions/" + d.ID.String()
+	q := match.Question{Question: "How often would you play?", Answer: "Weekly", Acceptable: []string{}}
+	e.Exec(t, `UPDATE intentions SET match_questions=$1 WHERE id=$2`, []match.Question{q}, d.ID)
+	act(t, e, me, d, "activate", 422)
+	q.Acceptable, q.Answer = []string{"Weekly"}, ""
+	e.Exec(t, `UPDATE intentions SET match_questions=$1 WHERE id=$2`, []match.Question{q}, d.ID)
+	act(t, e, me, d, "activate", 422)
+	if e.Count(t, `SELECT count(*) FROM intentions WHERE id=$1 AND status='draft'`, d.ID) != 1 {
+		t.Fatal("invalid draft became active")
+	}
+	// A prior deployment may already have activated such a search.
+	e.Exec(t, `UPDATE intentions SET status='active' WHERE id=$1`, d.ID)
+	original := testkit.Call[intention.Intention](t, e.Env, me, "PATCH", path, body{"priority": 1}, 200)
+	if !reflect.DeepEqual(original.MatchQuestions, []match.Question{q}) {
+		t.Fatal("unrelated edit invented an answer or accepted preference")
+	}
+	if r := e.Do(t, me, "PATCH", path, body{"match_questions": original.MatchQuestions}); r.Status != 422 {
+		t.Fatal("incomplete criteria resubmitted as a new choice")
+	}
+	q.Answer = "Monthly"
+	testkit.Call[intention.Intention](t, e.Env, me, "PATCH", path, body{"match_questions": []match.Question{q}}, 200)
 }

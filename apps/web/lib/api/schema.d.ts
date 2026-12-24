@@ -1423,12 +1423,16 @@ export interface components {
             label: string;
             topic?: string | null;
         };
-        /** @description Only the question text may be raised in conversation when ask is true. Answers and accepted values are private. */
+        /** @description Each selected question needs a personal answer and either one or more acceptable answers or explicit accept_any. Only the question text may be raised in conversation when ask is true. Answers and accepted values are private. */
         MatchQuestion: {
             question: string;
-            /** @description An empty answer means unknown. */
+            /** @description A personal answer is required on authored questions. Older incomplete records may have an empty answer. */
             answer: string;
             acceptable: string[];
+            /** @description Explicitly accepts any answer. Requires empty acceptable and required false. This question has no effect on the owner's ranking and never prompts a follow-up. */
+            accept_any?: boolean;
+            /** @description Server-issued private answer from Agent updates. May only be echoed unchanged on the original intent. Omit when converting to a matching criterion. */
+            answer_only?: boolean;
             required: boolean;
             /** @description Only allows the question text to be raised when an answer is missing. Existing answers are always compared privately. */
             ask: boolean;

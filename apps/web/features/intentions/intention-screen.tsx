@@ -65,7 +65,7 @@ function Draft({ intention, agent, onLeaving }: { intention: Intention; agent: M
   const toast = useToast()
   const { change, obstacle, category } = useSteps(intention, agent)
   const [changes, setChanges] = useState<Approach>()
-  const invalid = changes && needsReview(changes)
+  const invalid = needsReview(changes ?? intention)
   const save = useMutation({
     mutationFn: () => call(api.PATCH('/v1/intentions/{id}', {
       params: { path: { id: intention.id } }, body: cleanApproach(changes!),

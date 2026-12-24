@@ -130,9 +130,9 @@ func TestIslandRevisionRevokesInFlightReply(t *testing.T) {
 func TestIslandFollowupResumesPrivateMatching(t *testing.T) {
 	e, a, b := islandPair(t)
 	e.Engine.(*testWriter).Engine = e.Rules
-	q := match.Question{Question: "Which day works for a walk?", Acceptable: []string{"Sunday"}, Ask: true, Required: true}
+	q := match.Question{Question: "Which day works for a walk?", Answer: "Sunday", Acceptable: []string{"Sunday"}, Ask: true, Required: true}
 	w := match.Want{Category: "sports", Topics: []string{"hiking"}, Objective: "Find a hiking partner"}
-	e.Want(t, b, w)
+	goal := e.Want(t, b, w)
 	w.MatchQuestions = []match.Question{q}
 	e.Want(t, a, w)
 	e.Clock.Advance(16 * time.Minute)
@@ -159,6 +159,32 @@ func TestIslandFollowupResumesPrivateMatching(t *testing.T) {
 	if e.Count(t, `SELECT count(*) FROM island_turns WHERE body ILIKE '%sunday%'`) != 0 || e.Count(t, `SELECT count(*) FROM discoveries WHERE to_jsonb(discoveries)::text ILIKE '%sunday%'`) != 0 {
 		t.Fatal("private answer appeared in dialogue or cards")
 	}
+
+	// This was another member's question. Keeping the response cannot force
+	// this member to choose preferences of their own, or to tell anyone else.
+	endpoint := "/v1/intentions/" + goal.String()
+	type criteria struct {
+		Items []match.Question `json:"match_questions"`
+	}
+	saved := testkit.Call[criteria](t, e.Env, b, "GET", endpoint, nil, 200)
+	if len(saved.Items) != 1 || !saved.Items[0].AnswerOnly || saved.Items[0].AcceptAny || saved.Items[0].Ask || saved.Items[0].Required || len(saved.Items[0].Acceptable) != 0 {
+		t.Fatal("private reply was turned into a matching preference")
+	}
+	testkit.Call[criteria](t, e.Env, b, "PATCH", endpoint, saved, 200)
+	for _, change := range []func(*match.Question){
+		func(q *match.Question) { q.Ask = true },
+		func(q *match.Question) { q.AcceptAny = true },
+		func(q *match.Question) { q.Answer = "Tuesday" },
+		func(q *match.Question) { q.Question = "Which day works for tennis?" },
+		func(q *match.Question) { q.Acceptable = []string{"Monday"} },
+	} {
+		row := saved.Items[0]
+		change(&row)
+		if r := e.Do(t, b, "PATCH", endpoint, criteria{Items: []match.Question{row}}); r.Status != 422 {
+			t.Fatalf("an altered private response was accepted, status %d", r.Status)
+		}
+	}
+	testkit.Call[criteria](t, e.Env, b, "PATCH", endpoint, criteria{Items: []match.Question{}}, 200)
 }
 
 type discoveryRecorder struct {

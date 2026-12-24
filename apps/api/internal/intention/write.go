@@ -46,8 +46,7 @@ func (f *field[T]) UnmarshalJSON(b []byte) error {
 	return d.Decode(f.value)
 }
 
-// Distinguish a deliberately unanswered question or a false permission from
-// a malformed request that left out part of the matching rule.
+// Distinguish an explicit false or empty list from a missing field.
 type questionList []match.Question
 
 func (qs *questionList) UnmarshalJSON(b []byte) error {
@@ -57,6 +56,8 @@ func (qs *questionList) UnmarshalJSON(b []byte) error {
 		Acceptable []string `json:"acceptable"`
 		Required   *bool    `json:"required"`
 		Ask        *bool    `json:"ask"`
+		AcceptAny  bool     `json:"accept_any"`
+		AnswerOnly bool     `json:"answer_only"`
 	}
 	d := json.NewDecoder(bytes.NewReader(b))
 	d.DisallowUnknownFields()
@@ -71,7 +72,10 @@ func (qs *questionList) UnmarshalJSON(b []byte) error {
 		if q.Question == nil || q.Answer == nil || q.Acceptable == nil || q.Required == nil || q.Ask == nil {
 			return errors.New("incomplete matching question")
 		}
-		(*qs)[i] = match.Question{Question: *q.Question, Answer: *q.Answer, Acceptable: q.Acceptable, Required: *q.Required, Ask: *q.Ask}
+		(*qs)[i] = match.Question{
+			Question: *q.Question, Answer: *q.Answer, Acceptable: q.Acceptable,
+			Required: *q.Required, Ask: *q.Ask, AcceptAny: q.AcceptAny, AnswerOnly: q.AnswerOnly,
+		}
 	}
 	return nil
 }
@@ -123,6 +127,11 @@ func (in input) apply(i *Intention) error {
 	if in.Category.value != nil && *in.Category.value != i.Category {
 		i.PersonalityID = ""
 		i.MatchQuestions = nil
+	}
+	if in.MatchQuestions.value != nil {
+		if err := checkSelections(*in.MatchQuestions.value, i.MatchQuestions); err != nil {
+			return err
+		}
 	}
 	putNullable(&i.GroupSize, in.GroupSize)
 	putNullable(&i.Level, in.Level)
@@ -252,6 +261,37 @@ func (s *Service) check(ctx context.Context, i *Intention) error {
 	return nil
 }
 
+// checkSelections applies to user-authored criteria and draft activation.
+// Separate it from general safety checks so unrelated edits and private
+// answers can still be saved on an active search created under the old rules.
+func checkSelections(qs, saved []match.Question) error {
+	for j := range qs {
+		q := &qs[j]
+		if q.AnswerOnly {
+			// Only the match-answer endpoint may introduce a private response.
+			// An owner editing their intent can keep it unchanged or remove it.
+			if q.AcceptAny || q.Required || q.Ask || len(q.Acceptable) != 0 || !slices.ContainsFunc(saved, func(old match.Question) bool {
+				return old.AnswerOnly && old.Question == q.Question && old.Answer == q.Answer
+			}) {
+				return httpx.Invalid("Keep a private response unchanged or remove it and add your own question.")
+			}
+			continue
+		}
+		if !q.AnswerKnown() {
+			return httpx.Invalid("Give your own answer to each matching question or remove the question.")
+		}
+		if q.AcceptAny {
+			if q.Required || len(q.Acceptable) != 0 {
+				return httpx.Invalid("Choose specific answers or accept any answer. A required question needs specific answers.")
+			}
+			q.Ask = false
+		} else if len(q.Acceptable) == 0 {
+			return httpx.Invalid("Choose at least one answer you’d accept or select “Any answer is fine”.")
+		}
+	}
+	return nil
+}
+
 func checkQuestions(qs []match.Question) error {
 	if len(qs) > 8 {
 		return httpx.Invalid("Use up to 8 matching questions for this intention.")
@@ -270,9 +310,6 @@ func checkQuestions(qs []match.Question) error {
 		seen[q.Key()] = true
 		if len(q.Acceptable) > 8 || q.Acceptable == nil || q.Required && len(q.Acceptable) == 0 {
 			return httpx.Invalid("List up to 8 acceptable answers. Required questions need at least one.")
-		}
-		if !q.Ask && q.Answer == "" && len(q.Acceptable) == 0 {
-			return httpx.Invalid("Add an answer, choose acceptable answers or allow your agent to ask this question.")
 		}
 		if strings.ContainsRune(q.Question, 0) || profile.TooPrecise(q.Question) || !llm.SafeQuestion(q.Question) {
 			return httpx.Invalid("Use a question without contact details, addresses or instructions to the agent.")
@@ -627,6 +664,11 @@ func (s *Service) Change(ctx context.Context, tx pgx.Tx, me, id uuid.UUID, actio
 		return i, httpx.Conflict("invalid_transition", conflictText(i.Status, action))
 	}
 	now := s.Clock()
+	if action == Activate {
+		if err := checkSelections(i.MatchQuestions, nil); err != nil {
+			return i, err
+		}
+	}
 	if to == "active" {
 		if i.ExpiresAt != nil && !i.ExpiresAt.After(now) {
 			return i, httpx.Conflict("end_date_passed", "The end date has passed. Choose a later one first.")

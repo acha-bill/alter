@@ -231,11 +231,13 @@ test('legacy quiz and tone links keep the current intent and its saved choices',
   const relationship = 'What kind of relationship are you looking for?'
   await tap(page, relationship)
   await page.getByRole('button', { name: 'Long-term', exact: true }).click()
+  await page.getByRole('checkbox', { name: 'Any answer is fine', exact: true }).check()
   await tap(page, 'Done with this question')
   for (const old of ['check', 'voice']) {
     await page.goto('/onboarding?at=' + old)
     await heading(page, 'What matters in a match?')
     await expect(page.getByText('Your answer · Long-term')).toBeVisible()
+    await expect(page.getByText(/Any answer is fine/i)).toBeVisible()
   }
   await tap(page, 'Back')
   await heading(page, 'Tell me about yourself')

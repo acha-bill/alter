@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useState } from 'react'
 import { Button, ButtonLink, ConfirmAction, Icon, Skeleton } from '@/components'
+import { needsReview } from '@/features/intentions/approach'
 import { ApproachSummary } from '@/features/intentions/approach-editor'
 import { CapacityReached } from '@/features/intentions/capacity'
 import { levelOf, visibilityOf } from '@/features/memories/copy'
@@ -52,16 +53,18 @@ function IntentionCard({ id, agent }: { id: string; agent: Agent }) {
       </Link>
     )
   }
+  const incomplete = needsReview(found)
   const full = isApiError(start.error) && start.error.status === 402
   const limit = { message: errorMessage(start.error), limit: isApiError(start.error) ? start.error.allowance?.limit : undefined }
   return (
     <DraftSummary draft={found} category={category?.label}>
       <div className="mt-4 space-y-3">
         <ApproachSummary value={found} />
+        {incomplete && <p>Finish or remove incomplete match questions before starting.</p>}
         <Link className="link inline-flex min-h-11 items-center font-bold" href={`/intentions/${id}`}>Edit matching criteria</Link>
         {start.error && !full && <SaveProblem message={errorMessage(start.error)} />}
         <div className="flex flex-wrap gap-2.5">
-          <Button busy={start.isPending} busyLabel="Starting" onClick={() => start.mutate()}>Start looking</Button>
+          <Button disabled={incomplete} busy={start.isPending} busyLabel="Starting" onClick={() => start.mutate()}>Start looking</Button>
           <ButtonLink variant="secondary" href={`/intentions/${id}/edit`}>Change details</ButtonLink>
         </div>
         <p className="text-[0.9375rem] text-bark">Nothing has started. If you leave it, it stays a draft under Intentions.</p>

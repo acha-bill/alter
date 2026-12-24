@@ -194,3 +194,34 @@ func TestPrivateQuestionsCountRegardlessOfAskPermission(t *testing.T) {
 		right.Want.MatchQuestions[0].Answer = "Singles"
 	}
 }
+
+func TestNeutralQuestionsStillAnswerPeerCriteria(t *testing.T) {
+	cat, err := catalog.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := match.New(cat)
+	near := 100.0
+	side := func() match.Side {
+		return match.Side{Want: &match.Want{Category: "sports", Topics: []string{"tennis"}, MaxDistanceKM: 25}}
+	}
+	a, b := side(), side()
+	compare := func() match.Result { return m.CompareForEncounter("sports", a, b, &near) }
+	baseline := compare()
+	for _, anyAnswer := range []bool{true, false} {
+		q := match.Question{Question: "Which day works for you?", Answer: "Sunday", Acceptable: []string{}, AcceptAny: anyAnswer, AnswerOnly: !anyAnswer, Ask: true}
+		a.Want.MatchQuestions = []match.Question{q}
+		b.Want.MatchQuestions = nil
+		if r := compare(); !r.OK || len(r.A.Questions) != 0 || r.A.PendingRequired || r.Score != baseline.Score {
+			t.Fatal("neutral answer should not trigger a prompt, change ranking or block an introduction")
+		}
+		b.Want.MatchQuestions = []match.Question{{Question: q.Question, Answer: "Saturday", Acceptable: []string{"Sunday"}, Required: true}}
+		if !compare().OK {
+			t.Fatal("the other person's required preference should still use the answer")
+		}
+		b.Want.MatchQuestions[0].Acceptable = []string{"Friday"}
+		if compare().OK {
+			t.Fatal("the other person's mismatch cannot be overridden")
+		}
+	}
+}

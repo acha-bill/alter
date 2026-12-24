@@ -50,7 +50,7 @@ func TestIntentQuestionFollowupRemainsPrivate(t *testing.T) {
 	if updates(t, e, me, "").Counts.Pending != 0 || updates(t, e, me, "").Counts.Chats != 1 {
 		t.Fatal("answer should clear pending state without revoking transcript")
 	}
-	if e.Count(t, `SELECT count(*) FROM intentions WHERE id=$1 AND match_questions->0->>'answer'='7 hours' AND match_questions->0->>'ask'='false'`, a) != 1 {
+	if e.Count(t, `SELECT count(*) FROM intentions WHERE id=$1 AND match_questions->0->>'answer'='7 hours' AND match_questions->0->>'ask'='false' AND match_questions->0->>'answer_only'='true' AND NOT (match_questions->0 ? 'accept_any')`, a) != 1 {
 		t.Fatal("answer missing or shared")
 	}
 	if r := e.Do(t, me, "POST", path, answer); r.Status != 404 {
@@ -66,7 +66,7 @@ func TestIntentQuestionFollowupRemainsPrivate(t *testing.T) {
 	}
 	// Editing the intent directly must also retire an equivalent prompt.
 	e.Exec(t, `UPDATE island_seats SET match_followup=$2 WHERE goal_id=$1`, a, q)
-	edit := map[string]any{"match_questions": []any{map[string]any{"question": "How many hours can you commit per week?", "answer": "8 hours", "acceptable": []string{}, "required": false, "ask": false}}}
+	edit := map[string]any{"match_questions": []any{map[string]any{"question": "How many hours can you commit per week?", "answer": "8 hours", "acceptable": []string{}, "accept_any": true, "required": false, "ask": false}}}
 	if r := e.Do(t, me, "PATCH", "/v1/intentions/"+a.String(), edit); r.Status != 200 {
 		t.Fatal("editing private answer", r.Status)
 	}

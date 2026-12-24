@@ -289,6 +289,9 @@ func (s *Service) parse(ctx context.Context, r *http.Request) (any, error) {
 				d.PersonalityID = in.Draft.PersonalityID
 			}
 			d.MatchQuestions = in.Draft.MatchQuestions
+			if err := checkSelections(d.MatchQuestions, nil); err != nil {
+				return nil, err
+			}
 			if err := checkQuestions(d.MatchQuestions); err != nil {
 				return nil, err
 			}

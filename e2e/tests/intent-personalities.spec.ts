@@ -6,6 +6,8 @@ import { compatibilityIntro, reviewPlan, showQuestions } from '../support/onboar
 
 test.use({ trace: 'off', screenshot: 'off' })
 
+type Check = { question: string; answer: string; acceptable: string[]; accept_any?: boolean; required: boolean; ask: boolean }
+
 const relationship = 'What kind of relationship are you looking for?'
 const askNotice = 'I may ask their agent this question if needed. Your answers stay private.'
 const venture = 'Which part of the business would you lead?'
@@ -43,10 +45,17 @@ for (const scenario of scenarios) {
     await expect(page.getByText(/If their answer is missing|Match settings|Keep private|follow-up/i)).toHaveCount(0)
     await expect(page.getByText(askNotice)).toBeVisible()
     await expect(page.getByRole('radio', { name: 'Preferred', exact: true })).toBeChecked()
+    const any = page.getByRole('checkbox', { name: 'Any answer is fine', exact: true })
+    await expect(any).not.toBeChecked()
     await click(scenario.answer)
+    await expect(done).toBeDisabled()
+    await click(scenario.question)
+    await expect(advance).toBeDisabled()
+    await click(scenario.question)
     await page.getByRole('radio', { name: 'Required', exact: true }).check()
     await expect(done).toBeDisabled()
     await page.getByRole('checkbox', { name: scenario.accept, exact: true }).check()
+    await expect(any).not.toBeChecked()
     await expect(done).toBeEnabled()
     await expect(advance).toBeHidden()
     await expect(page.getByRole('radio', { name: /Keep private|Allow follow-up/ })).toHaveCount(0)
@@ -79,7 +88,7 @@ for (const scenario of scenarios) {
 
     const api = await apiFor(page)
     const { items, capacity } = await api('GET', '/v1/intentions') as {
-      items: { id: string; category: string; match_questions: { question: string; answer: string; acceptable: string[]; required: boolean; ask: boolean }[] }[]
+      items: { id: string; category: string; match_questions: Check[] }[]
       capacity: { used: number; limit: number }
     }
     expect(capacity).toMatchObject({ used: 1, limit: 1 })
@@ -87,7 +96,7 @@ for (const scenario of scenarios) {
     expect(items[0]?.category).toBe(scenario.category)
     const q = items[0]?.match_questions[0]
     expect(q?.question === scenario.question && q?.answer === scenario.answer && q.acceptable.length === 1 &&
-      q.acceptable[0] === scenario.accept && q.required && q.ask === true).toBe(true)
+      q.acceptable[0] === scenario.accept && !q.accept_any && q.required && q.ask === true).toBe(true)
 
     if (scenario.category === 'dating') {
       const { id } = await api('POST', '/v1/intentions', { category: 'entrepreneurship', objective: 'Find a cofounder for a café project' })
@@ -100,6 +109,73 @@ for (const scenario of scenarios) {
     }
   })
 }
+
+test('any answer is an explicit preference that survives review and can be replaced in the app', async ({ page }) => {
+  test.setTimeout(90_000)
+  await enter(page)
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
+  const any = page.getByRole('checkbox', { name: 'Any answer is fine', exact: true })
+  const specific = page.getByRole('checkbox', { name: 'Long-term', exact: true })
+  const done = page.getByRole('button', { name: 'Done with this question' })
+  const required = page.getByRole('radio', { name: 'Required', exact: true })
+  await page.getByLabel('First name').fill('Ari')
+  await click('Continue')
+  await expect(page.getByRole('heading', { name: 'Tell me about yourself' })).toBeVisible()
+  await click('Continue')
+  await showQuestions(page, { example: 'Dating' })
+  await click(relationship)
+  await any.check()
+  await expect(done).toBeDisabled()
+  await expect(required).toBeHidden()
+  await click('Long-term')
+  await expect(done).toBeEnabled()
+  await any.uncheck()
+  await expect(done).toBeDisabled()
+  await specific.check()
+  await required.check()
+  await any.check()
+  await expect(required).toBeHidden()
+  await expect(specific).not.toBeChecked()
+  await expectNoSidewaysScroll(page)
+  await expectAccessible(page)
+  await done.click()
+  await page.reload()
+  await expect(page.getByText('Your answer · Long-term')).toBeVisible()
+  await expect(page.getByText('Any answer is fine', { exact: true })).toBeVisible()
+  await click('Meet my agent')
+  await reviewPlan(page)
+  await expect(page.getByText('Any answer is fine', { exact: true })).toBeVisible()
+  await click('Look online instead')
+  await click('Send Pip out')
+  await expect(page.getByRole('heading', { name: 'Pip is out in the World' })).toBeVisible()
+
+  const api = await apiFor(page)
+  const { items } = await api('GET', '/v1/intentions') as { items: { id: string; match_questions: Check[] }[] }
+  expect(items).toHaveLength(1)
+  const intent = items[0]!
+  const q = intent.match_questions[0]
+  expect(q?.question === relationship && q.answer === 'Long-term' && q.accept_any === true &&
+    q.acceptable.length === 0 && !q.required && !q.ask).toBe(true)
+
+  await page.goto(`/intentions/${intent.id}/edit`)
+  await click(relationship)
+  await expect(any).toBeChecked()
+  await any.uncheck()
+  await expect(specific).not.toBeChecked()
+  const save = page.getByRole('button', { name: 'Save changes' })
+  await expect(done).toBeDisabled()
+  await expect(save).toBeDisabled()
+  await any.check()
+  await specific.check()
+  await expect(any).not.toBeChecked()
+  await done.click()
+  await save.click()
+  await expect(page).toHaveURL(`/intentions/${intent.id}`)
+  const updated = await api('GET', '/v1/intentions/' + intent.id) as { match_questions: Check[] }
+  const changed = updated.match_questions[0]
+  expect(changed?.answer === 'Long-term' && !changed.accept_any &&
+    changed.acceptable.length === 1 && changed.acceptable[0] === 'Long-term').toBe(true)
+})
 
 test('a fresh tab resumes the saved goal and private criteria before activation', async ({ page, context }) => {
   test.setTimeout(90_000)
@@ -115,8 +191,15 @@ test('a fresh tab resumes the saved goal and private criteria before activation'
   await page.getByLabel('Your question').fill(question)
   await expect(page.getByText(askNotice)).toHaveCount(0)
   await expect(page.getByText(/If their answer is missing|Keep private|follow-up/i)).toHaveCount(0)
-  await page.getByLabel('Your answer').fill('Written notes')
+  const done = page.getByRole('button', { name: 'Done with this question' })
   await page.getByLabel('Answers you’d accept').fill('Live review')
+  await expect(done).toBeDisabled()
+  await page.getByLabel('Your answer').fill('   ')
+  await expect(done).toBeDisabled()
+  await page.getByLabel('Your answer').fill('Not sure')
+  await expect(done).toBeDisabled()
+  await page.getByLabel('Your answer').fill('Written notes')
+  await expect(done).toBeEnabled()
   await page.getByRole('radio', { name: 'Required', exact: true }).check()
   await click('Done with this question')
   await click('Meet my agent')
@@ -149,6 +232,7 @@ test('changing the goal replaces its questions and follow-up permissions before 
   await showQuestions(page, { example: 'Dating' })
   await click(relationship)
   await click('Long-term')
+  await page.getByRole('checkbox', { name: 'Long-term', exact: true }).check()
   await click('Done with this question')
   await click('Meet my agent')
   await reviewPlan(page)

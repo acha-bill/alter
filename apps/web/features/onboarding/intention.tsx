@@ -116,7 +116,7 @@ export function FirstIntention({ catalog, onStarted }: { catalog: Catalog; onSta
 
   const { draft = {}, question, understood } = state
   const complete = Boolean(draft.category && draft.objective)
-  const invalid = needsReview(draft, true)
+  const invalid = needsReview(draft)
   const needsCity = complete && !me.has_location && !draft.remote_ok
   return (
     <Frame

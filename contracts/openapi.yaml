@@ -601,12 +601,14 @@ components:
     Term: {type: object, required: [label], properties: {label: {type: string, maxLength: 120}, topic: {type: [string, 'null']}}}
     MatchQuestion:
       type: object
-      description: Only the question text may be raised in conversation when ask is true. Answers and accepted values are private.
+      description: Each selected question needs a personal answer and either one or more acceptable answers or explicit accept_any. Only the question text may be raised in conversation when ask is true. Answers and accepted values are private.
       required: [question, answer, acceptable, required, ask]
       properties:
         question: {type: string, minLength: 1, maxLength: 160}
-        answer: {type: string, maxLength: 120, description: An empty answer means unknown.}
+        answer: {type: string, maxLength: 120, description: A personal answer is required on authored questions. Older incomplete records may have an empty answer.}
         acceptable: {type: array, maxItems: 8, items: {type: string, minLength: 1, maxLength: 120}}
+        accept_any: {type: boolean, description: Explicitly accepts any answer. Requires empty acceptable and required false. This question has no effect on the owner's ranking and never prompts a follow-up.}
+        answer_only: {type: boolean, description: Server-issued private answer from Agent updates. May only be echoed unchanged on the original intent. Omit when converting to a matching criterion.}
         required: {type: boolean}
         ask: {type: boolean, description: Only allows the question text to be raised when an answer is missing. Existing answers are always compared privately.}
     IntentionInput:

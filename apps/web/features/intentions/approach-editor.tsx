@@ -73,7 +73,24 @@ export function MatchQuestionsEditor({ value, onChange: update, guided }: {
       </div>}
       {questions.map((question, i) => {
         if (guided && open !== null && i !== open) return null
-        const error = questionError(question, questions, !!guided)
+        const remove = <IconButton icon="close" label={`Remove question ${i + 1}`} onClick={() => {
+          update(questions.filter((_, index) => i !== index))
+          setOpen(null)
+        }} />
+        if (question.answer_only) return (
+          <div key={i} className="rounded-lg bg-paper p-4 ring-1 ring-ink/10">
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-bold">{question.question}</p>
+              {remove}
+            </div>
+            <AnswerSummary item={question} onboarding={!!guided} />
+            <Button variant="secondary" className="mt-3" onClick={() => {
+              update(questions.map((q, index) => index === i ? { ...q, answer_only: undefined } : q))
+              setOpen(i)
+            }}>Set match preferences</Button>
+          </div>
+        )
+        const error = questionError(question, questions)
         const editing = open === i
         const suggested = ideas.find(([text]) => text === question.question)?.slice(1) ?? []
         return (
@@ -83,7 +100,7 @@ export function MatchQuestionsEditor({ value, onChange: update, guided }: {
                 <Icon name="forward" size={16} className={editing ? 'shrink-0 rotate-90' : 'shrink-0'} />
                 {question.question || 'New question'}
               </button>
-              <IconButton icon="close" label={`Remove question ${i + 1}`} onClick={() => { update(questions.filter((_, index) => i !== index)); setOpen(null) }} />
+              {remove}
             </div>
             {editing ? <QuestionEditor onboarding={!!guided} item={question} options={suggested} onChange={next => update(questions.map((q, index) => index === i ? next : q))} /> : <AnswerSummary item={question} onboarding={!!guided} />}
             {error && <p className="mt-3 text-[0.9375rem] leading-snug text-bark" role="status">{error}</p>}
@@ -135,7 +152,10 @@ function QuestionEditor({ item, options, onChange, onboarding }: { onboarding: b
   const selected = answers.filter((a, i) => i !== typing && options.includes(a))
   const custom = answers.filter((a, i) => i === typing || !options.includes(a))
   if (!options.length && !custom.length) custom.push('')
-  const updateCustom = (items: string[]) => onChange({ ...item, acceptable: [...selected, ...items] })
+  function chooseAnswers(acceptable: string[]) {
+    onChange({ ...item, acceptable, accept_any: undefined })
+  }
+  const updateCustom = (items: string[]) => chooseAnswers([...selected, ...items])
   return (
     <div className={onboarding ? "space-y-3" : "space-y-4"}>
       {!editPrompt
@@ -154,24 +174,36 @@ function QuestionEditor({ item, options, onChange, onboarding }: { onboarding: b
             {!writeAnswer && <Button variant="quiet" onClick={() => setWriteAnswer(true)}>Write my answer</Button>}
           </div>
         </fieldset>}
-        {(!options.length || writeAnswer) && <TextField label={options.length ? 'In your own words' : 'Your answer'} optional value={item.answer} maxLength={120}
+        {(!options.length || writeAnswer) && <TextField label={options.length ? 'In your own words' : 'Your answer'} value={item.answer} maxLength={120}
           onChange={e => onChange({ ...item, answer: e.target.value })} />}
       </div>
       <div className={onboarding ? "space-y-2 border-t border-ink/10 pt-3" : "space-y-2 rounded-lg bg-moss-50 p-3 sm:p-4"}>
         {!!options.length && <ChoiceGroup multiple layout="wrap" legend={onboarding ? "Answers you’d accept" : "What works for you in a match?"}
           className={onboarding ? '[&_[data-choice]]:min-h-11 [&_[data-choice]]:px-3 [&_[data-choice]]:py-2 [&_[data-choice]]:shadow-none' : undefined}
-          hint={item.required ? 'Pick at least one answer you’d accept.' : onboarding ? 'Leave blank if any answer works.' : 'Pick all that fit. Leave blank if you’re open to any answer.'} value={selected}
-          onChange={values => onChange({ ...item, acceptable: [...values, ...custom] })}
+          hint="Choose all that work for you." value={selected}
+          onChange={values => chooseAnswers([...values, ...custom])}
           options={choices.map(option => ({ ...option, disabled: answers.length >= 8 && !selected.includes(option.value) }))} />}
         {custom.map((answer, i) => <div key={i} className="flex items-end gap-2">
-          <TextField className="min-w-0 flex-1" optional={!item.required || selected.length > 0 || custom.length > 1} label={options.length ? 'Another answer you’d accept' : i === 0 ? 'Answers you’d accept' : `Accepted answer ${i + 1}`} maxLength={120} value={answer}
+          <TextField className="min-w-0 flex-1" required={!item.accept_any && !selected.length && custom.length === 1} label={options.length ? 'Another answer you’d accept' : i === 0 ? 'Answers you’d accept' : `Accepted answer ${i + 1}`} maxLength={120} value={answer}
             onChange={e => { setTyping(selected.length + i); updateCustom(custom.map((a, j) => i === j ? e.target.value : a)) }}
             onBlur={() => setTyping(null)} />
           {(answer || custom.length > 1 || options.length > 0) && <IconButton icon="close" label={`Remove accepted answer ${i + 1}`} onClick={() => updateCustom(custom.filter((_, j) => j !== i))} />}
         </div>)}
-        {answers.length < 8 && !custom.some(a => !a.trim()) && <Button variant="quiet" icon="plus" onClick={() => updateCustom([...custom, ''])}>Add another answer</Button>}
+        <div className="flex flex-wrap items-center gap-x-4">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 font-bold">
+            <input type="checkbox" className="size-5 shrink-0 accent-moss-700" checked={!!item.accept_any}
+              onChange={event => {
+                setTyping(null)
+                onChange({ ...item, accept_any: event.target.checked || undefined, acceptable: [], required: false })
+              }} />
+            Any answer is fine
+          </label>
+          {!item.accept_any && answers.length < 8 && !custom.some(a => !a.trim()) && <Button variant="quiet" icon="plus" onClick={() => updateCustom([...custom, ''])}>Add another answer</Button>}
+        </div>
       </div>
-      <div className="space-y-4">
+      {item.accept_any ? (
+        <p className="text-[0.9375rem] leading-snug text-bark">Your answer still helps check their preferences. Their answer won’t affect who your agent suggests.</p>
+      ) : <div className="space-y-4">
         <div className="border-t border-ink/10 pt-3">
           <p className="mb-2 font-bold">How much does this matter?</p>
           <Segmented label="How much does this matter?" value={item.required ? 'must' : 'prefer'}
@@ -194,17 +226,21 @@ function QuestionEditor({ item, options, onChange, onboarding }: { onboarding: b
                 : 'I’ll check existing answers privately. I won’t bring up the question with their agent.'}
           </p>
         </div>}
-      </div>
+      </div>}
     </div>
   )
 }
 
 function AnswerSummary({ item, onboarding }: { item: MatchQuestion; onboarding: boolean }) {
+  const accepted = item.acceptable.filter(a => a.trim()).join(' or ')
   return (
     <div className="space-y-1 text-[0.9375rem] text-bark">
       <p>Your answer · {item.answer.trim() || 'Not answered'}</p>
-      <p>{item.required ? 'Required' : 'Preferred'} · {item.acceptable.filter(a => a.trim()).join(' or ') || 'Any answer'}</p>
-      {!onboarding && <p>{item.ask ? 'Follow-up allowed' : 'No follow-up'}</p>}
+      {item.answer_only ? <p>Private answer from Agent updates</p>
+        : item.accept_any ? <p>Any answer is fine</p>
+        : accepted ? <p>{item.required ? 'Required' : 'Preferred'} · {accepted}</p>
+        : <p>No preference selected yet</p>}
+      {!onboarding && !item.answer_only && !item.accept_any && <p>{item.ask ? 'Follow-up allowed' : 'No follow-up'}</p>}
     </div>
   )
 }

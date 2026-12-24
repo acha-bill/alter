@@ -39,27 +39,42 @@ export function suggestions(category?: string): Idea[] {
 
 export const newQuestion = (question = ''): MatchQuestion => ({ question, answer: '', acceptable: [], required: false, ask: false })
 
-export function questionError(item: MatchQuestion, questions: MatchQuestion[], onboarding = false) {
+// Keep this in sync with match.Question.AnswerKnown. An unknown answer
+// cannot be compared with the other person's preferences.
+function knownAnswer(answer: string) {
+  const text = answer.trim().toLowerCase().replace(/\s+/g, ' ').replace(/[?.!]+$/, '').trim().replaceAll('’', "'")
+  return !!text && !['unknown', 'not sure', "i don't know", 'prefer not to say', 'prefer not to answer',
+    'rather not say', "i'd rather not say", 'decline to answer'].includes(text)
+}
+
+export function questionError(item: MatchQuestion, questions: MatchQuestion[]) {
   const key = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase()
   if (!item.question.trim()) return 'Write a question or remove it.'
   if (questions.filter(q => key(q.question) === key(item.question)).length > 1) return 'Use each question only once.'
   const answers = item.acceptable.map(key).filter(Boolean)
-  if (new Set(answers).size !== answers.length) return 'Use each answer only once.'
-  if (item.required && !answers.length) return 'Add an answer you’d accept or choose Preferred.'
-  if (!item.answer.trim() && !answers.length) {
-    if (onboarding) return 'Add your answer or choose what you’d accept.'
-    if (!item.ask) return 'Add your answer, choose what works for you or allow a follow-up.'
+  // A saved private reply may also be a refusal. Only check answer quality
+  // when the member turns it into their own criterion.
+  if (item.answer_only) {
+    if (item.required || item.ask || item.accept_any || answers.length) return 'Set match preferences to use this as a criterion.'
+    return
   }
+  if (!knownAnswer(item.answer)) return 'Give your answer or remove this question.'
+  if (item.accept_any) {
+    if (item.required || answers.length) return 'Choose specific answers or accept any answer.'
+    return
+  }
+  if (!answers.length) return 'Choose an answer you’d accept or select “Any answer is fine”.'
+  if (new Set(answers).size !== answers.length) return 'Use each answer only once.'
 }
 
-export function needsReview(value: Approach, onboarding = false) {
+export function needsReview(value: Approach) {
   const questions = value.match_questions ?? []
-  return questions.some(q => questionError(q, questions, onboarding))
+  return questions.some(q => questionError(q, questions))
 }
 
 export function cleanApproach(draft: IntentionInput): Required<Approach> {
   const approach = approachFor(draft)
   return { ...approach, match_questions: approach.match_questions.map(q => ({
-    ...q, question: q.question.trim(), answer: q.answer.trim(), acceptable: q.acceptable.map(a => a.trim()).filter(Boolean),
+    ...q, ask: !q.accept_any && q.ask, question: q.question.trim(), answer: q.answer.trim(), acceptable: q.acceptable.map(a => a.trim()).filter(Boolean),
   })) }
 }

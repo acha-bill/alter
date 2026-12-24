@@ -71,7 +71,7 @@ func (s *Service) matchAnswer(ctx context.Context, r *http.Request) (any, error)
 		if i.Status != "active" {
 			return httpx.Conflict("not_active", "This intention is no longer active.")
 		}
-		extra := match.Question{Question: question, Answer: *in.Answer.value, Acceptable: []string{}}
+		extra := match.Question{Question: question, Answer: *in.Answer.value, Acceptable: []string{}, AnswerOnly: true}
 		found := false
 		for j, existing := range i.MatchQuestions {
 			if existing.Key() != extra.Key() {

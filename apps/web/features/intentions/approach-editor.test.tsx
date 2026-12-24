@@ -4,7 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import type { IntentionInput } from './api'
 import { approachFor, cleanApproach, needsReview, newQuestion, suggestions } from './approach'
-import { ApproachEditor } from './approach-editor'
+import { ApproachEditor, ApproachSummary } from './approach-editor'
 
 const { post } = vi.hoisted(() => ({ post: vi.fn() }))
 vi.mock('@/lib/api/client', () => ({ api: { POST: post }, call: (request: unknown) => request }))
@@ -40,6 +40,8 @@ it('uses every answer and keeps follow-up permission independent from the matchi
   expect(question).toHaveAccessibleDescription('Casual · Open to either · Long-term')
   fireEvent.click(question)
   fireEvent.click(screen.getByRole('button', { name: 'Long-term' }))
+  expect(needsReview(current())).toBe(true)
+  expect(screen.getByRole('button', { name: 'Done with this question' })).toBeDisabled()
   fireEvent.click(screen.getByRole('radio', { name: 'Required' }))
   expect(needsReview(current())).toBe(true)
   fireEvent.click(screen.getByRole('checkbox', { name: 'Open to either' }))
@@ -82,14 +84,18 @@ it('explains a missing required answer on a private custom question', () => {
   expect(screen.getByText(/Without an answer that fits/)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Done with this question' })).toBeDisabled()
   fireEvent.change(screen.getByRole('textbox', { name: 'Answers you’d accept' }), { target: { value: 'Goalkeeper' } })
+  expect(screen.getByRole('button', { name: 'Done with this question' })).toBeDisabled()
+  const own = screen.getByRole('textbox', { name: 'Your answer' })
+  expect(own).toBeRequired()
+  fireEvent.change(own, { target: { value: 'Forward' } })
   fireEvent.click(screen.getByRole('button', { name: 'Done with this question' }))
   expect(screen.getByText('Required · Goalkeeper')).toBeInTheDocument()
-  expect(current().match_questions?.[0]).toMatchObject({ answer: '', acceptable: ['Goalkeeper'], required: true, ask: false })
+  expect(current().match_questions?.[0]).toMatchObject({ answer: 'Forward', acceptable: ['Goalkeeper'], required: true, ask: false })
 })
 
 it('keeps suggested questions optional and passes only category and objective to suggestions', async () => {
   const goal = { category: 'entrepreneurship', objective: 'Find a cofounder' }
-  const current = open({ ...goal, match_questions: [{ ...newQuestion('One question?'), answer: 'Private value' }] })
+  const current = open({ ...goal, match_questions: [{ ...newQuestion('One question?'), answer: 'Private value', acceptable: ['Private preference'] }] })
   post.mockResolvedValue({ items: ['Which role would you prefer?'] })
   fireEvent.click(screen.getByRole('button', { name: 'Suggest questions for my goal' }))
   const suggestion = await screen.findByRole('button', { name: 'Which role would you prefer?' })
@@ -97,6 +103,7 @@ it('keeps suggested questions optional and passes only category and objective to
   expect(current().match_questions).toHaveLength(1)
   fireEvent.click(suggestion)
   expect(current().match_questions?.[1]).toEqual(newQuestion('Which role would you prefer?'))
+  fireEvent.change(screen.getByRole('textbox', { name: 'Your answer' }), { target: { value: 'Design' } })
   const field = screen.getByRole('textbox', { name: /Answers you’d accept/ })
   fireEvent.change(field, { target: { value: ' Sales ' } })
   expect(field).toBeInTheDocument()
@@ -105,9 +112,98 @@ it('keeps suggested questions optional and passes only category and objective to
   expect(cleanApproach(current()).match_questions[1]?.acceptable).toEqual(['Sales', 'Operations'])
 })
 
-it('rejects empty and duplicate questions and supports a question-only conversation prompt', () => {
-  const question = { ...newQuestion('What would you build?'), ask: true }
+it('rejects incomplete or duplicate questions even with permission to ask', () => {
+  const question = { ...newQuestion('What would you build?'), answer: 'A studio', acceptable: ['An app'], ask: true }
+  expect(needsReview({ match_questions: [] })).toBe(false)
   expect(needsReview({ match_questions: [newQuestion()] })).toBe(true)
+  expect(needsReview({ match_questions: [{ ...question, answer: '', acceptable: [] }] })).toBe(true)
+  expect(needsReview({ match_questions: [{ ...question, acceptable: ['  '] }] })).toBe(true)
+  expect(needsReview({ match_questions: [{ ...question, acceptable: ['An app', ' an   APP '] }] })).toBe(true)
   expect(needsReview({ match_questions: [question] })).toBe(false)
   expect(needsReview({ match_questions: [question, { ...question, question: '  what would you build? ' }] })).toBe(true)
+})
+
+it.each(['', '  ', 'Unknown', ' Not  sure. ', 'I don’t know', 'Prefer not to say', 'I’d rather not say'])(
+  'rejects a missing or indeterminate own answer (%s) for both kinds of preference', answer => {
+    const question = { ...newQuestion('How do you travel?'), answer, acceptable: ['Spontaneously'] }
+    expect(needsReview({ match_questions: [question] })).toBe(true)
+    expect(needsReview({ match_questions: [{ ...question, acceptable: [], accept_any: true }] })).toBe(true)
+  },
+)
+
+it('makes any answer an explicit alternative to specific answers and removes obsolete settings', () => {
+  const current = open({ category: 'sports' })
+  const any = () => screen.getByRole('checkbox', { name: 'Any answer is fine' })
+  const done = () => screen.getByRole('button', { name: 'Done with this question' })
+  fireEvent.click(screen.getByRole('button', { name: 'What pace of play do you enjoy?' }))
+  expect(any()).not.toBeChecked()
+  fireEvent.click(screen.getByRole('button', { name: 'Competitive' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Casual' }))
+  fireEvent.click(screen.getByRole('radio', { name: 'Required' }))
+  fireEvent.click(screen.getByRole('radio', { name: 'Allow follow-up' }))
+  fireEvent.click(any())
+  expect(any()).toBeChecked()
+  expect(screen.queryByRole('radio', { name: 'Required' })).toBeNull()
+  expect(screen.queryByRole('radio', { name: 'Allow follow-up' })).toBeNull()
+  expect(screen.getByRole('checkbox', { name: 'Casual' })).not.toBeChecked()
+  expect(cleanApproach(current()).match_questions[0]).toMatchObject({
+    answer: 'Competitive', acceptable: [], accept_any: true, required: false, ask: false,
+  })
+  expect(done()).toBeEnabled()
+  fireEvent.click(any())
+  expect(done()).toBeDisabled()
+  fireEvent.click(any())
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Both' }))
+  expect(any()).not.toBeChecked()
+  expect(current().match_questions?.[0]?.acceptable).toEqual(['Both'])
+  expect(screen.getByRole('radio', { name: 'Preferred' })).toBeChecked()
+  expect(done()).toBeEnabled()
+})
+
+it('does not confuse one private response with a choice to accept everyone', () => {
+  const question = {
+    ...newQuestion('What pace of play do you enjoy?'), answer: 'Casual', answer_only: true,
+  }
+  const current = open({ category: 'sports', match_questions: [question] })
+  expect(needsReview(current())).toBe(false)
+  expect(cleanApproach(current()).match_questions[0]).toEqual(question)
+  expect(needsReview({ match_questions: [{ ...question, answer: 'Prefer not to say' }] })).toBe(false)
+  expect(screen.getByText('Private answer from Agent updates')).toBeVisible()
+  expect(screen.getByText('Your answer · Casual')).toBeVisible()
+  expect(screen.queryByText(/Any answer/)).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Set match preferences' }))
+  expect(current().match_questions?.[0]?.answer_only).toBeFalsy()
+  expect(needsReview(current())).toBe(true)
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Casual' }))
+  expect(needsReview(current())).toBe(false)
+})
+
+it('lets a custom question move between explicit flexibility and typed preferences', () => {
+  const current = open({ category: 'friendship' })
+  fireEvent.click(screen.getByRole('button', { name: 'Write a question' }))
+  fireEvent.change(screen.getByLabelText('Your question'), { target: { value: 'Where would you meet?' } })
+  fireEvent.change(screen.getByLabelText('Your answer'), { target: { value: 'A park' } })
+  const any = screen.getByRole('checkbox', { name: 'Any answer is fine' })
+  const field = screen.getByRole('textbox', { name: 'Answers you’d accept' })
+  expect(field).toBeRequired()
+  fireEvent.click(any)
+  expect(field).not.toBeRequired()
+  expect(needsReview(current())).toBe(false)
+  fireEvent.change(field, { target: { value: 'A café' } })
+  expect(any).not.toBeChecked()
+  expect(cleanApproach(current()).match_questions[0]?.acceptable).toEqual(['A café'])
+  fireEvent.click(any)
+  expect(field).toHaveValue('')
+  expect(cleanApproach(current()).match_questions[0]).toMatchObject({ answer: 'A park', acceptable: [], accept_any: true })
+})
+
+it('summarizes explicit flexibility without a required, preferred or follow-up label', () => {
+  const question = { ...newQuestion('Where would you meet?'), answer: 'Café', accept_any: true }
+  expect(needsReview({ match_questions: [question] })).toBe(false)
+  expect(needsReview({ match_questions: [{ ...question, required: true }] })).toBe(true)
+  expect(needsReview({ match_questions: [{ ...question, acceptable: ['Park'] }] })).toBe(true)
+  render(<ApproachSummary value={{ match_questions: [question] }} />)
+  expect(screen.getByText('Your answer · Café')).toBeVisible()
+  expect(screen.getByText('Any answer is fine')).toBeVisible()
+  expect(screen.queryByText(/Preferred|Required|follow-up/i)).toBeNull()
 })
