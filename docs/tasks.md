@@ -1,4 +1,4 @@
-# Alter implementation tasks
+# Say Hi For Me implementation tasks
 
 [Product overview](PRODUCT.md) · [Architecture](architecture.md) · [API contract](../contracts/openapi.yaml) · [Decisions](decisions.md)
 
@@ -106,8 +106,10 @@ Goal: the complete product, running end to end with `docker compose up --build`.
 | [x] V40 | V39 | Connect Alter to hosted Supabase Auth with email and Google, isolate each project’s sessions and keep local development available. | Verify project settings, signing keys, configuration safety, local email flows, Google callbacks and hosted sign-in wiring. |
 | [x] V41 | V40 | Enable the Google provider and local callback in hosted Supabase. | Check Google authorization, Supabase redirect settings and return to Alter. |
 | [x] V42 | V41 | Replace unfinished notices and hide unavailable checkout and email actions. | Check the web build, auth and settings, in-app delivery, Go suites and lint. |
-| [ ] V43 | V42 | Complete the Railway rollout on the chosen domain. | Resolve the API and worker Docker cache issue. Check migrations, service health, uploads, gateway and private access. |
-| [ ] V44 | V43 | Publish Google sign-in for the chosen brand. | Replace the provisional URLs, confirm the production audience and sign in through the public address. |
+| [x] V43 | V42 | Deploy private Railway services, PostGIS and storage. | Run migrations, verify healthy services, signed upload and download, and anonymous denial. |
+| [x] V44 | V43 | Publish Google sign-in and verify the Say Hi For Me brand. | Confirm Google production status, DNS ownership, redirect, onboarding and session persistence in Chrome. |
+| [x] V45 | V42 | Rename user-facing surfaces to Say Hi For Me. | Check desktop and mobile branding, app metadata, offline screen, notifications and public policies. |
+| [x] V46 | V43 | Route the site, API, WebSockets and signed files through Cloudflare. Verify every new Google session with Turnstile. | Test session enforcement, private origins, security headers, tunnel, caching, live Google return and WebSocket upgrade. |
 
 ## Needs from the user
 
@@ -115,7 +117,6 @@ Nothing here blocks local building. Each item is needed only before real people 
 
 | Item | Why |
 |---|---|
-| Name and domain | Public launch is on hold while the owner chooses the name and domain. No domain was purchased. |
 | Verified email sender and SMTP | Optional for Google-only sign-in and in-app notifications. Needed to turn on email. |
 | Stripe account | Payments. Test mode works without live activation |
 | Person who handles safety reports | The queue needs an owner before invitations |
@@ -183,7 +184,9 @@ Nothing here blocks local building. Each item is needed only before real people 
 | V40 | Verified locally and connected | Hosted Supabase Auth uses the project’s public signing keys. Sessions are isolated by project. Google uses PKCE and the email flow keeps its current links. API auth, profile and config tests, Go vet, production gateway checks, TypeScript, lint, 227 web tests, 18 local email tests and 12 simulated Google browser cases passed. Verified the hosted project’s public settings, signing keys, API startup, CORS and browser origin. Live OAuth configuration is V41. |
 | V41 | Verified live in Chrome | Configured the Supabase site URL and confirmation route for localhost, secure email changes and the ten-character password minimum. Created the Google web client in a separate project with billing left off. Enabled Google in Supabase and kept Google’s audience in testing. A real Google login returned through Supabase to Alter onboarding. Reload preserved the session with no callback parameters. Verified the Google identity in Supabase and the live provider flags. All 12 simulated Google browser cases and 23 focused web auth tests passed. |
 | V42 | Verified | Updated the public notices, plan limits and availability of email, Google and payment controls. All 232 web tests, lint, web build, web and e2e type checks, Go tests and vet passed. The targeted settings and intent checks passed on desktop and phone with mocked data. |
-| V43 | Partial, public rollout paused | Railway PostGIS with persistent storage and the private web service are running. Signed storage PUT, GET, HEAD, scoped CORS and anonymous denial passed. Runtime secrets are server-side. Both Go images failed at the Dockerfile cache mount because Railway requires an explicit cache ID. No gateway deployment. |
-| V44 | Pending domain choice | Google is still in Testing. Branding, the Google client origin and Supabase redirect settings include the provisional Railway URL. Replace it with the chosen address and update storage CORS and PUBLIC_URL before publishing. Localhost remains allowlisted. |
+| V43 | Verified in production | Removed the unsupported Docker build cache mount. Migrations succeeded. The private web, gateway, API, worker, tunnel connector and PostGIS services all deployed successfully. A signed image upload and download matched exactly. Anonymous access returned 403. |
+| V44 | Verified in Chrome | Google OAuth is external and in production. Google Search Console confirmed ownership and Google confirmed the verified brand is published. Supabase and Google use sayhiforme.com in place of the deleted Railway hostname. A live Google login passed Turnstile and reached onboarding after refresh. No onboarding answers were entered. |
+| V45 | Verified | Renamed the site, installed app, policies, generated messages and project display names. Internal IDs remain stable. Phone and desktop checks and 234 web tests passed. |
+| V46 | Verified | HTTPS and www redirects work. Cloudflare Tunnel is healthy, with zero public Railway domains. Cloudflare bypasses caching on private routes and limits sign-in requests. Server-side verification checks the JWT session ID, Turnstile hostname and action before member access. The live WebSocket upgraded with 101. Unauthenticated API access returned 401. The full Go suite passed with reduced parallelism, along with Go vet, the web build, lint, type checks and both production and gateway check scripts. The local stack was rebuilt without reseeding. |
 
 The earlier three-screen prototype and its evidence are preserved in commit `b0bf897`.

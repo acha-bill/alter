@@ -20,9 +20,11 @@ One command runs the complete product: `docker compose up --build`, then open ht
 
 Ports 3000, 3127, 3306, 3307, 5000 and 7000 are in use on the development machine. Do not bind them. Do not touch containers outside the `alter` compose project.
 
-In hosted environments Supabase replaces `auth`, Railway PostgreSQL replaces `db`, Railway Buckets replaces `storage` and Resend replaces `mail`. Only environment variables change.
+In production, Cloudflare proxies `sayhiforme.com` and `www.sayhiforme.com` to a private Railway gateway through an outbound Cloudflare Tunnel. The gateway redirects www to the canonical host. It routes browser Auth calls, signed uploads and downloads, REST, WebSockets and web pages. Railway services have no public domains. See [operations](operations.md) for routing and deployment.
 
-In Compose, `PUBLIC_AUTH_URL` selects a hosted Auth origin for the browser, API and worker together. The browser uses a publishable key and scopes sessions to the project host. The API derives the issuer, signing key URL and admin endpoint from the origin. A hosted project cannot use the local signing secret. Google sign-in uses a tab-scoped PKCE verifier and the same Supabase session as password sign-in. The Google client secret stays in Supabase. The project owns credentials. Profiles, messages and agent data stay in Alter’s own PostgreSQL database.
+Supabase manages credentials. Railway runs PostGIS, the private file bucket, API, worker, web, gateway and tunnel connector. Notifications stay in the app. The Google callback removes the one-use code from browser history before loading Turnstile. The API validates the signed Supabase JWT and the Turnstile response before recording a session ID. Both REST and WebSocket access check that ID before creating or loading a member. A refreshed token with the same session ID retains access.
+
+In Compose, `PUBLIC_AUTH_URL` selects a hosted Auth origin for the browser, API and worker together. The browser uses a publishable key and scopes sessions to the project host. The API derives the issuer, signing key URL and admin endpoint from the origin. A hosted project cannot use the local signing secret. Google sign-in uses a tab-scoped PKCE verifier and the same Supabase session as password sign-in. The Google client secret stays in Supabase. The project owns credentials. Profiles, messages and agent data stay in Say Hi For Me’s own PostgreSQL database.
 
 ## Repository layout and ownership
 

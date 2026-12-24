@@ -1,4 +1,4 @@
-# Alter web
+# Say Hi For Me web
 
 Next.js App Router, React, strict TypeScript and Tailwind 4. The local gateway serves this app, the API (`/v1`), Supabase Auth (`/auth/v1`) and files from one origin. With a hosted project the browser talks directly to Supabase for authentication.
 
@@ -22,13 +22,18 @@ Read when the server runs, never at build time, so one image serves every enviro
 | `APP_ENV` | `development`, `staging` or `production`. Anything else counts as production. |
 | `PUBLIC_AUTH_URL` | HTTPS project origin such as `https://PROJECT.supabase.co`. In development, leave empty for local Auth. |
 | `PUBLIC_AUTH_ANON_KEY` | Supabase publishable key or legacy `anon` key. Required with a hosted project. Never use a secret or service role key. |
+| `TURNSTILE_SITE_KEY` | Managed widget public key. The API verifies the resulting token before allowing member access. |
+| `GOOGLE_ONLY` | Set to `true` to offer only Google sign-in. |
+| `EMAIL_DELIVERY` | Set to `off` to hide email preferences on an in-app-only deployment. |
 | `PUBLIC_FILES_URL` | Origin of member photos, added to the content security policy. Empty means this origin. |
 | `BILLING_ENABLED` | `true` shows billing. |
 | `TEST_MEMBERS` | `true` marks simulated members. Ignored in production. |
 
 Staging and production require both Auth settings. If hosted credentials are missing or invalid, `/config.json` returns 503. The browser stores each hosted project’s session separately. Switching to a new project requires signing in again. See [Supabase setup](../../docs/operations.md#supabase) for email callbacks and server configuration.
 
-Both account screens offer Google through Supabase. The browser checks the project’s public Auth settings when the member chooses Google. A disabled provider leaves email sign-in available. Google returns to Supabase at `https://PROJECT.supabase.co/auth/v1/callback`. Supabase then redirects to Alter at `/auth/confirm?flow=google`. The tab that started the flow exchanges the one-time code using PKCE. Email confirmation and password reset can still be completed on another device.
+Both account screens offer Google through Supabase. The browser checks the project’s public Auth settings when the member chooses Google. If Google is unavailable, email remains available only where configured. Google returns to Supabase at `https://PROJECT.supabase.co/auth/v1/callback`. Supabase then redirects to Say Hi For Me at `/auth/confirm?flow=google`. The tab that started the flow exchanges the one-time code using PKCE. Where email sign-in is enabled, confirmation and password reset can be completed on another device.
+
+In production the web service points both public origins to `https://sayhiforme.com`. Browser requests pass through Cloudflare and the private gateway. Only the API and worker use the hosted Supabase origin directly. See [operations](../../docs/operations.md).
 
 ## Add a feature
 

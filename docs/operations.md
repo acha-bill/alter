@@ -1,13 +1,13 @@
-# Running Alter in production
+# Running Say Hi For Me in production
 
 [Product overview](PRODUCT.md) · [Architecture](architecture.md) · [Safety](safety.md) · [Tasks](tasks.md)
 
-Supabase handles sign-in only. Railway runs everything else. Nothing in this guide has been deployed yet. The scripts and commands were tested on the local stack. The steps on Railway, Supabase, Resend, Stripe and OpenAI come from their public documentation, read in December 2026, and from the code.
+The production site is [Say Hi For Me](https://sayhiforme.com). Cloudflare is the public entry point. The Railway project is `sayhiforme`. Supabase handles identity. The project IDs, internal Go module, binary name and local Compose project stay stable across display name changes.
 
 ## What only the owner can do
 
 - Open and pay for the Railway, Supabase, Resend, Stripe and OpenAI accounts. Turn on two-step sign-in for each one.
-- Buy the domain and change its DNS records.
+- Keep the domain registration and Cloudflare account secure. Keep the Google ownership TXT record in DNS.
 - Copy each secret from its service into Railway. Never put one in the repository, a chat or a screenshot.
 - Set spending limits on OpenAI and Railway.
 - Name the person who handles safety reports.
@@ -17,7 +17,7 @@ Supabase handles sign-in only. Railway runs everything else. Nothing in this gui
 
 ## Try these on staging first
 
-The code supports both. They were tested against a local stand-in, never against the real service.
+Test destructive account operations on staging. Signed photo transfer has also been tested through the production tunnel.
 
 1. **Bucket addresses.** New Railway buckets put the bucket name in front of the host. When the bucket's Credentials tab says virtual-hosted, set `S3_URL_STYLE=virtual`. Then upload a photo and open it.
 2. **New Supabase secret keys.** The API sends an `sb_secret_` key in the `apikey` header only, as Supabase asks. Delete an account and check that its sign-in is gone in Supabase. If that fails, use the legacy `service_role` key.
@@ -26,6 +26,7 @@ The code supports both. They were tested against a local stand-in, never against
 
 | Service | Built from | Start command | Before each deployment | Health check |
 |---|---|---|---|---|
+| cloudflared | Cloudflare connector image | `cloudflared tunnel --no-autoupdate run` | — | Cloudflare tunnel status |
 | gateway | `infra/gateway` | the image's own | — | `/healthz`, which web answers |
 | web | `apps/web` | the image's own | — | `/healthz` |
 | api | `apps/api` | `/alter api` | `/alter migrate` | `/readyz` |
@@ -34,40 +35,23 @@ The code supports both. They were tested against a local stand-in, never against
 | Postgres 17 | Railway PostgreSQL, whose image includes PostGIS | — | — | — |
 | bucket | Railway Bucket | — | — | — |
 
-- Only the gateway gets a public domain.
+- Keep all services private. Do not add a Railway public domain or database TCP proxy.
 - Write the full path `/alter`. A Railway start command replaces the image's own entry point, and the image has no shell.
 - Check the database version with `SELECT version();`. It must be 17, because the backup tools are version 17.
 - One worker is enough to start. More than one is safe.
 
 ### Gateway
 
-The browser uses one address for the pages and for `/v1`. The API sends no CORS headers, so it cannot live on another domain. The gateway joins the two.
-
-It is built from [infra/gateway](../infra/gateway): `Dockerfile` and `Caddyfile.production`. The file named `Caddyfile` is for the local stack only.
-
-`scripts/check-gateway.sh` tests it with the real web and API images and a stand-in for Railway's proxy. It checks separate rate limits for two clients, forged client addresses, HTTPS-only headers and the WebSocket. It has not run on Railway.
-
-- The services must be named `api` and `web`. The gateway looks for `api.railway.internal:8080` and `web.railway.internal:3000`.
-- Set `PORT=8080` on api and `PORT=3000` on web. Railway sets `PORT` on the gateway.
-- The gateway believes client addresses only from Railway's proxy: first `X-Real-IP`, which Railway documents, then `X-Forwarded-For`. Without this every member would share one limit of 1,200 requests a minute.
-- Every answer tells browsers to use HTTPS only, for one year and for all subdomains. Make sure that every subdomain of the public address supports HTTPS.
-- After the first deployment, confirm that Railway's proxy reaches the gateway from one of those networks. Sign in from two connections and check that one busy connection does not slow the other.
-- If the gateway cannot reach web, set `HOSTNAME=::` on web. Some Railway networks use IPv6 only.
+The [production Caddyfile](../infra/gateway/Caddyfile.production) fronts `api.railway.internal:8080` and `web.railway.internal:3000`. Set the gateway port to 8088, `AUTH_HOST` to the Supabase project hostname and `BUCKET_HOST` to the complete virtual-hosted bucket hostname, without schemes. The private gateway trusts the tunnel connector for the client address. It forwards the client IP and HTTPS scheme to the app.
 
 ## Order of setup
 
-1. Buy the domain. Decide the public address, such as `https://alter.example`.
-2. Create two Supabase projects, one for staging and one for production. Apply the [Supabase settings](#supabase).
-3. Verify the sending domain in [Resend](#resend).
-4. Create the Railway project with a staging and a production environment. Add Postgres and the bucket.
-5. Set the variables below on api and worker. They need the same values.
-6. Deploy api. Its first step creates every table. Then deploy worker, web and gateway.
-7. Add the domain to the gateway in Railway. Create the DNS record that Railway shows.
-8. Sign up with your own address. Confirm it, add a photo and delete the account. Check that the sign-in is gone in Supabase.
-9. Sign up again and make yourself the [first moderator](#first-moderator).
-10. Take a [backup](#backups) and restore it.
-11. Add OpenAI and test Stripe on staging.
-12. Go through the [launch checklist](#launch-checklist).
+1. Create a private PostGIS 17 database with persistent storage, a private Railway bucket, and web, api, worker, gateway and cloudflared services.
+2. Set the service variables below. Use the API Dockerfile for api and worker. Run the pre-deployment migration on both. Deploy web with `HOSTNAME=::` and gateway with the production Caddyfile.
+3. Create a remotely managed Cloudflare Tunnel and store its token only on cloudflared as `TUNNEL_TOKEN`. Route the apex and www hostnames to `http://gateway.railway.internal:8088` and end the ingress list with `http_status:404`.
+4. Point both proxied CNAMEs at the tunnel. Enable strict TLS, HTTPS redirects and TLS 1.2 or higher. Bypass edge caching for `/auth/*`, `/files/*`, `/v1/*` and `/config.json`. Keep the bucket private with no browser CORS permissions. The edge limits requests to Google authorization, token exchange and verification routes to 60 requests per IP per 10 seconds, with a 10-second block.
+5. Verify the tunnel has active connectors and check the canonical www redirect, signed file transfers, anonymous denial and Google login. Confirm the session persists after reload.
+6. Verify the brand and domain in Google Search Console and Google Auth Platform before publishing the brand.
 
 ## Variables
 
@@ -81,15 +65,21 @@ It is built from [infra/gateway](../infra/gateway): `Dockerfile` and `Caddyfile.
 | `PUBLIC_URL` | The address members open. `https`, no path. |
 | `DATABASE_URL` | Railway Postgres, as a reference to its `DATABASE_URL`, which is private. With a public address, production refuses to start unless it has `sslmode=require`, `verify-ca` or `verify-full`. |
 | `HASH_KEY` | You make it: `openssl rand -hex 32`. At least 32 characters. Keep it in the password manager and do not change it. See [Changing secrets](#changing-secrets). |
-| `PUBLIC_AUTH_URL` | Use the same HTTPS project origin as the web service. The API derives the issuer, signing keys and admin endpoint from it. |
+| `PUBLIC_AUTH_URL` | Use the real Supabase HTTPS project origin. The API derives the issuer, signing keys and admin endpoint from it. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase, API Keys, secret key. It can delete any sign-in. |
 | `S3_ENDPOINT` | The bucket's `ENDPOINT`. |
 | `S3_REGION` | The bucket's `REGION`, usually `auto`. Without it the API assumes `us-east-1`. |
 | `S3_BUCKET` | The bucket's `BUCKET`. Not `RAILWAY_BUCKET_NAME`. |
 | `S3_ACCESS_KEY_ID` | The bucket's `ACCESS_KEY_ID`. |
 | `S3_SECRET_ACCESS_KEY` | The bucket's `SECRET_ACCESS_KEY`. |
+| `EMAIL_DELIVERY` | Set `off` on api, worker and web for in-app notifications only. This makes the following two mail settings optional. |
+| `S3_BROWSER_URL` | `https://sayhiforme.com/files`. Keep signing against the original virtual-hosted bucket. |
 | `RESEND_API_KEY` | Resend, API Keys. Sending permission is enough. |
-| `EMAIL_FROM` | You choose it, such as `Alter <hello@alter.example>`. The domain must be verified in Resend. |
+| `EMAIL_FROM` | You choose it, such as `Say Hi For Me <hello@alter.example>`. The domain must be verified in Resend when email is enabled. |
+
+### Session checks on API
+
+Set `TURNSTILE_ENABLED=true` and store the managed widget secret as `TURNSTILE_SECRET` on api. The expected action is `google_login` and the hostname comes from `PUBLIC_URL`. Never put the secret in the web service. Rotate the secret through Cloudflare and Railway together.
 
 ### Optional on api and worker
 
@@ -118,7 +108,9 @@ These values are public. Never put a secret here.
 | Variable | Value |
 |---|---|
 | `APP_ENV` | The same as the API. |
-| `PUBLIC_AUTH_URL` | `https://PROJECT.supabase.co` |
+| `PUBLIC_AUTH_URL` | `https://sayhiforme.com` on web only. API and worker use the Supabase issuer as above. |
+| `TURNSTILE_SITE_KEY` | Public key for the managed widget on sayhiforme.com. |
+| `GOOGLE_ONLY`, `EMAIL_DELIVERY` | `true` and `off` respectively in production. |
 | `PUBLIC_AUTH_ANON_KEY` | Supabase, API Keys, publishable key. |
 | `PUBLIC_FILES_URL` | The start of a real photo link, from `https://` to the first `/`. The browser blocks photos when it is wrong. |
 | `BILLING_ENABLED` | `true` only when Stripe is set on the API. |
@@ -145,8 +137,8 @@ These values are public. Never put a secret here.
 ## Domains and CORS
 
 - **Pages and API** share one domain through the gateway. They need no CORS settings.
-- **Sign-in** goes from the browser to `PROJECT.supabase.co`. The web app adds that address to its content policy from `PUBLIC_AUTH_URL`.
-- **Photos** go from the browser straight to the bucket. The bucket must allow `PUT` and `GET` from `PUBLIC_URL`, with the header `Content-Type`. Set this with an S3 tool and the read-write key, for example `aws s3api put-bucket-cors`. Allow only your own address, never `*`.
+- **Sign-in** uses same-origin `/auth/v1` routes. Google sends its authorization response to Supabase’s registered HTTPS callback. Supabase redirects back to `https://sayhiforme.com/auth/confirm?flow=google`.
+- **Photos** use short-lived signed URLs under `/files/`. The gateway restores the signing host and removes the path prefix. Caching is disabled.
 - WebSockets use `/v1/realtime` on the same domain. The API accepts them only from `PUBLIC_URL`.
 
 ## Supabase
@@ -160,17 +152,17 @@ Apply these settings to each project.
 3. Keep the confirmation of email changes from both the old and the new address.
 4. Set the shortest password to 10 characters.
 5. Site URL: your `PUBLIC_URL`.
-6. Redirect URLs: allow `PUBLIC_URL/auth/confirm**`. The app adds `?flow=signup`, `?flow=recovery` or `?flow=google`. Do not allow local addresses in production.
+6. Allow the exact production Google callback above. The existing local development return route is also allowlisted for the hosted local stack. Prefer a separate Supabase project for isolated development.
 7. Signing keys: use an ES256 key. Open `https://PROJECT.supabase.co/auth/v1/.well-known/jwks.json`. It must list at least one key.
 8. Keep access tokens at one hour.
 9. Set up your own email sender. The built-in one sends about 2 messages an hour, and only to your team.
 
 ### Google sign-in
 
-1. In the [Google Auth Platform](https://console.cloud.google.com/auth/clients), create a Web application client for this environment. Set the JavaScript origin to the Alter site origin, for example `http://localhost:8088` during development. Set the authorized redirect URI to the **Supabase** callback `https://PROJECT.supabase.co/auth/v1/callback`.
+1. In the [Google Auth Platform](https://console.cloud.google.com/auth/clients), create a Web application client for this environment. Set the JavaScript origin to the Say Hi For Me site origin, for example `http://localhost:8088` during development. Set the authorized redirect URI to the **Supabase** callback `https://PROJECT.supabase.co/auth/v1/callback`.
 2. In Supabase Authentication → Sign In / Providers → Google, enter the client ID and client secret and enable the provider. Keep the secret in Supabase. Leave nonce verification on. Use the basic OpenID, email and profile scopes.
-3. Check the Alter return URL in the Supabase redirect list above. The app starts a PKCE flow, exchanges the code in the same browser tab and uses the Supabase session for API calls. A new member goes through onboarding. After a cancelled login the member can try again or choose email.
-4. Check both signup and sign-in. If Google is still disabled in Supabase, Alter keeps email available and explains that Google is unavailable. See the [Supabase Google guide](https://supabase.com/docs/guides/auth/social-sign-in/auth-google).
+3. Check the Say Hi For Me return URL in the Supabase redirect list above. The app starts a PKCE flow, exchanges the code in the same browser tab and uses the Supabase session for API calls. A new member goes through onboarding. After a cancelled login the member can retry Google.
+4. Check both signup and sign-in. The Google-only deployment requires a working Google provider. Confirm that Turnstile verifies the new session before the first member request. See the [Supabase Google guide](https://supabase.com/docs/guides/auth/social-sign-in/auth-google).
 
 ### Custom SMTP
 
@@ -184,7 +176,7 @@ Apply these settings to each project.
 
 After that, Supabase allows 30 emails an hour. Raise the limit before you invite people.
 
-Alter's tables are not in Supabase. A Supabase backup holds only sign-ins.
+Say Hi For Me's tables are not in Supabase. A Supabase backup holds only sign-ins.
 
 ## Resend
 
@@ -219,9 +211,9 @@ The API trusts Stripe, not the webhook's contents. A lost webhook is repaired wi
 ## OpenAI
 
 - Use a separate project and key for production.
-- Set a hard monthly limit in OpenAI, a little above `LLM_MONTHLY_USD`. Alter's own limit is an estimate from its price table. OpenAI's limit is the real protection.
+- Set a hard monthly limit in OpenAI, a little above `LLM_MONTHLY_USD`. Say Hi For Me's own limit is an estimate from its price table. OpenAI's limit is the real protection.
 - When a limit is reached or OpenAI fails, the built-in rules answer. Members can keep using the product.
-- Alter asks OpenAI not to store its requests. Read OpenAI's own data policy too, and describe it in the privacy text.
+- Say Hi For Me asks OpenAI not to store its requests. Read OpenAI's own data policy too, and describe it in the privacy text.
 
 ## First moderator
 
@@ -399,10 +391,10 @@ Look up the current price of each one. This guide gives none.
 **Settings**
 
 - [ ] The two checks at the top passed on staging.
-- [ ] `APP_ENV=production` on api, worker and web.
-- [ ] `PUBLIC_URL/v1/config` says `"env":"production"` and `"test_members":false`.
+- [x] `APP_ENV=production` on api, worker and web.
+- [x] `PUBLIC_URL/v1/config` says `"env":"production"` and `"test_members":false`.
 - [ ] `scripts/check-production.sh` passes with the image you deploy.
-- [ ] Only the gateway has a public domain. Public access to the database is off.
+- [x] All six services have no public Railway domain. The Cloudflare Tunnel reaches the private gateway.
 - [ ] Email confirmation is on in Supabase. An unconfirmed address cannot sign in.
 - [ ] Redirect URLs contain no local address.
 - [ ] Two-step sign-in is on for every service account.
