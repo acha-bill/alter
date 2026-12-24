@@ -52,19 +52,15 @@ func TestIslandChatPerspectives(t *testing.T) {
 		}
 		for i, member := range members {
 			items := history(t, e, member)
-			if len(items) < 1 || items[0].ID != id || items[0].Status != "talking" || len(items[0].Exchange) != ordinal+1 ||
+			if len(items) < 1 || items[0].ID != id || items[0].Status != "talking" || items[0].Exchange == nil || len(items[0].Exchange) != 0 ||
 				!items[0].Spontaneous || len(items[0].Participants) != 2 || items[0].DiscoveryID != nil || items[0].Checks == nil {
-				t.Fatal("expected only the released turns of the member's conversation")
+				t.Fatal("expected conversation status without live turns")
 			}
 			c, live := items[0], at(member).Activity
-			speaker := [][]int{{1, 0, 2}, {2, 2, 0}, {0, 1, 1}}[ordinal][i]
-			turn := c.Exchange[ordinal]
 			if live.EncounterID == nil || *live.EncounterID != id || live.State != "investigating" || live.District != "theatre" || c.District != "theatre" ||
 				c.Ending != (phase == "goodbye") || live.Phase != phase || live.Partner == nil || live.Partner.Name != c.Partner.Name || len(live.Companions) != 2 ||
-				live.Companions[0].Name != c.Partner.Name || live.Speaker == nil || *live.Speaker != speaker || live.Line == nil ||
-				turn.Body == nil || *live.Line != *turn.Body || (turn.From == "mine") != (speaker == 0) ||
-				turn.Speaker != []string{"Benbot", "Cybot", "Anabot"}[ordinal] {
-				t.Fatal("map speaker, line or seat order disagreed with history")
+				live.Companions[0].Name != c.Partner.Name || live.Speaker != nil || live.Line != nil {
+				t.Fatal("map exposed live speech or disagreed with conversation status")
 			}
 			if (i == 0 && !c.Partner.TestMember) || live.Meetings != c.Meetings || c.Meetings != 2 ||
 				c.PreviousDistrict == nil || *c.PreviousDistrict != "park" {
@@ -83,6 +79,21 @@ func TestIslandChatPerspectives(t *testing.T) {
 	e.Exec(t, "UPDATE island_seats SET active=false WHERE encounter_id=$1", id)
 	if items := history(t, e, ana); len(items) != 3 || items[0].Status != "closed" || at(ana).Activity.EncounterID != nil {
 		t.Fatal("closed chat should remain in history only")
+	}
+	for i, member := range members {
+		items := history(t, e, member)
+		if len(items) == 0 || items[0].ID != id || len(items[0].Exchange) != 3 {
+			t.Fatal("a participant lost the completed exchange")
+		}
+		for ordinal, turn := range items[0].Exchange {
+			if turn.Body == nil || (turn.From == "mine") != ((ordinal+1)%3 == i) ||
+				turn.Speaker != []string{"Benbot", "Cybot", "Anabot"}[ordinal] {
+				t.Fatal("incorrect speaker in completed conversation")
+			}
+		}
+	}
+	if len(history(t, e, bystander)) != 0 {
+		t.Fatal("a bystander saw the completed exchange")
 	}
 	e.Exec(t, "INSERT INTO blocks (blocker_id,blocked_id) VALUES ($1,$2)", ben.ID, cy.ID)
 	if items := history(t, e, ana); len(items) != 1 || items[0].ID != previous || items[0].Meetings != 1 || items[0].PreviousDistrict != nil {

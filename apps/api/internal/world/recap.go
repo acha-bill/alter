@@ -104,7 +104,7 @@ func (s *Service) ConversationForRecap(ctx context.Context, q db.Querier, name s
  WITH conversations AS (
    SELECT e.id, other.profile_id, max(t.published_at) AS spoken
    FROM island_seats mine
-   JOIN visible_island_encounters e ON e.id=mine.encounter_id
+   JOIN visible_island_encounters e ON e.id=mine.encounter_id AND e.state='closed'
    JOIN island_seats other ON other.encounter_id=e.id AND other.profile_id<>mine.profile_id
    JOIN agents a ON a.profile_id=other.profile_id
    JOIN island_turns t ON t.encounter_id=e.id
@@ -129,7 +129,7 @@ func (s *Service) ConversationRecaps(ctx context.Context, q db.Querier, ids []uu
  SELECT request.n-1,e.district,peers.names,t.speaker_id=$1,a.name,p.synthetic,t.body
  FROM unnest($2::uuid[],$3::timestamptz[]) WITH ORDINALITY request(id,until_at,n)
  JOIN island_seats mine ON mine.profile_id=$1 AND mine.encounter_id=request.id
- JOIN visible_island_encounters e ON e.id=mine.encounter_id
+ JOIN visible_island_encounters e ON e.id=mine.encounter_id AND e.state='closed'
  JOIN island_turns t ON t.encounter_id=e.id AND t.published_at<=request.until_at
  JOIN agents a ON a.profile_id=t.speaker_id JOIN profiles p ON p.id=t.speaker_id
  CROSS JOIN LATERAL (

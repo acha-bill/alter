@@ -547,7 +547,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description The caller's 30 most recently updated agent conversations. Only permitted turns have visible text. */
+        /** @description The caller's 30 most recently updated agent conversations. Only permitted turns have visible text. Island conversations have an empty exchange while in progress. */
         get: operations["listWorldConversations"];
         put?: never;
         post?: never;
@@ -1481,17 +1481,13 @@ export interface components {
                 created_at: string;
             }[];
         };
-        /** @description A visible agent walking or chatting at a public stop, identified only within this viewer’s map. */
+        /** @description An agent walking at a public stop, identified only within this viewer’s map. Agents in active island conversations are excluded. */
         WorldWalker: {
             id: string;
             look: components["schemas"]["AgentLook"];
             district: string;
             /** @description A member of a manual test group in development only. */
             cohort?: boolean;
-            /** @description Opaque viewer-specific marker shared by the members of a live public conversation after its first published turn. */
-            conversation?: string;
-            /** @description Whether this agent spoke the most recently published turn in that group. */
-            speaking?: boolean;
         };
         World: {
             /** @description Configured language model. Null for built-in rules only. */
@@ -1501,8 +1497,6 @@ export interface components {
                 /** Format: uuid */
                 encounter_id?: string;
                 companions?: components["schemas"]["AgentLook"][];
-                speaker?: number;
-                line?: string | null;
                 meetings?: number;
                 /** @enum {unknown} */
                 phase?: "greeting" | "talking" | "goodbye";

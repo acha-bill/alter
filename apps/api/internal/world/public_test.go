@@ -17,9 +17,8 @@ import (
 
 type publicMap struct {
 	Walkers []struct {
-		ID, District, Conversation string
-		Speaking                   bool
-		Look                       struct {
+		ID, District string
+		Look         struct {
 			Name       string
 			TestMember bool `json:"test_member"`
 		}
@@ -199,9 +198,9 @@ func TestDevelopmentSearchCountExcludesAbandonedBrowserFixtures(t *testing.T) {
 	}
 }
 
-func TestPublicIslandConversationContinuity(t *testing.T) {
+func TestPublicIslandHidesActiveConversations(t *testing.T) {
 	e, s := publicIsland(t)
-	viewer, other := e.MemberWithAgent(t, "Ana", "Pip"), e.MemberWithAgent(t, "Ben", "Fern")
+	viewer := e.MemberWithAgent(t, "Ana", "Pip")
 	first, second := e.MemberWithAgent(t, "Cai", "Kite"), e.MemberWithAgent(t, "Dee", "Reed")
 	e.Exec(t, `UPDATE profiles SET location=ST_SetSRID(ST_MakePoint(-79.384,43.653),4326)::geography`)
 	now := e.Clock.Now()
@@ -230,49 +229,28 @@ func TestPublicIslandConversationContinuity(t *testing.T) {
 	e.Exec(t, `INSERT INTO island_encounters(id,live,district,category,state,started_at,updated_at,next_at,expires_at)
  VALUES($1,true,'pier','friendship','preparing',$2,$2,$2,$2::timestamptz+interval '90 seconds')`, chat, now)
 	e.Exec(t, `INSERT INTO island_seats(encounter_id,profile_id,seat) VALUES($1,$2,0),($1,$3,1)`, chat, first.ID, second.ID)
-	check := func(speaker string) string {
+	checkHidden := func() {
 		t.Helper()
-		walkers := at(viewer).Walkers
-		if len(walkers) != 2 {
-			t.Fatal("a participant vanished")
+		if len(at(viewer).Walkers) != 0 || len(at(first).Walkers) != 0 || len(at(second).Walkers) != 0 {
+			t.Fatal("agents in a private meeting appeared as public walkers")
 		}
-		group := walkers[0].Conversation
-		for _, w := range walkers {
-			if w.ID != handles[w.Look.Name] || w.District != "pier" || w.Conversation != group || w.Speaking != (w.Look.Name == speaker) {
-				t.Fatal("a seat lost its handle, moved, or signalled the wrong turn")
-			}
-		}
-		if (group == "") != (speaker == "") {
-			t.Fatal("speech indicator does not match publication")
-		}
-		return group
 	}
-	check("")
-	if len(at(first).Walkers) != 1 {
-		t.Fatal("lost the other walker while waiting for the opening turn")
-	}
+	checkHidden()
 	body := uuid.NewString()
 	e.Exec(t, `INSERT INTO island_turns(encounter_id,ordinal,speaker_id,body,published_at) VALUES($1,0,$2,$3,$4)`, chat, first.ID, body, now)
 	e.Exec(t, "UPDATE island_encounters SET state='talking' WHERE id=$1", chat)
-	group := check("Kite")
-	others := at(other).Walkers
-	if len(others) != 2 || others[0].Conversation == "" || others[0].Conversation == group || others[0].ID == handles[others[0].Look.Name] {
-		t.Fatal("the viewer's private handles were reusable")
-	}
-	if len(at(first).Walkers) != 0 || len(at(second).Walkers) != 0 {
-		t.Fatal("conversation partners were duplicated on their own maps")
-	}
-	raw := string(e.Do(t, viewer, "GET", "/v1/world", nil).Body)
-	for _, secret := range []string{chat.String(), first.ID.String(), second.ID.String(), actors[0].String(), actors[1].String(), body, first.Email, second.Email} {
-		if strings.Contains(raw, secret) {
-			t.Fatal("the map exposed private conversation data")
+	checkHidden()
+	for _, path := range []string{"/v1/world", "/v1/world/conversations"} {
+		raw := string(e.Do(t, viewer, "GET", path, nil).Body)
+		for _, secret := range []string{chat.String(), first.ID.String(), second.ID.String(), actors[0].String(), actors[1].String(), body, first.Email, second.Email} {
+			if strings.Contains(raw, secret) {
+				t.Fatal("a bystander received private conversation data")
+			}
 		}
 	}
 	e.Exec(t, `INSERT INTO island_turns(encounter_id,ordinal,speaker_id,body,published_at) VALUES($1,1,$2,gen_random_uuid()::text,$3)`, chat, second.ID, now)
 	e.Exec(t, "UPDATE island_encounters SET ending=true WHERE id=$1", chat)
-	if check("Reed") != group {
-		t.Fatal("group changed when the speaker changed")
-	}
+	checkHidden()
 	e.Exec(t, "UPDATE island_encounters SET state='closed' WHERE id=$1", chat)
 	e.Exec(t, "UPDATE island_seats SET active=false WHERE encounter_id=$1", chat)
 	after := at(viewer)
@@ -280,86 +258,8 @@ func TestPublicIslandConversationContinuity(t *testing.T) {
 		t.Fatal("a walker was lost after the chat")
 	}
 	for _, w := range after.Walkers {
-		if w.ID != handles[w.Look.Name] || w.Speaking || w.Conversation != "" {
-			t.Fatal("ending a chat left a stale badge or replaced a walker")
-		}
-	}
-}
-
-func TestPublicIslandConversationPrivacy(t *testing.T) {
-	e, s := publicIsland(t)
-	viewer := e.MemberWithAgent(t, "Ana", "Fern")
-	first, second, third := e.MemberWithAgent(t, "Ben", "Kite"), e.MemberWithAgent(t, "Cai", "Reed"), e.MemberWithAgent(t, "Dee", "Dusk")
-	e.Exec(t, `UPDATE profiles SET location=ST_SetSRID(ST_MakePoint(-79.384,43.653),4326)::geography`)
-	e.Exec(t, `INSERT INTO agent_runtime(agent_id,started_at,last_tick) SELECT id,now(),now() FROM agents`)
-	chat := uuid.New()
-	e.Exec(t, `INSERT INTO island_encounters(id,live,district,category,state,started_at,updated_at,next_at,expires_at)
- VALUES($1,true,'library','friendship','talking',now(),now(),now(),now()+interval '90 seconds')`, chat)
-	e.Exec(t, `INSERT INTO island_seats(encounter_id,profile_id,seat) VALUES($1,$2,0),($1,$3,1),($1,$4,2)`, chat, first.ID, second.ID, third.ID)
-	e.Exec(t, `INSERT INTO island_turns(encounter_id,ordinal,speaker_id,body,published_at) VALUES($1,0,$2,gen_random_uuid()::text,now())`, chat, third.ID)
-	at := func() publicMap { return testkit.Call[publicMap](t, e, viewer, "GET", "/v1/world", nil, 200) }
-	group := at().Walkers
-	if len(group) != 3 || group[0].Conversation == "" || group[0].Conversation != group[2].Conversation || !group[2].Speaking {
-		t.Fatal("expected one public trio")
-	}
-	hidden := func() {
-		t.Helper()
-		if len(at().Walkers) != 0 {
-			t.Fatal("exposed all or part of an ineligible conversation")
-		}
-	}
-	for _, change := range []string{"live=false", "district='garden'", "district='worship'", "district='home'", "state='cancelled'", "interrupted=true", "expires_at=now()-interval '1 minute'"} {
-		e.Exec(t, "UPDATE island_encounters SET "+change+" WHERE id=$1", chat)
-		hidden()
-		e.Exec(t, "UPDATE island_encounters SET live=true,district='library',state='talking',interrupted=false,expires_at=now()+interval '90 seconds' WHERE id=$1", chat)
-	}
-	e.Exec(t, "INSERT INTO blocks(blocker_id,blocked_id) VALUES($1,$2)", first.ID, viewer.ID)
-	hidden()
-	e.Exec(t, "DELETE FROM blocks")
-	e.Exec(t, "INSERT INTO blocks(blocker_id,blocked_id) VALUES($1,$2)", second.ID, third.ID)
-	hidden()
-	e.Exec(t, "DELETE FROM blocks")
-	e.Exec(t, "UPDATE agent_runtime SET started_at=now()-interval '100 seconds',last_tick=now()-interval '90 seconds' WHERE agent_id=(SELECT id FROM agents WHERE profile_id=$1)", second.ID)
-	hidden()
-	e.Exec(t, "UPDATE agent_runtime SET last_tick=now()")
-	e.Exec(t, "INSERT INTO discovery_controls(profile_id,spontaneous_enabled) VALUES($1,false)", third.ID)
-	hidden()
-	e.Exec(t, "UPDATE discovery_controls SET spontaneous_enabled=true")
-	e.Exec(t, `INSERT INTO investigations(seeker_id,candidate_id,category,pair_key) VALUES($1,$2,'sports','private')`, first.ID, second.ID)
-	hidden()
-	e.Exec(t, "DELETE FROM investigations")
-	if len(at().Walkers) != 3 {
-		t.Fatal("eligible group remained hidden")
-	}
-	s.Config.Env = config.Production
-	hidden()
-}
-
-func TestPublicIslandNeverSplitsACrowdedGroup(t *testing.T) {
-	e, _ := publicIsland(t)
-	viewer := e.MemberWithAgent(t, "Ana", "Fern")
-	e.Exec(t, `INSERT INTO profiles(auth_subject,email,first_name,onboarding_step,location)
- SELECT 'visitor-'||i,i||'@example.test','Guest '||i,'done',ST_SetSRID(ST_MakePoint(-79.384,43.653),4326)::geography
- FROM generate_series(1,90) i`)
-	e.Exec(t, `INSERT INTO agents(profile_id,name,avatar_id,personality_id) SELECT id,first_name,'moss','warm_encourager' FROM profiles WHERE id<>$1`, viewer.ID)
-	e.Exec(t, `INSERT INTO agent_runtime(agent_id,started_at,last_tick) SELECT id,now(),now() FROM agents`)
-	e.Exec(t, `INSERT INTO island_encounters(id,live,district,category,state,started_at,updated_at,next_at,expires_at)
- SELECT md5(i::text)::uuid,true,'library','friendship','talking',now(),now(),now(),now()+interval '90 seconds' FROM generate_series(1,30) i`)
-	e.Exec(t, `INSERT INTO island_seats(encounter_id,profile_id,seat)
- SELECT md5(((i-1)/3+1)::text)::uuid,p.id,(i-1)%3 FROM generate_series(1,90) i JOIN profiles p ON p.auth_subject='visitor-'||i`)
-	e.Exec(t, `INSERT INTO island_turns(encounter_id,ordinal,speaker_id,body,published_at)
- SELECT encounter_id,0,profile_id,gen_random_uuid()::text,now() FROM island_seats WHERE seat=1`)
-	x := testkit.Call[publicMap](t, e, viewer, "GET", "/v1/world", nil, 200)
-	counts := map[string]int{}
-	for _, w := range x.Walkers {
-		counts[w.Conversation]++
-	}
-	if len(x.Walkers) != 78 || len(counts) != 26 || counts[""] != 0 {
-		t.Fatal("expected the largest complete sample of trios")
-	}
-	for _, count := range counts {
-		if count != 3 {
-			t.Fatal("sample cut off members of a conversation")
+		if w.ID != handles[w.Look.Name] {
+			t.Fatal("ending a chat replaced a walker")
 		}
 	}
 }

@@ -443,10 +443,15 @@ func TestPrivateConversationRecaps(t *testing.T) {
 	first, reply := uuid.NewString()+"?", uuid.NewString()
 	e.Exec(t, `INSERT INTO island_turns(encounter_id,ordinal,speaker_id,body,published_at) VALUES($1,0,$2,$3,$4)`, id, ana.ID, first, e.Clock.Now())
 	early := say(t, e, ana, "What did you talk about today?")
-	if !strings.Contains(early.Reply.Body, first) || strings.Contains(early.Reply.Body, reply) {
-		t.Fatal("expected only already spoken lines")
+	if strings.Contains(early.Reply.Body, first) || strings.Contains(early.Reply.Body, reply) {
+		t.Fatal("a private recap exposed a live island turn")
 	}
 	e.Exec(t, `INSERT INTO island_turns(encounter_id,ordinal,speaker_id,body,published_at) VALUES($1,1,$2,$3,$4)`, id, ben.ID, reply, e.Clock.Now())
+	if strings.Contains(say(t, e, ana, "What did you and Jo O’Neil talk about?").Reply.Body, reply) {
+		t.Fatal("a named recap exposed a live reply")
+	}
+	e.Exec(t, "UPDATE island_encounters SET state='closed' WHERE id=$1", id)
+	e.Exec(t, "UPDATE island_seats SET active=false WHERE encounter_id=$1", id)
 	clientID := uuid.New()
 	ask := func() sent {
 		return say(t, e, ana, "What did you and jo O’Neil talk about?", body{"client_id": clientID})

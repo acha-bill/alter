@@ -216,7 +216,7 @@ paths:
     get:
       tags: [world]
       operationId: listWorldConversations
-      description: The caller's 30 most recently updated agent conversations. Only permitted turns have visible text.
+      description: The caller's 30 most recently updated agent conversations. Only permitted turns have visible text. Island conversations have an empty exchange while in progress.
       responses:
         '200':
           description: Agent conversations, newest first
@@ -568,22 +568,20 @@ components:
               created_at: {type: string, format: date-time}
     WorldWalker:
       type: object
-      description: A visible agent walking or chatting at a public stop, identified only within this viewer’s map.
+      description: An agent walking at a public stop, identified only within this viewer’s map. Agents in active island conversations are excluded.
       required: [id, look, district]
       properties:
         id: {type: string}
         look: {$ref: '#/components/schemas/AgentLook'}
         district: {type: string}
         cohort: {type: boolean, description: A member of a manual test group in development only.}
-        conversation: {type: string, description: Opaque viewer-specific marker shared by the members of a live public conversation after its first published turn.}
-        speaking: {type: boolean, description: Whether this agent spoke the most recently published turn in that group.}
     World:
       type: object
       required: [agent, activity, neighbours, totals, last_seq]
       properties:
         model: {type: [string, 'null'], description: Configured language model. Null for built-in rules only.}
         agent: {$ref: '#/components/schemas/Agent'}
-        activity: {type: object, required: [state, text], properties: {encounter_id: {type: string, format: uuid}, companions: {type: array, items: {$ref: '#/components/schemas/AgentLook'}}, speaker: {type: integer}, line: {type: [string, 'null']}, meetings: {type: integer}, phase: {enum: [greeting, talking, goodbye]}, state: {enum: [home, paused, exploring, investigating, waiting, returning]}, district: {type: [string, 'null']}, text: {type: string}, intention_id: {type: [string, 'null']}, partner: {oneOf: [{$ref: '#/components/schemas/AgentLook'}, {type: 'null'}]}, checks: {type: array, items: {$ref: '#/components/schemas/Check'}}}}
+        activity: {type: object, required: [state, text], properties: {encounter_id: {type: string, format: uuid}, companions: {type: array, items: {$ref: '#/components/schemas/AgentLook'}}, meetings: {type: integer}, phase: {enum: [greeting, talking, goodbye]}, state: {enum: [home, paused, exploring, investigating, waiting, returning]}, district: {type: [string, 'null']}, text: {type: string}, intention_id: {type: [string, 'null']}, partner: {oneOf: [{$ref: '#/components/schemas/AgentLook'}, {type: 'null'}]}, checks: {type: array, items: {$ref: '#/components/schemas/Check'}}}}
         walkers: {type: array, maxItems: 80, items: {$ref: '#/components/schemas/WorldWalker'}}
         neighbours: {type: array, description: Agents of connected people only, items: {type: object, required: [connection_id, look], properties: {connection_id: {type: string, format: uuid}, look: {$ref: '#/components/schemas/AgentLook'}}}}
         totals:

@@ -4,13 +4,12 @@ import { signUp } from '../support/member'
 
 test.use({ trace: 'off', screenshot: 'off' })
 
-test('A walk opens the current chat, updates in place and stays in Discoveries', async ({ page }, info) => {
+test('A walk keeps live turns private and completed chats and decisions available', async ({ page }, info) => {
   if (info.project.name === 'phone') await page.setViewportSize({ width: 320, height: 640 })
   const agent = { id: 'walk-test', name: 'Fern', avatar_id: 'moss', accent: 'default', accessory: 'none', autonomy: 'balanced' }
   const partner = { ...agent, name: 'Sol', test_member: true }
   const guest = { ...agent, name: 'Pip', test_member: true }
   const date = new Date().toISOString()
-  let count = 1
   let choice = ''
   const exchange = [
     { from: 'mine', speaker: agent.name, body: 'Outside or by the window?' },
@@ -22,14 +21,14 @@ test('A walk opens the current chat, updates in place and stays in Discoveries',
   await page.route('**/v1/agent', route => route.fulfill({ json: agent }))
   await page.route('**/v1/world', route => route.fulfill({ json: {
     agent, neighbours: [], last_seq: 0, totals: { exploring_now: null },
-    activity: { state: 'investigating', encounter_id: 'walk', phase: count === 1 ? 'greeting' : 'talking', partner,
-      district: 'cafe', companions: count > 2 ? [partner, guest] : [partner], speaker: count - 1, line: exchange[count - 1]!.body, text: 'Fern stopped to chat.' },
+    activity: { state: 'investigating', encounter_id: 'walk', phase: 'talking', partner,
+      district: 'cafe', companions: [partner, guest], speaker: 2, line: exchange[2]!.body, text: 'Fern stopped to chat.' },
   } }))
   await page.route('**/v1/world/events?*', route => route.fulfill({ json: { items: [] } }))
   await page.route('**/v1/world/conversations', route => route.fulfill({ json: { items: [{
-    id: 'walk', partner, participants: count > 2 ? [partner, guest] : [partner], district: 'cafe',
+    id: 'past', partner, participants: [partner, guest], district: 'cafe',
     previous_district: 'pier', meetings: 2, spontaneous: true, updated_at: date, checks: [],
-    status: 'talking', exchange: exchange.slice(0, count),
+    status: 'closed', exchange,
   }, {
     id: 'check', partner, participants: [partner], district: 'bakery', updated_at: date, checks: [],
     previous_district: 'pier', meetings: 2, spontaneous: true,
@@ -47,18 +46,15 @@ test('A walk opens the current chat, updates in place and stays in Discoveries',
   })
   const { email } = await signUp(page)
   await page.goto(await newestLink(page.request, email))
-  const read = page.getByRole('button', { name: 'Read chat', exact: true })
-  await expect(read).toBeInViewport()
-  const bubble = page.locator('[data-speaking=true]')
-  await expect(bubble).toHaveAttribute('data-state', 'shown')
-  await expect(bubble).toBeInViewport({ ratio: 1 })
-  count = 2
-  await expect(bubble).toHaveAccessibleName(/Sol .*Test member.* says/)
-  await bubble.click()
+  // A cached map response may still include the former speaker and line fields.
+  const history = page.getByRole('button', { name: 'Agent chats', exact: true })
+  await expect(history).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Read chat' })).toHaveCount(0)
+  await expect(page.locator('[data-speaking=true]')).toHaveCount(0)
+  await expect(page.getByText(exchange[2]!.body)).toHaveCount(0)
+  await history.click()
   const dialog = page.getByRole('dialog')
-  await expect(dialog.getByText(exchange[1]!.body, { exact: true })).toBeVisible()
-  await expect(dialog.getByText('Waiting for a reply')).toBeVisible()
-  count = 3
+  await dialog.getByRole('button', { name: /Sol.*Pip/ }).click()
   await expect(dialog.getByText(exchange[2]!.body, { exact: true })).toBeVisible()
   await expect(dialog.getByRole('button', { name: /Waiting for you/ })).toHaveAttribute('aria-expanded', 'false')
   await page.keyboard.press('Escape')

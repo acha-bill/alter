@@ -290,60 +290,36 @@ test('an agent with no connections can find and visit public walkers', async ({ 
   await expect(page.locator('[data-label="agent"]')).toHaveAttribute('data-state', 'shown')
 })
 
-test('a public pair stays on the map and the chat bubble follows published turns', async ({ page, context }, info) => {
+test('public walkers cannot be watched even if an older response includes speaker markers', async ({ page }) => {
   test.setTimeout(65_000)
   const agent = { id: 'observer', name: 'Fern', avatar_id: 'moss', accent: 'default', accessory: 'none' }
   const visitors = [
     { id: 'flick', district: 'cafe', look: { name: 'Flick', avatar_id: 'ember', accent: 'default', accessory: 'none', test_member: true } },
     { id: 'mina', district: 'cafe', look: { name: 'Mina', avatar_id: 'dusk', accent: 'default', accessory: 'none' } },
   ]
-  let speaking = -1
   await page.route('**/v1/me', route => route.fulfill({ json: { first_name: 'Sam', timezone: 'UTC', plan: 'free', role: 'member', onboarding_step: 'done', unread: { discoveries: 0, chats: 0, notifications: 0, approvals: 0 } } }))
   await page.route('**/v1/world', route => route.fulfill({ json: {
     agent, neighbours: [], last_seq: 0, totals: { exploring_now: null, online_now: 21 },
-    walkers: visitors.map((walker, i) => speaking < 0 ? walker : { ...walker, conversation: 'public', speaking: i === speaking }),
+    walkers: visitors.map((walker, i) => ({ ...walker, conversation: 'public', speaking: i === 0 })),
     activity: { state: 'exploring', district: 'pier', text: 'Fern is on a walk.' },
   } }))
   await page.route('**/v1/world/events?*', route => route.fulfill({ json: { items: [] } }))
   const { email } = await signUp(page)
   await page.goto(await newestLink(page.request, email))
   const button = (name: string) => page.getByRole('button', { name, exact: true })
-  const watch = button('Watch a live chat')
-  const walkers = page.locator('[data-kind=walker]')
-  const marker = page.locator('[data-chat-marker]')
-  await expect(walkers).toHaveCount(2)
-  await expect(watch).toHaveCount(0)
-  const first = page.locator('[data-label="flick"]')
-  const second = page.locator('[data-label="mina"]')
-  await expect(marker).toHaveCount(0)
-  speaking = 0
-  await watch.click()
-  await expect(first.locator('[data-chat-marker]')).toBeInViewport()
-  await expect(second).toHaveAccessibleName(/Mina, chatting at Coffee Shop/)
-  await expect(walkers).toHaveCount(2)
+  await expect(page.locator('[data-kind=walker]')).toHaveCount(2)
+  await expect(page.getByRole('button', { name: /(?:Watch|Next).*live chat/i })).toHaveCount(0)
+  await expect(page.locator('[data-chat-marker]')).toHaveCount(0)
   await expectAccessible(page)
-  if (process.env.WORLD_PREVIEW) {
-    await expect(page.getByText('Your email is confirmed.')).toBeHidden()
-    await page.screenshot({ path: `/tmp/alter-chat-${info.project.name}.png` })
-  }
-  speaking = 1
-  await expect(second.locator('[data-chat-marker]')).toBeVisible()
-  await expect(marker).toHaveCount(1)
-  await marker.click()
+  await button('21 online').click()
   const dialog = page.getByRole('dialog')
-  await expect(dialog.getByText('Chatting now')).toBeVisible()
-  await expect(dialog.getByText(/Mina is talking with Flick .*Their conversation is private/)).toBeVisible()
+  await expect(dialog.getByText(/Chatting/)).toHaveCount(0)
+  await dialog.getByRole('button', { name: /Show Mina at Coffee Shop/ }).click()
+  await expect(dialog).toBeHidden()
+  const mina = page.locator('[data-label="mina"]')
+  await expect(mina).toBeInViewport()
+  await mina.click()
+  await expect(dialog.getByText('Coffee Shop')).toBeVisible()
+  await expect(dialog.getByText(/Flick|Chatting now/)).toHaveCount(0)
   await expect(dialog.getByRole('link')).toHaveCount(0)
-  speaking = -1
-  await expect(dialog.getByText(/Mina is out for a walk/)).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(watch).toHaveCount(0)
-  await expect(walkers).toHaveCount(2)
-  await expect(marker).toHaveCount(0)
-  speaking = 0
-  await expect(watch).toBeVisible()
-  await context.setOffline(true)
-  await expect(watch).toHaveCount(0)
-  await expect(marker).toHaveCount(0)
-  await context.setOffline(false)
 })

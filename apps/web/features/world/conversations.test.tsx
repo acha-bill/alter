@@ -10,7 +10,7 @@ const { list, post } = vi.hoisted(() => ({ list: vi.fn(), post: vi.fn() }))
 vi.mock('./use-world', async (original) => ({ ...await original<typeof import('./use-world')>(), useWorldConversations: list }))
 vi.mock('@/lib/api/client', () => ({ api: { POST: post }, call: (result: unknown) => result }))
 
-it('follows the same walk as turns arrive, preserving privacy and linking the finished introduction', () => {
+it('hides in-progress exchanges and links the finished introduction', () => {
   const client = new QueryClient()
   client.setQueryData(['art'], { version: 1 })
   const at = '2026-02-01T15:00:00Z'
@@ -22,24 +22,23 @@ it('follows the same walk as turns arrive, preserving privacy and linking the fi
   const view = () => <QueryClientProvider client={client}><AgentChats agent={world().agent} initialId={chat.id} places={PLACES} /></QueryClientProvider>
   list.mockReturnValue({ data: { items: [chat] } })
   const { rerender } = render(view())
-  const log = screen.getByRole('list', { name: 'Conversation history' })
-  expect(log).toHaveAttribute('aria-live', 'polite')
-  expect(screen.getByText('Waiting for a reply')).toBeVisible()
+  expect(screen.queryByRole('list', { name: 'Conversation history' })).not.toBeInTheDocument()
+  expect(screen.getByText(/after this conversation ends/)).toBeVisible()
   expect(screen.getByText(/Milo, Pip and Rue have met twice/)).toHaveTextContent(PLACES.find(({ id }) => id === 'beach')!.name)
-  expect(screen.getByText(/Some messages are private/)).toBeVisible()
   expect(screen.getByText('Test member')).toBeVisible()
   chat.exchange.push({ from: 'theirs', speaker: 'Rue', kind: 'statement', body: 'Hi', certainty: 'unknown', created_at: at })
   rerender(view())
-  expect(within(log).getByText('Rue')).toBeVisible()
-  expect(within(log).getAllByRole('listitem')).toHaveLength(2)
+  expect(screen.queryByText('Hi')).not.toBeInTheDocument()
   chat.ending = true
   rerender(view())
-  expect(screen.getByText(/Wrapping up/)).toBeVisible()
-  expect(screen.queryByText('Waiting for a reply')).not.toBeInTheDocument()
+  expect(screen.queryByText('Hi')).not.toBeInTheDocument()
   chat.status = 'ready'
   chat.discovery_id = 'intro'
   rerender(view())
-  expect(log).toHaveAttribute('aria-live', 'off')
+  const log = screen.getByRole('list', { name: 'Conversation history' })
+  expect(within(log).getByText('Rue')).toBeVisible()
+  expect(within(log).getAllByRole('listitem')).toHaveLength(2)
+  expect(screen.getByText(/Some messages are private/)).toBeVisible()
   expect(screen.queryByText('Waiting for a reply')).not.toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'View introduction' })).toHaveAttribute('href', '/discoveries/intro')
   list.mockReturnValue({ data: { items: [] } })
@@ -47,7 +46,7 @@ it('follows the same walk as turns arrive, preserving privacy and linking the fi
   expect(screen.queryByRole('list', { name: 'Conversation history' })).not.toBeInTheDocument()
 })
 
-it('distinguishes search records from an agent speaking live', () => {
+it('keeps search checks available', () => {
   const client = new QueryClient()
   client.setQueryData(['art'], { version: 1 })
   list.mockReturnValue({ data: { items: [{ ...walk, spontaneous: false, status: 'talking' }] } })

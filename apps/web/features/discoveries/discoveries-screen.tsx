@@ -41,8 +41,7 @@ function Chats() {
 function AgentChatsLink() {
   const agent = useMyAgentQuery()
   const chats = useWorldConversations(agent.data?.id)
-  const walks = chats.isError ? [] : chats.data?.items.filter(chat => chat.spontaneous && chat.exchange.length) ?? []
-  const live = walks.some(chat => chat.status === 'talking')
+  const walks = chats.isError ? [] : chats.data?.items.filter(chat => chat.spontaneous && chat.status !== 'talking' && chat.exchange.length) ?? []
   const count = walks.length
   const pending = !chats.isError && chats.data?.items.find((chat) => chat.owner_question && !chat.owner_answer)
   return (
@@ -50,8 +49,8 @@ function AgentChatsLink() {
       <Icon name="chats" size={24} />
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         <strong className="block">Agent chats</strong>
-        <span className="text-[0.9375rem]">{pending ? `${agent.data?.name || 'Your agent'} has a question for you` : live ? `${agent.data?.name || 'Your agent'} is talking now`
-          : count ? `${count} recent island ${count === 1 ? 'chat' : 'chats'} · Read conversations` : 'Follow live conversations and read past ones'}</span>
+        <span className="text-[0.9375rem]">{pending ? `${agent.data?.name || 'Your agent'} has a question for you`
+          : count ? `${count} recent island ${count === 1 ? 'chat' : 'chats'} · Read conversations` : 'Review your agent’s past conversations'}</span>
       </span>
       <Icon name="forward" size={18} />
     </Link>

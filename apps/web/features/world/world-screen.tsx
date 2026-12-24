@@ -5,8 +5,8 @@ import { Avatar, Banner, Button, ButtonLink, ConfirmAction, cx, ErrorState, Icon
 import { errorMessage } from '@/lib/api/errors'
 import { useArt } from '@/lib/art'
 import { useMe } from '@/lib/me'
-import { buildReplay, companions, eventsAfter, liveTurn, noInsets, summarise, WorldCanvas, type Insets, type Replay, type World, type WorldEvent, type WorldHandle } from '@/world'
-import { WalkerSheet, WatchChat } from './walkers'
+import { buildReplay, companions, eventsAfter, noInsets, summarise, WorldCanvas, type Insets, type Replay, type World, type WorldEvent, type WorldHandle } from '@/world'
+import { WalkerSheet } from './walkers'
 import { ConversationsSheet, WorldInfoSheet } from './conversations'
 import { activityTitle, isOut, isStrolling, PLACES, when } from './copy'
 import { ActivitySheet, DistrictSheet, FindPlaceSheet, NeighbourSheet, WordsSheet } from './sheets'
@@ -29,7 +29,7 @@ export function WorldScreen() {
   )
 }
 
-type Open = { kind: 'info' | 'find' } | { kind: 'conversations'; id?: string } | { kind: 'activity' } | { kind: 'words' } | { kind: 'district'; id: string } | { kind: 'neighbour' | 'walker'; id: string } | null
+type Open = { kind: 'info' | 'find' } | { kind: 'conversations' } | { kind: 'activity' } | { kind: 'words' } | { kind: 'district'; id: string } | { kind: 'neighbour' | 'walker'; id: string } | null
 type Playing = { index: number; total: number; event: WorldEvent } | null
 
 const RECENT = 12
@@ -100,15 +100,13 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
   const unavailable = stale || !online
   // Public presence is only meaningful on a connected, live map.
   const mapWorld = useMemo(() => unavailable || playing ? { ...world, walkers: [] } : world, [unavailable, playing, world])
-  const canWatch = !unavailable && mode !== 'loading' && !playing
+  const canShowWalker = !unavailable && mode !== 'loading' && !playing
   const focusWalker = (id: string, district: string) => {
     close()
     map.current?.lookAtWalker(id, district)
   }
-  const showWalker = canWatch ? focusWalker : undefined
-  const turn = !unavailable && !playing && following ? liveTurn(world) : undefined
-  const readChat = () => setOpen({ kind: 'conversations', id: activity.encounter_id })
-  const details = () => activity.encounter_id ? readChat() : setOpen({ kind: 'activity' })
+  const showWalker = canShowWalker ? focusWalker : undefined
+  const details = () => setOpen({ kind: 'activity' })
   let card: ReactNode
   if (playing) {
     card = <ReplayCard {...playing} timezone={me?.timezone} onStop={() => map.current?.stopReplay()} />
@@ -127,7 +125,7 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
       />
     )
   } else {
-    card = <StatusCard world={world} nothingToDo={nothingToDo} onDetails={details} stale={unavailable} />
+    card = <StatusCard world={world} nothingToDo={nothingToDo} onDetails={details} />
   }
 
   const count = world.totals.online_now
@@ -167,7 +165,6 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
             timezone={me?.timezone}
             onDistrictTap={(id) => setOpen({ kind: 'district', id })}
             onAgentTap={() => setOpen({ kind: 'activity' })}
-            showSpeech={!!turn}
             onPartnerTap={details}
             onNeighbourTap={(id) => setOpen({ kind: world.walkers?.some(item => item.id === id) ? 'walker' : 'neighbour', id })}
             onFollowingChange={setFollowing}
@@ -182,7 +179,6 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
         ) : null}
       </div>
 
-      <span className="sr-only" role="status">{turn && !open ? `${turn.name} says “${turn.line}”` : ''}</span>
       <div ref={top} className="pointer-events-none absolute inset-x-0 top-0 grid justify-items-center gap-2 px-3 pt-(--shell-top) lg:pt-4 [&>*]:pointer-events-auto">
         <div className="flex max-w-full flex-wrap items-center justify-center gap-2 rounded-[1.75rem] bg-paper/95 p-1 text-[0.9375rem] font-bold shadow-lift ring-1 ring-ink/10 backdrop-blur-sm">
           <button type="button" className="flex min-h-11 items-center justify-center gap-2 rounded-full px-3 hover:bg-oat" onClick={() => setOpen({ kind: 'info' })}>
@@ -193,7 +189,6 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
             <Icon name="chats" size={20} /> Agent chats
           </button>
         </div>
-        {canWatch && <WatchChat walkers={mapWorld.walkers ?? []} onShow={focusWalker} />}
         {(stale || !online) && (
           <Banner tone="warning" className="max-w-xl shadow-lift" action={online ? <Button variant="secondary" onClick={onRetry}>Check again</Button> : undefined}>
             {online ? 'This may be out of date. Alter did not answer the last time we checked.' : `You are offline. The map shows ${agent.name}’s last position and updates when you reconnect.`}
@@ -218,8 +213,8 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
 
       {open?.kind === 'find' && <FindPlaceSheet onVisit={(id) => { close(); map.current?.lookAt(id) }} onClose={close} />}
       {open?.kind === 'info' && <WorldInfoSheet world={world} stale={unavailable} onShow={showWalker} onClose={close} />}
-      {open?.kind === 'conversations' && <ConversationsSheet initialId={open.id} agent={agent} places={places} timezone={me?.timezone} onShow={visit} onClose={close} />}
-      {open?.kind === 'activity' && <ActivitySheet onTalks={readChat} world={world} intention={intention} onClose={close} onShow={show} onWords={() => setOpen({ kind: 'words' })} />}
+      {open?.kind === 'conversations' && <ConversationsSheet agent={agent} places={places} timezone={me?.timezone} onShow={visit} onClose={close} />}
+      {open?.kind === 'activity' && <ActivitySheet onTalks={() => setOpen({ kind: 'conversations' })} world={world} intention={intention} onClose={close} onShow={show} onWords={() => setOpen({ kind: 'words' })} />}
       {open?.kind === 'words' && (
         <WordsSheet
           world={mapWorld}
@@ -232,13 +227,13 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
         />
       )}
       {place && <DistrictSheet events={history} timezone={me?.timezone} onVisit={visit} onReplay={mode === 'live' && !playing ? (event) => play(buildReplay([event], history)) : undefined} place={place} places={places} world={mapWorld} onClose={close} onShow={show} />}
-      {open?.kind === 'walker' && <WalkerSheet walkers={mapWorld.walkers} walker={unavailable ? undefined : walker} stale={unavailable} onClose={close} onShow={showWalker} />}
+      {open?.kind === 'walker' && <WalkerSheet walker={unavailable ? undefined : walker} stale={unavailable} onClose={close} onShow={showWalker} />}
       {neighbour && <NeighbourSheet look={neighbour.look} agentName={agent.name} onClose={close} />}
     </div>
   )
 }
 
-function StatusCard({ world, nothingToDo, onDetails, stale }: { world: World; nothingToDo: boolean; onDetails: () => void; stale: boolean }) {
+function StatusCard({ world, nothingToDo, onDetails }: { world: World; nothingToDo: boolean; onDetails: () => void }) {
   const { agent, activity } = world
   const { name } = agent
   const pause = usePause()
@@ -255,7 +250,6 @@ function StatusCard({ world, nothingToDo, onDetails, stale }: { world: World; no
           {companions(activity).some((look) => look.test_member) && <TestMemberBadge />}
           {place && out && activity.state !== 'returning' && <p className="text-sm font-bold text-moss-700">{place.name}</p>}
           <p className="font-bold">{title}</p>
-          {!stale && activity.encounter_id && activity.line && activity.phase !== 'goodbye' && <p className="text-[0.9375rem] text-bark">Waiting for a reply</p>}
         </div>
       </div>
       {resume.isError && <p role="alert" className="mt-2 font-bold text-clay-600">{errorMessage(resume.error)}</p>}
@@ -266,7 +260,7 @@ function StatusCard({ world, nothingToDo, onDetails, stale }: { world: World; no
           <Button block busy={resume.isPending} busyLabel={`Waking ${name}`} onClick={() => resume.mutate()}>Send {name} out again</Button>
         ) : (
           <>
-            <Button className="min-w-0 [overflow-wrap:anywhere] max-[359px]:px-2.5 max-[359px]:text-[0.9375rem]" onClick={onDetails}>{activity.encounter_id ? 'Read chat' : out && !isStrolling(world) ? 'See progress' : 'See details'}</Button>
+            <Button className="min-w-0 [overflow-wrap:anywhere] max-[359px]:px-2.5 max-[359px]:text-[0.9375rem]" onClick={onDetails}>{out && !isStrolling(world) ? 'See progress' : 'See details'}</Button>
             <ConfirmAction
               trigger={(ask) => <Button variant="secondary" className="min-w-0 [overflow-wrap:anywhere] max-[359px]:px-2.5 max-[359px]:text-[0.9375rem]" onClick={ask}>{out ? `Call ${name} home` : `Pause ${name}`}</Button>}
               title={out ? `Call ${name} home?` : `Pause ${name}?`}
