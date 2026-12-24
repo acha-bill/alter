@@ -145,6 +145,7 @@ func live(t *testing.T, e *testkit.Env, s *services, m, other testkit.Member) {
 		`INSERT INTO notifications (profile_id, kind, title, dedupe_key) VALUES ($1, 'summary', 'mine-notice', 'k')`,
 		`INSERT INTO email_deliveries (notification_id) SELECT id FROM notifications WHERE profile_id = $1`,
 		`INSERT INTO notification_preferences (profile_id) VALUES ($1)`,
+		`INSERT INTO push_subscriptions (profile_id, endpoint, p256dh, auth) VALUES ($1, 'https://example.invalid/private-push-url', 'private-push-key', 'private-push-auth')`,
 		`INSERT INTO world_events (profile_id, kind, dedupe_key, text) VALUES ($1, 'paused', 'k', 'mine-event')`,
 		`INSERT INTO usage_counters VALUES ($1, 'exploration', '2026-01-01', 1)`,
 		`INSERT INTO usage_receipts VALUES ($1, 'exploration', 'r')`,
@@ -231,6 +232,13 @@ func TestDeletionErasesEverything(t *testing.T) {
 	}
 
 	// Access ends with the request, before any job has run.
+	var retained bool
+	if err := e.Deps.DB.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM push_subscriptions WHERE profile_id = $1)", maya.ID).Scan(&retained); err != nil {
+		t.Fatal(err)
+	}
+	if retained {
+		t.Fatal("deletion retained device delivery credentials")
+	}
 	read, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	for {
@@ -481,7 +489,7 @@ func TestExportIsCompleteAndPrivate(t *testing.T) {
 			t.Errorf("missing %s", want)
 		}
 	}
-	for _, private := range []string{"mine-walk", "mine-said", "unpublished-walk", guest.ID.String(), "theirs-", noah.ID.String(), noah.Email} {
+	for _, private := range []string{"private-push-", "mine-walk", "mine-said", "unpublished-walk", guest.ID.String(), "theirs-", noah.ID.String(), noah.Email} {
 		if strings.Contains(text, private) {
 			t.Errorf("private data %s is in the export", private)
 		}

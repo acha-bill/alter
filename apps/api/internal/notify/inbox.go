@@ -115,7 +115,7 @@ func (s *Service) savePreferences(ctx context.Context, r *http.Request) (any, er
 		return nil, err
 	}
 	if in.EmailEnabled && s.Config.Email.Disabled {
-		return nil, httpx.Invalid("Notifications are available in Say Hi For Me only. Turn off email to save these preferences.")
+		return nil, httpx.Invalid("Email is unavailable. Turn off email to save these preferences.")
 	}
 	if in.EmailMode != "immediate" && in.EmailMode != "summary" {
 		return nil, httpx.Invalid("Choose emails right away or one daily summary.")

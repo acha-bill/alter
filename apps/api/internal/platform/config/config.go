@@ -3,6 +3,7 @@
 package config
 
 import (
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/http"
@@ -44,11 +45,12 @@ type Config struct {
 	// TrustedProxies are the networks whose X-Forwarded-For header is believed.
 	TrustedProxies []netip.Prefix
 
-	Auth   Auth
-	S3     S3
-	OpenAI OpenAI
-	Stripe Stripe
-	Email  Email
+	Auth    Auth
+	S3      S3
+	OpenAI  OpenAI
+	Stripe  Stripe
+	Email   Email
+	WebPush WebPush
 
 	IntroductionPriority int // 0–100, shared by all island conversations
 
@@ -102,10 +104,12 @@ type Stripe struct {
 }
 
 type Email struct {
-	Disabled     bool // EMAIL_DELIVERY=off keeps notifications in the inbox only
-	From         string
-	ResendAPIKey string
-	SMTPAddr     string // used when there is no Resend key
+	Disabled            bool // EMAIL_DELIVERY=off leaves inbox and device delivery available
+	From                string
+	ResendAPIKey        string
+	CloudflareAccountID string
+	CloudflareAPIToken  string
+	SMTPAddr            string // local development only
 }
 
 func (c Config) IsProduction() bool { return c.Env == Production }
@@ -228,12 +232,27 @@ func From(getenv func(string) string) (Config, error) {
 		SeedMembers:   flag("SEED_MEMBERS"),
 		SeedAutopilot: flag("SEED_AUTOPILOT"),
 	}
+	push, err := webPushConfig(get)
+	if err != nil {
+		errs = append(errs, err)
+	}
+	c.WebPush = push
 	switch get("EMAIL_DELIVERY") {
 	case "", "on":
 		c.Email = Email{
-			From:         required("EMAIL_FROM", "Say Hi For Me <hello@alter.test>"),
-			ResendAPIKey: get("RESEND_API_KEY"),
-			SMTPAddr:     get("SMTP_ADDR"),
+			From:                required("EMAIL_FROM", "Say Hi For Me <hello@alter.test>"),
+			ResendAPIKey:        get("RESEND_API_KEY"),
+			CloudflareAccountID: get("CLOUDFLARE_EMAIL_ACCOUNT_ID"),
+			CloudflareAPIToken:  get("CLOUDFLARE_EMAIL_API_TOKEN"),
+			SMTPAddr:            get("SMTP_ADDR"),
+		}
+		if c.Email.CloudflareAccountID != "" || c.Email.CloudflareAPIToken != "" {
+			if decoded, err := hex.DecodeString(c.Email.CloudflareAccountID); err != nil || len(decoded) != 16 || c.Email.CloudflareAPIToken == "" {
+				fail("set a valid CLOUDFLARE_EMAIL_ACCOUNT_ID and CLOUDFLARE_EMAIL_API_TOKEN together")
+			}
+			if c.Email.ResendAPIKey != "" {
+				fail("choose one email provider, Cloudflare or Resend")
+			}
 		}
 	case "off":
 		c.Email.Disabled = true
@@ -316,7 +335,7 @@ func From(getenv func(string) string) (Config, error) {
 		if c.Auth.ServiceRoleKey == "" && c.Auth.JWTSecret != "" && c.Auth.JWKSURL == "" {
 			c.Auth.ServiceRoleKey = devServiceRoleKey(c.Auth)
 		}
-		if !c.Email.Disabled && c.Email.ResendAPIKey == "" && c.Email.SMTPAddr == "" {
+		if !c.Email.Disabled && c.Email.ResendAPIKey == "" && c.Email.CloudflareAPIToken == "" && c.Email.SMTPAddr == "" {
 			c.Email.SMTPAddr = "127.0.0.1:1025"
 		}
 	} else {
@@ -329,8 +348,8 @@ func From(getenv func(string) string) (Config, error) {
 		if c.Auth.ServiceRoleKey == "" {
 			fail("SUPABASE_SERVICE_ROLE_KEY is required in %s to erase deleted accounts", env)
 		}
-		if !c.Email.Disabled && c.Email.ResendAPIKey == "" {
-			fail("RESEND_API_KEY is required in %s", env)
+		if !c.Email.Disabled && c.Email.ResendAPIKey == "" && c.Email.CloudflareAPIToken == "" {
+			fail("RESEND_API_KEY is required in %s unless Cloudflare Email Sending is configured", env)
 		}
 	}
 	if s := c.Auth.HashKey; s != "" && len(s) < 32 {

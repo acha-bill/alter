@@ -1,10 +1,11 @@
-// Package notify owns the inbox, notification preferences and email.
+// Package notify owns the inbox, notification preferences, Web Push and email.
 package notify
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -59,20 +60,27 @@ type Notice struct {
 
 type Service struct {
 	platform.Deps
-	Mailer Mailer // chosen from the configuration; tests replace it
+	Mailer        Mailer            // chosen from the configuration; tests replace it
+	PushTransport http.RoundTripper // tests replace the network, retaining encryption and redirect policy
 }
 
-func New(d platform.Deps) *Service { return &Service{d, NewMailer(d.Config.Email)} }
+func New(d platform.Deps) *Service {
+	return &Service{Deps: d, Mailer: NewMailer(d.Config.Email), PushTransport: pushTransport}
+}
 
 func (s *Service) Routes(r httpx.Router) {
 	r.Handle("GET /v1/notifications", httpx.Handle(s.list))
 	r.Handle("POST /v1/notifications/read", httpx.Handle(s.read))
 	r.Handle("GET /v1/notifications/preferences", httpx.Handle(s.preferences))
 	r.Handle("PUT /v1/notifications/preferences", httpx.Handle(s.savePreferences))
+	r.Handle("GET /v1/notifications/push", httpx.Handle(s.pushConfig))
+	r.Handle("PUT /v1/notifications/push", httpx.Handle(s.subscribe))
+	r.Handle("DELETE /v1/notifications/push", httpx.Handle(s.unsubscribeDevice))
 	r.Public("POST /v1/unsubscribe/{token}", httpx.Handle(s.unsubscribe))
 }
 
 func (s *Service) Workers(w *river.Workers) {
+	river.AddWorker(w, river.WorkFunc(s.push))
 	river.AddWorker(w, river.WorkFunc(s.email))
 	river.AddWorker(w, river.WorkFunc(s.digest))
 	river.AddWorker(w, river.WorkFunc(s.weekly))
@@ -82,7 +90,7 @@ func (s *Service) Schedules() []*river.PeriodicJob {
 	return []*river.PeriodicJob{jobs.Every(time.Hour, weeklyArgs{})}
 }
 
-// Send adds a notice to a member's inbox and, if they opted in, queues an email.
+// Send adds a notice to a member's inbox and queues their preferred delivery.
 // It is safe to repeat and does nothing for a muted kind or an inactive account.
 func (s *Service) Send(ctx context.Context, tx pgx.Tx, profile uuid.UUID, n Notice) error {
 	n.Title, n.Body = strings.TrimSpace(n.Title), strings.TrimSpace(n.Body)
@@ -112,7 +120,7 @@ func (s *Service) Send(ctx context.Context, tx pgx.Tx, profile uuid.UUID, n Noti
 	if err != nil {
 		return err
 	}
-	if err := s.queueEmail(ctx, tx, profile, id, n.Kind, now); err != nil {
+	if err := s.queueDelivery(ctx, tx, profile, id, n.Kind, now); err != nil {
 		return err
 	}
 	return s.Realtime.Publish(ctx, tx, profile, realtime.NotificationCreated, realtime.Payload{"id": id})

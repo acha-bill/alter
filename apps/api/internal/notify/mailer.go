@@ -47,8 +47,16 @@ type Permanent struct{ Err error }
 
 func (p Permanent) Error() string { return p.Err.Error() }
 
-// NewMailer uses Resend when a key is set and SMTP otherwise.
+// NewMailer uses the configured HTTP provider or the local SMTP server.
 func NewMailer(cfg config.Email) Mailer {
+	if cfg.CloudflareAPIToken != "" && cfg.CloudflareAccountID != "" {
+		return &cloudflareMailer{
+			account: cfg.CloudflareAccountID, token: cfg.CloudflareAPIToken, from: cfg.From,
+			client: &http.Client{Timeout: sendTimeout, CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			}},
+		}
+	}
 	if cfg.ResendAPIKey != "" {
 		return &Resend{Key: cfg.ResendAPIKey, From: cfg.From, URL: "https://api.resend.com/emails",
 			Client: &http.Client{Timeout: sendTimeout}}

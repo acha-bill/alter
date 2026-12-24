@@ -7,6 +7,32 @@ import (
 
 func env(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
 
+func TestCloudflareEmailConfig(t *testing.T) {
+	const account = "0123456789abcdef0123456789abcdef"
+	for _, tc := range []struct {
+		name, id, token, resend string
+		wantError               bool
+	}{
+		{"ready", account, "test-only", "", false},
+		{"missing token", account, "", "", true},
+		{"missing account", "", "test-only", "", true},
+		{"invalid account", "../test", "test-only", "", true},
+		{"ambiguous provider", account, "test-only", "re", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := production()
+			m["CLOUDFLARE_EMAIL_ACCOUNT_ID"], m["CLOUDFLARE_EMAIL_API_TOKEN"], m["RESEND_API_KEY"] = tc.id, tc.token, tc.resend
+			c, err := From(env(m))
+			if (err != nil) != tc.wantError || (err != nil && strings.Contains(err.Error(), "test-only")) {
+				t.Fatal("incorrect email configuration validation")
+			}
+			if err == nil && (c.Email.CloudflareAccountID != account || c.Email.CloudflareAPIToken != tc.token || c.Email.Disabled) {
+				t.Fatal("Cloudflare not selected")
+			}
+		})
+	}
+}
+
 func production() map[string]string {
 	return map[string]string{
 		"APP_ENV": "production", "PUBLIC_URL": "https://alter.example", "DATABASE_URL": "postgres://u:p@db/alter",

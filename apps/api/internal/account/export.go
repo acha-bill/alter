@@ -81,6 +81,9 @@ var sections = []struct{ name, sql string }{
 		WHERE moderator_id = $1 ORDER BY created_at, id`},
 	{"notification_preferences", `SELECT email_enabled, email_mode, muted_kinds, quiet_start, quiet_end, hide_content
 		FROM notification_preferences WHERE profile_id = $1`},
+	// A subscription URL and its keys grant delivery access to the browser.
+	{"push_subscriptions", `SELECT created_at, updated_at FROM push_subscriptions
+		WHERE profile_id = $1 ORDER BY created_at`},
 	{"notifications", `SELECT n.id, n.kind, n.title, n.body, n.link, n.read_at, n.created_at, e.state AS email_state
 		FROM notifications n LEFT JOIN email_deliveries e ON e.notification_id = n.id
 		WHERE n.profile_id = $1 ORDER BY n.created_at, n.id`},

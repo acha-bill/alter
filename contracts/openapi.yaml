@@ -462,6 +462,70 @@ paths:
       operationId: markNotificationsRead
       requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {ids: {type: array, items: {type: string, format: uuid}}, all: {type: boolean}}}}}}
       responses: {'204': {description: Marked}}
+  /v1/notifications/push:
+    get:
+      tags: [notifications]
+      operationId: getPushConfig
+      responses:
+        '200':
+          description: Web Push availability and public application server key
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, public_key]
+                properties:
+                  enabled: {type: boolean}
+                  public_key: {type: string, description: Base64url VAPID public key or empty when unavailable}
+    put:
+      tags: [notifications]
+      operationId: subscribeToPush
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [endpoint, keys]
+              properties:
+                endpoint: {type: string, format: uri, maxLength: 2048}
+                keys:
+                  type: object
+                  required: [p256dh, auth]
+                  properties:
+                    p256dh: {type: string}
+                    auth: {type: string}
+      responses:
+        '204': {description: Browser registered for this member}
+        '409': {description: Push unavailable or subscription conflict}
+        '422': {description: Invalid browser subscription}
+    delete:
+      tags: [notifications]
+      operationId: unsubscribeFromPush
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  required: [endpoint]
+                  properties:
+                    endpoint: {type: string, format: uri, maxLength: 2048}
+                - type: object
+                  additionalProperties: false
+                  required: [scope]
+                  properties:
+                    scope: {enum: [others]}
+                    endpoint: {type: string, format: uri, maxLength: 2048, description: Keep this browser registered}
+                - type: object
+                  additionalProperties: false
+                  required: [scope]
+                  properties:
+                    scope: {enum: [all]}
+      responses:
+        '204': {description: The selected device subscriptions have been removed for this member}
   /v1/notifications/preferences:
     get: {tags: [notifications], operationId: getNotificationPreferences, responses: {'200': {$ref: '#/components/responses/NotificationPreferences'}}}
     put:

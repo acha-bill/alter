@@ -78,6 +78,9 @@ func (s *Service) remove(ctx context.Context, r *http.Request) (any, error) {
 		if _, err := tx.Exec(ctx, `UPDATE agents SET paused_at = COALESCE(paused_at, $2) WHERE profile_id = $1`, me.ID, now); err != nil {
 			return err
 		}
+		if _, err := tx.Exec(ctx, `DELETE FROM push_subscriptions WHERE profile_id = $1`, me.ID); err != nil {
+			return err
+		}
 		if err := s.Realtime.Disconnect(ctx, tx, me.ID); err != nil {
 			return err
 		}
