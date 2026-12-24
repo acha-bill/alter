@@ -759,10 +759,11 @@ func (s *Service) present(ctx context.Context, id uuid.UUID, p *presentation) er
 				return err
 			}
 		}
-		// A finished investigation frees a slot. Drain any remaining candidates
-		// without making the owner clear their inbox or wait for another visit.
+		// Each completed investigation frees a slot. A running search may
+		// already have counted its slots, so it cannot replace this refill.
+		// Searches lock the intention and recheck capacity before opening pairs.
 		if v.SeekerWant != nil {
-			_, err = s.Jobs.InsertTx(ctx, tx, ExploreArgs{IntentionID: *v.SeekerWant, Background: true}, once(0))
+			_, err = s.Jobs.InsertTx(ctx, tx, ExploreArgs{IntentionID: *v.SeekerWant, Background: true}, nil)
 			return err
 		}
 		return nil

@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 
 	"alter/internal/llm"
@@ -229,5 +230,43 @@ func TestOngoingIntroductionsBeyondPlanAndBatch(t *testing.T) {
 	if e.Count(t, `SELECT count(*) FROM introductions`) != 5 || e.Count(t, `SELECT count(*) FROM connections`) != 0 ||
 		e.Count(t, `SELECT used FROM usage_counters WHERE profile_id=$1 AND kind='proactive_discovery'`, a.ID) != 305 {
 		t.Fatal("retry created duplicates, charged twice, or bypassed consent")
+	}
+}
+
+func TestRefillWhilePreviousSearchIsStillRunning(t *testing.T) {
+	e := networktest.New(t)
+	a, b, want := pair(t, e)
+	e.Want(t, b, want)
+	for _, name := range []string{"Cy", "Dee", "Eli", "Flo"} {
+		e.Want(t, e.Person(t, name), want)
+	}
+	id := e.Want(t, a, want)
+	ctx := t.Context()
+	advanceOne := func() {
+		t.Helper()
+		var next uuid.UUID
+		checkIsland(t, e.Deps.DB.QueryRow(ctx, `SELECT id FROM investigations WHERE state='open' ORDER BY id LIMIT 1`).Scan(&next))
+		checkIsland(t, e.Network.Advance(ctx, next))
+	}
+	// Start three investigations. Finishing the first frees one slot and
+	// queues a search that can only pick up the fourth person.
+	checkIsland(t, network.RunExplore(e.Network, ctx, network.ExploreArgs{IntentionID: id}, 0))
+	advanceOne()
+	var job int64
+	checkIsland(t, e.Deps.DB.QueryRow(ctx, `UPDATE river_job SET state='running' WHERE kind='network.explore' RETURNING id`).Scan(&job))
+	checkIsland(t, network.RunExplore(e.Network, ctx, network.ExploreArgs{IntentionID: id, Background: true}, job))
+
+	// All remaining investigations finish before River acknowledges that
+	// search. At least one more search must still run to find person five.
+	for range 3 {
+		advanceOne()
+	}
+	e.Exec(t, `UPDATE river_job SET state='completed', finalized_at=now() WHERE id=$1`, job)
+	e.WorkJobs(t) // also replays the already advanced investigations
+	if n := e.Count(t, `SELECT count(DISTINCT other_id) FROM discoveries WHERE profile_id=$1 AND direction='outgoing'`, a.ID); n != 5 {
+		t.Fatalf("got %d distinct introductions after delayed job completion, want 5", n)
+	}
+	if e.Count(t, `SELECT count(*) FROM introductions`) != 5 || e.Count(t, `SELECT count(*) FROM connections`) != 0 {
+		t.Fatal("a replay duplicated an introduction or bypassed consent")
 	}
 }
