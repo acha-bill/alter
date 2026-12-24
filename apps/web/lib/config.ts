@@ -4,6 +4,7 @@ export type PublicConfig = {
   auth_url: string
   /** Supabase publishable key. Public by design. */
   auth_anon_key: string
+  email_enabled: boolean
   billing_enabled: boolean
   test_members: boolean
   environment: 'development' | 'staging' | 'production'
@@ -41,6 +42,7 @@ export function publicConfig(env: Env): PublicConfig {
     auth_url: authUrl,
     // The local auth server ignores this key, but the Supabase client insists on one.
     auth_anon_key: authUrl ? key : 'local-development',
+    email_enabled: env.EMAIL_DELIVERY !== 'off',
     billing_enabled: env.BILLING_ENABLED === 'true',
     test_members: environment !== 'production' && env.TEST_MEMBERS === 'true',
     environment,

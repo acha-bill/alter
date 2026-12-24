@@ -327,7 +327,7 @@ function Unknowns({ discovery }: { discovery: Discovery }) {
         {ask.isError && (
           <div className="space-y-2">
             <Problem>{errorMessage(ask.error)}</Problem>
-            {isLimit(ask.error) && <p>You can still decide without another answer, or <a href="/billing" className="link font-bold">see what Premium includes</a>.</p>}
+            {isLimit(ask.error) && <p>You can still decide about this introduction. <a href="/billing" className="link font-bold">View my plan and usage</a>.</p>}
           </div>
         )}
         <Button type="submit" variant="secondary" busy={ask.isPending} busyLabel="Passing it on" next={`The answer appears on this page, and I tell you when it is here.${left?.limit ? ` ${Math.max(0, left.limit - left.used)} of ${left.limit} questions left this month.` : ''}`}>Send this question</Button>

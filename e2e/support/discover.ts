@@ -132,7 +132,7 @@ function intentions(world: World, method: string, key: string | undefined, actio
   if (action === 'history') return ok({ events: world.events, discoveries: world.discoveries.filter((d) => d.intention_id === key) })
   if (!action) return ok(found)
   if (action === 'activate' || action === 'resume') {
-    if (active() >= world.capacity) return problem(402, 'limit_reached', 'Your free plan covers one active intention. Pause it to start another, or see Premium.', { allowance: capacity() })
+    if (active() >= world.capacity) return problem(402, 'limit_reached', 'Your free plan covers one active intention. Pause it to start another.', { allowance: capacity() })
     Object.assign(found, { status: 'active' })
   } else Object.assign(found, { status: { pause: 'paused', complete: 'completed', cancel: 'cancelled' }[action] })
   return ok(found)

@@ -13,10 +13,10 @@ export const sections = [
   { slug: 'sharing', title: 'What I share', icon: 'lock' },
   { slug: 'social', title: 'Social behaviour', icon: 'chats' },
   { slug: 'discoverability', title: 'Being found', icon: 'eye' },
-  { slug: 'notifications', title: 'Notifications and emails', icon: 'bell' },
+  { slug: 'notifications', title: 'Notifications', icon: 'bell' },
   { slug: 'blocked', title: 'Blocked people', glyph: 'block' },
   { slug: 'data', title: 'Download my data', glyph: 'down' },
-  { slug: 'devices', title: 'Password and devices', glyph: 'device' },
+  { slug: 'devices', title: 'Sign-in and devices', glyph: 'device' },
   { slug: 'delete', title: 'Delete my account', glyph: 'bin' },
 ] as const satisfies readonly { slug: string; title: string; icon?: IconName; glyph?: GlyphName }[]
 

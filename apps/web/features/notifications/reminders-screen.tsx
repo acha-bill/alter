@@ -7,7 +7,7 @@ import { PersonName, PersonPicture } from '@/features/connections/person'
 import { useConnections } from '@/features/connections/use-connections'
 import { useNow } from '@/features/plans/use-now'
 import { capital, whenLabel } from '@/features/plans/when'
-import { usePreferences } from '@/features/settings/use-settings'
+import { useNotificationOptions, usePreferences } from '@/features/settings/use-settings'
 import { CancelReminder } from './cancel-reminder'
 import { arrival } from './reminder'
 import { useReminders } from './use-reminders'
@@ -17,6 +17,7 @@ export function RemindersScreen() {
   const reminders = useReminders()
   const connections = useConnections()
   const preferences = usePreferences()
+  const { email } = useNotificationOptions()
   const now = useNow()
   return (
     <Page title="Reminders" intro="What your agent will remind you about, soonest first. Only you can see these.">
@@ -53,8 +54,8 @@ export function RemindersScreen() {
       )}
       <section className="mt-8 leading-snug">
         <h2 className="font-bold">How reminders arrive</h2>
-        <p className="mt-1 text-bark">{arrival(preferences.data)}</p>
-        <Link href="/settings/notifications" className="link inline-flex min-h-11 items-center font-bold">Change your email choices</Link>
+        <p className="mt-1 text-bark">{arrival(email ? preferences.data : undefined)}</p>
+        <Link href="/settings/notifications" className="link inline-flex min-h-11 items-center font-bold">Notification settings</Link>
       </section>
     </Page>
   )

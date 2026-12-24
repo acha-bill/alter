@@ -28,7 +28,7 @@ export function BillingScreen() {
   }, [plan, client])
 
   return (
-    <Page title="Plan and billing" intro="On both plans, your agent keeps looking while you’re away. There’s no limit on introductions.">
+    <Page title="Plan and billing" intro="Your agent keeps looking while you’re away. There’s no limit on introductions.">
       {billing.data ? <Plans billing={billing.data} returned={returned} /> : billing.isError ? <ErrorState error={billing.error} onRetry={() => void billing.refetch()} /> : (
         <Loading label="Loading your plan" className="space-y-4"><Skeleton className="h-32" /><Skeleton className="h-64" /></Loading>
       )}
@@ -43,7 +43,8 @@ function Plans({ billing, returned }: { billing: Billing; returned: string | nul
     onSuccess: ({ url }) => window.location.assign(url),
   })
   const premium = billing.plan === 'premium'
-  const closed = !billing.enabled || (isApiError(go.error) && go.error.code === 'billing_disabled')
+  const disabled = isApiError(go.error) && go.error.code === 'billing_disabled'
+  const canUpgrade = billing.enabled && !premium && !disabled
   const date = billing.renews_at && longDay(new Date(billing.renews_at), now)
   const cost = `${price(billing.price.amount, billing.price.currency)} a month`
   const usage: [string, Schemas['Allowance']][] = [
@@ -86,32 +87,27 @@ function Plans({ billing, returned }: { billing: Billing; returned: string | nul
         {resets && <p className="mt-3 text-[0.9375rem] text-bark">Monthly numbers start again on {longDay(new Date(resets), now)}. Active intentions count the ones running now.</p>}
       </section>
 
-      <section>
-        <h2 className="display text-[1.625rem]">Free and Premium side by side</h2>
-        <table className="mt-4 w-full table-fixed text-left leading-snug">
-          <thead><tr className="align-bottom"><td className="w-[42%]" /><th scope="col" className="px-2 pb-3 sm:px-4">Free<span className="block text-[0.9375rem] font-normal text-bark">No cost</span></th><th scope="col" className="rounded-t-lg bg-moss-100 px-2 pt-3 pb-3 sm:px-4">Premium<span className="block text-[0.9375rem] font-normal">{cost}</span></th></tr></thead>
-          <tbody>
-            {comparison.map(({ what, free, premium: more }) => (
-              <tr key={what} className="border-t-2 border-dashed border-ink/12 align-top text-[0.9375rem] sm:text-[1rem]"><th scope="row" className="py-3 pr-2 font-normal">{what}</th><td className="px-2 py-3 sm:px-4">{free}</td><td className="bg-moss-100 px-2 py-3 font-bold sm:px-4">{more}</td></tr>
-            ))}
-          </tbody>
-        </table>
-        <p className="mt-4 text-bark">Paying does not move you up in anyone’s suggestions, and nobody can pay to reach you.</p>
-      </section>
-
-      {!premium && (
-        <section className="space-y-4">
-          {closed ? (
-            <Banner title="Premium cannot be bought here yet">Everything on the Free plan keeps working. There is nothing you need to do.</Banner>
-          ) : (
-            <>
-              {go.isError && <Banner tone="problem">{errorMessage(go.error)}</Banner>}
-              <Button size="lg" busy={go.isPending} busyLabel="Opening Stripe" next="You pay on Stripe’s page. It renews every month until you cancel, which you can do here at any time." onClick={() => go.mutate('checkout')}>Get Premium for {cost}</Button>
-            </>
-          )}
+      {(canUpgrade || premium) && (
+        <section>
+          <h2 className="display text-[1.625rem]">Free and Premium side by side</h2>
+          <table className="mt-4 w-full table-fixed text-left leading-snug">
+            <thead><tr className="align-bottom"><td className="w-[42%]" /><th scope="col" className="px-2 pb-3 sm:px-4">Free<span className="block text-[0.9375rem] font-normal text-bark">No cost</span></th><th scope="col" className="rounded-t-lg bg-moss-100 px-2 pt-3 pb-3 sm:px-4">Premium<span className="block text-[0.9375rem] font-normal">{cost}</span></th></tr></thead>
+            <tbody>
+              {comparison.map(({ what, free, premium: more }) => (
+                <tr key={what} className="border-t-2 border-dashed border-ink/12 align-top text-[0.9375rem] sm:text-[1rem]"><th scope="row" className="py-3 pr-2 font-normal">{what}</th><td className="px-2 py-3 sm:px-4">{free}</td><td className="bg-moss-100 px-2 py-3 font-bold sm:px-4">{more}</td></tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-4 text-bark">Paying does not move you up in anyone’s suggestions, and nobody can pay to reach you.</p>
         </section>
       )}
-      {premium && go.isError && <Banner tone="problem">{errorMessage(go.error)}</Banner>}
+
+      {go.isError && (
+        <Banner tone="problem">{disabled ? (premium ? 'We couldn’t open subscription management. Please try again later.' : 'Checkout is unavailable. You’re still on the Free plan.') : errorMessage(go.error)}</Banner>
+      )}
+      {canUpgrade && (
+        <Button size="lg" busy={go.isPending} busyLabel="Opening Stripe" next="You pay on Stripe’s page. It renews every month until you cancel, which you can do here at any time." onClick={() => go.mutate('checkout')}>Get Premium for {cost}</Button>
+      )}
     </div>
   )
 }

@@ -4,5 +4,5 @@ import { SettingsSectionScreen } from '@/features/settings/settings-section-scre
 export const metadata: Metadata = { title: 'Settings' }
 
 export default async function Page({ params }: PageProps<'/settings/[section]'>) {
-  return <SettingsSectionScreen section={(await params).section} />
+  return <SettingsSectionScreen section={(await params).section} googleOnly={process.env.GOOGLE_ONLY === 'true'} />
 }

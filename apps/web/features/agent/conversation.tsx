@@ -186,7 +186,7 @@ function Spent({ usage, agent, kept }: { usage: Allowance; agent: Agent; kept: s
         <p className="mt-1 leading-snug">
           {usage.resets_at ? `You can write again ${whenResets(usage.resets_at)}. ` : ''}{agent.name} carries on with your searches, and you can still manage interests and requests.{kept && ' We kept what you wrote.'}
         </p>
-        <ButtonLink href="/billing" variant="secondary" className="mt-3">See what Premium adds</ButtonLink>
+        <ButtonLink href="/billing" variant="secondary" className="mt-3">View my plan and usage</ButtonLink>
       </div>
     </section>
   )

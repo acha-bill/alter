@@ -19,6 +19,6 @@ export const comparison = [
   { what: 'Looking while you’re away', free: 'Ongoing', premium: 'Ongoing' },
   { what: 'Chance conversations on the island', free: 'No limit', premium: 'No limit' },
   { what: 'Writing to people you have met', free: 'Always free', premium: 'Always free' },
-  { what: 'Answering introductions, plans and groups', free: 'Always free', premium: 'Always free' },
+  { what: 'Responding to introductions', free: 'Always free', premium: 'Always free' },
   { what: 'Privacy and reporting', free: 'The same', premium: 'The same' },
 ] as const

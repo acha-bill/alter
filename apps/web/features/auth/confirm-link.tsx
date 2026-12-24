@@ -68,7 +68,7 @@ export function ConfirmLink() {
   }
   if (outcome.state === 'google-failed') {
     return (
-      <AuthFrame title="Google sign-in didn’t finish" says="Try Google again in this tab, or sign in with your email.">
+      <AuthFrame title="Google sign-in didn’t finish" says="Try signing in with Google again in this tab.">
         <ButtonLink block href="/sign-in">Back to sign in</ButtonLink>
       </AuthFrame>
     )

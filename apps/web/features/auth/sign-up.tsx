@@ -6,11 +6,11 @@ import { useState } from 'react'
 import { TextField } from '@/components'
 import { AuthForm, pendingEmail, useAuthForm, useLeaveWhenSignedIn } from './form'
 import { AuthFrame } from './frame'
-import { GoogleButton } from './google-button'
+import { GoogleButton, GoogleNotice } from './google-button'
 import { confirmUrl } from './resend'
 import { emailProblem, PASSWORD_LENGTH, passwordProblem } from './validate'
 
-export function SignUp() {
+export function SignUp({ googleOnly = false }: { googleOnly?: boolean }) {
   const router = useRouter()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -26,17 +26,19 @@ export function SignUp() {
   return (
     <AuthFrame
       title="Create your account"
-      intro={<>Already have one? <Link href="/sign-in" className="link font-bold text-ink">Sign in</Link></>}
+      intro={googleOnly ? undefined : <>Already have one? <Link href="/sign-in" className="link font-bold text-ink">Sign in</Link></>}
       says="Hi, I’m Pip. Create your account and we’ll plan who to meet."
     >
-      <GoogleButton disabled={state.busy} />
-      <AuthForm formRef={form} state={state} submit="Create account" busyLabel="Creating your account" next="We will email you a link. Open it to confirm the address is yours.">
-        <TextField label="Email" type="email" name="email" autoComplete="email" inputMode="email" value={email} onChange={(event) => setEmail(event.target.value)} error={state.problems.email} />
-        <TextField label="Password" type="password" name="password" autoComplete="new-password" hint={`At least ${PASSWORD_LENGTH} characters. A few unrelated words work well.`} value={password} onChange={(event) => setPassword(event.target.value)} error={state.problems.password} />
-        <p className="text-[0.9375rem] leading-snug text-bark">
-          By creating an account you agree to the <Link href="/terms" className="link text-ink">terms</Link> and <Link href="/privacy" className="link text-ink">privacy notice</Link>.
-        </p>
-      </AuthForm>
+      <GoogleButton disabled={state.busy} googleOnly={googleOnly} />
+      {googleOnly ? <GoogleNotice /> : (
+        <AuthForm formRef={form} state={state} submit="Create account" busyLabel="Creating your account" next="We will email you a link. Open it to confirm the address is yours.">
+          <TextField label="Email" type="email" name="email" autoComplete="email" inputMode="email" value={email} onChange={(event) => setEmail(event.target.value)} error={state.problems.email} />
+          <TextField label="Password" type="password" name="password" autoComplete="new-password" hint={`At least ${PASSWORD_LENGTH} characters. A few unrelated words work well.`} value={password} onChange={(event) => setPassword(event.target.value)} error={state.problems.password} />
+          <p className="text-[0.9375rem] leading-snug text-bark">
+            By creating an account you agree to the <Link href="/terms" className="link text-ink">terms</Link> and <Link href="/privacy" className="link text-ink">privacy notice</Link>.
+          </p>
+        </AuthForm>
+      )}
     </AuthFrame>
   )
 }

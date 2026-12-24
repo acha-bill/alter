@@ -4,18 +4,13 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button, ButtonLink, Dialog } from '@/components'
 import { errorMessage, isApiError } from '@/lib/api/errors'
 import { keys } from '@/lib/api/keys'
-import { useMe } from '@/lib/me'
 import { changeIntention, useIntentions, type Change, type MyAgent } from './api'
 import { Problem } from './parts'
 
-/**
- * The plan's active searches are all in use. Offers to pause one, to look at Premium, or
- * to leave things as they are, and says what each does.
- */
+/** Offer a swap when all the active searches on the member’s plan are in use. */
 export function CapacityReached({ id, action, agent, message, limit: known, onClose }: { id: string; action: Extract<Change, 'activate' | 'resume'>; agent: MyAgent; message: string; limit?: number | null; onClose: () => void }) {
   const queries = useQueryClient()
   const { data } = useIntentions()
-  const { data: me } = useMe()
   const running = data?.items.filter((item) => item.id !== id && (item.status === 'active' || item.status === 'needs_input')) ?? []
   // The refusal carries the limit, so the title is right at once.
   const limit = known ?? data?.capacity.limit
@@ -65,9 +60,7 @@ export function CapacityReached({ id, action, agent, message, limit: known, onCl
       )}
       <div className="mt-6 space-y-4 border-t-2 border-dashed border-ink/15 pt-5">
         <Button block variant="secondary" onClick={onClose} next="Nothing changes. You can start it later.">Keep it for later</Button>
-        {me?.plan !== 'premium' && (
-          <ButtonLink block variant="quiet" href="/billing" next="Shows what it includes and costs. You are not charged by looking.">See what Premium includes</ButtonLink>
-        )}
+        <ButtonLink block variant="quiet" href="/billing">View my plan and usage</ButtonLink>
       </div>
     </Dialog>
   )

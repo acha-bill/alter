@@ -7,7 +7,7 @@ import { SignOutButton } from '@/features/auth/sign-out'
 import { Glyph } from '@/features/connections/glyph'
 import { useMe, type Me } from '@/lib/me'
 import { SectionIcon, sections, type Section } from './sections'
-import { useBlocks, usePreferences, type Preferences } from './use-settings'
+import { useBlocks, useNotificationOptions, usePreferences, type Preferences } from './use-settings'
 
 /** What is set now, so that nothing has to be opened just to check it. */
 function current(slug: Section, me: Me, preferences?: Preferences, blocked?: number): string {
@@ -17,10 +17,10 @@ function current(slug: Section, me: Me, preferences?: Preferences, blocked?: num
     case 'sharing': return 'Choose what your agent can tell other agents about you'
     case 'social': return 'Choose whether your agent stops to chat on walks'
     case 'discoverability': return me.discoverable ? 'On. Other agents can find you.' : 'Off. Other agents cannot find you.'
-    case 'notifications': return !preferences ? 'What you hear about, and when' : preferences.email_enabled ? `Emails on, ${preferences.email_mode === 'immediate' ? 'as things happen' : 'once a day'}` : 'Emails off. Everything is in your inbox here.'
+    case 'notifications': return !preferences ? 'Choose which updates appear in Alter' : preferences.email_enabled ? `Emails on, ${preferences.email_mode === 'immediate' ? 'as things happen' : 'once a day'}` : 'Emails off. Everything is in your inbox here.'
     case 'blocked': return blocked === undefined ? 'See and unblock people' : blocked === 0 ? 'Nobody' : `${blocked} ${blocked === 1 ? 'person' : 'people'}`
     case 'data': return 'A file with everything we keep about you'
-    case 'devices': return 'Change your password, or sign out everywhere'
+    case 'devices': return 'Manage where you’re signed in'
     case 'delete': return 'Erases your agent, memories and chats for good'
   }
 }
@@ -28,6 +28,7 @@ function current(slug: Section, me: Me, preferences?: Preferences, blocked?: num
 export function SettingsScreen() {
   const me = useMe()
   const preferences = usePreferences()
+  const { email } = useNotificationOptions()
   const blocks = useBlocks()
   if (!me.data) {
     return (
@@ -38,7 +39,7 @@ export function SettingsScreen() {
   }
   const { data } = me
   const rows = (slugs: Section[]) => slugs.map((slug) => (
-    <Row key={slug} href={`/settings/${slug}`} title={sections.find((section) => section.slug === slug)!.title} icon={<SectionIcon slug={slug} />}>{current(slug, data, preferences.data, blocks.data?.length)}</Row>
+    <Row key={slug} href={`/settings/${slug}`} title={sections.find((section) => section.slug === slug)!.title} icon={<SectionIcon slug={slug} />}>{current(slug, data, email ? preferences.data : undefined, blocks.data?.length)}</Row>
   ))
   return (
     <Page title="Settings" intro={`Signed in as ${data.email}`}>

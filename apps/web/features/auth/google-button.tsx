@@ -1,10 +1,11 @@
 'use client'
 
+import Link from 'next/link'
 import { useState } from 'react'
 import { Banner, Button } from '@/components'
 import { googleSignInUrl } from '@/lib/auth/google'
 
-export function GoogleButton({ next = '/world', disabled }: { next?: string; disabled: boolean }) {
+export function GoogleButton({ next = '/world', disabled, googleOnly = false }: { next?: string; disabled: boolean; googleOnly?: boolean }) {
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string>()
 
@@ -17,9 +18,9 @@ export function GoogleButton({ next = '/world', disabled }: { next?: string; dis
         window.location.assign(url)
         return
       }
-      setProblem('Google sign-in isn’t available yet. Continue with email instead.')
+      setProblem('Google sign-in is unavailable. Please try again later.')
     } catch {
-      setProblem('We couldn’t open Google sign-in. Try again or continue with email.')
+      setProblem('We couldn’t open Google sign-in. Check your connection and try again.')
     }
     setBusy(false)
   }
@@ -38,9 +39,17 @@ export function GoogleButton({ next = '/world', disabled }: { next?: string; dis
           Continue with Google
         </span>
       </Button>
-      <div className="my-5 flex items-center gap-3 text-sm text-bark">
+      {!googleOnly && <div className="my-5 flex items-center gap-3 text-sm text-bark">
         <span className="h-px flex-1 bg-ink/15" />or continue with email<span className="h-px flex-1 bg-ink/15" />
-      </div>
+      </div>}
     </>
+  )
+}
+
+export function GoogleNotice() {
+  return (
+    <p className="mt-5 text-[0.9375rem] leading-snug text-bark">
+      Your first sign-in creates an Alter account. By continuing, you agree to the <Link href="/terms" className="link text-ink">terms</Link>. Read how we use your data in the <Link href="/privacy" className="link text-ink">privacy notice</Link>.
+    </p>
   )
 }

@@ -14,6 +14,10 @@ describe('public config', () => {
     expect(JSON.stringify(config)).not.toContain('hidden')
     expect(config).toMatchObject({ environment: 'development', test_members: true, billing_enabled: false, auth_url: '' })
   })
+  it('distinguishes in-app-only notifications from email delivery', () => {
+    expect(publicConfig(hosted).email_enabled).toBe(true)
+    expect(publicConfig({ ...hosted, EMAIL_DELIVERY: 'off' }).email_enabled).toBe(false)
+  })
   it('treats an unknown environment as production and hides test members there', () => {
     expect(publicConfig({ ...hosted, APP_ENV: 'prod', TEST_MEMBERS: 'true' })).toMatchObject({ environment: 'production', test_members: false })
   })

@@ -8,7 +8,7 @@ import type { Me } from '@/lib/me'
 import { Saved } from './saved'
 import { Part } from './sections'
 import { Switch } from './switch'
-import { usePreferences, useSavePreferences, type Preferences } from './use-settings'
+import { useNotificationOptions, usePreferences, useSavePreferences, type Preferences } from './use-settings'
 
 /** Safety is not here because it cannot be turned off. */
 const kinds: { value: string; label: string; on: string }[] = [
@@ -19,7 +19,7 @@ const kinds: { value: string; label: string; on: string }[] = [
   { value: 'clarification', label: 'Questions from your agent', on: 'Your agent needs an answer before it can go on.' },
   { value: 'group', label: 'Groups', on: 'You are invited, a group starts, or it closes.' },
   { value: 'activity', label: 'Plans', on: 'Someone suggests, answers or cancels a plan.' },
-  { value: 'follow_up', label: 'Afterwards and reminders', on: 'Your agent asks how a plan went, and emails reminders you set. With this off, reminders still arrive in Alter.' },
+  { value: 'follow_up', label: 'Afterwards and reminders', on: 'Your agent asks how a plan went. Reminders you set always appear in Alter.' },
   { value: 'intention', label: 'Your intentions', on: 'One pauses, ends or needs you.' },
   { value: 'summary', label: 'Weekly summary', on: 'What your agent did this week.' },
   { value: 'billing', label: 'Billing', on: 'A payment, or a change to your plan.' },
@@ -34,45 +34,18 @@ export function NotificationSettings({ me }: { me: Me }) {
 }
 
 function Choices({ me, now }: { me: Me; now: Preferences }) {
-  const emails = useSavePreferences()
+  const { email, billing } = useNotificationOptions()
   const kind = useSavePreferences()
-  const shown = emails.isPending ? { ...now, ...emails.variables } : now
   const muted = kind.isPending ? (kind.variables.muted_kinds ?? now.muted_kinds) : now.muted_kinds
   return (
     <>
-      <Part title="Emails">
-        <Switch
-          label="Send me emails"
-          checked={shown.email_enabled}
-          busy={emails.isPending}
-          onChange={(email_enabled) => emails.mutate({ email_enabled })}
-          description={shown.email_enabled ? `We write to ${me.email}. Every email has a link that stops them.` : `Nothing is sent to ${me.email}, except about signing in. Notifications wait for you here in Alter.`}
-        />
-        {shown.email_enabled && (
-          <div className="animate-rise space-y-3">
-            <Segmented<Preferences['email_mode']>
-              label="How often"
-              value={shown.email_mode}
-              onChange={(email_mode) => emails.mutate({ email_mode })}
-              options={[{ value: 'summary', label: 'Once a day' }, { value: 'immediate', label: 'As it happens' }]}
-            />
-            <p className="text-[0.9375rem] text-bark">{shown.email_mode === 'summary' ? 'One email at 18:00 with everything new. No email on days when nothing happened.' : 'One email for each notification, except during quiet hours.'}</p>
-            <Switch
-              label="Hide private details in emails"
-              checked={shown.hide_content}
-              busy={emails.isPending}
-              onChange={(hide_content) => emails.mutate({ hide_content })}
-              description={shown.hide_content ? 'Emails say only that something is waiting. No names, and nothing about what it is.' : 'Emails can include first names and what happened. Anyone who sees your inbox can read that.'}
-            />
-          </div>
-        )}
-        <Saved save={emails}>{now.email_enabled ? 'Saved. Emails are on.' : 'Saved. Emails are off.'}</Saved>
-      </Part>
-      {now.email_enabled && <Quiet me={me} now={now} />}
+      {email && <EmailChoices me={me} now={now} />}
+      {email && now.email_enabled && <Quiet me={me} now={now} />}
       <Part title="What to tell you about">
-        <p className="text-bark">Turning one off stops it everywhere, here and in emails.</p>
+        <p className="text-bark">{email ? 'Turning one off stops it here and in emails.' : 'Choose which updates appear in your notifications.'}</p>
         <ul className="space-y-2.5">
           {kinds.map(({ value, label, on }) => {
+            if (value === 'billing' && !billing && me.plan !== 'premium') return null
             const checked = !muted.includes(value)
             return (
               <li key={value}>
@@ -86,6 +59,41 @@ function Choices({ me, now }: { me: Me; now: Preferences }) {
       </Part>
       <Link href="/notifications" className="link inline-flex min-h-11 items-center font-bold">Go to your notifications</Link>
     </>
+  )
+}
+
+function EmailChoices({ me, now }: { me: Me; now: Preferences }) {
+  const emails = useSavePreferences()
+  const shown = emails.isPending ? { ...now, ...emails.variables } : now
+  return (
+    <Part title="Emails">
+      <Switch
+        label="Send me emails"
+        checked={shown.email_enabled}
+        busy={emails.isPending}
+        onChange={(email_enabled) => emails.mutate({ email_enabled })}
+        description={shown.email_enabled ? `We write to ${me.email}. Every email has a link that stops them.` : `Nothing is sent to ${me.email}, except about signing in. Notifications wait for you here in Alter.`}
+      />
+      {shown.email_enabled && (
+        <div className="animate-rise space-y-3">
+          <Segmented<Preferences['email_mode']>
+            label="How often"
+            value={shown.email_mode}
+            onChange={(email_mode) => emails.mutate({ email_mode })}
+            options={[{ value: 'summary', label: 'Once a day' }, { value: 'immediate', label: 'As it happens' }]}
+          />
+          <p className="text-[0.9375rem] text-bark">{shown.email_mode === 'summary' ? 'One email at 18:00 with everything new. No email on days when nothing happened.' : 'One email for each notification, except during quiet hours.'}</p>
+          <Switch
+            label="Hide private details in emails"
+            checked={shown.hide_content}
+            busy={emails.isPending}
+            onChange={(hide_content) => emails.mutate({ hide_content })}
+            description={shown.hide_content ? 'Emails say only that something is waiting. No names, and nothing about what it is.' : 'Emails can include first names and what happened. Anyone who sees your inbox can read that.'}
+          />
+        </div>
+      )}
+      <Saved save={emails}>{now.email_enabled ? 'Saved. Emails are on.' : 'Saved. Emails are off.'}</Saved>
+    </Part>
   )
 }
 

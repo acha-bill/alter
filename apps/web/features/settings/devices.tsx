@@ -12,15 +12,21 @@ async function signOut(scope: 'others' | 'global') {
   if (error) throw error
 }
 
-export function Devices() {
+export function Devices({ googleOnly }: { googleOnly: boolean }) {
   const client = useQueryClient()
   const others = useMutation({ mutationFn: () => signOut('others') })
   return (
     <>
-      <Part title="Password">
-        <p>Choosing a new password also signs you out on your other devices.</p>
-        <ButtonLink href="/reset-password" variant="secondary">Change my password</ButtonLink>
-      </Part>
+      {googleOnly ? (
+        <Part title="Sign in with Google">
+          <p>Use your Google Account to sign in to Alter. You can change your password in your Google Account settings.</p>
+        </Part>
+      ) : (
+        <Part title="Password">
+          <p>Choosing a new password also signs you out on your other devices.</p>
+          <ButtonLink href="/reset-password" variant="secondary">Change my password</ButtonLink>
+        </Part>
+      )}
       <Part title="Other devices">
         <p>If you used Alter on a shared or lost device, sign it out from here. A page that is already open there can keep working for up to an hour.</p>
         <Button variant="secondary" busy={others.isPending} busyLabel="Signing them out" onClick={() => others.mutate()}>Sign out my other devices</Button>
@@ -31,7 +37,7 @@ export function Devices() {
         <ConfirmAction
           trigger={(open) => <Button variant="quiet" onClick={open}>Sign out everywhere, here too</Button>}
           title="Sign out everywhere?"
-          consequence="You need your email address and password to come back. Your agent keeps working in the meantime."
+          consequence="You’ll need to sign in again on each device. Your agent keeps working in the meantime."
           confirmLabel="Sign out everywhere"
           cancelLabel="Stay signed in"
           errorMessage={() => 'We could not reach the sign-in service. Nothing was signed out. Try again in a moment.'}

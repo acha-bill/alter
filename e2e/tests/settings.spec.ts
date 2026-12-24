@@ -13,6 +13,10 @@ test('every settings page says what is set now', async ({ page }) => {
   for (const section of ['profile', 'area', 'sharing', 'data', 'devices']) {
     await page.goto(`/settings/${section}`)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    if (section === 'devices' && process.env.GOOGLE_ONLY === 'true') {
+      await expect(page.getByRole('heading', { name: 'Sign in with Google' })).toBeVisible()
+      await expect(page.locator('a[href="/reset-password"]')).toHaveCount(0)
+    }
     await check(page, `settings-${section}`)
   }
   await page.goto('/settings/nonsense')
@@ -44,8 +48,33 @@ test('dating is available through intentions without a global switch', async ({ 
   await expect(page.locator('a[href="/settings/dating"]')).toHaveCount(0)
 })
 
+test('without email delivery, notification choices still work in Alter', async ({ page }) => {
+  const world = await enter(page)
+  await page.route('**/config.json', async route => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: { ...await response.json(), email_enabled: false, billing_enabled: false } })
+  })
+  await page.goto('/settings')
+  const settings = page.locator('a[href="/settings/notifications"]')
+  await expect(settings).toContainText('Choose which updates appear in Alter')
+  await settings.click()
+  const messages = page.getByRole('switch', { name: 'New messages' })
+  await expect(messages).toBeVisible()
+  await expect(page.getByRole('switch', { name: /email|billing/i })).toHaveCount(0)
+  await expect(page.getByRole('main')).not.toContainText(/email/i)
+  await messages.click()
+  await expect.poll(() => world.preferences).toMatchObject({ email_enabled: false, muted_kinds: ['message'] })
+  await page.goto('/notifications/reminders')
+  await expect(page.getByText('How reminders arrive')).toBeVisible()
+  await expect(page.getByRole('main')).not.toContainText(/email/i)
+})
+
 test('notification choices, quiet hours and the message kind', async ({ page }) => {
   const world = await enter(page)
+  await page.route('**/config.json', async route => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: { ...await response.json(), email_enabled: true } })
+  })
   await page.goto('/settings/notifications')
   await expect(page.getByRole('switch', { name: 'New messages' })).toHaveAccessibleDescription('Someone wrote to you and you have not read it after 10 minutes.')
   await page.getByRole('switch', { name: 'Send me emails' }).click()
@@ -106,14 +135,16 @@ test('deleting needs the typed word and ends on a public page', async ({ page })
 test('billing: closed for sale, for sale, and Premium', async ({ page }) => {
   const world = await enter(page)
   await page.goto('/billing')
-  await expect(page.getByText('Premium cannot be bought here yet')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'You are on the Free plan' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'What you have used' })).toBeVisible()
+  await expect(page.getByText(/Premium/i)).toHaveCount(0)
   await expect(page.getByRole('button', { name: /Get Premium/ })).toHaveCount(0)
-  await expect(page.getByRole('row', { name: 'Introductions No limit No limit' })).toBeVisible()
-  await expect(page.getByRole('row', { name: 'Looking while you’re away Ongoing Ongoing' })).toBeVisible()
-  await expect(page.getByRole('row', { name: 'Chance conversations on the island No limit No limit' })).toBeVisible()
   await check(page, 'billing-closed')
   world.billing.enabled = true
   await page.reload()
+  await expect(page.getByRole('row', { name: 'Introductions No limit No limit' })).toBeVisible()
+  await expect(page.getByRole('row', { name: 'Looking while you’re away Ongoing Ongoing' })).toBeVisible()
+  await expect(page.getByRole('row', { name: 'Chance conversations on the island No limit No limit' })).toBeVisible()
   await page.getByRole('button', { name: 'Get Premium for CAD 9.99 a month' }).click()
   await expect(page.getByText('You did not buy Premium')).toBeVisible()
   await check(page, 'billing')

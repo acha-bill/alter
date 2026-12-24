@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, call, type Schemas } from '@/lib/api/client'
 import { keys } from '@/lib/api/keys'
+import { loadConfig } from '@/lib/config'
 
 export type Preferences = Schemas['NotificationPreferences']
 
@@ -21,6 +22,12 @@ export function useUpdateMe() {
 }
 
 const preferencesKey = [...keys.notifications, 'preferences'] as const
+
+/** Only offer delivery channels supported by this installation. */
+export function useNotificationOptions() {
+  const { data } = useQuery({ queryKey: keys.config, queryFn: loadConfig, staleTime: Infinity })
+  return { email: data?.email_enabled === true, billing: data?.billing_enabled === true }
+}
 
 export function usePreferences() {
   return useQuery({ queryKey: preferencesKey, queryFn: ({ signal }) => call(api.GET('/v1/notifications/preferences', { signal })) })
