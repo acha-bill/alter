@@ -52,19 +52,18 @@ func TestItinerariesFollowTheIsland(t *testing.T) {
 func TestStrollSchedule(t *testing.T) {
 	start := time.Date(2026, 6, 20, 9, 0, 0, 0, time.UTC)
 	for _, tc := range []struct {
-		autonomy, category string
-		minutes            []int
+		autonomy string
+		minutes  []int
 	}{
-		{"balanced", "community", []int{2, 7, 12}},
-		{"exploratory", "community", []int{2, 5, 8, 11, 14}},
-		{"selective", "community", nil},
-		{"exploratory", "dating", nil},
+		{"balanced", []int{2, 7, 12}},
+		{"exploratory", []int{2, 5, 8, 11, 14}},
+		{"selective", nil},
 	} {
 		for i := range 15 {
 			now := start.Add(time.Duration(i)*time.Minute + 42*time.Second)
-			departure, walk := strollStart(tc.autonomy, start, now, tc.category)
+			departure, walk := strollStart(tc.autonomy, start, now)
 			if walk != slices.Contains(tc.minutes, i) || walk && now.Sub(departure) != 42*time.Second {
-				t.Fatalf("unexpected break at minute %d for %s, %s", i, tc.autonomy, tc.category)
+				t.Fatalf("unexpected break at minute %d for %s", i, tc.autonomy)
 			}
 		}
 	}

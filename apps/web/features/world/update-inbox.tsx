@@ -122,7 +122,7 @@ export function UpdatePager({ inbox, onPage }: { inbox: Inbox; onPage: (older: b
   )
 }
 
-export const needsDecision = (item: Conversation) => !!item.owner_question && !item.owner_answer
+export const needsDecision = (item: Conversation) => !!item.match_followup || (!!item.owner_question && !item.owner_answer)
 
 /** The focused item may be older than this page or already included in it. */
 export function groupUpdates(items: Conversation[], focus: Conversation | undefined, timezone: string | undefined, now: Date) {

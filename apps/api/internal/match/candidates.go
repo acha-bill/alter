@@ -47,9 +47,7 @@ const eligible = `
 	AND NOT @category = ANY (COALESCE(dc.excluded_categories, '{}'))
 	AND NOT @category = ANY (COALESCE(sc.excluded_categories, '{}'))
 	AND NOT COALESCE(dc.excluded_topics, '{}') && @topics::text[]
-	AND (@category <> 'dating' OR (
-		p.dating_opt_in_at IS NOT NULL AND p.email_verified_at IS NOT NULL
-		AND s.dating_opt_in_at IS NOT NULL AND s.email_verified_at IS NOT NULL))
+	AND (@category <> 'dating' OR (p.email_verified_at IS NOT NULL AND s.email_verified_at IS NOT NULL))
 	AND p.id NOT IN (
 		SELECT CASE WHEN v.seeker_id = @me THEN v.candidate_id ELSE v.seeker_id END FROM investigations v
 		WHERE (v.seeker_id = @me OR v.candidate_id = @me)
@@ -76,6 +74,8 @@ const counterparts = `SELECT p.id, i.id AS want_id, ST_Distance(p.location, s.lo
 	intentions i JOIN profiles p ON p.id = i.profile_id JOIN agents ag ON ag.profile_id = p.id
 	LEFT JOIN discovery_controls dc ON dc.profile_id = p.id
 	WHERE s.id = @me AND i.category = @category AND i.status = 'active' AND (i.expires_at IS NULL OR i.expires_at > @now)
+	  AND (@category <> 'dating' OR EXISTS (SELECT 1 FROM intentions mine WHERE mine.id=@want AND mine.profile_id=s.id
+	       AND mine.category='dating' AND mine.status='active' AND (mine.expires_at IS NULL OR mine.expires_at>@now)))
 	  AND (i.topics && @topics::text[] OR i.topics = '{}' OR cardinality(@topics::text[]) = 0 OR @category IN ('learning', 'travel')
 	       OR ` + knownTopic + `)
 	  AND NOT COALESCE(sc.excluded_topics, '{}') && i.topics
@@ -127,7 +127,7 @@ func args(w Want, now time.Time, only *uuid.UUID, limit int) pgx.NamedArgs {
 			excluded = append(excluded, *e.Topic)
 		}
 	}
-	return pgx.NamedArgs{"me": w.ProfileID, "category": w.Category, "topics": list(w.Topics), "excluded": excluded, "slots": list(w.Availability),
+	return pgx.NamedArgs{"me": w.ProfileID, "want": w.ID, "category": w.Category, "topics": list(w.Topics), "excluded": excluded, "slots": list(w.Availability),
 		"level": w.Level, "remote": w.RemoteOK, "km": w.MaxDistanceKM, "now": now, "only": only, "limit": limit}
 }
 
@@ -166,6 +166,9 @@ var wanderable = `WITH near AS (
 	       cardinality(ARRAY(SELECT unnest(i.topics) INTERSECT SELECT unnest(@topics::text[]))) AS shared
 	FROM near n JOIN intentions i ON i.profile_id = n.id
 	WHERE i.status = 'active' AND (i.expires_at IS NULL OR i.expires_at > @now) AND i.topics && @topics::text[]
+	  AND i.category <> 'dating'
+	  AND NOT EXISTS (SELECT 1 FROM intentions mine WHERE mine.profile_id=@me AND mine.category=i.category
+	      AND mine.status='active' AND (mine.expires_at IS NULL OR mine.expires_at>@now))
 	  AND NOT i.category = ANY (@sensitive::text[]) AND (cardinality(@allowed::text[]) = 0 OR i.category = ANY (@allowed::text[]))
 	  AND ST_Distance(n.location, n.mine) <= i.max_distance_km * 1000.0
 	UNION ALL
@@ -216,11 +219,11 @@ func LoadWant(ctx context.Context, q db.Querier, id uuid.UUID, now time.Time) (w
 	err = q.QueryRow(ctx, `
 		SELECT i.id, i.profile_id, i.category, i.objective, i.description, i.mode, i.topics, COALESCE(i.level, ''), i.remote_ok,
 		       i.max_distance_km, i.availability, i.requirements, i.preferences, i.exclusions, i.recurrence,
-		       COALESCE(i.autonomy, a.autonomy, 'balanced')::text,
+		       COALESCE(i.autonomy, a.autonomy, 'balanced')::text, i.personality_id, i.match_questions, i.priority,
 		       i.status = 'active' AND (i.expires_at IS NULL OR i.expires_at > $2)
 		FROM intentions i LEFT JOIN agents a ON a.profile_id = i.profile_id WHERE i.id = $1`, id, now).
 		Scan(&w.ID, &w.ProfileID, &w.Category, &w.Objective, &w.Description, &w.Mode, &w.Topics, &w.Level, &w.RemoteOK,
-			&w.MaxDistanceKM, &w.Availability, &req, &pref, &excl, &w.Recurrence, &w.Autonomy, &active)
+			&w.MaxDistanceKM, &w.Availability, &req, &pref, &excl, &w.Recurrence, &w.Autonomy, &w.PersonalityID, &w.MatchQuestions, &w.Priority, &active)
 	if err != nil {
 		return w, false, err
 	}

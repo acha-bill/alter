@@ -139,7 +139,7 @@ func people(n int) string {
 func (s *Service) maySearch(ctx context.Context, q db.Querier, profile uuid.UUID, category string) (bool, error) {
 	var ok bool
 	err := q.QueryRow(ctx, `SELECT p.suspended_at IS NULL AND p.deleted_at IS NULL AND a.paused_at IS NULL
-			AND ($2 <> 'dating' OR (p.dating_opt_in_at IS NOT NULL AND p.email_verified_at IS NOT NULL))
+			AND ($2 <> 'dating' OR p.email_verified_at IS NOT NULL)
 		FROM profiles p JOIN agents a ON a.profile_id = p.id WHERE p.id = $1 FOR KEY SHARE OF p FOR SHARE OF a`, profile, category).Scan(&ok)
 	if missing(err) {
 		return false, nil
@@ -343,9 +343,17 @@ func (s *Service) wander(ctx context.Context, in WanderArgs) error {
 		for _, p := range people {
 			if p.WantID == nil {
 				p.Category = s.sharedCategory(ctx, topics, c.allowed, c.excluded)
-				if p.Category == "" {
+				if p.Category == "" || p.Category == "dating" {
 					continue
 				}
+			}
+			// Never bypass active requests by reclassifying a failed comparison as an unexpected match.
+			var conflict bool
+			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM intentions WHERE (profile_id=$1 OR (profile_id=$2 AND $3)) AND category=$4 AND status='active' AND (expires_at IS NULL OR expires_at>$5))`, in.ProfileID, p.ID, p.WantID == nil, p.Category, now).Scan(&conflict); err != nil {
+				return err
+			}
+			if conflict || p.Category == "dating" {
+				continue
 			}
 			res, err := s.compare(ctx, tx, p.Category, in.ProfileID, p.ID, uuid.Nil, nil, p.WantID, p.Metres)
 			if err != nil {

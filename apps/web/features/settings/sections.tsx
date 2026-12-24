@@ -12,7 +12,6 @@ export const sections = [
   { slug: 'sharing', title: 'What I share', icon: 'lock' },
   { slug: 'social', title: 'Social behaviour', icon: 'chats' },
   { slug: 'discoverability', title: 'Being found', icon: 'eye' },
-  { slug: 'dating', title: 'Relationships', glyph: 'heart' },
   { slug: 'notifications', title: 'Notifications and emails', icon: 'bell' },
   { slug: 'blocked', title: 'Blocked people', glyph: 'block' },
   { slug: 'data', title: 'Download my data', glyph: 'down' },

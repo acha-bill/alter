@@ -10,7 +10,7 @@ test('every settings page says what is set now', async ({ page }) => {
   await expect(page.getByText('1 person', { exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: /^Reports/ })).toHaveCount(0)
   await check(page, 'settings')
-  for (const section of ['profile', 'area', 'sharing', 'dating', 'data', 'devices']) {
+  for (const section of ['profile', 'area', 'sharing', 'data', 'devices']) {
     await page.goto(`/settings/${section}`)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await check(page, `settings-${section}`)
@@ -37,14 +37,11 @@ test('changes save visibly, and a failed one says so', async ({ page }) => {
   await expect(page.getByText('Saved. People see the change from now on.')).toBeVisible()
 })
 
-test('dating says what stops before it is turned off', async ({ page }) => {
-  await enter(page, { me: { dating_opt_in: true } })
-  await page.goto('/settings/dating')
-  await page.getByRole('button', { name: 'Stop romantic introductions' }).click()
-  await expect(page.getByText('Your relationship searches pause immediately.')).toBeVisible()
-  await check(page, 'settings-dating-off')
-  await page.getByRole('dialog').getByRole('button', { name: 'Stop romantic introductions' }).click()
-  await expect(page.getByText('Saved. Romantic introductions are off.')).toBeVisible()
+test('dating is available through intentions without a global switch', async ({ page }) => {
+  await enter(page)
+  await page.goto('/settings')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(page.locator('a[href="/settings/dating"]')).toHaveCount(0)
 })
 
 test('notification choices, quiet hours and the message kind', async ({ page }) => {

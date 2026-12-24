@@ -39,6 +39,7 @@ test('from a new account to the first search', async ({ page }) => {
 
   await heading(page, /Who would you like to meet/)
   await expect(page.getByText(/Hi, I’m Pip/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Find a relationship' })).toBeVisible()
   await check(page, '01-welcome')
   await tap(page, 'Decide later')
 
@@ -126,11 +127,13 @@ test('from a new account to the first search', async ({ page }) => {
   await tap(page, 'Continue')
   await heading(page, 'What should Pip look for first?')
   await check(page, '15-choose')
-  await expect(page.getByRole('button', { name: /Dating|Relationships/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /serious relationship/i })).toBeVisible()
   await page.getByLabel(/What should Pip look for/).fill('Find a relaxed badminton partner at weekends')
   await check(page, '17-describe')
   await tap(page, 'Show me the plan')
   await heading(page, 'Here’s my plan')
+  await expect(page.getByRole('heading', { name: 'Personality for this intention' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Match questions' })).toBeVisible()
   await check(page, '18-plan')
   await expect(page.getByRole('definition')).toHaveCount(0)
   await tap(page, 'Change what I share')
@@ -154,6 +157,8 @@ test('from a new account to the first search', async ({ page }) => {
     await expect(control).toBeChecked()
     await control.click()
     await expect(control).not.toBeChecked()
+    // Optimistic toggles stay enabled while the PATCH is in flight.
+    await expect(control).not.toHaveAttribute('aria-busy', 'true')
     await expect(control).toBeEnabled()
   }
   await page.reload()

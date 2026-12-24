@@ -8,6 +8,8 @@ import { api, call, type Schemas } from '@/lib/api/client'
 import { errorMessage } from '@/lib/api/errors'
 import { keys } from '@/lib/api/keys'
 import { useDiscoveryControls, useIntention, useMyAgent, type Intention, type MyAgent, type Slot } from './api'
+import { approachFor, cleanApproach, needsReview } from './approach'
+import { ApproachEditor } from './approach-editor'
 import { PageError, PageLoading, Problem, Subpage } from './parts'
 import { ANYWHERE, autonomyWords, conditionsOf, isOver, moment, slots, termsFrom, topicName, type Condition, type Weight } from './words'
 
@@ -52,6 +54,7 @@ function Form({ intention, agent }: { intention: Intention; agent: MyAgent }) {
   const router = useRouter()
   const toast = useToast()
   const queries = useQueryClient()
+  const [approach, setApproach] = useState(() => approachFor(intention))
   const [objective, setObjective] = useState(intention.objective)
   const [topics, setTopics] = useState(intention.topics ?? [])
   const [conditions, setConditions] = useState(() => conditionsOf(intention))
@@ -72,6 +75,7 @@ function Form({ intention, agent }: { intention: Intention; agent: MyAgent }) {
           params: { path: { id: intention.id } },
           body: {
             objective: objective.trim(),
+            ...cleanApproach(approach),
             topics,
             level,
             availability,
@@ -94,16 +98,19 @@ function Form({ intention, agent }: { intention: Intention; agent: MyAgent }) {
     },
   })
   const empty = !objective.trim()
+  const invalid = needsReview(approach)
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (!empty && !save.isPending) save.mutate()
+    if (!empty && !invalid && !save.isPending) save.mutate()
   }
 
   return (
     <div className="space-y-8">
       <form onSubmit={submit} noValidate className="space-y-8">
         <TextField label="What you want" hint="One sentence. Only you and your agent see it." maxLength={200} value={objective} onChange={(event) => setObjective(event.target.value)} error={empty && 'Say in a few words what you want.'} />
+
+        <ApproachEditor value={{ ...intention, objective, ...approach }} onChange={setApproach} disabled={save.isPending} />
 
         {topics.length > 0 && (
           <Part>
@@ -180,8 +187,9 @@ function Form({ intention, agent }: { intention: Intention; agent: MyAgent }) {
         </Part>
 
         <div className="space-y-5 rounded-xl bg-moss-100 p-5 sm:p-7">
+          {invalid && <Problem>Check your match questions before saving.</Problem>}
           {save.isError && <Problem>{errorMessage(save.error)}</Problem>}
-          <Button type="submit" size="lg" block busy={save.isPending} busyLabel="Saving" disabled={empty} next={draft ? 'You go back to the summary. Nobody is contacted yet.' : intention.status === 'active' ? 'I look again straight away with these details. People I already brought you stay.' : 'I use these details when you resume. People I already brought you stay.'}>Save changes</Button>
+          <Button type="submit" size="lg" block busy={save.isPending} busyLabel="Saving" disabled={empty || invalid} next={draft ? 'You go back to the summary. Nobody is contacted yet.' : intention.status === 'active' ? 'I look again straight away with these details. People I already brought you stay.' : 'I use these details when you resume. People I already brought you stay.'}>Save changes</Button>
           <ButtonLink block variant="quiet" href={`/intentions/${intention.id}`}>Go back without saving</ButtonLink>
         </div>
       </form>

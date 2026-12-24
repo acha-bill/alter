@@ -44,8 +44,8 @@ func (s *Service) Controls(ctx context.Context, q db.Querier, me uuid.UUID) (Con
 func (s *Service) SetControls(ctx context.Context, tx pgx.Tx, me uuid.UUID, c Controls) (Controls, error) {
 	c.SerendipityCategories, c.ExcludedCategories, c.ExcludedTopics = unique(c.SerendipityCategories), unique(c.ExcludedCategories), unique(c.ExcludedTopics)
 	for _, id := range c.SerendipityCategories {
-		if x, ok := s.cat.Category(id); !ok || x.Sensitive {
-			return c, httpx.Invalid("Choose from the list. Manage romantic introductions separately in Settings.")
+		if _, ok := s.cat.Category(id); !ok {
+			return c, httpx.Invalid("Choose kinds from the list.")
 		}
 	}
 	for _, id := range c.ExcludedCategories {

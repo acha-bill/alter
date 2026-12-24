@@ -72,14 +72,9 @@ func TestAllCategoriesCanStart(t *testing.T) {
 	for _, c := range e.Cat.Categories() {
 		m := e.Person(t, "Ana")
 		i := draft(t, e, m, body{"category": c.ID, "objective": "Meet someone", "description": "Something in particular"})
-		if !c.Sensitive {
-			act(t, e, m, i, "activate", 200)
-			continue
+		if _, ok := e.Cat.Personality(i.PersonalityID); !ok {
+			t.Errorf("invalid voice for %s", c.ID)
 		}
-		if code := act(t, e, m, i, "activate", 403).ErrorCode(); code != "dating_opt_in_required" {
-			t.Errorf("%s: %s", c.ID, code)
-		}
-		e.Exec(t, `UPDATE profiles SET dating_opt_in_at = now() WHERE id = $1`, m.ID)
 		act(t, e, m, i, "activate", 200)
 	}
 }

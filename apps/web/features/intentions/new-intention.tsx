@@ -7,9 +7,7 @@ import { Button, ChoiceGroup, ErrorState, Icon, Loading, Skeleton, TextArea, Tex
 import { api, call, type Schemas } from '@/lib/api/client'
 import { errorMessage } from '@/lib/api/errors'
 import { keys } from '@/lib/api/keys'
-import { useMe } from '@/lib/me'
 import { useCatalog, useMyAgent, type Category, type IntentionInput, type MyAgent, type Slot } from './api'
-import { DatingOptIn } from './dating-opt-in'
 import { AgentSays, PlaceWindow, Problem, Subpage } from './parts'
 import { list, slots } from './words'
 
@@ -19,7 +17,6 @@ type Step =
   | { at: 'choose' }
   | { at: 'describe'; category: string }
   | { at: 'question'; draft: IntentionInput; question: Question; understood: boolean }
-  | { at: 'dating'; then: Step }
   /** Everything is answered. `draft` only has to be stored. */
   | { at: 'ready'; draft: IntentionInput }
 
@@ -48,10 +45,7 @@ function Flow({ categories, first }: { categories: Category[]; first?: Category 
   const router = useRouter()
   const queries = useQueryClient()
   const agent = useMyAgent()
-  const { data: me } = useMe()
-  const dating = categories.find(({ id }) => id === 'dating')
-  const guard = (step: Step, category?: string | null): Step => (category === 'dating' && !me?.dating_opt_in ? { at: 'dating', then: step } : step)
-  const [path, setPath] = useState<Step[]>(() => [{ at: 'choose' }, ...(first ? [guard({ at: 'describe', category: first.id }, first.id)] : [])])
+  const [path, setPath] = useState<Step[]>(() => [{ at: 'choose' }, ...(first ? [{ at: 'describe' as const, category: first.id }] : [])])
   const [text, setText] = useState('')
   const step = path.at(-1)!
   const go = (next: Step) => setPath((steps) => [...steps, next])
@@ -86,10 +80,8 @@ function Flow({ categories, first }: { categories: Category[]; first?: Category 
       return { ...parsed, draft: { ...parsed.draft, availability: times }, question: parsed.question?.field === 'availability' ? null : parsed.question }
     },
     onSuccess: ({ draft, question, understood }) => {
-      if (question) return go(guard({ at: 'question', draft, question, understood }, draft.category))
-      const ready = guard({ at: 'ready', draft }, draft.category)
-      if (ready.at === 'ready') finish(draft)
-      else go(ready)
+      if (question) return go({ at: 'question', draft, question, understood })
+      finish(draft)
     },
   })
 
@@ -111,13 +103,12 @@ function Flow({ categories, first }: { categories: Category[]; first?: Category 
         <Choose
           agent={agent}
           categories={categories}
-          datingOn={me?.dating_opt_in ?? false}
           text={text}
           onText={setText}
           busy={parse.isPending}
           error={parse.error}
           onSay={() => parse.mutate({ say: text })}
-          onCategory={(id) => go(guard({ at: 'describe', category: id }, id))}
+          onCategory={(id) => go({ at: 'describe', category: id })}
         />
       )}
       {step.at === 'describe' && category && (
@@ -143,18 +134,6 @@ function Flow({ categories, first }: { categories: Category[]; first?: Category 
           onEnough={() => finish(step.draft)}
           onBack={back}
         />
-      )}
-      {step.at === 'dating' && (
-        <div className="max-w-3xl">
-          <DatingOptIn
-            notice={dating?.notice}
-            onCancel={back}
-            onDone={() => {
-              setPath((steps) => [...steps.slice(0, -1), step.then])
-              if (step.then.at === 'ready') create.mutate(step.then.draft)
-            }}
-          />
-        </div>
       )}
       {step.at === 'ready' && (
         <div className="max-w-2xl space-y-5 pt-4">
@@ -198,7 +177,7 @@ function SayForm({ label, hint, text, onText, busy, error, onSay }: Omit<SayProp
   )
 }
 
-function Choose({ agent, categories, datingOn, onCategory, ...say }: SayProps & { categories: Category[]; datingOn: boolean; onCategory: (id: string) => void }) {
+function Choose({ agent, categories, onCategory, ...say }: SayProps & { categories: Category[]; onCategory: (id: string) => void }) {
   return (
     <>
       <div className="grid gap-x-12 gap-y-4 lg:grid-cols-[1fr_1.1fr] lg:items-end">
@@ -221,9 +200,6 @@ function Choose({ agent, categories, datingOn, onCategory, ...say }: SayProps & 
               >
                 <span className="flex w-full flex-wrap items-start justify-between gap-2">
                   <PlaceWindow district={category.district} size={64} />
-                  {category.sensitive && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-oat px-2.5 py-1 text-[0.8125rem] leading-tight font-bold"><Icon name={datingOn ? 'check' : 'lock'} size={14} />{datingOn ? 'On' : 'Off'}</span>
-                  )}
                 </span>
                 <span className="block w-full">
                   <span className="block leading-tight font-bold">{category.label}</span>

@@ -91,7 +91,7 @@ function respond(world: World, method: string, path: string, query: URLSearchPar
     case 'GET /me': return ok(world.me)
     case 'PATCH /me': return ok(Object.assign(world.me, body))
     case 'GET /agent': return ok(world.agent)
-    case 'GET /catalog': return ok({ personality_check: {}, personalities: [], avatars: [], categories, districts: [] })
+    case 'GET /catalog': return ok({ personality_check: {}, personalities: read('personalities').personalities, avatars: [], categories, districts: [] })
     case 'GET /disclosure': return ok({ shared: ['Started playing tennis this year', 'Free on Saturday mornings'], used_for_matching: ['Prefers small groups'], asked_first: ['Works in software'], never: ['Is looking for a new job'] })
     case 'GET /billing': return ok({ plan: 'free', enabled: false, price: { amount: 999, currency: 'cad', interval: 'month' }, renews_at: null, cancels_at_period_end: false, usage: { intentions: { used: 1, limit: 1, resets_at: null }, discoveries: world.allowance, messages: { used: 0, limit: 100, resets_at: null }, investigations: { used: 3, limit: 10, resets_at: null } } })
     case 'GET /discovery-controls': return ok({ serendipity_enabled: true, serendipity_categories: [], excluded_categories: [], excluded_topics: [], max_distance_km: 25, frequency: 'weekly' })
@@ -115,6 +115,7 @@ function intentions(world: World, method: string, key: string | undefined, actio
     world.intentions.push(made)
     return { status: 201, json: made }
   }
+  if (key === 'questions') return ok({ items: ['What does a good weekend look like?'] })
   if (key === 'parse') {
     const prior = (body!.draft ?? {}) as Json
     const text = body!.text as string
@@ -131,7 +132,6 @@ function intentions(world: World, method: string, key: string | undefined, actio
   if (action === 'history') return ok({ events: world.events, discoveries: world.discoveries.filter((d) => d.intention_id === key) })
   if (!action) return ok(found)
   if (action === 'activate' || action === 'resume') {
-    if (found.category === 'dating' && !world.me.dating_opt_in) return problem(403, 'dating_opt_in_required', 'Turn on dating first.')
     if (active() >= world.capacity) return problem(402, 'limit_reached', 'Your free plan covers one active intention. Pause it to start another, or see Premium.', { allowance: capacity() })
     Object.assign(found, { status: 'active' })
   } else Object.assign(found, { status: { pause: 'paused', complete: 'completed', cancel: 'cancelled' }[action] })

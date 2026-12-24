@@ -79,10 +79,11 @@ func (s *Service) lockChat(ctx context.Context, tx pgx.Tx, id uuid.UUID) (c chat
 }
 
 type turnContext struct {
-	Input   llm.TurnInput
-	Goals   []uuid.UUID
-	Prior   uuid.UUID
-	Sources map[uuid.UUID][]uuid.UUID
+	Input      llm.TurnInput
+	Goals      []uuid.UUID
+	Prior      uuid.UUID
+	Sources    map[uuid.UUID][]uuid.UUID
+	Unresolved bool
 }
 
 func (s *Service) contextForTurn(ctx context.Context, tx pgx.Tx, c chatState) (turnContext, error) {
@@ -138,11 +139,15 @@ func (s *Service) contextForTurn(ctx context.Context, tx pgx.Tx, c chatState) (t
 	var priorPlace string
 	err = tx.QueryRow(ctx, `SELECT e.id,e.district FROM visible_island_encounters e JOIN island_seats mine ON mine.encounter_id=e.id
  WHERE mine.profile_id=$1 AND e.state='closed' AND NOT e.interrupted
+ AND NOT EXISTS(SELECT 1 FROM island_seats x JOIN island_seats y USING(profile_id)
+  WHERE x.encounter_id=e.id AND y.encounter_id=$4 AND
+  (x.goal_id IS DISTINCT FROM y.goal_id OR x.goal_revision IS DISTINCT FROM y.goal_revision))
+ AND (e.category=$5 OR (e.category<>'dating' AND $5<>'dating' AND mine.goal_revision IS NULL))
  AND (e.topic IS NULL OR (e.topic=$3 AND NOT EXISTS(
   SELECT 1 FROM island_seats x JOIN island_seats y USING(profile_id)
   WHERE x.encounter_id=e.id AND y.encounter_id=$4 AND x.memory_id IS DISTINCT FROM y.memory_id)))
  AND (SELECT count(*)=cardinality($2::uuid[]) AND bool_and(x.profile_id=ANY($2)) FROM island_seats x WHERE x.encounter_id=e.id)
- ORDER BY e.started_at DESC LIMIT 1`, me, c.Participants, c.Topic, c.ID).Scan(&t.Prior, &priorPlace)
+ ORDER BY e.started_at DESC LIMIT 1`, me, c.Participants, c.Topic, c.ID, c.Category).Scan(&t.Prior, &priorPlace)
 	if err != nil && !missing(err) {
 		return t, err
 	}
@@ -165,18 +170,32 @@ func (s *Service) contextForTurn(ctx context.Context, tx pgx.Tx, c chatState) (t
 		in.PreviousPlace = s.cat.DistrictID(priorPlace)
 	}
 	var goalTopics []string
-	if len(c.Participants) == 2 {
-		goals, err := s.islandGoals(ctx, tx, []uuid.UUID{me}, c.Participants)
-		if err != nil {
-			return t, err
-		}
-		for _, goal := range goals {
-			t.Goals = append(t.Goals, goal.id)
-			in.Goals = append(in.Goals, goal.label)
+	selected, err := s.boundPurpose(ctx, tx, c)
+	if err != nil {
+		return t, err
+	}
+	t.Unresolved = selected.unresolved
+	if goal, ok := selected.goals[me]; ok {
+		t.Goals = []uuid.UUID{goal.id}
+		in.Goals = []string{goal.label}
+		in.Personality = goal.personality
+		in.Questions = goal.questions
+		if len(selected.goals) == 2 {
+			in.MutualCategory = c.Category
+			// A catalog topic selected on both requests is a permitted subject,
+			// even when neither person has separately saved an interest.
+			peer := c.Participants[1-in.Speaker]
 			for _, key := range goal.topics {
-				if available[key] != uuid.Nil && key != c.Topic {
-					goalTopics = append(goalTopics, key)
+				if slices.Contains(selected.goals[peer].topics, key) {
+					topic, _ := s.cat.Topic(key)
+					in.Topic = topic.Label
+					break
 				}
+			}
+		}
+		for _, key := range goal.topics {
+			if available[key] != uuid.Nil && key != c.Topic {
+				goalTopics = append(goalTopics, key)
 			}
 		}
 	}
@@ -253,13 +272,16 @@ func (s *Service) TakeTurn(ctx context.Context, id uuid.UUID, ordinal int) error
 			}
 		}
 		speaker := c.Participants[before.Input.Speaker]
-		if result.Action == "ask_owner" || result.Action == "suggest" {
-			if len(c.Participants) != 2 || ordinal < 3 || result.Goal < 0 || result.Goal > len(before.Goals) || result.Goal == 0 && c.Topic == "" {
+		if !before.Unresolved && (result.Action == "ask_owner" || result.Action == "suggest") {
+			if len(c.Participants) != 2 || ordinal < 3 || result.Goal < 0 || result.Goal > len(before.Goals) || result.Goal == 0 && before.Input.Topic == "" {
 				return s.finish(ctx, tx, c, true)
 			}
 			var goal *uuid.UUID
 			if result.Goal > 0 {
 				goal = &before.Goals[result.Goal-1]
+			} else if len(before.Goals) == 1 {
+				// Shared interests never bypass an intention's requirements.
+				goal = &before.Goals[0]
 			}
 			_, err = tx.Exec(ctx, `UPDATE island_seats SET proposed=true,goal_id=$3,goal_required=$3::uuid IS NOT NULL,owner_question=NULLIF($4,'')
    WHERE encounter_id=$1 AND profile_id=$2`, id, speaker, goal, result.Question)
@@ -301,9 +323,36 @@ func (s *Service) finish(ctx context.Context, tx pgx.Tx, c chatState, interrupte
 		return err
 	}
 	if state == "closed" && !interrupted {
+		selected, err := s.boundPurpose(ctx, tx, c)
+		if err != nil && !errors.Is(err, llm.ErrInput) {
+			return err
+		}
+		if errors.Is(err, llm.ErrInput) {
+			return s.signal(ctx, tx, c)
+		}
+		if selected.unresolved {
+			// The recipient can answer only in their own intention. No generated
+			// statement or decision can satisfy a private requirement on their behalf.
+			if len(selected.goals) == 2 {
+				for i, author := range c.Participants {
+					question := selected.goals[author].followup
+					if question == "" {
+						continue
+					}
+					recipient := c.Participants[1-i]
+					if _, err = tx.Exec(ctx, `UPDATE island_seats SET match_followup=$3 WHERE encounter_id=$1 AND profile_id=$2`, c.ID, recipient, question); err != nil {
+						return err
+					}
+					if err = s.notes.Send(ctx, tx, recipient, notify.Notice{Kind: notify.Clarification, Title: "Your agent has a question", Body: "Review a question and decide whether to answer it privately.", Link: "/discoveries?view=chats&chat=" + c.ID.String(), DedupeKey: "intent-question/" + c.ID.String() + "/" + recipient.String()}); err != nil {
+						return err
+					}
+				}
+			}
+			return s.signal(ctx, tx, c)
+		}
 		var owner uuid.UUID
 		var question bool
-		err := tx.QueryRow(ctx, `SELECT profile_id,owner_question IS NOT NULL FROM island_seats WHERE encounter_id=$1 AND proposed`, c.ID).Scan(&owner, &question)
+		err = tx.QueryRow(ctx, `SELECT profile_id,owner_question IS NOT NULL FROM island_seats WHERE encounter_id=$1 AND proposed`, c.ID).Scan(&owner, &question)
 		if err != nil && !missing(err) {
 			return err
 		}

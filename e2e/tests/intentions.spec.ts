@@ -65,21 +65,31 @@ test('own words, going back, and skipping the questions', async ({ page }) => {
   expect(world.intentions[0]).toMatchObject({ status: 'cancelled' })
 })
 
-test('dating stays off until the member turns it on', async ({ page }) => {
+test('dating uses the same setup, private criteria and activation as other intentions', async ({ page }) => {
   const world = await enter(page)
   await page.goto('/intentions/new')
-  await page.getByRole('button', { name: /^Off Relationships/ }).click()
-  await expect(page.getByRole('heading', { name: 'Allow romantic introductions?' })).toBeVisible()
-  await check(page, 'new-dating')
-  await page.getByRole('button', { name: 'Keep them off' }).click()
-  await expect(page.getByRole('heading', { name: 'Who should I look for?' })).toBeVisible()
-  expect(world.me.dating_opt_in).toBe(false)
-  // Asking for it in words meets the same question.
-  await page.getByLabel('In your own words').fill('a serious relationship')
+  await page.getByRole('button', { name: /^Relationships/ }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Relationships' })).toBeVisible()
+  await page.getByLabel('What you would like').fill('Find someone interested in a serious relationship')
   await page.getByRole('button', { name: 'Continue' }).click()
-  await page.getByRole('button', { name: 'Allow romantic introductions' }).click()
-  await expect(page.getByText('What level should the other person be?')).toBeVisible()
-  expect(world.me.dating_opt_in).toBe(true)
+  await page.getByRole('button', { name: 'Skip the questions and show the summary' }).click()
+  await expect(page.getByRole('radio', { name: 'Playful Sidekick' })).toBeChecked()
+  await page.getByRole('radio', { name: 'Curious Explorer' }).check()
+  await page.getByRole('button', { name: 'Suggest questions for my goal' }).click()
+  await expect(page.getByRole('button', { name: 'What does a good weekend look like?' })).toBeVisible()
+  await page.getByRole('button', { name: 'What kind of relationship are you looking for?' }).click()
+  await page.getByRole('button', { name: 'Long-term', exact: true }).click()
+  await page.getByRole('checkbox', { name: 'Long-term' }).check()
+  await page.getByRole('radio', { name: 'Required' }).check()
+  await expect(page.getByRole('checkbox', { name: 'Let my agent ask this question' })).not.toBeChecked()
+  await expectNoSideScroll(page)
+  await expectAccessible(page)
+  await page.getByRole('button', { name: 'Done with this question' }).click()
+  await page.getByRole('button', { name: 'Send my agent out' }).click()
+  await expect.poll(() => world.intentions[0]?.status).toBe('active')
+  expect(world.intentions[0]).toMatchObject({ category: 'dating', personality_id: 'curious_explorer',
+    match_questions: [{ answer: 'Long-term', acceptable: ['Long-term'], required: true, ask: false }] })
+  expect(world.calls.some(c => c.method === 'PATCH' && c.path === '/me')).toBe(false)
 })
 
 test('a full plan offers a swap and leaves the choice open', async ({ page }) => {

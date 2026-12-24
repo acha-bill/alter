@@ -11,6 +11,7 @@ import (
 
 func TestCohortWalkBoundaries(t *testing.T) {
 	e, a, b := islandPair(t)
+	shareTopic(t, e, "hiking")
 	e.Network.Config.Env = config.Development
 	ctx := context.Background()
 	assertQuiet := func(reason string) {
@@ -41,6 +42,7 @@ func TestCohortWalkBoundaries(t *testing.T) {
 
 func TestCohortWalkWithMember(t *testing.T) {
 	e, a, _ := islandPair(t)
+	shareTopic(t, e, "hiking")
 	e.Network.Config.Env = config.Development
 	e.Exec(t, `UPDATE profiles SET synthetic=true, test_cohort=gen_random_uuid() WHERE id=$1`, a.ID)
 	id := prepareWalk(t, e)
@@ -52,6 +54,7 @@ func TestCohortWalkWithMember(t *testing.T) {
 
 func TestCohortChangesKeepOrdinaryTestAgentsPassive(t *testing.T) {
 	e, a, b := islandPair(t)
+	shareTopic(t, e, "hiking")
 	e.Network.Config.Env = config.Development
 	e.Exec(t, `UPDATE profiles SET synthetic=true WHERE id=$1`, a.ID)
 	id := prepareWalk(t, e)

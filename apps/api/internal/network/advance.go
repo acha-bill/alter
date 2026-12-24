@@ -77,13 +77,16 @@ func (s *Service) allowed(ctx context.Context, q db.Querier, v investigation) (p
 	var gone, blocked, paused, wantsPaused, wantsOver bool
 	err := q.QueryRow(ctx, `
 		SELECT bool_or(p.suspended_at IS NOT NULL OR p.deleted_at IS NOT NULL OR a.id IS NULL
-		         OR ($3 = 'dating' AND (p.dating_opt_in_at IS NULL OR p.email_verified_at IS NULL))
+		         OR ($3 = 'dating' AND p.email_verified_at IS NULL)
 		         OR ($4 IN ('open', 'waiting_approval') AND NOT p.discoverable AND p.id = $2)),
 		       is_blocked($1, $2), COALESCE(bool_or(a.paused_at IS NOT NULL), false)
 		FROM profiles p LEFT JOIN agents a ON a.profile_id = p.id WHERE p.id IN ($1, $2)`,
 		v.Seeker, v.Candidate, v.Category, v.State).Scan(&gone, &blocked, &paused)
 	if err != nil {
 		return stopNow, err
+	}
+	if v.Category == "dating" && (v.SeekerWant == nil || v.Other == nil) {
+		return stopNow, nil
 	}
 	if v.State != "ready" {
 		// Once people have been shown each other, finishing a search does not
@@ -656,6 +659,9 @@ func (s *Service) prepare(ctx context.Context, q db.Querier, v investigation, a,
 		c.agent = c.input.Persona.AgentName
 		if x.me.Want != nil {
 			c.want, c.input.Objective = &x.me.Want.ID, x.me.Want.Objective
+			if x.me.Want.PersonalityID != "" {
+				c.input.Persona.PersonalityID = x.me.Want.PersonalityID
+			}
 		}
 		for _, k := range res.Shared {
 			if k.State == match.Met {

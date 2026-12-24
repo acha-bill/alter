@@ -45,8 +45,21 @@ var needsTopic = map[string]bool{"sports": true, "fitness": true, "learning": tr
 // Compare scores a and b for one category. metres is nil when either place is
 // unknown. a is the one whose agent is searching.
 func (m *Matcher) Compare(category string, a, b Side, metres *float64) Result {
+	r := m.CompareForEncounter(category, a, b, metres)
+	if r.OK && (r.A.PendingRequired || r.B.PendingRequired) {
+		r.OK, r.Why = false, "unanswered"
+	}
+	return r
+}
+
+// CompareForEncounter can identify a useful question even when a required
+// answer is missing. A caller must use Compare again before an introduction.
+func (m *Matcher) CompareForEncounter(category string, a, b Side, metres *float64) Result {
 	r := Result{}
 	reject := func(why string) Result { r.OK, r.Why = false, why; return r }
+	if category == "dating" && (a.Want == nil || b.Want == nil || a.Want.Category != "dating" || b.Want.Category != "dating") {
+		return reject("dating_intent")
+	}
 	if a.Want == nil && b.Want == nil {
 		return m.compareInterests(category, a, b)
 	}
@@ -102,6 +115,9 @@ func (m *Matcher) Compare(category string, a, b Side, metres *float64) Result {
 	}
 	if why := m.conditions(b, a, &r.B, &tb, "candidate"); why != "" {
 		return reject(why)
+	}
+	if !compareQuestions(a.Want, b.Want, &r.A, &ta) || !compareQuestions(b.Want, a.Want, &r.B, &tb) {
+		return reject("incompatible_answers")
 	}
 
 	// Time

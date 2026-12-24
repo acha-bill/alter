@@ -168,20 +168,13 @@ func TestOnlyDirectoryCitiesHaveCoordinates(t *testing.T) {
 	}
 }
 
-func TestDatingChoice(t *testing.T) {
+func TestDatingIsAvailableAndLegacyStopStillPauses(t *testing.T) {
 	t.Parallel()
 	e, _ := setup(t)
 	m, other := e.MemberWithAgent(t, "Maya", "Pip"), e.MemberWithAgent(t, "Noah", "Bo")
-	if testkit.Call[profile.Me](t, e, m, "GET", "/v1/me", nil, 200).DatingOptIn {
-		t.Fatal("dating is on by default")
+	if !testkit.Call[profile.Me](t, e, m, "GET", "/v1/me", nil, 200).DatingOptIn {
+		t.Fatal("dating was not available by default")
 	}
-	e.Exec(t, `UPDATE profiles SET email_verified_at = NULL WHERE id = $1`, m.ID)
-	if res := e.Do(t, m, "PATCH", "/v1/me", `{"dating_opt_in":true}`); res.ErrorCode() != "email_unverified" {
-		t.Fatalf("%d %s", res.Status, res.Body)
-	}
-	e.Exec(t, `UPDATE profiles SET email_verified_at=now(), birth_date=NULL WHERE id=$1`, m.ID)
-	testkit.Call[profile.Me](t, e, m, "PATCH", "/v1/me", `{"dating_opt_in":true}`, 200)
-
 	for _, category := range []string{"dating", "sports"} {
 		e.Exec(t, `INSERT INTO intentions (profile_id, category, objective, status) VALUES ($1, $2, 'x', 'active')`, m.ID, category)
 		e.Exec(t, `WITH i AS (INSERT INTO investigations (category, seeker_id, candidate_id, pair_key) VALUES ($3, $1, $2, $3) RETURNING id)

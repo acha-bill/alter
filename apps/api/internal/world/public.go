@@ -63,7 +63,7 @@ WITH guests AS (
     FROM island_encounters e JOIN permitted_island_encounters allowed ON allowed.id=e.id
     JOIN island_seats member ON member.encounter_id=e.id
     LEFT JOIN guests g ON g.profile_id=member.profile_id AND g.encounter_id=e.id
-    WHERE e.live AND e.state IN ('preparing','talking') AND e.expires_at>$1
+    WHERE e.live AND e.category <> 'dating' AND e.state IN ('preparing','talking') AND e.expires_at>$1
       AND NOT e.interrupted AND e.investigation_id IS NULL
     GROUP BY e.id
     HAVING bool_and(g.id IS NOT NULL OR (e.state='preparing' AND member.profile_id=$2))

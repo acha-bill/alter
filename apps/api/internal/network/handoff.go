@@ -70,9 +70,9 @@ func (s *Service) decideQuestion(ctx context.Context, r *http.Request) (any, err
 // hint, never proof. Re-run eligibility and matching from current permissions.
 func (s *Service) followMeeting(ctx context.Context, tx pgx.Tx, id, me uuid.UUID) error {
 	var peer uuid.UUID
-	var goal *uuid.UUID
+	var goal, otherGoal *uuid.UUID
 	var category, topic string
-	err := tx.QueryRow(ctx, `SELECT other.profile_id,x.goal_id,e.category,COALESCE(e.topic,'')
+	err := tx.QueryRow(ctx, `SELECT other.profile_id,x.goal_id,other.goal_id,e.category,COALESCE(e.topic,'')
  FROM visible_island_encounters e JOIN island_seats x ON x.encounter_id=e.id
  JOIN island_seats other ON other.encounter_id=e.id AND other.profile_id<>x.profile_id
  WHERE e.id=$1 AND x.profile_id=$2 AND e.state='closed' AND NOT e.interrupted
@@ -82,7 +82,7 @@ func (s *Service) followMeeting(ctx context.Context, tx pgx.Tx, id, me uuid.UUID
  AND NOT EXISTS(SELECT 1 FROM island_seats z JOIN agents a ON a.profile_id=z.profile_id
   LEFT JOIN discovery_controls c ON c.profile_id=z.profile_id
   WHERE z.encounter_id=e.id AND (a.paused_at IS NOT NULL OR a.autonomy='selective'
-    OR NOT COALESCE(c.serendipity_enabled,true) OR NOT COALESCE(c.spontaneous_enabled,true)))`, id, me).Scan(&peer, &goal, &category, &topic)
+    OR NOT COALESCE(c.serendipity_enabled,true) OR NOT COALESCE(c.spontaneous_enabled,true)))`, id, me).Scan(&peer, &goal, &otherGoal, &category, &topic)
 	if missing(err) {
 		return nil
 	}
@@ -90,7 +90,7 @@ func (s *Service) followMeeting(ctx context.Context, tx pgx.Tx, id, me uuid.UUID
 		return err
 	}
 	if goal == nil {
-		if topic == "" {
+		if topic == "" || otherGoal != nil || category == "dating" {
 			return nil
 		}
 		return s.considerMeeting(ctx, tx, id, []uuid.UUID{me, peer}, category, topic)
@@ -104,7 +104,7 @@ func (s *Service) followMeeting(ctx context.Context, tx pgx.Tx, id, me uuid.UUID
 		return err
 	}
 	cat, ok := s.cat.Category(want.Category)
-	if !ok || cat.Sensitive {
+	if !ok || want.Category != category || cat.Sensitive && (category != "dating" || otherGoal == nil) {
 		return nil
 	}
 	var allowed bool
@@ -114,17 +114,20 @@ func (s *Service) followMeeting(ctx context.Context, tx pgx.Tx, id, me uuid.UUID
 	if err != nil || !allowed {
 		return err
 	}
-	candidates, err := match.Counterparts(ctx, tx, want, now, &peer, 4)
+	candidates, err := match.Counterparts(ctx, tx, want, now, &peer, compared)
 	if err != nil {
 		return err
 	}
-	if len(candidates) == 0 {
+	if len(candidates) == 0 && otherGoal == nil && category != "dating" {
 		candidates, err = match.OpenTo(ctx, tx, want, now, &peer, 1)
 		if err != nil {
 			return err
 		}
 	}
 	for _, other := range candidates {
+		if otherGoal != nil && (other.WantID == nil || *other.WantID != *otherGoal) || otherGoal == nil && other.WantID != nil {
+			continue
+		}
 		res, err := s.compare(ctx, tx, want.Category, me, peer, uuid.Nil, &want, other.WantID, other.Metres)
 		if err != nil {
 			return err

@@ -52,6 +52,14 @@ func islandPair(t *testing.T) (*networktest.Env, testkit.Member, testkit.Member)
 	e.Exec(t, `INSERT INTO discovery_controls(profile_id,social_mode) SELECT id,'outgoing' FROM profiles`)
 	return e, a, b
 }
+
+// These workers only talk if the fixture gives them a real reason.
+func shareTopic(t *testing.T, e *networktest.Env, key string) {
+	t.Helper()
+	e.Exec(t, `INSERT INTO memories(profile_id,category,key,body,visibility,source,created_at,updated_at)
+ SELECT id,'interests','interest.'||$1,$1,'shareable','manual',$2,$2 FROM profiles
+ ON CONFLICT(profile_id,key) DO NOTHING`, key, e.Clock.Now())
+}
 func checkIsland(t *testing.T, err error) {
 	t.Helper()
 	if err != nil {
@@ -90,8 +98,13 @@ func TestWalkWithoutIntentions(t *testing.T) {
 	ctx := context.Background()
 	e.Fact(t, a, "private", "interest.cooking", "Loves cooking")
 	e.Fact(t, b, "shareable", "interest.cooking", "Loves cooking")
+	checkIsland(t, e.Network.Meet(ctx))
+	if e.Count(t, `SELECT count(*) FROM island_encounters`) != 0 {
+		t.Fatal("created an encounter solely from a shared stop")
+	}
+	shareTopic(t, e, "hiking")
 	id := prepareWalk(t, e)
-	if e.Count(t, `SELECT count(*) FROM island_encounters WHERE topic IS NOT NULL`) != 0 {
+	if e.Count(t, `SELECT count(*) FROM island_encounters WHERE topic='cooking'`) != 0 {
 		t.Fatal("private topic used")
 	}
 	checkIsland(t, e.Network.TakeTurn(ctx, id, 0))
@@ -109,6 +122,13 @@ func TestWalkWithoutIntentions(t *testing.T) {
 		t.Fatal("restarted the same conversation without a new visit")
 	}
 	e.Network.Island = fixedStop("pier")
+	checkIsland(t, e.Network.Meet(ctx))
+	if e.Count(t, `SELECT count(*) FROM island_encounters`) != 1 {
+		t.Fatal("repeated the same discussion at a new stop")
+	}
+	e.Fact(t, b, "shareable", "interest.running", "Running")
+	e.Clock.Advance(time.Minute)
+	e.Network.Island = fixedStop("market")
 	finishWalk(t, e, prepareWalk(t, e))
 	if e.Count(t, `SELECT count(*) FROM visible_island_encounters`) != 2 {
 		t.Fatal("missing reunion")
@@ -147,6 +167,7 @@ func TestWalkControlsAndConcurrentReservations(t *testing.T) {
 	e.Network.Island = fixedStop("cafe")
 	c := e.Person(t, "Cy")
 	e.Exec(t, `INSERT INTO discovery_controls(profile_id,social_mode) VALUES($1,'outgoing')`, c.ID)
+	shareTopic(t, e, "hiking")
 	var wg sync.WaitGroup
 	for range 4 {
 		wg.Go(func() {
@@ -179,6 +200,7 @@ func TestWalkCrowdReservesEachAgentOnce(t *testing.T) {
  INSERT INTO agents(profile_id,name,avatar_id,personality_id) SELECT id,'Fern','moss','warm_encourager' FROM members`, networktest.Toronto)
 	e.Exec(t, `INSERT INTO discovery_controls(profile_id,social_mode) SELECT id,'outgoing' FROM profiles`)
 	e.Network.Island = fixedStop("cafe")
+	shareTopic(t, e, "tennis")
 	checkIsland(t, e.Network.Meet(ctx))
 	if n := e.Count(t, `SELECT count(DISTINCT profile_id) FROM island_seats WHERE active`); n < 198 || n > 200 {
 		t.Fatalf("unexpected number of speakers %d", n)
@@ -194,7 +216,13 @@ func TestSpontaneousChatsHaveNoPlanQuota(t *testing.T) {
 	e, a, b := islandPair(t)
 	e.Exec(t, `INSERT INTO subscriptions(profile_id,status) VALUES ($1,'active')`, b.ID)
 	stops := []fixedStop{"market", "pier", "cafe"}
+	shareTopic(t, e, "hiking")
+	// The pair may reconnect when a new, permitted profile interest gives them a reason.
 	for i := range 14 {
+		if i > 0 {
+			topic := e.Cat.Topics()[i-1]
+			e.Fact(t, a, "shareable", "interest."+topic.ID, topic.Label)
+		}
 		e.Network.Island = stops[i%len(stops)]
 		id := prepareWalk(t, e)
 		finishWalk(t, e, id)
@@ -215,9 +243,11 @@ func TestSpontaneousChatsHaveNoPlanQuota(t *testing.T) {
 
 func TestNewArrivalCanChatImmediately(t *testing.T) {
 	e, _, b := islandPair(t)
+	shareTopic(t, e, "hiking")
 	finishWalk(t, e, prepareWalk(t, e))
 	e.Exec(t, `UPDATE agents SET paused_at=now() WHERE profile_id=$1`, b.ID)
 	visitor := e.Person(t, "Cy")
+	shareTopic(t, e, "hiking")
 	e.Exec(t, `INSERT INTO discovery_controls(profile_id,social_mode) VALUES($1,'outgoing')`, visitor.ID)
 	id := prepareWalk(t, e)
 	if e.Count(t, `SELECT count(*) FROM island_seats WHERE encounter_id=$1 AND profile_id=$2 AND active`, id, visitor.ID) != 1 {
@@ -242,6 +272,7 @@ func TestWalkRevocationAndLostWorker(t *testing.T) {
 	if e.Count(t, `SELECT count(*) FROM island_turns WHERE published_at IS NULL`) != 0 {
 		t.Fatal("drafts retained")
 	}
+	shareTopic(t, e, "hiking")
 	checkIsland(t, e.Network.Meet(ctx))
 	if e.Count(t, `SELECT count(*) FROM island_encounters WHERE state='preparing'`) != 1 {
 		t.Fatal("did not reserve seats")
@@ -257,6 +288,7 @@ func TestWalkRevocationAndLostWorker(t *testing.T) {
 func TestWalkSocketsAndPreferenceChanges(t *testing.T) {
 	e, a, b := islandPair(t)
 	ctx := context.Background()
+	shareTopic(t, e, "hiking")
 	phones := []*testkit.Socket{e.Connect(t, a), e.Connect(t, b)}
 	id := prepareWalk(t, e)
 	for i := range 2 {
@@ -312,6 +344,7 @@ func TestLiveConversationIsCausalAndRemembers(t *testing.T) {
 		}
 	}
 	e.Clock.Advance(7 * time.Hour)
+	e.Fact(t, a, "shareable", "interest.running", "Running")
 	e.Network.Island = fixedStop("pier")
 	_ = prepareWalk(t, e)
 	reunion := writer.calls[4]
@@ -329,6 +362,7 @@ func TestLiveConversationIsCausalAndRemembers(t *testing.T) {
 func TestLiveConversationNeverSubstitutes(t *testing.T) {
 	ctx := context.Background()
 	e, _, _ := islandPair(t)
+	shareTopic(t, e, "hiking")
 	w := e.Engine.(*testWriter)
 	id := prepareWalk(t, e)
 	w.next = func(llm.TurnInput) (llm.TurnResult, error) { return llm.TurnResult{}, llm.ErrTurnUnavailable }
@@ -351,6 +385,7 @@ func TestLiveConversationNeverSubstitutes(t *testing.T) {
 
 func TestLiveReplyLeaseAndRevocation(t *testing.T) {
 	e, a, _ := islandPair(t)
+	shareTopic(t, e, "hiking")
 	id := prepareWalk(t, e)
 	ctx := context.Background()
 	e.Clock.Advance(5 * time.Second)
@@ -464,6 +499,7 @@ func TestLiveWalkRemembersOnlyObservedPublicStops(t *testing.T) {
 	// Older walk records may include two locations now sharing a venue.
 	e.Exec(t, `UPDATE island_walks SET stops=ARRAY['basketball','tennis','market']`)
 	e.Person(t, "Ben")
+	shareTopic(t, e, "hiking")
 	e.Exec(t, `INSERT INTO discovery_controls(profile_id,social_mode) SELECT id,'outgoing' FROM profiles`)
 	e.Network.Island = fixedStop("pier")
 	id := prepareWalk(t, e)
@@ -485,6 +521,7 @@ func TestLiveWalkRemembersOnlyObservedPublicStops(t *testing.T) {
 
 func TestLiveUnavailableBeforeGreeting(t *testing.T) {
 	e, _, _ := islandPair(t)
+	shareTopic(t, e, "hiking")
 	ctx := context.Background()
 	w := e.Engine.(*testWriter)
 	w.next = func(llm.TurnInput) (llm.TurnResult, error) { return llm.TurnResult{}, llm.ErrTurnUnavailable }

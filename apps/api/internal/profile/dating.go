@@ -11,16 +11,8 @@ import (
 	"alter/internal/platform/realtime"
 )
 
-// setDating records the choice. Turning dating off stops its intentions and
-// investigations at once. People already connected stay connected.
-func (s *Service) setDating(ctx context.Context, tx pgx.Tx, me Me, on bool) error {
-	if on {
-		if !me.EmailVerified {
-			return errEmailFirst
-		}
-		_, err := tx.Exec(ctx, `UPDATE profiles SET dating_opt_in_at = $2 WHERE id = $1`, me.ID, s.Clock())
-		return err
-	}
+// Legacy clients may still request an immediate stop to all romantic searches.
+func (s *Service) stopDating(ctx context.Context, tx pgx.Tx, me Me) error {
 	if _, err := tx.Exec(ctx, `UPDATE profiles SET dating_opt_in_at = NULL WHERE id = $1`, me.ID); err != nil {
 		return err
 	}

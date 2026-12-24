@@ -4,8 +4,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useState } from 'react'
 import { Button, ButtonLink, ConfirmAction, Icon, Skeleton } from '@/components'
+import { ApproachSummary } from '@/features/intentions/approach-editor'
 import { CapacityReached } from '@/features/intentions/capacity'
-import { DatingOptIn } from '@/features/intentions/dating-opt-in'
 import { levelOf, visibilityOf } from '@/features/memories/copy'
 import { useMemories, useMemoryActions } from '@/features/memories/data'
 import { api, call } from '@/lib/api/client'
@@ -52,13 +52,13 @@ function IntentionCard({ id, agent }: { id: string; agent: Agent }) {
       </Link>
     )
   }
-  const code = isApiError(start.error) ? start.error.code : undefined
-  if (code === 'dating_opt_in_required') return <DatingOptIn notice={category?.notice} onDone={() => start.mutate()} onCancel={() => start.reset()} />
   const full = isApiError(start.error) && start.error.status === 402
   const limit = { message: errorMessage(start.error), limit: isApiError(start.error) ? start.error.allowance?.limit : undefined }
   return (
     <DraftSummary draft={found} category={category?.label}>
       <div className="mt-4 space-y-3">
+        <ApproachSummary value={found} />
+        <Link className="link inline-flex min-h-11 items-center font-bold" href={`/intentions/${id}`}>Set personality and match questions</Link>
         {start.error && !full && <SaveProblem message={errorMessage(start.error)} />}
         <div className="flex flex-wrap gap-2.5">
           <Button busy={start.isPending} busyLabel="Starting" onClick={() => start.mutate()}>Start looking</Button>

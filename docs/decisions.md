@@ -10,7 +10,7 @@ The following decisions require further design, technical or commercial explorat
 |---|---|
 | Product name | Undecided |
 | Brand identity | Undecided |
-| Character options | 12 avatars and 12 personalities, chosen independently. Start with Pip or choose another personality, appearance and name. |
+| Character options | 12 avatars and 12 personalities, chosen independently. Start with Pip or choose another personality, appearance and name. Each intention has its own editable personality. |
 | Character generation | Higgsfield, soft 3D illustrated style. Sprite sheets instead of video to control cost |
 | World visual direction | High-resolution isometric 2D artwork, no pixel art |
 | Final district names | Working concepts established |
@@ -35,7 +35,7 @@ The following decisions require further design, technical or commercial explorat
 | Chats after a deletion | A direct chat is erased for both people. Group messages stay without a name, and an owned group passes to the member who joined first |
 | Accessories | Not offered yet. They have no artwork, and Premium never sells something a member cannot see. Every avatar and personality is free |
 | Data retention | Account data is erased within 30 days of a deletion request. Safety reports are kept for 12 months. If another member blocked the deleted account, a keyed hash of its email is kept for up to 12 months to restore the block on re-registration. Legal review needed before launch |
-| Categories at launch | All 15. Dating is one optional category and stays off until a member opts in |
+| Categories at launch | All 15 are available by default. Choosing a dating intention is sufficient to participate, with no separate settings switch |
 
 ## Consolidated product decisions
 

@@ -14,6 +14,7 @@ import { Frame } from './frame'
 
 export const openings = [
   ['Make friends', 'Find a friend to explore local cafés and go for a walk on Saturday mornings', 'friendship'],
+  ['Find a relationship', 'Find someone interested in a serious relationship', 'dating'],
   ['Learn together', 'Find someone to practise Spanish with online after work', 'learning'],
   ['Build something', 'Meet a co-founder who wants to build an app for independent artists', 'entrepreneurship'],
   ['Find a mentor', 'Find a product design mentor who can give me feedback on my portfolio', 'mentorship'],
@@ -25,13 +26,13 @@ export function Welcome() {
   const text = goal?.text ?? ''
   const change = (value: string) => write(value ? { part: 'describe', text: value, category: openings.find(([, idea]) => idea === value)?.[2] } : null)
   return (
-    <Frame title="Who would you like to meet?" stageHeight="high"
+    <Frame title="Who would you like to meet?" stageHeight="high" inlineFooter
       footer={<Button size="lg" block onClick={() => { if (!text.trim()) change(''); go('you') }}>
         {text.trim() ? 'Continue with this idea' : 'Decide later'}
       </Button>}
     >
-      <TextArea label="Tell me in your own words" rows={4} maxLength={1000} value={text}
-        placeholder="I’d love to meet someone who’s up for a Saturday morning walk, a good coffee and a wander through a bookstore." onChange={(event) => change(event.target.value)} />
+      <TextArea label="Tell me in your own words" rows={2} maxLength={1000} value={text}
+        placeholder="I’d love to meet someone for a Saturday walk and coffee." onChange={(event) => change(event.target.value)} />
       <p className="mt-3 mb-2 text-sm font-bold text-bark">Need an idea?</p>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2.5">
         {openings.map(([label, idea]) => (

@@ -1,14 +1,14 @@
 'use client'
 
 import Link from 'next/link'
-import { useRef } from 'react'
-import { Avatar, Button, ButtonLink, cx, ErrorState, Icon, Loading, Sheet, SpeechBubble, TestMemberBadge, useOnline } from '@/components'
+import { useRef, useState } from 'react'
+import { Avatar, Button, ButtonLink, cx, ErrorState, Icon, Loading, Sheet, SpeechBubble, TestMemberBadge, TextField, useOnline } from '@/components'
 import type { Schemas } from '@/lib/api/client'
 import { errorMessage, isApiError } from '@/lib/api/errors'
 import type { World } from '@/world'
 import { checkWords, inSentence, updateTime, when, type Place } from './copy'
 import { WalkerFinder, type ShowWalker } from './walkers'
-import { useIslandTranscript, useWalkDecision } from './use-world'
+import { useIslandTranscript, useMatchAnswer, useWalkDecision } from './use-world'
 import { groupUpdates, needsDecision, UpdateControls, UpdatePager, useUpdateInbox } from './update-inbox'
 
 type Conversation = Schemas['WorldConversation']
@@ -149,14 +149,21 @@ function UpdateRow({ item, agent, places, timezone, onShow, now, showTranscripts
             </span>
             {!finished && ` · ${kind}`}{place && ` · ${place.name}`}
           </span>
-          {!expanded && pending && <span className="mt-1 line-clamp-2 text-[0.9375rem]">{item.owner_question}</span>}
+          {showTranscripts && item.intention_label && !expanded && <span className="mt-1 block truncate text-sm text-moss-800">{item.intention_label}</span>}
+          {!expanded && pending && <span className="mt-1 line-clamp-2 text-[0.9375rem]">{item.match_followup ? 'A private match question is waiting.' : item.owner_question}</span>}
         </span>
         <Icon name="forward" size={17} className={cx('shrink-0 text-bark transition-transform', expanded && 'rotate-90')} />
       </button>
       {expanded && (
         <div className="space-y-4 border-t border-ink/10 pt-3 pb-4">
+          {showTranscripts && item.intention_id && item.intention_label && (
+            <Link className="block text-sm font-bold text-moss-800 underline underline-offset-2" href={`/intentions/${item.intention_id}`}>View intention · {item.intention_label}</Link>
+          )}
           {item.spontaneous && !item.interrupted && !pending && !item.owner_answer && (item.meetings ?? 0) < 2 && <p>{agent.name} {active ? 'is meeting' : 'met'} {names.format(others.map(look => look.name))}{place && ` at ${inSentence(place)}`}.</p>}
           {!item.spontaneous && <p className="text-[0.9375rem] text-bark">These are the automatic checks for a possible introduction.</p>}
+          {item.match_followup && (showTranscripts
+            ? <MatchAnswer id={item.id} question={item.match_followup} />
+            : <ButtonLink block variant="secondary" href={`/discoveries?view=chats&chat=${encodeURIComponent(item.id)}`}>Answer privately in Agent updates</ButtonLink>)}
           {(item.owner_question || item.owner_answer) && <PrivateQuestion chat={item} name={agent.name} />}
           {item.spontaneous && !!item.meetings && item.meetings > 1 && (
             <p className="rounded-xl bg-moss-100 px-4 py-3 text-[0.9375rem]">{names.format([agent.name, ...others.map((look) => look.name)])} have met {item.meetings === 2 ? 'twice' : `${item.meetings} times`}.{previous && ` Last time they were at ${inSentence(previous)}.`}</p>
@@ -210,6 +217,26 @@ function Transcript({ agentId, id, timezone }: { agentId: string; id: string; ti
         ))}
       </ol>
     </section>
+  )
+}
+
+function MatchAnswer({ id, question }: { id: string; question: string }) {
+  const [answer, setAnswer] = useState('')
+  const save = useMatchAnswer(id)
+  return (
+    <form className="space-y-3 rounded-xl bg-moss-100 p-4" onSubmit={event => {
+      event.preventDefault()
+      if (answer.trim() && !save.isPending) save.mutate(answer.trim())
+    }}>
+      <p className="flex items-center gap-2 font-bold text-moss-800"><Icon name="lock" size={16} />Private match question</p>
+      <TextField label={question} value={answer} onChange={e => setAnswer(e.target.value)} maxLength={120} autoComplete="off"
+        hint="Your answer is saved to this intention for private matching. It won’t appear in the transcript or be sent to the other person." />
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" disabled={!answer.trim() || save.isPending}>Save private answer</Button>
+        <Button type="button" variant="secondary" disabled={save.isPending} onClick={() => save.mutate(null)}>Skip this question</Button>
+      </div>
+      {save.isError && <p role="alert">{errorMessage(save.error)}</p>}
+    </form>
   )
 }
 

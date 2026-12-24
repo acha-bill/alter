@@ -56,7 +56,7 @@ func (s *Service) Ask(ctx context.Context, tx pgx.Tx, a Question) (uuid.UUID, er
 		return uuid.Nil, ErrNotAskable
 	}
 	if a.Memory == nil {
-		open, err := mayTalk(ctx, tx, a.Owner, a.Recipient, a.Investigation, a.Category)
+		open, err := mayTalk(ctx, tx, a.Owner, a.Recipient, a.Investigation, a.Category, s.Clock())
 		if err != nil {
 			return uuid.Nil, err
 		}

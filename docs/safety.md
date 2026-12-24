@@ -65,9 +65,9 @@ Dating introduces additional trust and safety requirements.
 
 The platform should provide:
 
-- Explicit opt-in.
+- Both members choose an active dating intention. There is no separate dating switch.
 - Appropriate age restrictions.
-- Stronger verification where necessary.
+- Verified email for both members before romantic matching.
 - Controlled disclosure.
 - Mutual consent.
 - Harassment prevention.

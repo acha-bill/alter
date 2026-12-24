@@ -371,7 +371,7 @@ func (s *Service) activity(ctx context.Context, me uuid.UUID, a agent, zone stri
 		Scan(&id, &category, &objective, &started, &autonomy)
 	if err == nil {
 		district := s.cat.Destination(category, objective)
-		if departure, ok := strollStart(autonomy, started, now, category); ok {
+		if departure, ok := strollStart(autonomy, started, now); ok {
 			return s.walks.visit(a, departure, zone, district), nil
 		}
 		at.State, at.District, at.IntentionID, at.Text = "exploring", &district, &id, name+" is looking around for “"+objective+"”."

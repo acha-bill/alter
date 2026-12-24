@@ -188,11 +188,11 @@ func TestExclusionsHoldBothWays(t *testing.T) {
 	}
 }
 
-func TestDatingNeedsBothToOptIn(t *testing.T) {
+func TestDatingNeedsTwoActiveIntentions(t *testing.T) {
 	for _, c := range []struct {
-		name string
-		opt  [2]bool
-		want int
+		name   string
+		active [2]bool
+		want   int
 	}{{"neither", [2]bool{}, 0}, {"searcher only", [2]bool{true, false}, 0}, {"found only", [2]bool{false, true}, 0}, {"both", [2]bool{true, true}, 2}} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -202,12 +202,15 @@ func TestDatingNeedsBothToOptIn(t *testing.T) {
 			for i := range ids {
 				ids[i] = e.Person(t, fmt.Sprintf("P%d", i))
 				e.Fact(t, ids[i], "shareable", "interest.cooking", "Loves cooking")
-				if c.opt[i] {
-					e.Exec(t, `UPDATE profiles SET dating_opt_in_at = now() WHERE id = $1`, ids[i].ID)
-				}
 			}
-			e.Want(t, ids[1], w)
-			e.Explore(t, e.Want(t, ids[0], w))
+			if c.active[1] {
+				e.Want(t, ids[1], w)
+			}
+			id := e.Want(t, ids[0], w)
+			if !c.active[0] {
+				e.Exec(t, `UPDATE intentions SET status='paused' WHERE id=$1`, id)
+			}
+			e.Explore(t, id)
 			if n := e.Count(t, `SELECT count(*) FROM discoveries`); n != c.want {
 				t.Errorf("%d cards, want %d", n, c.want)
 			}

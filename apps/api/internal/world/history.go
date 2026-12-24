@@ -17,6 +17,9 @@ import (
 
 // Conversation is the member's view of an agent exchange, never a human chat.
 type Conversation struct {
+	MatchFollowup    *string            `json:"match_followup,omitempty"`
+	IntentionID      *uuid.UUID         `json:"intention_id,omitempty"`
+	IntentionLabel   string             `json:"intention_label,omitempty"`
 	Ending           bool               `json:"ending,omitempty"`
 	OwnerQuestion    *string            `json:"owner_question,omitempty"`
 	OwnerAnswer      *string            `json:"owner_answer,omitempty"`
@@ -50,6 +53,7 @@ type ConversationTurn struct {
 // can see the activity. Only status and permitted checks are returned.
 const visibleChecksSQL = `
 	SELECT v.id, v.category, v.checks, v.seeker_id = $1 AS seeker,
+	       CASE WHEN si.profile_id = $1 THEN si.id WHEN ci.profile_id = $1 THEN ci.id END AS own_id,
 	       CASE WHEN si.profile_id = $1 THEN si.objective WHEN ci.profile_id = $1 THEN ci.objective ELSE '' END AS own_objective,
 	       a.name, a.avatar_id, a.accent, a.accessory, p.synthetic, d.id AS discovery_id,
 	       CASE WHEN d.status = 'connected' THEN 'connected'
@@ -76,7 +80,7 @@ const visibleChecksSQL = `
 	) last
 	WHERE $1 IN (v.seeker_id, v.candidate_id)
 	  AND p.suspended_at IS NULL AND p.deleted_at IS NULL AND NOT is_blocked($1, p.id)
-	  AND (v.category <> 'dating' OR (p.dating_opt_in_at IS NOT NULL AND me.dating_opt_in_at IS NOT NULL
+	  AND (v.category <> 'dating' OR (si.category = 'dating' AND ci.category = 'dating'
 	       AND p.email_verified_at IS NOT NULL AND me.email_verified_at IS NOT NULL))
 	  AND ((v.state = 'ready' AND d.status IN ('new','seen','saved','investigating','accepted','connected'))
 	    OR (v.state IN ('open','waiting_approval') AND d.id IS NULL
@@ -90,7 +94,7 @@ const visibleChecksSQL = `
 const historySQL = `
 WITH visible AS (` + visibleChecksSQL + ` AND v.id=ANY($3))
 
-SELECT h.id, h.category, h.own_objective, h.checks, h.seeker, h.name, h.avatar_id, h.accent, h.accessory,
+SELECT h.id, h.category, h.own_id, h.own_objective, h.checks, h.seeker, h.name, h.avatar_id, h.accent, h.accessory,
        h.synthetic, h.discovery_id, h.status, h.created_at, turns.redacted
 FROM visible h
 CROSS JOIN LATERAL (
@@ -110,14 +114,14 @@ func (s *Service) checks(ctx context.Context, tx pgx.Tx, me uuid.UUID, now time.
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (c Conversation, err error) {
-		var category, objective string
+		var category string
 		var seeker, redacted bool
 		p := &c.Partner
-		if err = row.Scan(&c.ID, &category, &objective, &c.Checks, &seeker, &p.Name, &p.AvatarID, &p.Accent, &p.Accessory,
+		if err = row.Scan(&c.ID, &category, &c.IntentionID, &c.IntentionLabel, &c.Checks, &seeker, &p.Name, &p.AvatarID, &p.Accent, &p.Accessory,
 			&p.TestMember, &c.DiscoveryID, &c.Status, &c.UpdatedAt, &redacted); err != nil {
 			return c, err
 		}
-		c.District = s.cat.Destination(category, objective)
+		c.District = s.cat.Destination(category, c.IntentionLabel)
 		role := "candidate"
 		if seeker {
 			role = "seeker"

@@ -51,6 +51,20 @@ export function useIslandTranscript(agentId: string, id: string) {
   })
 }
 
+export function useMatchAnswer(id: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (answer: string | null) => call(api.POST('/v1/world/conversations/{id}/match-answer', {
+      params: { path: { id } }, body: { answer },
+    })),
+    gcTime: 0,
+    onSuccess: () => Promise.all([keys.world, keys.intentions, keys.notifications].map(queryKey => client.invalidateQueries({ queryKey }))),
+    onError: error => {
+      if (isApiError(error) && [403, 404, 409].includes(error.status)) void client.invalidateQueries({ queryKey: keys.world })
+    },
+  })
+}
+
 export function useWalkDecision(id: string) {
   const client = useQueryClient()
   return useMutation({

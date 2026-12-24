@@ -20,22 +20,25 @@ type Term struct {
 
 // Want is the part of an active intention that matters for matching.
 type Want struct {
-	ID            uuid.UUID
-	ProfileID     uuid.UUID
-	Category      string
-	Objective     string // the member's own words: only for their own screen
-	Description   string // the same
-	Mode          string
-	Topics        []string
-	Level         string // the level they want in the other person
-	RemoteOK      bool
-	MaxDistanceKM int
-	Availability  []string // empty means flexible
-	Requirements  []Term
-	Preferences   []Term
-	Exclusions    []Term
-	Recurrence    string
-	Autonomy      string // resolved: the intention's own, else the agent's
+	ID             uuid.UUID
+	ProfileID      uuid.UUID
+	PersonalityID  string
+	MatchQuestions []Question `json:"-"`
+	Priority       int
+	Category       string
+	Objective      string // the member's own words: only for their own screen
+	Description    string // the same
+	Mode           string
+	Topics         []string
+	Level          string // the level they want in the other person
+	RemoteOK       bool
+	MaxDistanceKM  int
+	Availability   []string // empty means flexible
+	Requirements   []Term
+	Preferences    []Term
+	Exclusions     []Term
+	Recurrence     string
+	Autonomy       string // resolved: the intention's own, else the agent's
 }
 
 // Fact is one memory cleared by policy for a use.
@@ -98,11 +101,16 @@ type Open struct {
 
 // View is one person's reading of the comparison.
 type View struct {
-	Score      float64
-	Checks     []Check // their own conditions
-	Reasons    []Reason
-	Mismatches []string
-	Open       []Open
+	// Private to the matching and encounter workers. Only questions that the
+	// speaker has explicitly approved for conversation appear here.
+	Questions       []string `json:"-"`
+	PendingRequired bool     `json:"-"`
+	PendingQuestion string   `json:"-"`
+	Score           float64
+	Checks          []Check // their own conditions
+	Reasons         []Reason
+	Mismatches      []string
+	Open            []Open
 }
 
 // Result compares two sides.

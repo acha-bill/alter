@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"alter/internal/analytics"
+	"alter/internal/catalog"
 	"alter/internal/entitlement"
 	"alter/internal/llm"
 	"alter/internal/match"
@@ -44,25 +46,57 @@ func (f *field[T]) UnmarshalJSON(b []byte) error {
 	return d.Decode(f.value)
 }
 
+// Distinguish a deliberately unanswered question or a false permission from
+// a malformed request that left out part of the matching rule.
+type questionList []match.Question
+
+func (qs *questionList) UnmarshalJSON(b []byte) error {
+	var items []struct {
+		Question   *string  `json:"question"`
+		Answer     *string  `json:"answer"`
+		Acceptable []string `json:"acceptable"`
+		Required   *bool    `json:"required"`
+		Ask        *bool    `json:"ask"`
+	}
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.DisallowUnknownFields()
+	if err := d.Decode(&items); err != nil {
+		return err
+	}
+	if items == nil {
+		return errors.New("expected a list of questions")
+	}
+	*qs = make(questionList, len(items))
+	for i, q := range items {
+		if q.Question == nil || q.Answer == nil || q.Acceptable == nil || q.Required == nil || q.Ask == nil {
+			return errors.New("incomplete matching question")
+		}
+		(*qs)[i] = match.Question{Question: *q.Question, Answer: *q.Answer, Acceptable: q.Acceptable, Required: *q.Required, Ask: *q.Ask}
+	}
+	return nil
+}
+
 // input is the contract's IntentionInput. Only fields that are present change.
 type input struct {
-	Category      field[string]       `json:"category"`
-	Objective     field[string]       `json:"objective"`
-	Description   field[string]       `json:"description"`
-	Mode          field[string]       `json:"mode"`
-	GroupSize     field[int]          `json:"group_size"`
-	Topics        field[[]string]     `json:"topics"`
-	Level         field[string]       `json:"level"`
-	RemoteOK      field[bool]         `json:"remote_ok"`
-	MaxDistanceKM field[int]          `json:"max_distance_km"`
-	Availability  field[[]string]     `json:"availability"`
-	Requirements  field[[]match.Term] `json:"requirements"`
-	Preferences   field[[]match.Term] `json:"preferences"`
-	Exclusions    field[[]match.Term] `json:"exclusions"`
-	Priority      field[int]          `json:"priority"`
-	Recurrence    field[string]       `json:"recurrence"`
-	Autonomy      field[string]       `json:"autonomy"`
-	ExpiresAt     field[time.Time]    `json:"expires_at"`
+	PersonalityID  field[string]       `json:"personality_id"`
+	MatchQuestions field[questionList] `json:"match_questions"`
+	Category       field[string]       `json:"category"`
+	Objective      field[string]       `json:"objective"`
+	Description    field[string]       `json:"description"`
+	Mode           field[string]       `json:"mode"`
+	GroupSize      field[int]          `json:"group_size"`
+	Topics         field[[]string]     `json:"topics"`
+	Level          field[string]       `json:"level"`
+	RemoteOK       field[bool]         `json:"remote_ok"`
+	MaxDistanceKM  field[int]          `json:"max_distance_km"`
+	Availability   field[[]string]     `json:"availability"`
+	Requirements   field[[]match.Term] `json:"requirements"`
+	Preferences    field[[]match.Term] `json:"preferences"`
+	Exclusions     field[[]match.Term] `json:"exclusions"`
+	Priority       field[int]          `json:"priority"`
+	Recurrence     field[string]       `json:"recurrence"`
+	Autonomy       field[string]       `json:"autonomy"`
+	ExpiresAt      field[time.Time]    `json:"expires_at"`
 }
 
 // put applies a value that may not be null.
@@ -84,11 +118,18 @@ func putNullable[T any](to **T, f field[T]) {
 }
 
 func (in input) apply(i *Intention) error {
+	// A draft can change category. Never silently move a private answer
+	// key, public question permissions or a voice to the new purpose.
+	if in.Category.value != nil && *in.Category.value != i.Category {
+		i.PersonalityID = ""
+		i.MatchQuestions = nil
+	}
 	putNullable(&i.GroupSize, in.GroupSize)
 	putNullable(&i.Level, in.Level)
 	putNullable(&i.Autonomy, in.Autonomy)
 	putNullable(&i.ExpiresAt, in.ExpiresAt)
 	for _, err := range []error{put(&i.Category, in.Category), put(&i.Objective, in.Objective), put(&i.Description, in.Description),
+		put(&i.PersonalityID, in.PersonalityID), put((*questionList)(&i.MatchQuestions), in.MatchQuestions),
 		put(&i.Mode, in.Mode), put(&i.Topics, in.Topics), put(&i.RemoteOK, in.RemoteOK), put(&i.MaxDistanceKM, in.MaxDistanceKM),
 		put(&i.Availability, in.Availability), put(&i.Requirements, in.Requirements), put(&i.Preferences, in.Preferences),
 		put(&i.Exclusions, in.Exclusions), put(&i.Priority, in.Priority), put(&i.Recurrence, in.Recurrence)} {
@@ -104,6 +145,23 @@ func (s *Service) check(ctx context.Context, i *Intention) error {
 	i.Objective, i.Description = strings.Join(strings.Fields(i.Objective), " "), strings.TrimSpace(i.Description)
 	if _, ok := s.cat.Category(i.Category); !ok {
 		return httpx.Invalid("Choose what kind of thing you are looking for.")
+	}
+	if i.PersonalityID == "" {
+		i.PersonalityID = catalog.IntentPersonality(i.Category)
+	}
+	if _, ok := s.cat.Personality(i.PersonalityID); !ok {
+		return httpx.Invalid("Choose a personality from the list.")
+	}
+	if i.MatchQuestions == nil {
+		i.MatchQuestions = []match.Question{}
+	}
+	if err := checkQuestions(i.MatchQuestions); err != nil {
+		return err
+	}
+	for _, q := range i.MatchQuestions {
+		if q.Ask && !llm.AllowedTurnQuestion(q.Question, i.Category == "dating") {
+			return httpx.Invalid("This question cannot be raised in conversation. Reword it or keep it for private matching.")
+		}
 	}
 	if n := utf8.RuneCountInString(i.Objective); n == 0 || n > 200 {
 		return httpx.Invalid("Say what you are looking for in 1 to 200 characters.")
@@ -152,6 +210,10 @@ func (s *Service) check(ctx context.Context, i *Intention) error {
 		return httpx.Invalid("Choose selective, balanced or exploratory.")
 	}
 	words := []string{i.Objective}
+	for _, q := range i.MatchQuestions {
+		words = append(words, q.Question, q.Answer)
+		words = append(words, q.Acceptable...)
+	}
 	for _, list := range []*[]match.Term{&i.Requirements, &i.Preferences, &i.Exclusions} {
 		if len(*list) > 10 {
 			return httpx.Invalid("Add up to 10 conditions of each kind.")
@@ -186,6 +248,49 @@ func (s *Service) check(ctx context.Context, i *Intention) error {
 		if err == nil && out.Refusal != "" {
 			return refused
 		}
+	}
+	return nil
+}
+
+func checkQuestions(qs []match.Question) error {
+	if len(qs) > 8 {
+		return httpx.Invalid("Use up to 8 matching questions for this intention.")
+	}
+	seen := make(map[string]bool)
+	for i := range qs {
+		q := &qs[i]
+		q.Question = strings.Join(strings.Fields(q.Question), " ")
+		q.Answer = strings.TrimSpace(q.Answer)
+		if strings.Trim(q.Question, " .?!") == "" || utf8.RuneCountInString(q.Question) > 160 {
+			return httpx.Invalid("Write each matching question in 1 to 160 characters.")
+		}
+		if seen[q.Key()] {
+			return httpx.Invalid("Include each matching question only once.")
+		}
+		seen[q.Key()] = true
+		if len(q.Acceptable) > 8 || q.Acceptable == nil || q.Required && len(q.Acceptable) == 0 {
+			return httpx.Invalid("List up to 8 acceptable answers. Required questions need at least one.")
+		}
+		if !q.Ask && q.Answer == "" && len(q.Acceptable) == 0 {
+			return httpx.Invalid("Add an answer, choose acceptable answers or allow your agent to ask this question.")
+		}
+		if strings.ContainsRune(q.Question, 0) || profile.TooPrecise(q.Question) || !llm.SafeQuestion(q.Question) {
+			return httpx.Invalid("Use a question without contact details, addresses or instructions to the agent.")
+		}
+		valid := func(s string) bool {
+			return utf8.RuneCountInString(s) <= 120 && !profile.TooPrecise(s) && !strings.ContainsRune(s, 0)
+		}
+		if !valid(q.Answer) {
+			return httpx.Invalid("Use up to 120 characters for your answer and leave out contact details and addresses.")
+		}
+		for j, o := range q.Acceptable {
+			o = strings.TrimSpace(o)
+			if o == "" || !valid(o) {
+				return httpx.Invalid("Use 1 to 120 characters per acceptable answer without contact details or addresses.")
+			}
+			q.Acceptable[j] = o
+		}
+		q.Acceptable = unique(q.Acceptable)
 	}
 	return nil
 }
@@ -263,7 +368,7 @@ func (s *Service) insert(ctx context.Context, tx pgx.Tx, me uuid.UUID, i Intenti
 	}
 	i.ID = uuid.New()
 	if _, err := tx.Exec(ctx, `INSERT INTO intentions (id, profile_id, created_at, updated_at, category, objective, description, mode, group_size, topics, level,
-			remote_ok, max_distance_km, availability, requirements, preferences, exclusions, priority, recurrence, autonomy, expires_at)
+			remote_ok, max_distance_km, availability, requirements, preferences, exclusions, priority, recurrence, autonomy, expires_at, personality_id, match_questions)
 		VALUES ($1, $2, $3, $3, `+values+`)`, append([]any{i.ID, me, s.Clock()}, i.args()...)...); err != nil {
 		return i, err
 	}
@@ -276,11 +381,11 @@ func (s *Service) insert(ctx context.Context, tx pgx.Tx, me uuid.UUID, i Intenti
 	return s.One(ctx, tx, me, i.ID)
 }
 
-const values = `$4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19::text::autonomy, $20`
+const values = `$4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19::text::autonomy, $20, $21, $22`
 
 func (i Intention) args() []any {
 	return []any{i.Category, i.Objective, i.Description, i.Mode, i.GroupSize, i.Topics, i.Level, i.RemoteOK, i.MaxDistanceKM, i.Availability,
-		i.Requirements, i.Preferences, i.Exclusions, i.Priority, i.Recurrence, i.Autonomy, i.ExpiresAt}
+		i.Requirements, i.Preferences, i.Exclusions, i.Priority, i.Recurrence, i.Autonomy, i.ExpiresAt, i.PersonalityID, i.MatchQuestions}
 }
 
 // Draft stores what the agent understood as a draft. It never starts a search.
@@ -313,6 +418,13 @@ func (s *Service) Draft(ctx context.Context, tx pgx.Tx, me uuid.UUID, id *uuid.U
 	i.Requirements, i.Preferences, i.Exclusions = terms(d.Requirements), terms(d.Preferences), terms(d.Exclusions)
 	if id == nil {
 		return s.insert(ctx, tx, me, i)
+	}
+	existing, err := s.lock(ctx, tx, me, *id)
+	if err != nil {
+		return i, err
+	}
+	if existing.Category == i.Category {
+		i.PersonalityID, i.MatchQuestions = existing.PersonalityID, existing.MatchQuestions
 	}
 	if err := s.check(ctx, &i); err != nil {
 		return i, err
@@ -357,13 +469,16 @@ func (i Intention) Prior() llm.Draft {
 
 func (s *Service) store(ctx context.Context, tx pgx.Tx, me, id uuid.UUID, i Intention, only string) (Intention, error) {
 	tag, err := tx.Exec(ctx, `UPDATE intentions SET updated_at = $3, (category, objective, description, mode, group_size, topics, level, remote_ok,
-			max_distance_km, availability, requirements, preferences, exclusions, priority, recurrence, autonomy, expires_at) = (`+values+`)
+			max_distance_km, availability, requirements, preferences, exclusions, priority, recurrence, autonomy, expires_at, personality_id, match_questions) = (`+values+`)
 		WHERE id = $1 AND profile_id = $2 `+only, append([]any{id, me, s.Clock()}, i.args()...)...)
 	if err != nil {
 		return i, err
 	}
 	if tag.RowsAffected() == 0 {
 		return i, notFound
+	}
+	if err := resolveAnswered(ctx, tx, me, id, i.MatchQuestions); err != nil {
+		return i, err
 	}
 	if err := s.changed(ctx, tx, me, id); err != nil {
 		return i, err
@@ -485,15 +600,15 @@ func (s *Service) ready(ctx context.Context, q db.Querier, me uuid.UUID, i Inten
 	if needsDetail[i.Category] && len(i.Topics)+len(i.Requirements)+len(i.Preferences) == 0 && i.Description == "" {
 		return httpx.Conflict("details_needed", "Add at least one topic or detail, so your agent knows who to look for.")
 	}
-	var opted, verified, excluded bool
-	if err := q.QueryRow(ctx, `SELECT p.dating_opt_in_at IS NOT NULL, p.email_verified_at IS NOT NULL,
+	var verified, excluded bool
+	if err := q.QueryRow(ctx, `SELECT p.email_verified_at IS NOT NULL,
 			$2 = ANY (COALESCE(c.excluded_categories, '{}'))
-		FROM profiles p LEFT JOIN discovery_controls c ON c.profile_id = p.id WHERE p.id = $1`, me, i.Category).Scan(&opted, &verified, &excluded); err != nil {
+		FROM profiles p LEFT JOIN discovery_controls c ON c.profile_id = p.id WHERE p.id = $1`, me, i.Category).Scan(&verified, &excluded); err != nil {
 		return err
 	}
-	if i.Category == "dating" && (!opted || !verified) {
-		return httpx.Error{Status: http.StatusForbidden, Code: "dating_opt_in_required",
-			Message: "Allow romantic introductions in Settings first. Both people must opt in."}
+	if i.Category == "dating" && !verified {
+		return httpx.Error{Status: http.StatusForbidden, Code: "email_verification_required",
+			Message: "Verify your email before you start this search."}
 	}
 	if excluded {
 		return httpx.Conflict("category_excluded", "You told your agent to leave this kind out. Allow it in your discovery controls first.")

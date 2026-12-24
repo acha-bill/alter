@@ -169,11 +169,17 @@ func (e *Env) Want(t testing.TB, m testkit.Member, w match.Want) uuid.UUID {
 		level = &w.Level
 	}
 	id, now := uuid.New(), e.Clock.Now()
+	if w.MatchQuestions == nil {
+		w.MatchQuestions = []match.Question{}
+	}
+	if w.Priority == 0 {
+		w.Priority = 2
+	}
 	e.Exec(t, `INSERT INTO intentions (id, profile_id, category, objective, description, topics, level, remote_ok, max_distance_km, availability,
-			requirements, preferences, exclusions, status, activated_at, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'active', $14, $14)`,
+			requirements, preferences, exclusions, status, activated_at, created_at, personality_id, match_questions, priority)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'active', $14, $14,$15,$16,$17)`,
 		id, m.ID, w.Category, w.Objective, w.Description, list(w.Topics), level, w.RemoteOK, w.MaxDistanceKM, list(w.Availability),
-		terms(w.Requirements), terms(w.Preferences), terms(w.Exclusions), now)
+		terms(w.Requirements), terms(w.Preferences), terms(w.Exclusions), now, w.PersonalityID, w.MatchQuestions, w.Priority)
 	return id
 }
 

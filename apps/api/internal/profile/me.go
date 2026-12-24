@@ -54,7 +54,7 @@ func (s *Service) load(ctx context.Context, q db.Querier, id uuid.UUID) (Me, err
 	err := q.QueryRow(ctx, `
 		SELECT email, email_verified_at IS NOT NULL, first_name, headline, area_label,
 		       location IS NOT NULL, timezone, languages, photo_key, onboarding_step, discoverable,
-		       dating_opt_in_at IS NOT NULL, role, synthetic,
+		       true, role, synthetic,
 		       (SELECT count(*) FROM discoveries WHERE profile_id = p.id AND status = 'new'),
 		       (SELECT count(*) FROM conversation_members c WHERE c.profile_id = p.id AND c.left_at IS NULL
 		          AND EXISTS (SELECT 1 FROM messages x WHERE x.conversation_id = c.conversation_id
@@ -182,8 +182,9 @@ func (s *Service) update(ctx context.Context, r *http.Request) (any, error) {
 				return err
 			}
 		}
-		if in.DatingOptIn != nil && *in.DatingOptIn != me.DatingOptIn {
-			return s.setDating(ctx, tx, me, *in.DatingOptIn)
+		// Old clients can still stop dating searches. Availability is now universal.
+		if in.DatingOptIn != nil && !*in.DatingOptIn {
+			return s.stopDating(ctx, tx, me)
 		}
 		return nil
 	})

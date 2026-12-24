@@ -1,16 +1,18 @@
 'use client'
 
 import Link from 'next/link'
-import { useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { useState, type ReactNode } from 'react'
 import { Banner, Button, ButtonLink, ConfirmAction, ErrorState, Icon, Loading, Skeleton, useToast } from '@/components'
 import { errorMessage, isApiError } from '@/lib/api/errors'
 import { DiscoveryList } from '@/features/discoveries/discovery-card'
 import { keys } from '@/lib/api/keys'
-import { changeIntention, isLimit, needsDating, useChangeIntention, useDisclosurePreview, useIntention, useIntentionHistory, useMyAgent, type Change, type Intention, type MyAgent } from './api'
+import { api, call } from '@/lib/api/client'
+import { ApproachEditor, ApproachSummary } from './approach-editor'
+import { cleanApproach, needsReview, type Approach } from './approach'
+import { changeIntention, isLimit, useChangeIntention, useDisclosurePreview, useIntention, useIntentionHistory, useMyAgent, type Change, type Intention, type MyAgent } from './api'
 import { CapacityReached } from './capacity'
-import { DatingOptIn } from './dating-opt-in'
 import { AgentSays, PageError, PageLoading, Problem, Section, Subpage, useCategory } from './parts'
 import { autonomyWords, isOver, labels, moment, report, retiredLimit, whoSentence } from './words'
 
@@ -35,7 +37,7 @@ export function IntentionScreen({ id }: { id: string }) {
   )
 }
 
-/** Runs a change and shows whatever stands in its way: the plan limit, dating being off, or a failure. */
+/** Runs a change and shows whatever stands in its way: the plan limit or a failure. */
 function useSteps(intention: Intention, agent: MyAgent) {
   const change = useChangeIntention(intention.id)
   const category = useCategory(intention.category)
@@ -43,7 +45,6 @@ function useSteps(intention: Intention, agent: MyAgent) {
   const dismiss = () => change.reset()
   let obstacle: ReactNode = null
   if (isLimit(change.error)) obstacle = <CapacityReached id={intention.id} action={start} agent={agent} message={errorMessage(change.error)} limit={isApiError(change.error) ? change.error.allowance?.limit : undefined} onClose={dismiss} />
-  else if (needsDating(change.error)) obstacle = <DatingOptIn notice={category?.notice} onCancel={dismiss} onDone={() => change.mutate(start)} />
   // Finishing and cancelling report their own failure inside their dialog.
   else if (change.isError && change.variables !== 'complete' && change.variables !== 'cancel') obstacle = <Problem>{errorMessage(change.error)}</Problem>
   return { change, start, obstacle, category }
@@ -63,11 +64,34 @@ function Draft({ intention, agent, onLeaving }: { intention: Intention; agent: M
   const router = useRouter()
   const toast = useToast()
   const { change, obstacle, category } = useSteps(intention, agent)
+  const [changes, setChanges] = useState<Approach>()
+  const invalid = changes && needsReview(changes)
+  const save = useMutation({
+    mutationFn: () => call(api.PATCH('/v1/intentions/{id}', {
+      params: { path: { id: intention.id } }, body: cleanApproach(changes!),
+    })),
+    onSuccess: saved => {
+      queries.setQueryData([...keys.intentions, intention.id], saved)
+      void queries.invalidateQueries({ queryKey: [...keys.intentions, 'list'] })
+      setChanges(undefined)
+    },
+  })
+  function activate() {
+    const start = () => change.mutate('activate', { onSuccess: () => toast({ message: `${agent.name} is on the way out.` }) })
+    if (changes) save.mutate(undefined, { onSuccess: start })
+    else start()
+  }
+  const busy = save.isPending || change.isPending
   return (
     <>
       <Heading intention={intention} label={category?.label} />
-      <AgentSays agent={agent} figure>This is what I understood. Read it before I leave: I will do exactly this, and I have not contacted anyone yet.</AgentSays>
+      <AgentSays agent={agent} figure>Here’s what I understood. Choose how I should approach people for this intention. I haven’t contacted anyone yet.</AgentSays>
       <Section title="Who I will look for" className="mt-6" action={<EditLink id={intention.id}>Change this</EditLink>}><Criteria intention={intention} agent={agent} /></Section>
+      <div className="mt-6 space-y-4">
+        <ApproachEditor value={{ ...intention, ...changes }} onChange={setChanges} disabled={busy} />
+        {changes && <Button variant="secondary" disabled={invalid || busy} next="Send my agent out also saves your changes." onClick={() => save.mutate(undefined, { onSuccess: () => toast({ message: 'Draft saved.' }) })}>Save draft changes</Button>}
+        {save.isError && <Problem>{errorMessage(save.error)}</Problem>}
+      </div>
       <MayShare category={intention.category} />
       <Section title="What happens next">
         <ol className="relative space-y-5 before:absolute before:top-3 before:bottom-3 before:left-[0.9375rem] before:border-l-2 before:border-dashed before:border-clay-400">
@@ -85,12 +109,15 @@ function Draft({ intention, agent, onLeaving }: { intention: Intention; agent: M
       </Section>
       <div className="mt-10 space-y-5 rounded-xl bg-moss-100 p-5 sm:p-7">
         {obstacle}
+        {invalid && <Problem>Check your match questions before starting.</Problem>}
+        {save.isError && <Problem>{errorMessage(save.error)}</Problem>}
         <Button
           size="lg"
           block
-          busy={change.isPending && change.variables === 'activate'}
+          busy={busy}
+          disabled={invalid}
           busyLabel="Sending your agent out"
-          onClick={() => change.mutate('activate', { onSuccess: () => toast({ message: `${agent.name} is on the way out.` }) })}
+          onClick={activate}
           next={agent.paused ? `${agent.name} is paused, so this waits until you resume it on the Agent page.` : 'The search starts now. You can pause or cancel it at any time.'}
         >
           Send my agent out
@@ -228,6 +255,7 @@ function Running({ intention, agent }: { intention: Intention; agent: MyAgent })
           <ButtonLink variant="secondary" href={`/intentions/${intention.id}/edit`} next="You can change who I look for, where and when.">Change the details</ButtonLink>
         </div>
       )}
+      <Section title="Personality and match questions"><ApproachSummary value={intention} /></Section>
       <History id={intention.id} over={over} />
       <Section title={over ? 'Who I looked for' : active ? 'Who I am looking for' : 'Who you asked me to find'}><Criteria intention={intention} agent={agent} /></Section>
       {over ? (

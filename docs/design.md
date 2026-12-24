@@ -22,6 +22,12 @@ Pip suggests a district for a recognized goal and asks what the member enjoys. I
 
 The optional conversation takes one everyday question at a time. Acknowledge the last answer and allow the member to finish early. Explain recommendations using only what the member said. A member can edit the resulting description.
 
+### Give this intention a voice
+
+When members review a search, show its goal, priority and a preview of how the agent will speak. Offer a starting personality for that category and let them change it independently of private chat. Use the same editor when creating or revising an intention later.
+
+Show the member’s own answer separately from the answers they would accept. Ask whether a preference is required and whether the agent can bring up the question. Leave permission to ask off by default. Make dating available alongside other goals.
+
 ### Sharing
 
 Explain sharing alongside the details being collected. Onboarding interests, availability, the chosen place and the optional description start shareable. Sensitive topics still need permission. Raw answers, email and private conversations stay private. A photo appears only after mutual acceptance.

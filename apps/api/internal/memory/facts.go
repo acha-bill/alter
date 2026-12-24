@@ -61,7 +61,7 @@ func (s *Service) Cleared(ctx context.Context, q db.Querier, owner, recipient, i
 	if _, err := q.Exec(ctx, `SELECT 1 FROM profiles WHERE id = $1 FOR KEY SHARE`, owner); err != nil {
 		return Facts{}, err
 	}
-	open, err := mayTalk(ctx, q, owner, recipient, investigation, category)
+	open, err := mayTalk(ctx, q, owner, recipient, investigation, category, now)
 	if err != nil || !open {
 		return Facts{}, err
 	}
@@ -142,7 +142,7 @@ func effective(visibility, override, body string) string {
 // ErrWrongInvestigation means the caller mixed up people or categories.
 var ErrWrongInvestigation = errors.New("memory: the investigation is about other people or another category")
 
-func mayTalk(ctx context.Context, q db.Querier, owner, recipient, investigation uuid.UUID, category string) (bool, error) {
+func mayTalk(ctx context.Context, q db.Querier, owner, recipient, investigation uuid.UUID, category string, now time.Time) (bool, error) {
 	if owner == recipient {
 		return false, ErrWrongInvestigation
 	}
@@ -151,8 +151,10 @@ func mayTalk(ctx context.Context, q db.Querier, owner, recipient, investigation 
 		SELECT NOT is_blocked($1, $2)
 		   AND (SELECT count(*) = 2 FROM profiles p JOIN agents a ON a.profile_id = p.id
 		        WHERE p.id IN ($1, $2) AND p.deleted_at IS NULL AND p.suspended_at IS NULL AND a.paused_at IS NULL
-		          AND ($3 <> 'dating' OR p.dating_opt_in_at IS NOT NULL))`,
-		owner, recipient, category).Scan(&ok)
+		          AND ($3 <> 'dating' OR (p.email_verified_at IS NOT NULL AND EXISTS (
+                    SELECT 1 FROM intentions i WHERE i.profile_id=p.id AND i.category='dating'
+                    AND i.status='active' AND (i.expires_at IS NULL OR i.expires_at>$4)))))`,
+		owner, recipient, category, now).Scan(&ok)
 	if err != nil || !ok || investigation == uuid.Nil {
 		return ok, err
 	}

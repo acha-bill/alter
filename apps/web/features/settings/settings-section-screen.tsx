@@ -7,7 +7,6 @@ import { useMe, type Me } from '@/lib/me'
 import { Area } from './area'
 import { Blocked } from './blocked'
 import { Data } from './data'
-import { Dating } from './dating'
 import { DeleteAccount } from './delete-account'
 import { Devices } from './devices'
 import { Discoverability } from './discoverability'
@@ -23,7 +22,6 @@ const pages: Record<Section, { title: string; intro?: string; Body: ComponentTyp
   sharing: { title: 'What I share', Body: Sharing },
   social: { title: 'Social behaviour', Body: Social },
   discoverability: { title: 'Being found', Body: Discoverability },
-  dating: { title: 'Relationships', intro: 'You can meet new people and make friends either way.', Body: Dating },
   notifications: { title: 'Notifications and emails', intro: 'Changes are saved as you make them.', Body: NotificationSettings },
   blocked: { title: 'Blocked people', Body: Blocked },
   data: { title: 'Download my data', Body: Data },

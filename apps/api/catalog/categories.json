@@ -2,10 +2,6 @@
   "version": 1,
   "checks": [
     {
-      "id": "dating_opt_in",
-      "label": "You chose to allow romantic introductions"
-    },
-    {
       "id": "age_18_or_over",
       "label": "You are 18 or over"
     },
@@ -1194,7 +1190,6 @@
       "public_district_id": "home",
       "sensitive": true,
       "required_checks": [
-        "dating_opt_in",
         "age_18_or_over",
         "verified_person"
       ],

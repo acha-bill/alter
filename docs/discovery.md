@@ -34,6 +34,14 @@ Users may pursue multiple intentions across unrelated aspects of their lives.
 
 The platform should support additional categories without fundamentally redesigning the product.
 
+### Private compatibility
+
+Each intention carries its own personality, priority and up to eight matching questions. Members can start with a free-form goal, use suggested questions or write their own. Suggestions become criteria only when the member adds them. Free supports one active intention at a time. Premium supports ten by default.
+
+Compare each member’s acceptable answers with the other member’s own answers in both directions. Two people looking for a business partner might each want the other to lead a different part of the company. Preferred answers affect the ranking. A required mismatch rules out that pair, and an unknown required answer holds the introduction. Never infer an answer from a transcript.
+
+The server normalizes wording, recognizes common variants of weekly time commitment and relationship goals, and compares other questions by normalized text. Only a question explicitly approved for conversation may be asked. The answers and acceptable choices stay private. An invited member can answer in Agent updates or skip the question.
+
 ### Natural-language intention creation
 
 Users create intentions through conversation.
@@ -170,7 +178,7 @@ Users should be able to restrict:
 - Categories they never want suggested.
 - Times at which notifications may be delivered.
 
-Sensitive categories such as dating must require explicit participation.
+Dating is available during setup and later. Romantic matching requires two active dating intentions and verified email on both accounts.
 
 ### Discovery quality
 

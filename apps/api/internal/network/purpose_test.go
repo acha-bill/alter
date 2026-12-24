@@ -1,0 +1,158 @@
+package network_test
+
+import (
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	"alter/internal/llm"
+	"alter/internal/match"
+	"alter/internal/platform/testkit"
+)
+
+func TestIslandIntentBinding(t *testing.T) {
+	e, a, b := islandPair(t)
+	e.Exec(t, `INSERT INTO subscriptions(profile_id,status) SELECT id,'active' FROM profiles`)
+	for _, who := range []testkit.Member{a, b} {
+		e.Want(t, who, match.Want{Category: "dating", Topics: []string{"cooking"}, Priority: 1, PersonalityID: "playful_sidekick"})
+	}
+	q := match.Question{Question: "What is your favourite opening?", Answer: uuid.NewString(), Acceptable: []string{uuid.NewString()}, Ask: true, Required: true}
+	private := match.Question{Question: "Who taught you to play?", Answer: uuid.NewString()}
+	ida := e.Want(t, a, match.Want{Category: "sports", Topics: []string{"tennis"}, Priority: 3, PersonalityID: "quiet_observer", MatchQuestions: []match.Question{q, private}})
+	idb := e.Want(t, b, match.Want{Category: "sports", Topics: []string{"tennis"}, Priority: 3, PersonalityID: "straight_shooter"})
+	e.Clock.Advance(16 * time.Minute)
+	id := prepareWalk(t, e)
+	finishWalk(t, e, id)
+	writer := e.Engine.(*testWriter)
+	if len(writer.calls) != 4 {
+		t.Fatal("missing calls")
+	}
+	for _, in := range writer.calls {
+		if !slices.Equal(in.Goals, []string{"Sports · Tennis"}) || in.MutualCategory != "sports" || in.Topic != "Tennis" {
+			t.Fatal("more than one intent or wrong subject")
+		}
+		if in.ProfileID == a.ID.String() {
+			if in.Personality != "quiet_observer" || !slices.Equal(in.Questions, []string{q.Question}) {
+				t.Fatal("private criteria leaked or wrong voice")
+			}
+		} else if in.Personality != "straight_shooter" || len(in.Questions) != 0 {
+			t.Fatal("peer received owner's private criteria or voice")
+		}
+	}
+	if e.Count(t, `SELECT count(*) FROM island_seats WHERE encounter_id=$1 AND goal_revision=1 AND goal_id IN ($2,$3)`, id, ida, idb) != 2 {
+		t.Fatal("lost intent binding")
+	}
+	if e.Count(t, `SELECT count(*) FROM island_seats WHERE match_followup IS NOT NULL`) != 1 || e.Count(t, `SELECT count(*) FROM island_seats WHERE profile_id=$1 AND match_followup=$2`, b.ID, q.Question) != 1 || e.Count(t, `SELECT count(*) FROM notifications WHERE profile_id=$1 AND kind='clarification'`, b.ID) != 1 || e.Count(t, `SELECT count(*) FROM investigations`) != 0 {
+		t.Fatal("required unknown was not privately referred to the correct member")
+	}
+	// A fresh lower-priority context can stand on its own. Never recall
+	// a previous meeting with this pair into a different purpose.
+	e.Clock.Advance(time.Hour)
+	e.Network.Island = fixedStop("pier")
+	finishWalk(t, e, prepareWalk(t, e))
+	for _, in := range writer.calls[4:] {
+		if in.MutualCategory != "dating" || in.Personality != "playful_sidekick" || len(in.Previous) > 0 || len(in.Questions) > 0 || in.Topic != "Cooking" {
+			t.Fatal("fresh request overshadowed or previous context recalled")
+		}
+	}
+	e.Clock.Advance(time.Hour)
+	e.Network.Island = fixedStop("market")
+	checkIsland(t, e.Network.Meet(t.Context()))
+	if e.Count(t, `SELECT count(*) FROM island_encounters`) != 2 {
+		t.Fatal("unchanged pair restarted")
+	}
+	// If someone revokes the question, a paraphrase cannot be recalled.
+	e.Exec(t, `UPDATE intentions SET match_questions='[]' WHERE id=$1`, ida)
+	if e.Count(t, `SELECT count(*) FROM visible_island_encounters WHERE id=$1`, id) != 0 {
+		t.Fatal("revoked question still visible")
+	}
+}
+
+func TestIslandDatingReciprocity(t *testing.T) {
+	e, a, b := islandPair(t)
+	q := match.Question{Question: "What kind of relationship are you looking for?", Answer: "Long-term", Acceptable: []string{"Long-term"}, Required: true}
+	w := match.Want{Category: "dating", Topics: []string{"cooking"}, MatchQuestions: []match.Question{q}}
+	e.Want(t, a, w)
+	shareTopic(t, e, "cooking")
+	e.Clock.Advance(16 * time.Minute)
+	checkIsland(t, e.Network.Meet(t.Context()))
+	if e.Count(t, `SELECT count(*) FROM island_encounters`) != 0 {
+		t.Fatal("one-sided romantic conversation")
+	}
+	w.MatchQuestions[0].Answer = "Casual"
+	other := e.Want(t, b, w)
+	e.Clock.Advance(16 * time.Minute)
+	checkIsland(t, e.Network.Meet(t.Context()))
+	if e.Count(t, `SELECT count(*) FROM island_encounters`) != 0 {
+		t.Fatal("conflicting answers bypassed by a shared interest")
+	}
+	e.Exec(t, `UPDATE intentions SET match_questions=$2 WHERE id=$1`, other, []match.Question{q})
+	id := prepareWalk(t, e)
+	finishWalk(t, e, id)
+	for _, in := range e.Engine.(*testWriter).calls {
+		if in.MutualCategory != "dating" || in.Personality != "playful_sidekick" || len(in.Goals) != 1 || len(in.Questions) != 0 || strings.Contains(in.Goals[0], q.Answer) {
+			t.Fatal("unexpected relationship context")
+		}
+	}
+	var inv uuid.UUID
+	checkIsland(t, e.Deps.DB.QueryRow(t.Context(), `SELECT investigation_id FROM visible_island_encounters WHERE id=$1`, id).Scan(&inv))
+	checkIsland(t, e.Network.Advance(t.Context(), inv))
+	if e.Count(t, `SELECT count(*) FROM discoveries WHERE investigation_id=$1`, inv) != 2 || e.Count(t, `SELECT count(*) FROM connections`) != 0 {
+		t.Fatal("dating handoff failed or auto-connected")
+	}
+}
+
+func TestIslandRevisionRevokesInFlightReply(t *testing.T) {
+	e, a, b := islandPair(t)
+	w := match.Want{Category: "sports", Topics: []string{"hiking"}}
+	id := e.Want(t, a, w)
+	e.Want(t, b, w)
+	e.Clock.Advance(16 * time.Minute)
+	writer := e.Engine.(*testWriter)
+	writer.next = func(in llm.TurnInput) (llm.TurnResult, error) {
+		e.Exec(t, `UPDATE intentions SET personality_id='quiet_observer' WHERE id=$1`, id)
+		return llm.TurnResult{Action: "continue", Body: uuid.NewString()}, nil
+	}
+	checkIsland(t, e.Network.Meet(t.Context()))
+	e.WorkJobs(t)
+	if len(writer.calls) != 1 || e.Count(t, `SELECT count(*) FROM island_turns`) != 0 || e.Count(t, `SELECT count(*) FROM island_seats WHERE active`) != 0 {
+		t.Fatal("stale turn published after intent changed")
+	}
+}
+
+func TestIslandFollowupResumesPrivateMatching(t *testing.T) {
+	e, a, b := islandPair(t)
+	e.Engine.(*testWriter).Engine = e.Rules
+	q := match.Question{Question: "Which day works for a walk?", Acceptable: []string{"Sunday"}, Ask: true, Required: true}
+	w := match.Want{Category: "sports", Topics: []string{"hiking"}, Objective: "Find a hiking partner"}
+	e.Want(t, b, w)
+	w.MatchQuestions = []match.Question{q}
+	e.Want(t, a, w)
+	e.Clock.Advance(16 * time.Minute)
+	id := prepareWalk(t, e)
+	finishWalk(t, e, id)
+	if e.Count(t, `SELECT count(*) FROM investigations`) != 0 {
+		t.Fatal("started an introduction without an answer")
+	}
+	path := "/v1/world/conversations/" + id.String() + "/match-answer"
+	answer := map[string]string{"answer": "Sunday"}
+	if e.Do(t, a, "POST", path, answer).Status != 404 {
+		t.Fatal("other participant could answer")
+	}
+	if resp := e.Do(t, b, "POST", path, answer); resp.Status != 204 {
+		t.Fatalf("answer rejected with status %d", resp.Status)
+	}
+	e.WorkJobs(t)
+	if e.Count(t, `SELECT count(*) FROM discoveries`) != 2 || e.Count(t, `SELECT count(*) FROM connections`) != 0 {
+		t.Fatal("answer did not resume comparison for both members")
+	}
+	if e.Count(t, `SELECT count(*) FROM visible_island_encounters WHERE id=$1`, id) != 1 || e.Count(t, `SELECT count(*) FROM island_seats WHERE match_followup IS NOT NULL`) != 0 {
+		t.Fatal("answer invalidated history or left unresolved question")
+	}
+	if e.Count(t, `SELECT count(*) FROM island_turns WHERE body ILIKE '%sunday%'`) != 0 || e.Count(t, `SELECT count(*) FROM discoveries WHERE to_jsonb(discoveries)::text ILIKE '%sunday%'`) != 0 {
+		t.Fatal("private answer appeared in dialogue or cards")
+	}
+}

@@ -370,6 +370,12 @@ func scrubContact(s string) string {
 var contactLeadRE = regexp.MustCompile(`(?i)[,;]?\s*(?:\b(?:and|or|my|the|call|text|email|reach|message|contact|write|is|at|on|to|me|e-mail|mail|phone|cell|mobile|number|whatsapp|telegram|instagram|insta)\b[\s:]*)+(?:` +
 	`[a-z0-9._%+\-]+@[a-z0-9\-]+(?:\.[a-z0-9\-]+)+|\+?\(?\d[\d\s().\-]{7,}\d|@[a-z0-9_.]{2,})`)
 
+// SafeQuestion checks member-authored text before it may be used as a
+// conversation topic. Its associated answer and acceptable values stay private.
+func SafeQuestion(text string) bool {
+	return strings.TrimSpace(text) != "" && !hasContact(text) && !injectionRE.MatchString(text) && screen(text) == nil
+}
+
 func hasContact(s string) bool {
 	return emailRE.MatchString(s) || urlRE.MatchString(s) || phoneRE.MatchString(s) || handleRE.MatchString(s) ||
 		streetRE.MatchString(s) && !travelTimeRE.MatchString(s)

@@ -434,6 +434,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/intentions/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Suggest questions about this goal. No private answers are submitted and nothing is saved. */
+        post: operations["suggestMatchQuestions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/intentions/parse": {
         parameters: {
             query?: never;
@@ -481,7 +498,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Invalid transitions return 409. Activating past the plan limit returns 402. Dating needs opt-in first (403 `dating_opt_in_required`). */
+        /** @description Invalid transitions return 409. Activating past the plan limit returns 402. Starting a dating intention requires a verified email. */
         post: operations["changeIntention"];
         delete?: never;
         options?: never;
@@ -568,6 +585,25 @@ export interface paths {
         get: operations["getWorldConversationTranscript"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/world/conversations/{id}/match-answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Save a private answer on the caller’s own active intention, or dismiss the question. Never post to a conversation. */
+        post: operations["answerMatchQuestion"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1207,6 +1243,10 @@ export interface components {
             photo_url: string | null;
             onboarding_step: components["schemas"]["OnboardingStep"];
             discoverable: boolean;
+            /**
+             * @deprecated
+             * @description Legacy compatibility field. Dating is available through intentions.
+             */
             dating_opt_in: boolean;
             /** @enum {unknown} */
             role: "member" | "moderator";
@@ -1228,6 +1268,10 @@ export interface components {
             timezone?: string;
             languages?: components["schemas"]["Lines"];
             discoverable?: boolean;
+            /**
+             * @deprecated
+             * @description Legacy compatibility field. Dating is available through intentions.
+             */
             dating_opt_in?: boolean;
         };
         Answers: {
@@ -1379,7 +1423,19 @@ export interface components {
             label: string;
             topic?: string | null;
         };
+        /** @description Only the question text may be raised in conversation when ask is true. Answers and accepted values are private. */
+        MatchQuestion: {
+            question: string;
+            /** @description An empty answer means unknown. */
+            answer: string;
+            acceptable: string[];
+            required: boolean;
+            ask: boolean;
+        };
         IntentionInput: {
+            /** @description The catalog personality used when pursuing this intention. */
+            personality_id?: string;
+            match_questions?: components["schemas"]["MatchQuestion"][];
             category?: string;
             objective?: string;
             description?: string;
@@ -1467,7 +1523,16 @@ export interface components {
             /** Format: uuid */
             id: string;
             district: string;
+            /**
+             * Format: uuid
+             * @description The caller’s own intention for this update.
+             */
+            intention_id?: string;
+            /** @description The caller’s own objective. */
+            intention_label?: string;
             spontaneous?: boolean;
+            /** @description A peer-approved question for the owner to answer privately. */
+            match_followup?: string;
             owner_question?: string;
             /** @enum {unknown} */
             owner_answer?: "investigate" | "dismiss";
@@ -2827,6 +2892,35 @@ export interface operations {
             201: components["responses"]["Intention"];
         };
     };
+    suggestMatchQuestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    category: string;
+                    objective: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Optional questions for the member to review. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: string[];
+                    };
+                };
+            };
+        };
+    };
     parseIntention: {
         parameters: {
             query?: never;
@@ -3056,6 +3150,34 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    answerMatchQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Null dismisses the question. */
+                    answer: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Updated. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: components["responses"]["Conflict"];
         };
     };
     decideIslandQuestion: {

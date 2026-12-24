@@ -183,6 +183,31 @@ paths:
       description: Always creates a draft.
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/IntentionInput'}}}}
       responses: {'201': {$ref: '#/components/responses/Intention'}}
+  /v1/intentions/questions:
+    post:
+      tags: [intentions]
+      operationId: suggestMatchQuestions
+      description: Suggest questions about this goal. No private answers are submitted and nothing is saved.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [category, objective]
+              properties:
+                category: {type: string}
+                objective: {type: string, minLength: 1, maxLength: 200}
+      responses:
+        '200':
+          description: Optional questions for the member to review.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, maxItems: 3, items: {type: string, maxLength: 160}}
   /v1/intentions/parse:
     post:
       tags: [intentions]
@@ -200,7 +225,7 @@ paths:
       responses: {'200': {$ref: '#/components/responses/Intention'}}
   /v1/intentions/{id}/{action}:
     parameters: [{$ref: '#/components/parameters/Id'}, {name: action, in: path, required: true, schema: {enum: [activate, pause, resume, complete, cancel]}}]
-    post: {tags: [intentions], operationId: changeIntention, description: 'Invalid transitions return 409. Activating past the plan limit returns 402. Dating needs opt-in first (403 `dating_opt_in_required`).', responses: {'200': {$ref: '#/components/responses/Intention'}, '402': {$ref: '#/components/responses/LimitReached'}, '409': {$ref: '#/components/responses/Conflict'}}}
+    post: {tags: [intentions], operationId: changeIntention, description: 'Invalid transitions return 409. Activating past the plan limit returns 402. Starting a dating intention requires a verified email.', responses: {'200': {$ref: '#/components/responses/Intention'}, '402': {$ref: '#/components/responses/LimitReached'}, '409': {$ref: '#/components/responses/Conflict'}}}
   /v1/intentions/{id}/history: {parameters: [{$ref: '#/components/parameters/Id'}], get: {tags: [intentions], operationId: intentionHistory, responses: {'200': {description: Real events and discoveries for this intention, content: {application/json: {schema: {type: object, required: [events, discoveries], properties: {events: {type: array, items: {$ref: '#/components/schemas/WorldEvent'}}, discoveries: {type: array, items: {$ref: '#/components/schemas/DiscoverySummary'}}}}}}}}}}
   /v1/discovery-controls:
     get: {tags: [intentions], operationId: getDiscoveryControls, responses: {'200': {$ref: '#/components/responses/DiscoveryControls'}}}
@@ -275,6 +300,24 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
+  /v1/world/conversations/{id}/match-answer:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      tags: [intentions]
+      operationId: answerMatchQuestion
+      description: Save a private answer on the caller’s own active intention, or dismiss the question. Never post to a conversation.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [answer]
+              properties:
+                answer: {type: [string, 'null'], minLength: 1, maxLength: 120, description: Null dismisses the question.}
+      responses:
+        '204': {description: Updated.}
+        '409': {$ref: '#/components/responses/Conflict'}
   /v1/world/conversations/{id}/decision:
     post:
       tags: [world]
@@ -472,7 +515,7 @@ components:
         photo_url: {type: [string, 'null']}
         onboarding_step: {$ref: '#/components/schemas/OnboardingStep'}
         discoverable: {type: boolean}
-        dating_opt_in: {type: boolean}
+        dating_opt_in: {type: boolean, deprecated: true, description: Legacy compatibility field. Dating is available through intentions.}
         role: {enum: [member, moderator]}
         plan: {enum: [free, premium]}
         test_member: {type: boolean}
@@ -486,7 +529,7 @@ components:
         timezone: {type: string}
         languages: {$ref: '#/components/schemas/Lines'}
         discoverable: {type: boolean}
-        dating_opt_in: {type: boolean}
+        dating_opt_in: {type: boolean, deprecated: true, description: Legacy compatibility field. Dating is available through intentions.}
     Answers: {type: array, maxItems: 12, items: {type: object, required: [question, choice], properties: {question: {type: string}, choice: {type: [string, 'null'], description: null means skipped}}}}
     Question: {type: object, required: [id, prompt, choices], properties: {id: {type: string}, prompt: {type: string}, helper: {type: string}, choices: {type: array, items: {type: object, required: [id, label], properties: {id: {type: string}, label: {type: string}}}}}}
     Personality:
@@ -556,9 +599,21 @@ components:
     Disclosure: {type: object, required: [overrides], properties: {overrides: {type: array, items: {type: object, required: [intention_category, memory_category, visibility], properties: {intention_category: {type: string}, memory_category: {$ref: '#/components/schemas/MemoryCategory'}, visibility: {$ref: '#/components/schemas/Visibility'}}}}}}
     DisclosureRequest: {type: object, required: [id, question, purpose, recipient, state, expires_at], properties: {id: {type: string, format: uuid}, question: {type: string}, purpose: {type: string}, fact: {type: [string, 'null'], description: The exact words that would be shared}, recipient: {$ref: '#/components/schemas/Person'}, state: {enum: [pending, approved, denied, expired, revoked]}, expires_at: {type: string, format: date-time}}}
     Term: {type: object, required: [label], properties: {label: {type: string, maxLength: 120}, topic: {type: [string, 'null']}}}
+    MatchQuestion:
+      type: object
+      description: Only the question text may be raised in conversation when ask is true. Answers and accepted values are private.
+      required: [question, answer, acceptable, required, ask]
+      properties:
+        question: {type: string, minLength: 1, maxLength: 160}
+        answer: {type: string, maxLength: 120, description: An empty answer means unknown.}
+        acceptable: {type: array, maxItems: 8, items: {type: string, minLength: 1, maxLength: 120}}
+        required: {type: boolean}
+        ask: {type: boolean}
     IntentionInput:
       type: object
       properties:
+        personality_id: {type: string, description: The catalog personality used when pursuing this intention.}
+        match_questions: {type: array, maxItems: 8, items: {$ref: '#/components/schemas/MatchQuestion'}}
         category: {type: string}
         objective: {type: string, maxLength: 200}
         description: {type: string, maxLength: 2000}
@@ -589,7 +644,10 @@ components:
       properties:
         id: {type: string, format: uuid}
         district: {type: string}
+        intention_id: {type: string, format: uuid, description: The caller’s own intention for this update.}
+        intention_label: {type: string, description: The caller’s own objective.}
         spontaneous: {type: boolean}
+        match_followup: {type: string, maxLength: 160, description: A peer-approved question for the owner to answer privately.}
         owner_question: {type: string}
         owner_answer: {enum: [investigate, dismiss]}
         interrupted: {type: boolean}

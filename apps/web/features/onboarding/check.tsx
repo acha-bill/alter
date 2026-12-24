@@ -59,7 +59,7 @@ function FirstPlan({ questions }: { questions: () => void }) {
   const place = district && !kind?.sensitive ? district.name.replace(/^The /, 'the ') : null
   const hello = place ? `I’ve got ${place} in mind, ${me.first_name}. I’d love to know more about you.` : `I’d love to get to know you a little, ${me.first_name}.`
   return (
-    <Frame title="What could you talk about for hours?"
+    <Frame title="What could you talk about for hours?" inlineFooter
       stage={<GuideStage says={now.interests.some(isDislike) ? "I’ll keep what you dislike private." : hello} />}
       footer={<div className="space-y-2">
         <SaveProblem message={start.error ? errorMessage(start.error) : undefined} />
@@ -74,7 +74,7 @@ function FirstPlan({ questions }: { questions: () => void }) {
         <Chips compact legend="My interests" suggestions={INTERESTS} value={now.interests}
           onChange={interests => setDraft({ ...now, interests })} max={12} addLabel="Something else you enjoy" />
         <div className="border-t border-ink/10 pt-4">
-          <p className="mb-3 font-bold">Can I ask a few questions about how you like to meet people?</p>
+          <p className="mb-3 font-bold">Want me to get to know you better?</p>
           <Button variant="secondary" block onClick={questions}>Sure, ask away</Button>
           <Button variant="quiet" block onClick={() => start.mutate(true)}>Customize my agent</Button>
         </div>

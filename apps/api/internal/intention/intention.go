@@ -66,6 +66,8 @@ func (s *Service) Routes(r httpx.Router) {
 	r.Handle("GET /v1/intentions", httpx.Handle(s.list))
 	r.Handle("POST /v1/intentions", adult(s.create))
 	r.Handle("POST /v1/intentions/parse", httpx.Limit(httpx.Rate{Count: 30, Per: time.Minute}, adult(s.parse)))
+	r.Handle("POST /v1/intentions/questions", httpx.Limit(httpx.Rate{Count: 10, Per: time.Minute}, adult(s.suggestQuestions)))
+	r.Handle("POST /v1/world/conversations/{id}/match-answer", adult(s.matchAnswer))
 	r.Handle("GET /v1/intentions/{id}", httpx.Handle(s.get))
 	r.Handle("PATCH /v1/intentions/{id}", adult(s.update))
 	r.Handle("POST /v1/intentions/{id}/{action}", adult(s.act))
@@ -97,36 +99,38 @@ type Progress struct {
 
 // Intention is the contract's Intention.
 type Intention struct {
-	ID             uuid.UUID    `json:"id"`
-	Category       string       `json:"category"`
-	Objective      string       `json:"objective"`
-	Description    string       `json:"description"`
-	Mode           string       `json:"mode"`
-	GroupSize      *int         `json:"group_size"`
-	Topics         []string     `json:"topics"`
-	Level          *string      `json:"level"`
-	RemoteOK       bool         `json:"remote_ok"`
-	MaxDistanceKM  int          `json:"max_distance_km"`
-	Availability   []string     `json:"availability"`
-	Requirements   []match.Term `json:"requirements"`
-	Preferences    []match.Term `json:"preferences"`
-	Exclusions     []match.Term `json:"exclusions"`
-	Priority       int          `json:"priority"`
-	Recurrence     string       `json:"recurrence"`
-	Autonomy       *string      `json:"autonomy"`
-	ExpiresAt      *time.Time   `json:"expires_at"`
-	Status         string       `json:"status"`
-	StatusReason   *string      `json:"status_reason"`
-	LastExploredAt *time.Time   `json:"last_explored_at"`
-	Progress       Progress     `json:"progress"`
-	CreatedAt      time.Time    `json:"created_at"`
+	ID             uuid.UUID        `json:"id"`
+	PersonalityID  string           `json:"personality_id"`
+	MatchQuestions []match.Question `json:"match_questions"`
+	Category       string           `json:"category"`
+	Objective      string           `json:"objective"`
+	Description    string           `json:"description"`
+	Mode           string           `json:"mode"`
+	GroupSize      *int             `json:"group_size"`
+	Topics         []string         `json:"topics"`
+	Level          *string          `json:"level"`
+	RemoteOK       bool             `json:"remote_ok"`
+	MaxDistanceKM  int              `json:"max_distance_km"`
+	Availability   []string         `json:"availability"`
+	Requirements   []match.Term     `json:"requirements"`
+	Preferences    []match.Term     `json:"preferences"`
+	Exclusions     []match.Term     `json:"exclusions"`
+	Priority       int              `json:"priority"`
+	Recurrence     string           `json:"recurrence"`
+	Autonomy       *string          `json:"autonomy"`
+	ExpiresAt      *time.Time       `json:"expires_at"`
+	Status         string           `json:"status"`
+	StatusReason   *string          `json:"status_reason"`
+	LastExploredAt *time.Time       `json:"last_explored_at"`
+	Progress       Progress         `json:"progress"`
+	CreatedAt      time.Time        `json:"created_at"`
 }
 
 var notFound = httpx.NotFound("We could not find that intention.")
 
 const columns = `SELECT i.id, i.category, i.objective, i.description, i.mode, i.group_size, i.topics, i.level, i.remote_ok, i.max_distance_km,
 	i.availability, i.requirements, i.preferences, i.exclusions, i.priority, i.recurrence, i.autonomy::text, i.expires_at, i.status::text,
-	i.status_reason, i.last_explored_at, i.created_at,
+	i.status_reason, i.last_explored_at, i.created_at, i.personality_id, i.match_questions,
 	COALESCE((e.refs->>'considered')::int, 0), COALESCE(e.refs->>'note', ''),
 	(SELECT count(*) FROM investigations v WHERE v.seeker_intention_id = i.id AND v.state IN ('open', 'waiting_approval')),
 	(SELECT count(*) FROM discoveries d WHERE d.intention_id = i.id)
@@ -138,7 +142,7 @@ func scan(row pgx.CollectableRow) (Intention, error) {
 	var req, pre, exc []byte
 	err := row.Scan(&i.ID, &i.Category, &i.Objective, &i.Description, &i.Mode, &i.GroupSize, &i.Topics, &i.Level, &i.RemoteOK, &i.MaxDistanceKM,
 		&i.Availability, &req, &pre, &exc, &i.Priority, &i.Recurrence, &i.Autonomy, &i.ExpiresAt, &i.Status, &i.StatusReason,
-		&i.LastExploredAt, &i.CreatedAt, &i.Progress.Considered, &i.Progress.Note, &i.Progress.Investigating, &i.Progress.Discoveries)
+		&i.LastExploredAt, &i.CreatedAt, &i.PersonalityID, &i.MatchQuestions, &i.Progress.Considered, &i.Progress.Note, &i.Progress.Investigating, &i.Progress.Discoveries)
 	if err != nil {
 		return i, err
 	}
@@ -236,10 +240,18 @@ func (s *Service) history(ctx context.Context, r *http.Request) (any, error) {
 	return map[string]any{"events": events, "discoveries": found}, err
 }
 
+// The language engine can refine the objective without seeing the member's
+// private answer key or changing a personality they chose.
+type parsedDraft struct {
+	llm.Draft
+	PersonalityID  string       `json:"personality_id,omitempty"`
+	MatchQuestions questionList `json:"match_questions,omitempty"`
+}
+
 func (s *Service) parse(ctx context.Context, r *http.Request) (any, error) {
 	in, err := httpx.Decode[struct {
-		Text  string     `json:"text"`
-		Draft *llm.Draft `json:"draft"`
+		Text  string       `json:"text"`
+		Draft *parsedDraft `json:"draft"`
 	}](r)
 	if err != nil {
 		return nil, err
@@ -252,7 +264,11 @@ func (s *Service) parse(ctx context.Context, r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	out, err := s.engine.ParseIntention(ctx, llm.ParseInput{ProfileID: me.ID.String(), Text: in.Text, Prior: in.Draft, Member: member, Now: s.Clock()})
+	var prior *llm.Draft
+	if in.Draft != nil {
+		prior = &in.Draft.Draft
+	}
+	out, err := s.engine.ParseIntention(ctx, llm.ParseInput{ProfileID: me.ID.String(), Text: in.Text, Prior: prior, Member: member, Now: s.Clock()})
 	if errors.Is(err, llm.ErrInput) {
 		return nil, httpx.Invalid("Say what you are looking for in a few words.")
 	}
@@ -262,7 +278,26 @@ func (s *Service) parse(ctx context.Context, r *http.Request) (any, error) {
 	if out.Refusal != "" && out.Question == nil {
 		return nil, refused
 	}
-	return out, nil
+	d := parsedDraft{Draft: out.Draft}
+	if d.Category != "" {
+		d.PersonalityID = catalog.IntentPersonality(d.Category)
+		if in.Draft != nil && in.Draft.Category == d.Category {
+			if in.Draft.PersonalityID != "" {
+				if _, ok := s.cat.Personality(in.Draft.PersonalityID); !ok {
+					return nil, httpx.Invalid("Choose a personality from the list.")
+				}
+				d.PersonalityID = in.Draft.PersonalityID
+			}
+			d.MatchQuestions = in.Draft.MatchQuestions
+			if err := checkQuestions(d.MatchQuestions); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return struct {
+		llm.ParseResult
+		Draft parsedDraft `json:"draft"`
+	}{out, d}, nil
 }
 
 // Context is the coarse background the language engine may know about its own member.

@@ -220,10 +220,10 @@ func TestClearedIsEmptyWhenTheyMayNotTalk(t *testing.T) {
 	// Dating needs both people's own choice, whatever else they agreed to.
 	dating := w.investigate(t, w.noah, w.maya, "dating")
 	for _, both := range []bool{false, true} {
-		w.Exec(t, `UPDATE profiles SET dating_opt_in_at = now() WHERE id = $1 OR $2`, w.maya.ID, both)
+		w.Exec(t, `INSERT INTO intentions (profile_id,category,objective,status) VALUES ($1,'dating','x','active')`, map[bool]uuid.UUID{false: w.maya.ID, true: w.noah.ID}[both])
 		f, err := w.mem.Cleared(ctx, w.Deps.DB, w.maya.ID, w.noah.ID, dating, "dating")
 		if want := map[bool]string{false: "empty", true: "shareable"}[both]; err != nil || where(f) != want {
-			t.Errorf("dating, both opted in %v: %s %v", both, where(f), err)
+			t.Errorf("dating, both have dating intentions %v: %s %v", both, where(f), err)
 		}
 	}
 }

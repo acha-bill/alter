@@ -13,8 +13,8 @@ export function useUpdateMe() {
     onSuccess: (me, sent) => {
       client.setQueryData(keys.me, me)
       if (sent.area_label !== undefined) void client.invalidateQueries({ queryKey: keys.memories })
-      // Being found and dating change what the agent may do elsewhere.
-      if (sent.discoverable === undefined && sent.dating_opt_in === undefined) return
+      // Discoverability changes what the agent may do elsewhere.
+      if (sent.discoverable === undefined) return
       for (const queryKey of [keys.intentions, keys.discoveries, keys.world]) void client.invalidateQueries({ queryKey })
     },
   })

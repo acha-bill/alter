@@ -24,13 +24,15 @@ type Props = {
   part?: string | number
   /** Replaces the usual way back. */
   onBack?: () => void
-  /** The main action. It stays in view on long screens. */
+  /** Keep actions below the last choice on pages where a floating footer could cover it. */
+  inlineFooter?: boolean
+  /** The main action. It stays in view on long screens by default. */
   footer?: ReactNode
   children?: ReactNode
 }
 
 /** A picture and one thing to do. Beside each other on a wide screen, above each other on a phone. */
-export function Frame({ title, intro, stage, stageHeight = stage ? 'middle' : 'low', pinned, part, onBack, footer, children }: Props) {
+export function Frame({ title, intro, stage, stageHeight = stage ? 'middle' : 'low', pinned, part, onBack, inlineFooter, footer, children }: Props) {
   const { screen, back } = useContext(ShellContext)!
   const goBack = onBack ?? back
   const heading = useRef<HTMLHeadingElement>(null)
@@ -73,7 +75,7 @@ export function Frame({ title, intro, stage, stageHeight = stage ? 'middle' : 'l
           </div>
         </div>
         {footer && (
-          <div className={cx('safe-bottom bottom-0 z-10 bg-cream/95 pt-2 backdrop-blur-sm', !pinned && '@min-[18rem]:[@media(min-height:36rem)]:sticky')}>
+          <div className={cx('safe-bottom bottom-0 z-10 bg-cream/95 pt-2 backdrop-blur-sm', !pinned && !inlineFooter && '@min-[18rem]:[@media(min-height:36rem)]:sticky')}>
             <div className="mx-auto w-full max-w-xl px-5 sm:px-8 lg:pb-3">{footer}</div>
           </div>
         )}

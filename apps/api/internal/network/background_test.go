@@ -62,6 +62,7 @@ func TestBackgroundWalkRespectsControls(t *testing.T) {
 	e.Exec(t, `UPDATE profiles SET suspended_at=now() WHERE id=$1`, a.ID)
 	e.Exec(t, `UPDATE profiles SET onboarding_step='about' WHERE id=$1`, b.ID)
 	e.Network.Island = fixedStop("pier")
+	e.Fact(t, a, "shareable", "interest.running", "Running")
 	runBackground(t, e, network.MeetArgs{})
 	if e.Count(t, `SELECT count(*) FROM island_walks WHERE stops[1]='pier'`) != 0 {
 		t.Fatal("inactive profiles generated visits")
@@ -69,7 +70,8 @@ func TestBackgroundWalkRespectsControls(t *testing.T) {
 }
 
 func TestBackgroundConversationAndReunion(t *testing.T) {
-	e, _, _ := islandPair(t)
+	e, a, _ := islandPair(t)
+	shareTopic(t, e, "hiking")
 	runBackground(t, e, network.MeetArgs{})
 	e.Network.Island = fixedStop("pier")
 	runBackground(t, e, network.MeetArgs{})
@@ -83,6 +85,7 @@ func TestBackgroundConversationAndReunion(t *testing.T) {
 	if e.Count(t, `SELECT count(*) FROM island_encounters WHERE state='closed'`) != 1 || len(e.Engine.(*testWriter).calls) != 4 {
 		t.Fatal("the market conversation did not finish")
 	}
+	e.Fact(t, a, "shareable", "interest.running", "Running")
 	runBackground(t, e, network.MeetArgs{})
 	if e.Count(t, `SELECT count(*) FROM island_walks WHERE stops[1]='pier'`) != 2 ||
 		e.Count(t, `SELECT count(*) FROM visible_island_encounters WHERE district='pier' AND state='talking'`) != 1 ||
@@ -93,6 +96,7 @@ func TestBackgroundConversationAndReunion(t *testing.T) {
 
 func TestBackgroundPauseCancelsPendingReplyAcrossResume(t *testing.T) {
 	e, a, _ := islandPair(t)
+	shareTopic(t, e, "hiking")
 	id := prepareWalk(t, e)
 	w := e.Engine.(*testWriter)
 	w.next = func(llm.TurnInput) (llm.TurnResult, error) {

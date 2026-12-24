@@ -45,7 +45,7 @@ WITH matching AS (
 	WHERE $3='' OR strpos(lower(h.name),lower($3))>0
 	UNION ALL
 	SELECT e.id, e.published_at, true, e.discovery_id IS NOT NULL,
-		CASE WHEN e.owner_question IS NOT NULL AND e.owner_answer IS NULL THEN 2
+		CASE WHEN e.match_followup IS NOT NULL OR (e.owner_question IS NOT NULL AND e.owner_answer IS NULL) THEN 2
 			WHEN e.state='talking' THEN 1 ELSE 0 END
 	FROM (` + visibleChatsSQL + `) e
 	WHERE $3='' OR EXISTS (
@@ -64,7 +64,7 @@ FROM matching`
 
 func updateKey(c Conversation) any {
 	priority := 0
-	if c.OwnerQuestion != nil && c.OwnerAnswer == nil {
+	if c.MatchFollowup != nil || c.OwnerQuestion != nil && c.OwnerAnswer == nil {
 		priority = 2
 	} else if c.Spontaneous && c.Status == "talking" {
 		priority = 1

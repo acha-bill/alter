@@ -141,8 +141,8 @@ func (s *Service) WalkStop(agentID uuid.UUID, personalityID, zone string, now ti
 
 // Give the search the first few minutes, then take occasional one-minute
 // breaks nearby. Pin the stop to the start of the break until work resumes.
-func strollStart(autonomy string, since, now time.Time, category string) (time.Time, bool) {
-	if autonomy == "selective" || category == "dating" {
+func strollStart(autonomy string, since, now time.Time) (time.Time, bool) {
+	if autonomy == "selective" {
 		return time.Time{}, false
 	}
 	interval := 5

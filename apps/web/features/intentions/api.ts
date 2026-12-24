@@ -71,7 +71,6 @@ export function useChangeIntention(id: string) {
 
 export const isLimit = (error: unknown) => isApiError(error) && error.status === 402
 export const isMissing = (error: unknown) => isApiError(error) && error.status === 404
-export const needsDating = (error: unknown) => isApiError(error) && error.code === 'dating_opt_in_required'
 
 type Controls = Schemas['DiscoveryControls']
 const controlsKey = [...keys.me, 'discovery-controls']

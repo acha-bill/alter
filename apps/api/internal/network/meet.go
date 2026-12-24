@@ -48,6 +48,9 @@ const walkersSQL = `SELECT p.id,a.id,a.personality_id,p.timezone,COALESCE(c.soci
  COALESCE(c.serendipity_categories,'{}'),COALESCE(c.excluded_categories,'{}'),COALESCE(c.excluded_topics,'{}'),p.synthetic AND p.test_cohort IS NULL,
  p.discoverable AND p.location IS NOT NULL AND a.autonomy<>'selective'
  AND COALESCE(c.spontaneous_enabled,true) AND COALESCE(c.serendipity_enabled,true)
+ AND (EXISTS (SELECT 1 FROM intentions i WHERE i.profile_id=p.id AND i.status='active' AND (i.expires_at IS NULL OR i.expires_at>$1))
+   OR EXISTS (SELECT 1 FROM memories m WHERE m.profile_id=p.id AND m.category='interests' AND m.visibility='shareable'
+      AND m.certainty='confirmed' AND m.key LIKE 'interest._%' AND (m.review_after IS NULL OR m.review_after>$1)))
  AND NOT EXISTS (SELECT 1 FROM island_seats x JOIN island_encounters e ON e.id=x.encounter_id
  WHERE x.profile_id=p.id AND e.live AND e.interrupted AND e.state='cancelled'
  AND e.started_at>$1::timestamptz-interval '5 minutes') AS may_meet
@@ -224,70 +227,104 @@ func (s *Service) reserve(ctx context.Context, d catalog.District, party []walke
 		if err != nil || skip {
 			return err
 		}
-		category := ""
-		for _, key := range append(slices.Clone(d.Categories), "friendship") {
-			c, ok := s.cat.Category(key)
-			if !ok || c.Sensitive || slices.ContainsFunc(free, func(w walker) bool {
-				return slices.Contains(w.Excluded, key) || len(w.Allowed) > 0 && !slices.Contains(w.Allowed, key)
-			}) {
-				continue
-			}
-			category = key
-			break
-		}
-		if category == "" {
-			return nil
-		}
-		var goals []islandGoal
-		if s.Config.IntroductionPriority >= 75 {
-			// Only a pair can follow up. A compatible private request gives
-			// the first two walkers a chance to talk before adding a third.
-			goals, err = s.islandGoals(ctx, tx, ids[:2], ids[:2])
-			if err != nil || (len(ids) == 3 && len(goals) > 0) {
-				return err
-			}
-		}
-		topic, facts, err := s.commonTopic(ctx, tx, ids, category, now, goals)
+		ranked, active, err := s.rankPurposes(ctx, tx, ids, now)
 		if err != nil {
 			return err
 		}
-		var id uuid.UUID
-		err = tx.QueryRow(ctx, `INSERT INTO island_encounters(live,district,category,state,topic,started_at,updated_at,next_at,expires_at)
- VALUES(true,$1,$2,'preparing',NULLIF($3,''),$4,$4,$4,$4::timestamptz+interval '90 seconds') RETURNING id`, d.ID, category, topic, now).Scan(&id)
-		if err != nil {
-			return err
+		if !active {
+			for _, key := range append(slices.Clone(d.Categories), "friendship") {
+				c, ok := s.cat.Category(key)
+				if !ok || c.Sensitive || key == "dating" || slices.ContainsFunc(free, func(w walker) bool {
+					return slices.Contains(w.Excluded, key) || len(w.Allowed) > 0 && !slices.Contains(w.Allowed, key)
+				}) {
+					continue
+				}
+				ranked = []purpose{{category: key}}
+				break
+			}
 		}
-		for i, p := range ids {
-			if _, err = tx.Exec(ctx, `INSERT INTO island_seats(encounter_id,profile_id,seat,memory_id) VALUES($1,$2,$3,$4)`, id, p, i, facts[p]); err != nil {
+		// A completed high-priority conversation must not crowd out
+		// another compatible purpose that these two have yet to explore.
+		for _, selected := range ranked {
+			joined, err = s.reservePurpose(ctx, tx, d.ID, ids, now, selected)
+			if err != nil || joined {
 				return err
 			}
 		}
-		if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM permitted_island_encounters WHERE id=$1)`, id).Scan(&joined); err != nil {
-			return err
-		}
-		if !joined {
-			_, err = tx.Exec(ctx, `DELETE FROM island_encounters WHERE id=$1`, id)
-			return err
-		}
-		_, err = s.Jobs.InsertTx(ctx, tx, IslandTurnArgs{ID: id}, once(0))
-		return err
+		return nil
 	})
 	return joined, err
 }
 
+func (s *Service) reservePurpose(ctx context.Context, tx pgx.Tx, district string, ids []uuid.UUID, now time.Time, selected purpose) (bool, error) {
+	category, active := selected.category, len(selected.goals) > 0
+	var goals []islandGoal
+	var skip, joined bool
+	for _, p := range ids {
+		if g, ok := selected.goals[p]; ok {
+			goals = append(goals, g)
+		}
+	}
+	topic, facts, approved, err := s.commonTopic(ctx, tx, ids, category, now, goals)
+	if err != nil || !active && topic == "" {
+		return false, err
+	}
+	// A changed venue alone is never a reason to restart the same discussion.
+	// Check the whole audience rather than recalling a pair into a trio.
+	goalIDs := make([]*uuid.UUID, len(ids))
+	revisions := make([]*int64, len(ids))
+	for i, p := range ids {
+		if g, ok := selected.goals[p]; ok {
+			goalIDs[i], revisions[i] = &g.id, &g.revision
+		}
+	}
+	err = tx.QueryRow(ctx, `SELECT EXISTS (
+   SELECT 1 FROM island_seats mine JOIN island_encounters e ON e.id=mine.encounter_id
+   WHERE mine.profile_id=$1 AND e.live AND e.state='closed' AND NOT e.interrupted
+   AND (SELECT count(*) FROM island_seats s WHERE s.encounter_id=e.id)=cardinality($2::uuid[])
+   AND NOT EXISTS(SELECT 1 FROM unnest($2::uuid[],$3::uuid[],$4::bigint[]) x(owner,goal,revision)
+    WHERE NOT EXISTS(SELECT 1 FROM island_seats s WHERE s.encounter_id=e.id AND s.profile_id=x.owner
+      AND s.goal_id IS NOT DISTINCT FROM x.goal AND s.goal_revision IS NOT DISTINCT FROM x.revision))
+   AND ($5 OR e.topic IS NOT DISTINCT FROM NULLIF($6,''))
+   AND NOT EXISTS(SELECT 1 FROM memories m WHERE m.id=ANY($7::uuid[]) AND m.updated_at>e.started_at))`,
+		ids[0], ids, goalIDs, revisions, active, topic, approved).Scan(&skip)
+	if err != nil || skip {
+		return false, err
+	}
+	var id uuid.UUID
+	err = tx.QueryRow(ctx, `INSERT INTO island_encounters(live,district,category,state,topic,started_at,updated_at,next_at,expires_at)
+ VALUES(true,$1,$2,'preparing',NULLIF($3,''),$4,$4,$4,$4::timestamptz+interval '90 seconds') RETURNING id`, district, category, topic, now).Scan(&id)
+	if err != nil {
+		return false, err
+	}
+	for i, p := range ids {
+		if _, err = tx.Exec(ctx, `INSERT INTO island_seats(encounter_id,profile_id,seat,memory_id,goal_id,goal_revision,goal_required) VALUES($1,$2,$3,$4,$5,$6,$5::uuid IS NOT NULL)`, id, p, i, facts[p], goalIDs[i], revisions[i]); err != nil {
+			return false, err
+		}
+	}
+	if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM permitted_island_encounters WHERE id=$1)`, id).Scan(&joined); err != nil {
+		return false, err
+	}
+	if !joined {
+		_, err = tx.Exec(ctx, `DELETE FROM island_encounters WHERE id=$1`, id)
+		return false, err
+	}
+	_, err = s.Jobs.InsertTx(ctx, tx, IslandTurnArgs{ID: id}, once(0))
+	return joined, err
+}
+
 // Only canonical, confirmed interests explicitly cleared toward every other
-// participant can be mentioned. No overlap is fine: talk about the place.
-func (s *Service) commonTopic(ctx context.Context, tx pgx.Tx, party []uuid.UUID, category string, started time.Time, goals []islandGoal) (string, map[uuid.UUID]*uuid.UUID, error) {
+// participant can be mentioned. Without an overlap, a compatible goal is required.
+func (s *Service) commonTopic(ctx context.Context, tx pgx.Tx, party []uuid.UUID, category string, started time.Time, goals []islandGoal) (string, map[uuid.UUID]*uuid.UUID, []uuid.UUID, error) {
+	var approved []uuid.UUID
 	options := map[string]map[uuid.UUID]*uuid.UUID{}
 	for _, owner := range party {
 		interests, err := s.approvedInterests(ctx, tx, owner, party, category, started)
 		if err != nil {
-			return "", nil, err
-		}
-		if len(interests) == 0 {
-			return "", nil, nil
+			return "", nil, nil, err
 		}
 		for key, id := range interests {
+			approved = append(approved, id)
 			if options[key] == nil {
 				options[key] = map[uuid.UUID]*uuid.UUID{}
 			}
@@ -298,7 +335,7 @@ func (s *Service) commonTopic(ctx context.Context, tx pgx.Tx, party []uuid.UUID,
 	for _, goal := range goals {
 		for _, key := range goal.topics {
 			if len(options[key]) == len(party) {
-				return key, options[key], nil
+				return key, options[key], approved, nil
 			}
 		}
 	}
@@ -309,5 +346,5 @@ func (s *Service) commonTopic(ctx context.Context, tx pgx.Tx, party []uuid.UUID,
 			topic = key
 		}
 	}
-	return topic, options[topic], nil
+	return topic, options[topic], approved, nil
 }

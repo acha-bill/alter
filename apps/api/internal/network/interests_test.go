@@ -93,12 +93,8 @@ func TestIslandPriorityAndGroupSize(t *testing.T) {
 		if in.IntroductionPriority != priority {
 			t.Fatal("priority not sent to speaker")
 		}
-		if priority >= 75 {
-			if in.Participants != 2 || in.Topic != "Hiking" || len(in.Goals) != 1 {
-				t.Fatal("an eligible request should prioritize a pair and its supported topic")
-			}
-		} else if in.Participants != 3 || in.Topic != "Cooking" || len(in.Goals) != 0 {
-			t.Fatal("organic group chat changed or received private intentions")
+		if in.Participants != 2 || in.Topic != "Hiking" || len(in.Goals) != 1 {
+			t.Fatal("a mutual intent should take priority over an incidental group at every initiative level")
 		}
 	}
 }
@@ -114,6 +110,7 @@ func TestIslandInterestClearance(t *testing.T) {
 	}
 	e.Exec(t, `UPDATE memories SET review_after=now()-interval '1 minute' WHERE key='interest.hiking'`)
 	e.Exec(t, `UPDATE memories SET certainty='inferred' WHERE key='interest.chess'`)
+	shareTopic(t, e, "cycling")
 	e.Fact(t, a, "shareable", "interest.photography", "Sample profile text")
 	id := prepareWalk(t, e)
 	for i := 1; i < 3; i++ {
@@ -121,7 +118,7 @@ func TestIslandInterestClearance(t *testing.T) {
 		checkIsland(t, e.Network.TakeTurn(context.Background(), id, i))
 	}
 	for _, in := range e.Engine.(*testWriter).calls {
-		if in.Participants != 3 || in.Topic != "" {
+		if in.Participants != 3 || in.Topic != "Cycling" {
 			t.Fatal("wrong audience or unsupported shared topic")
 		}
 		if in.ProfileID == a.ID.String() {
@@ -136,6 +133,7 @@ func TestIslandInterestClearance(t *testing.T) {
 
 func TestIslandInterestRevokedDuringInference(t *testing.T) {
 	e, a, b := islandPair(t)
+	shareTopic(t, e, "cycling")
 	e.Fact(t, a, "shareable", "interest.hiking", "Hiking")
 	e.Fact(t, b, "shareable", "interest.tennis", "Tennis")
 	w := e.Engine.(*testWriter)
@@ -155,6 +153,7 @@ func TestIslandInterestRevokedDuringInference(t *testing.T) {
 
 func TestIslandRetryDoesNotReuseRejectedSpeech(t *testing.T) {
 	e, _, _ := islandPair(t)
+	shareTopic(t, e, "cycling")
 	w := e.Engine.(*testWriter)
 	w.next = func(in llm.TurnInput) (llm.TurnResult, error) {
 		if len(w.calls) == 1 {
@@ -178,23 +177,22 @@ func TestIslandRetryDoesNotReuseRejectedSpeech(t *testing.T) {
 
 func TestIslandRecallRequiresCurrentAudiencePermissions(t *testing.T) {
 	e, a, _ := islandPair(t)
+	shareTopic(t, e, "cycling")
 	fact := e.Fact(t, a, "shareable", "interest.tennis", "Tennis")
 	w := e.Engine.(*testWriter)
 	first := prepareWalk(t, e)
 	finishWalk(t, e, first)
-	// A topicless conversation may contain one participant's profile interest.
+	// A shared topic may also lead to a separately approved interest.
 	if e.Count(t, `SELECT count(*) FROM island_seats WHERE encounter_id=$1 AND $2=ANY(interest_ids)`, first, fact) != 1 {
 		t.Fatal("missing source")
 	}
 	e.Exec(t, `INSERT INTO disclosure_overrides(profile_id,memory_category,intention_category,visibility)
  VALUES($1,'interests','learning','private')`, a.ID)
 	e.Network.Island = fixedStop("library")
-	second := prepareWalk(t, e)
-	finishWalk(t, e, second)
-	for _, in := range w.calls[4:] {
-		if len(in.Previous) != 0 || len(in.Interests) != 0 {
-			t.Fatal("an earlier category's clearance authorized a new audience context")
-		}
+	shareTopic(t, e, "chess")
+	checkIsland(t, e.Network.Meet(t.Context()))
+	if len(w.calls) != 4 || e.Count(t, `SELECT count(*) FROM island_seats WHERE active`) != 0 {
+		t.Fatal("an earlier category's clearance authorized a new audience context")
 	}
 	if e.Count(t, `SELECT count(*) FROM visible_island_encounters WHERE id=$1`, first) != 1 {
 		t.Fatal("fixture lost the first conversation independently of recall checks")
@@ -204,11 +202,13 @@ func TestIslandRecallRequiresCurrentAudiencePermissions(t *testing.T) {
 func TestIslandRecallInheritsSources(t *testing.T) {
 	e, a, b := islandPair(t)
 	fact := e.Fact(t, a, "shareable", "interest.tennis", "Tennis")
+	shareTopic(t, e, "cooking")
 	e.Fact(t, b, "shareable", "interest.chess", "Chess")
 	finishWalk(t, e, prepareWalk(t, e))
 	e.Network.Island = fixedStop("pier")
+	e.Fact(t, a, "shareable", "interest.running", "Running")
 	id := prepareWalk(t, e)
-	if len(e.Engine.(*testWriter).calls[4].Previous) != 4 || e.Count(t, `SELECT count(*) FROM island_seats WHERE encounter_id=$1 AND cardinality(interest_ids)=1`, id) != 2 {
+	if len(e.Engine.(*testWriter).calls[4].Previous) != 4 || e.Count(t, `SELECT count(*) FROM island_seats WHERE encounter_id=$1 AND cardinality(interest_ids)>=1`, id) != 2 {
 		t.Fatal("recalled exchange did not retain both speakers' sources before the second reply")
 	}
 	e.Exec(t, "DELETE FROM memories WHERE id=$1", fact)
@@ -233,12 +233,13 @@ func TestIslandInterestsBalanceTheDiscussionAndCurrentGoals(t *testing.T) {
 		for _, key := range []string{"chess", "tennis", "running", "gardening"} {
 			e.Fact(t, a, "shareable", "interest."+key, "Sample interest")
 		}
-		e.Want(t, a, match.Want{Category: "sports", Topics: []string{"tennis", "running"}})
+		e.Want(t, a, match.Want{Category: "sports", Topics: []string{"tennis", "running", "hiking"}})
+		e.Want(t, b, match.Want{Category: "sports", Topics: []string{"hiking"}})
 		e.Clock.Advance(16 * time.Minute)
 		w := e.Engine.(*testWriter)
 		w.next = func(in llm.TurnInput) (llm.TurnResult, error) {
 			if in.ProfileID == b.ID.String() {
-				if len(in.Goals)+len(in.Interests) != 0 {
+				if !slices.Equal(in.Goals, []string{"Sports · Hiking"}) || len(in.Interests) != 0 {
 					t.Fatal("the listener received the speaker's private context")
 				}
 				return llm.TurnResult{Action: "continue", Body: "What do you think about chess?"}, nil

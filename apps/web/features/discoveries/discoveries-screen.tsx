@@ -45,7 +45,7 @@ function Chats() {
 function AgentUpdatesLink() {
   const agent = useMyAgentQuery()
   const chats = useWorldConversations(agent.data?.id, { filter: 'pending', limit: 1 })
-  const pending = !chats.isError && chats.data?.items.find((chat) => chat.owner_question && !chat.owner_answer)
+  const pending = !chats.isError && chats.data?.items.find((chat) => chat.match_followup || (chat.owner_question && !chat.owner_answer))
   return (
     <Link href={pending ? `/discoveries?view=chats&chat=${encodeURIComponent(pending.id)}` : '/discoveries?view=chats'} className="mb-5 flex min-h-14 items-center gap-3 rounded-2xl bg-moss-100 px-4 py-3 leading-snug text-moss-800 hover:bg-paper">
       <Icon name="chats" size={24} />
