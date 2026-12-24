@@ -85,6 +85,9 @@ function respond(world: World, method: string, path: string, query: URLSearchPar
   const ok = (json: unknown): Json => ({ status: 200, json })
   const missing = problem(404, 'not_found', 'We could not find that.')
   switch (`${method} /${root}`) {
+    case 'GET /world': return key === 'conversations' && !action
+      ? ok({ items: [], next_cursor: null, counts: { all: 0, pending: 0, introductions: 0, chats: 0, checks: 0 } })
+      : missing
     case 'GET /me': return ok(world.me)
     case 'PATCH /me': return ok(Object.assign(world.me, body))
     case 'GET /agent': return ok(world.agent)

@@ -3,11 +3,13 @@ package world
 import (
 	"context"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"alter/internal/match"
+	"alter/internal/platform/db"
 )
 
 type encounter struct {
@@ -19,9 +21,8 @@ type encounter struct {
 // The map and history read the same snapshot of the seats, permissions and
 // published turns. Only the speaker index leaves SQL, never the dialogue.
 // A reunion only counts meetings that every current participant attended.
-const encountersSQL = `
-WITH eligible AS (
-	SELECT e.id, e.district, e.state, e.investigation_id, e.started_at, last.published_at,
+const visibleChatsSQL = `
+	SELECT e.id, e.district, e.state, d.id AS discovery_id, d.status AS discovery_status, e.started_at, last.published_at,
 	       last.ordinal = 0 AS greeting, last.speaker_id, (e.state = 'talking' AND e.ending) AS ending,
 	       CASE WHEN e.state = 'closed' AND mine.owner_question IS NOT NULL AND
 	           (mine.owner_answer IS NOT NULL OR NOT mine.goal_required OR goal.id IS NOT NULL)
@@ -31,25 +32,45 @@ WITH eligible AS (
 	FROM island_seats mine
 	JOIN visible_island_encounters e ON e.id = mine.encounter_id
 	LEFT JOIN intentions goal ON goal.id = mine.goal_id AND goal.profile_id = mine.profile_id
-		AND goal.status = 'active' AND (goal.expires_at IS NULL OR goal.expires_at > $3)
+		AND goal.status = 'active' AND (goal.expires_at IS NULL OR goal.expires_at > $2)
+	LEFT JOIN investigations v ON v.id = e.investigation_id AND v.state = 'ready' AND v.category <> 'dating'
+	LEFT JOIN discoveries d ON d.investigation_id = v.id AND d.profile_id = $1
+		AND d.status IN ('new','seen','saved','investigating','accepted','connected')
+		AND d.other_id <> $1 AND EXISTS (SELECT 1 FROM island_seats peer
+			WHERE peer.encounter_id=e.id AND peer.profile_id=d.other_id)
 	CROSS JOIN LATERAL (
 		SELECT published_at, ordinal, speaker_id FROM island_turns
 		WHERE encounter_id = e.id AND published_at IS NOT NULL ORDER BY ordinal DESC LIMIT 1
 	) last
-	WHERE mine.profile_id = $1 AND (NOT $2 OR (mine.active AND e.state = 'talking' AND e.expires_at > $3))
-), recent AS (
-	SELECT * FROM eligible
-	ORDER BY (state = 'talking') DESC, (owner_question IS NOT NULL AND owner_answer IS NULL) DESC,
-	         published_at DESC, id LIMIT 30
+	WHERE mine.profile_id = $1`
+
+const encountersSQL = `
+WITH recent AS MATERIALIZED (` + visibleChatsSQL + `
+	AND (($3::uuid[] IS NULL AND mine.active AND e.state='talking' AND e.expires_at>$2)
+		OR e.id=ANY($3))
+), partners AS (
+	SELECT DISTINCT s.profile_id
+	FROM recent r JOIN island_seats s ON s.encounter_id=r.id
+	WHERE s.profile_id<>$1
+), previous AS MATERIALIZED (
+	-- One permission check per earlier meeting, even if several updates
+	-- on this page are with the same partner. The map has at most two peers.
+	SELECT prev.id, prev.started_at, prev.district,
+		ARRAY(SELECT s.profile_id FROM island_seats s WHERE s.encounter_id=prev.id) AS members
+	FROM island_seats mine JOIN visible_island_encounters prev ON prev.id=mine.encounter_id
+	WHERE mine.profile_id=$1 AND prev.state='closed'
+	  AND prev.started_at < (SELECT max(started_at) FROM recent)
+	  AND EXISTS (SELECT 1 FROM island_seats other JOIN partners p USING(profile_id)
+		WHERE other.encounter_id=prev.id)
 )
 SELECT e.id, e.district, e.published_at, peers.looks,
        e.greeting, COALESCE(array_position(peers.ids, e.speaker_id), 0),
        e.ending, e.owner_question, e.owner_answer, e.interrupted,
        CASE WHEN e.state = 'talking' THEN 'talking'
-            WHEN d.status = 'connected' THEN 'connected'
-            WHEN d.status = 'investigating' THEN 'waiting'
-            WHEN d.id IS NOT NULL THEN 'ready' ELSE 'closed' END,
-       d.id, past.meetings + 1, past.previous_district
+            WHEN e.discovery_status = 'connected' THEN 'connected'
+            WHEN e.discovery_status = 'investigating' THEN 'waiting'
+            WHEN e.discovery_id IS NOT NULL THEN 'ready' ELSE 'closed' END,
+       e.discovery_id, past.meetings + 1, past.previous_district
 FROM recent e
 CROSS JOIN LATERAL (
 	SELECT array_agg(s.profile_id ORDER BY s.seat) AS ids,
@@ -59,22 +80,16 @@ CROSS JOIN LATERAL (
 	WHERE s.encounter_id = e.id AND s.profile_id <> $1
 	HAVING count(*) > 0
 ) peers
-LEFT JOIN investigations v ON v.id = e.investigation_id AND v.state = 'ready' AND v.category <> 'dating'
-LEFT JOIN discoveries d ON d.investigation_id = v.id AND d.profile_id = $1
-	AND d.other_id = ANY(peers.ids) AND d.status IN ('new','seen','saved','investigating','accepted','connected')
 CROSS JOIN LATERAL (
 	SELECT count(*) AS meetings, (array_agg(prev.district ORDER BY prev.started_at DESC, prev.id))[1] AS previous_district
-	FROM island_seats mine JOIN island_seats other USING (encounter_id)
-	JOIN visible_island_encounters prev ON prev.id = mine.encounter_id
-	WHERE mine.profile_id = $1 AND other.profile_id = peers.ids[1] AND prev.started_at < e.started_at
-	  AND prev.state = 'closed' AND (peers.ids[2] IS NULL OR EXISTS (
-		  SELECT 1 FROM island_seats third WHERE third.encounter_id = prev.id AND third.profile_id = peers.ids[2]
-	  ))
+	FROM previous prev
+	WHERE prev.started_at < e.started_at AND prev.members @> peers.ids
 ) past
 ORDER BY e.published_at DESC, e.id`
 
-func (s *Service) encounters(ctx context.Context, me uuid.UUID, live bool) ([]encounter, error) {
-	rows, err := s.DB.Query(ctx, encountersSQL, me, live, s.Clock())
+// A nil ID list selects only the active encounter for the map.
+func (s *Service) encounters(ctx context.Context, q db.Querier, me uuid.UUID, now time.Time, ids []uuid.UUID) ([]encounter, error) {
+	rows, err := q.Query(ctx, encountersSQL, me, now, ids)
 	if err != nil {
 		return nil, err
 	}

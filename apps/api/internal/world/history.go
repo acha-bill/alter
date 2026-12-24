@@ -48,8 +48,7 @@ type ConversationTurn struct {
 // Rank by the last message, never a decision or a visit to the other person's
 // card. Before a discovery, only the seeker and anyone asked for confirmation
 // can see the activity. Only status and permitted checks are returned.
-const historySQL = `
-WITH visible AS (
+const visibleChecksSQL = `
 	SELECT v.id, v.category, v.checks, v.seeker_id = $1 AS seeker,
 	       CASE WHEN si.profile_id = $1 THEN si.objective WHEN ci.profile_id = $1 THEN ci.objective ELSE '' END AS own_objective,
 	       a.name, a.avatar_id, a.accent, a.accessory, p.synthetic, d.id AS discovery_id,
@@ -86,8 +85,11 @@ WITH visible AS (
 	        AND (v.kind <> 'intentional' OR v.seeker_intention_id IS NOT NULL)
 	        AND (si.id IS NULL OR (si.status IN ('active','paused') AND (si.expires_at IS NULL OR si.expires_at > $2)))
 	        AND (ci.id IS NULL OR (ci.status IN ('active','paused') AND (ci.expires_at IS NULL OR ci.expires_at > $2)))))
-	ORDER BY last.created_at DESC, v.id LIMIT 30
-)
+`
+
+const historySQL = `
+WITH visible AS (` + visibleChecksSQL + ` AND v.id=ANY($3))
+
 SELECT h.id, h.category, h.own_objective, h.checks, h.seeker, h.name, h.avatar_id, h.accent, h.accessory,
        h.synthetic, h.discovery_id, h.status, h.created_at, turns.redacted
 FROM visible h
@@ -102,12 +104,12 @@ CROSS JOIN LATERAL (
 ) turns
 ORDER BY h.created_at DESC, h.id`
 
-func (s *Service) conversations(ctx context.Context, _ *http.Request) (any, error) {
-	rows, err := s.DB.Query(ctx, historySQL, auth.Profile(ctx).ID, s.Clock())
+func (s *Service) checks(ctx context.Context, tx pgx.Tx, me uuid.UUID, now time.Time, ids []uuid.UUID) ([]Conversation, error) {
+	rows, err := tx.Query(ctx, historySQL, me, now, ids)
 	if err != nil {
 		return nil, err
 	}
-	items, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (c Conversation, err error) {
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (c Conversation, err error) {
 		var category, objective string
 		var seeker, redacted bool
 		p := &c.Partner
@@ -132,41 +134,6 @@ func (s *Service) conversations(ctx context.Context, _ *http.Request) (any, erro
 		}
 		return c, nil
 	})
-	if err != nil {
-		return nil, err
-	}
-	walks, err := s.encounters(ctx, auth.Profile(ctx).ID, false)
-	if err != nil {
-		return nil, err
-	}
-	for _, e := range walks {
-		items = append(items, e.Conversation)
-	}
-	// Keep the live island chat and outstanding questions reachable even
-	// when a member has more than thirty recent investigations.
-	priority := func(c Conversation) int {
-		if c.Spontaneous && c.Status == "talking" {
-			return 2
-		}
-		if c.OwnerQuestion != nil && c.OwnerAnswer == nil {
-			return 1
-		}
-		return 0
-	}
-	slices.SortFunc(items, func(a, b Conversation) int {
-		if d := priority(b) - priority(a); d != 0 {
-			return d
-		}
-		if a.UpdatedAt.Equal(b.UpdatedAt) {
-			return slices.Compare(a.ID[:], b.ID[:])
-		}
-		return b.UpdatedAt.Compare(a.UpdatedAt)
-	})
-	items = items[:min(30, len(items))]
-	if items == nil {
-		items = []Conversation{}
-	}
-	return map[string]any{"items": items}, nil
 }
 
 // Check participation, closure and current sharing permissions in the same

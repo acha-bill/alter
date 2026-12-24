@@ -1,6 +1,7 @@
 import { expect, test } from '../support/fixtures'
 import { newestLink } from '../support/mail'
 import { signUp } from '../support/member'
+import { mockUpdates } from '../support/updates'
 
 test.use({ trace: 'off', screenshot: 'off' })
 
@@ -29,19 +30,19 @@ test('Completed transcripts open in Agent updates while the map stays wordless',
       district: 'cafe', companions: [partner, guest], speaker: 0, line: stale, text: 'Fern stopped to chat.' },
   } }))
   await page.route('**/v1/world/events?*', route => route.fulfill({ json: { items: [] } }))
-  await page.route('**/v1/world/conversations', route => route.fulfill({ json: { items: [{
+  await mockUpdates(page, () => [{
+    id: 'check', partner, participants: [partner], district: 'bakery', updated_at: date, checks: [],
+    previous_district: 'pier', meetings: 2, spontaneous: true,
+    status: choice === 'investigate' ? 'ready' : 'closed', discovery_id: choice === 'investigate' ? 'introduction' : undefined,
+    exchange: oldExchange, owner_question: 'Should I look into a coffee meetup?', owner_answer: choice || undefined,
+  }, {
     id: 'past', partner, participants: [partner, guest], district: 'cafe',
     previous_district: 'pier', meetings: 2, spontaneous: true, updated_at: date, checks: [],
     status: 'closed', exchange: oldExchange,
   }, {
     id: 'walk', partner, district: 'cafe', spontaneous: true, updated_at: date, checks: [],
     status: 'talking', exchange: oldExchange,
-  }, {
-    id: 'check', partner, participants: [partner], district: 'bakery', updated_at: date, checks: [],
-    previous_district: 'pier', meetings: 2, spontaneous: true,
-    status: choice === 'investigate' ? 'ready' : 'closed', discovery_id: choice === 'investigate' ? 'introduction' : undefined,
-    exchange: oldExchange, owner_question: 'Should I look into a coffee meetup?', owner_answer: choice || undefined,
-  }] } }))
+  }])
   await page.route('**/v1/world/conversations/*/transcript', route => {
     const id = new URL(route.request().url()).pathname.split('/').at(-2)!
     requested.push(id)

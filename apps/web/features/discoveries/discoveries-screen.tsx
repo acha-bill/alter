@@ -30,17 +30,21 @@ function Chats() {
   const me = useMe()
   const chat = useSearchParams().get('chat') || undefined
   return (
-    <Page title="Agent updates">
-      <Link href="/discoveries" className="mb-3 inline-flex min-h-11 items-center gap-1 font-bold"><Icon name="back" size={20} />Discoveries</Link>
+    <div className="mx-auto w-full max-w-3xl px-5 pt-2 pb-10 sm:px-8 lg:pt-8">
+      <nav aria-label="Agent update links" className="mb-2 flex flex-wrap items-center justify-between gap-x-3 text-[0.9375rem] font-bold text-moss-800">
+        <Link href="/discoveries" className="inline-flex min-h-11 items-center gap-1.5 hover:underline"><Icon name="back" size={18} />Discoveries</Link>
+        <Link href="/settings/social" className="inline-flex min-h-11 items-center gap-1.5 hover:underline"><Icon name="settings" size={17} />Social behaviour</Link>
+      </nav>
+      <h1 className="display mb-5 text-[2.125rem] sm:text-[2.75rem]">Agent updates</h1>
       {agent.data ? <AgentUpdates showTranscripts key={chat} initialId={chat} agent={agent.data} places={PLACES} timezone={me.data?.timezone} /> :
         agent.isError ? <ErrorState error={agent.error} onRetry={() => void agent.refetch()} /> : <Loading label="Loading agent updates" />}
-    </Page>
+    </div>
   )
 }
 
 function AgentUpdatesLink() {
   const agent = useMyAgentQuery()
-  const chats = useWorldConversations(agent.data?.id)
+  const chats = useWorldConversations(agent.data?.id, { filter: 'pending', limit: 1 })
   const pending = !chats.isError && chats.data?.items.find((chat) => chat.owner_question && !chat.owner_answer)
   return (
     <Link href={pending ? `/discoveries?view=chats&chat=${encodeURIComponent(pending.id)}` : '/discoveries?view=chats'} className="mb-5 flex min-h-14 items-center gap-3 rounded-2xl bg-moss-100 px-4 py-3 leading-snug text-moss-800 hover:bg-paper">

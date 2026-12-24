@@ -308,7 +308,7 @@ func (s *Service) activity(ctx context.Context, me uuid.UUID, a agent, zone stri
 		at.State, at.Text = "paused", name+" is resting. Nothing is being looked for until you resume."
 		return at, nil
 	}
-	live, err := s.encounters(ctx, me, true)
+	live, err := s.encounters(ctx, s.DB, me, s.Clock(), nil)
 	if err != nil {
 		return at, err
 	}

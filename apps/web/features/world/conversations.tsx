@@ -1,14 +1,15 @@
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
+import { useRef } from 'react'
 import { Avatar, Button, ButtonLink, cx, ErrorState, Icon, Loading, Sheet, SpeechBubble, TestMemberBadge, useOnline } from '@/components'
 import type { Schemas } from '@/lib/api/client'
 import { errorMessage, isApiError } from '@/lib/api/errors'
 import type { World } from '@/world'
-import { checkWords, inSentence, when, type Place } from './copy'
+import { checkWords, inSentence, updateTime, when, type Place } from './copy'
 import { WalkerFinder, type ShowWalker } from './walkers'
-import { useIslandTranscript, useWalkDecision, useWorldConversations } from './use-world'
+import { useIslandTranscript, useWalkDecision } from './use-world'
+import { groupUpdates, needsDecision, UpdateControls, UpdatePager, useUpdateInbox } from './update-inbox'
 
 type Conversation = Schemas['WorldConversation']
 const names = new Intl.ListFormat('en-GB')
@@ -37,89 +38,146 @@ export function AgentUpdatesSheet({ onClose, ...props }: UpdateProps & { onClose
 }
 
 export function AgentUpdates({ agent, places, timezone, initialId, onShow, showTranscripts = false }: UpdateProps & { showTranscripts?: boolean }) {
-  const query = useWorldConversations(agent.id)
+  const inbox = useUpdateInbox(agent.id, initialId, showTranscripts)
+  const { query, focus, selected, select } = inbox
+  const results = useRef<HTMLDivElement>(null)
   const online = useOnline()
-  const [selected, select] = useState<string | null>(initialId ?? null)
-  const chats = query.data?.items ?? []
-  // Put the linked meeting in reach even when a newer update just arrived.
-  const linked = initialId && chats.find((item) => item.id === initialId)
-  const ordered = linked ? [linked, ...chats.filter((item) => item.id !== initialId)] : chats
+  const data = query.data
+  const items = data?.items ?? []
+  const linked = focus ? (data?.focused?.id === focus ? data.focused : items.find(item => item.id === focus)) : undefined
   const now = new Date()
+  const groups = groupUpdates(items, linked, timezone, now)
+  const pending = data?.counts?.pending ?? 0
+  if (!online) return <p role="status">Reconnect to see updates.</p>
+
   return (
     <>
-      {!online ? <p>Reconnect to see updates.</p> : query.isError ? (
-        <ErrorState error={query.error} onRetry={() => void query.refetch()} />
-      ) : !query.data ? <Loading label="Loading updates" /> : !query.data.items.length ? (
-        <div className="grid justify-items-center gap-3 text-center">
-          <Avatar avatar={agent.avatar_id} accent={agent.accent} size={120} />
-          <p className="text-lg font-bold">No updates yet</p>
-          <p>You’ll see who {agent.name} meets, search checks and any questions for you here.</p>
-          <ButtonLink href="/settings/social">Choose how {agent.name} meets people</ButtonLink>
-        </div>
-      ) : (
-        <>
-          <p className="mb-3 text-bark">{showTranscripts ? `Open a finished island chat to read what ${agent.name} and the other agents said.` : `See who ${agent.name} has met and review search checks.`} <Link className="link" href="/settings/social">Social behaviour</Link></p>
-          {initialId && !linked && <p role="status" className="mb-3">That update is no longer available.</p>}
-          <ul className="divide-y divide-ink/10">
-            {ordered.map((item) => {
-              const { id, partner, district, checks, discovery_id: discovery } = item
-              const others = item.participants?.length ? item.participants : [partner]
-              const previous = places.find((p) => p.id === item.previous_district)
-              const active = item.spontaneous && item.status === 'talking'
-              const pending = item.owner_question && !item.owner_answer
-              const status = pending ? 'Waiting for you' : item.interrupted ? 'Interrupted' : active ? 'In progress' : progress[item.status]
-              const place = places.find((p) => p.id === district)
-              const expanded = selected === id
-              return (
-                <li key={id} className="py-2 [overflow-wrap:anywhere]">
-                  <button type="button" aria-expanded={expanded} onClick={() => select(expanded ? null : id)} className="flex w-full items-center gap-3 rounded-lg py-2 text-left hover:bg-paper">
-                    <span className="flex shrink-0 -space-x-4">
-                      {others.map((look, i) => <Avatar key={i} avatar={look.avatar_id} accent={look.accent} crop="portrait" size={others.length > 1 ? 40 : 52} />)}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex flex-wrap items-center gap-x-1.5 font-bold">
-                        {others.map((look, i) => <span key={i}>{i !== 0 && 'and '}{look.name} {look.test_member && <TestMemberBadge />}</span>)}
-                      </span>
-                      <span className="block text-[0.9375rem] font-bold text-moss-700">
-                        {status}
-                        {item.spontaneous ? ' · On a walk' : ' · Search checks'}{place && ` · ${place.name}`}
-                      </span>
-                      {!expanded && pending && <span className="line-clamp-2 text-[0.9375rem]"><Icon name="lock" size={15} className="mr-1 inline" />{item.owner_question}</span>}
-                      <time className="block text-sm text-bark" dateTime={item.updated_at}>{when(item.updated_at, timezone, now)}</time>
-                    </span>
-                    <Icon name="forward" size={19} className={cx('shrink-0 transition-transform', expanded && 'rotate-90')} />
-                  </button>
-                  {expanded && (
-                    <div className="space-y-4 py-3">
-                      {item.spontaneous && !item.interrupted && !pending && !item.owner_answer && (item.meetings ?? 0) < 2 && <p>{agent.name} {active ? 'is meeting' : 'met'} {names.format(others.map(look => look.name))}{place && ` at ${inSentence(place)}`}.</p>}
-                      {!item.spontaneous && <p className="text-[0.9375rem] text-bark">These are the automatic checks for a possible introduction.</p>}
-                      {(item.owner_question || item.owner_answer) && <PrivateQuestion chat={item} name={agent.name} />}
-                      {item.spontaneous && !!item.meetings && item.meetings > 1 && (
-                        <p className="rounded-xl bg-moss-100 px-4 py-3 text-[0.9375rem]">{names.format([agent.name, ...others.map((look) => look.name)])} have met {item.meetings === 2 ? 'twice' : `${item.meetings} times`}.{previous && ` Last time they were at ${inSentence(previous)}.`}</p>
+      {showTranscripts
+        ? <UpdateControls inbox={inbox} />
+        : <p className="mb-3 text-bark">See who {agent.name} has met and review search checks. <Link className="link" href="/settings/social">Social behaviour</Link></p>}
+      <div ref={results} tabIndex={-1} className="scroll-mt-20 outline-none lg:scroll-mt-6">
+        {inbox.searching || query.isPending ? <Loading label="Loading updates" /> : query.isError ? (
+          <ErrorState error={query.error} onRetry={() => void query.refetch()} />
+        ) : (
+          <>
+            {focus && !linked && <p role="status" className="mt-4">That update is no longer available.</p>}
+            {!groups.length ? (
+              <div className="mt-5 grid justify-items-center gap-3 rounded-lg bg-paper px-5 py-8 text-center">
+                {inbox.filtered || inbox.number > 1 ? (
+                  <>
+                    <p role="status" className="text-lg font-bold">{inbox.number > 1 ? 'No older updates here' : inbox.filter === 'pending' && !inbox.draft.trim() ? 'No decisions waiting' : 'No matching updates'}</p>
+                    <Button variant="secondary" onClick={inbox.clear}>Show all updates</Button>
+                  </>
+                ) : (
+                  <>
+                    <Avatar avatar={agent.avatar_id} accent={agent.accent} size={96} />
+                    <p className="text-lg font-bold">No updates yet</p>
+                    <p>You’ll see who {agent.name} meets, search checks and any questions for you here.</p>
+                    <ButtonLink href="/settings/social">Choose how {agent.name} meets people</ButtonLink>
+                  </>
+                )}
+              </div>
+            ) : (
+              <>
+                {showTranscripts && <p role="status" className="sr-only">Page {inbox.number}. {items.length} updates shown.</p>}
+                {groups.map(([label, entries]) => {
+                  const decisions = needsDecision(entries[0]!)
+                  const dated = !decisions && entries[0] !== linked
+                  return (
+                    <section key={label} className={showTranscripts ? 'mt-6' : 'mt-3'}>
+                      {showTranscripts && (
+                        <h2 className={cx('mb-2 flex items-center gap-2 text-[0.9375rem] font-bold', decisions ? 'text-clay-700' : 'text-bark')}>
+                          {decisions && <Icon name="lock" size={16} />}{label}
+                          {decisions && pending > 0 && <span className="text-sm tabular-nums">({pending})</span>}
+                        </h2>
                       )}
-                      {item.interrupted && <p role="status" className="text-[0.9375rem] text-bark">The conversation ended early.</p>}
-                      {item.spontaneous && (active
-                        ? showTranscripts && <p className="text-bark">The transcript will be available after this conversation ends.</p>
-                        : showTranscripts
-                          ? <Transcript agentId={agent.id} id={id} timezone={timezone} />
-                          : <ButtonLink block replace variant="secondary" href={`/discoveries?view=chats&chat=${encodeURIComponent(id)}`}>Read transcript in Agent updates</ButtonLink>
-                      )}
-                      {checks.length > 0 && (
-                        <ul aria-label="What the agents checked" className="space-y-1">
-                          {checks.map((check) => <li key={check.key} className="flex justify-between gap-3"><span>{check.label}</span><strong className="text-right">{checkWords[check.state]}</strong></li>)}
-                        </ul>
-                      )}
-                      {discovery && <ButtonLink block replace={!!onShow} href={`/discoveries/${discovery}`}>View introduction</ButtonLink>}
-                      {place && onShow && <Button variant="secondary" block icon="world" onClick={() => onShow(district)}>Show {inSentence(place)} on the map</Button>}
-                    </div>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-        </>
-      )}
+                      <ul className={cx('divide-y divide-ink/10', showTranscripts && 'rounded-lg bg-paper shadow-clay ring-1', decisions ? 'ring-clay-400/60' : 'ring-ink/5')}>
+                        {entries.map(item => (
+                          <UpdateRow key={item.id} item={item} agent={agent} places={places} timezone={timezone} onShow={onShow}
+                            showTranscripts={showTranscripts} compactDate={showTranscripts && dated} now={now}
+                            expanded={selected === item.id} toggle={() => select(selected === item.id ? null : item.id)} />
+                        ))}
+                      </ul>
+                    </section>
+                  )
+                })}
+              </>
+            )}
+            {showTranscripts && <UpdatePager inbox={inbox} onPage={older => {
+              inbox.page(older)
+              results.current?.focus({ preventScroll: true })
+              results.current?.scrollIntoView?.({ block: 'start' })
+            }} />}
+          </>
+        )}
+      </div>
     </>
+  )
+}
+
+function UpdateRow({ item, agent, places, timezone, onShow, now, showTranscripts, compactDate, expanded, toggle }: UpdateProps & {
+  item: Conversation; now: Date; showTranscripts: boolean; compactDate: boolean; expanded: boolean; toggle: () => void
+}) {
+  const { id, partner, district, checks, discovery_id: discovery } = item
+  const others = item.participants?.length ? item.participants : [partner]
+  const previous = places.find(p => p.id === item.previous_district)
+  const active = item.spontaneous && item.status === 'talking'
+  const pending = needsDecision(item)
+  const place = places.find(p => p.id === district)
+  const outcome = pending ? 'Waiting for you' : item.interrupted ? 'Interrupted' : active ? 'In progress'
+    : item.owner_answer === 'dismiss' && !discovery ? 'Left here' : progress[item.status]
+  const kind = item.spontaneous ? 'Island chat' : 'Search checks'
+  const finished = showTranscripts && item.status === 'closed' && !pending && !item.owner_answer && !item.interrupted
+  const { day, time } = updateTime(item.updated_at, timezone, now)
+  return (
+    <li className={cx('min-w-0 [overflow-wrap:anywhere]', showTranscripts && 'px-3 sm:px-5', pending && 'bg-clay-100/30 first:rounded-t-lg last:rounded-b-lg')}>
+      <button type="button" aria-expanded={expanded} onClick={toggle}
+        className="group flex w-full items-center gap-2 rounded-md py-3 text-left leading-snug sm:gap-3 sm:py-3.5">
+        <span className="flex shrink-0 -space-x-4">
+          {others.map((look, i) => <Avatar key={i} avatar={look.avatar_id} accent={look.accent} crop="portrait" size={others.length > 1 ? 36 : 44} />)}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+            <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 font-bold group-hover:text-moss-700">
+              {others.map((look, i) => <span key={i}>{i !== 0 && 'and '}{look.name} {look.test_member && <TestMemberBadge />}</span>)}
+            </span>
+            <time dateTime={item.updated_at} className="text-sm text-bark tabular-nums">{compactDate ? time : `${day} · ${time}`}</time>
+          </span>
+          <span className="mt-0.5 block text-sm text-bark">
+            <span className={cx('font-bold', pending ? 'text-clay-700' : item.status === 'ready' || item.status === 'connected' ? 'text-sea-700' : 'text-moss-700')}>
+              {finished ? (item.spontaneous ? 'Finished island chat' : 'Search checks complete') : outcome}
+            </span>
+            {!finished && ` · ${kind}`}{place && ` · ${place.name}`}
+          </span>
+          {!expanded && pending && <span className="mt-1 line-clamp-2 text-[0.9375rem]">{item.owner_question}</span>}
+        </span>
+        <Icon name="forward" size={17} className={cx('shrink-0 text-bark transition-transform', expanded && 'rotate-90')} />
+      </button>
+      {expanded && (
+        <div className="space-y-4 border-t border-ink/10 pt-3 pb-4">
+          {item.spontaneous && !item.interrupted && !pending && !item.owner_answer && (item.meetings ?? 0) < 2 && <p>{agent.name} {active ? 'is meeting' : 'met'} {names.format(others.map(look => look.name))}{place && ` at ${inSentence(place)}`}.</p>}
+          {!item.spontaneous && <p className="text-[0.9375rem] text-bark">These are the automatic checks for a possible introduction.</p>}
+          {(item.owner_question || item.owner_answer) && <PrivateQuestion chat={item} name={agent.name} />}
+          {item.spontaneous && !!item.meetings && item.meetings > 1 && (
+            <p className="rounded-xl bg-moss-100 px-4 py-3 text-[0.9375rem]">{names.format([agent.name, ...others.map((look) => look.name)])} have met {item.meetings === 2 ? 'twice' : `${item.meetings} times`}.{previous && ` Last time they were at ${inSentence(previous)}.`}</p>
+          )}
+          {item.interrupted && <p role="status" className="text-[0.9375rem] text-bark">The conversation ended early.</p>}
+          {item.spontaneous && (active
+            ? showTranscripts && <p className="text-bark">The transcript will be available after this conversation ends.</p>
+            : showTranscripts
+              ? <Transcript agentId={agent.id} id={id} timezone={timezone} />
+              : <ButtonLink block replace variant="secondary" href={`/discoveries?view=chats&chat=${encodeURIComponent(id)}`}>Read transcript in Agent updates</ButtonLink>
+          )}
+          {checks.length > 0 && (
+            <ul aria-label="What the agents checked" className="space-y-1">
+              {checks.map((check) => <li key={check.key} className="flex justify-between gap-3"><span>{check.label}</span><strong className="text-right">{checkWords[check.state]}</strong></li>)}
+            </ul>
+          )}
+          {discovery && <ButtonLink block replace={!!onShow} href={`/discoveries/${discovery}`}>View introduction</ButtonLink>}
+          {place && onShow && <Button variant="secondary" block icon="world" onClick={() => onShow(district)}>Show {inSentence(place)} on the map</Button>}
+        </div>
+      )}
+    </li>
   )
 }
 

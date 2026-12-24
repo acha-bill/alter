@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, call, type Schemas } from '@/lib/api/client'
+import type { operations } from '@/lib/api/schema'
 import { isApiError } from '@/lib/api/errors'
 import { keys } from '@/lib/api/keys'
 import { addEvents, emptyTimeline, type Timeline, type World } from '@/world'
@@ -21,12 +22,14 @@ export const useWorldState = () =>
     refetchInterval: 5_000,
   })
 
-// Discoveries uses this same query to point to a pending private decision.
-export const useWorldConversations = (agentId?: string) =>
+type UpdateQuery = NonNullable<operations['listWorldConversations']['parameters']['query']>
+export type UpdateFilter = NonNullable<UpdateQuery['filter']>
+
+export const useWorldConversations = (agentId?: string, query?: UpdateQuery) =>
   useQuery({
-    queryKey: [...keys.world, 'conversations', agentId],
+    queryKey: [...keys.world, 'conversations', agentId, query],
     enabled: !!agentId,
-    queryFn: ({ signal }) => call(api.GET('/v1/world/conversations', { signal })),
+    queryFn: ({ signal }) => call(api.GET('/v1/world/conversations', { params: { query }, signal })),
     gcTime: 0,
     refetchInterval: 20_000,
     staleTime: 0,

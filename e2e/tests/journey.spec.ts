@@ -52,6 +52,7 @@ test('strangers meet, talk, plan, form a group, and part', async ({ cast }, info
     const updates = await ana.page.context().newPage()
     await updates.goto('/discoveries?view=chats')
     await updates.getByRole('button', { name: /Waiting for a reply/ }).click(live)
+    await expect(updates.getByRole('list', { name: 'Conversation history' })).toHaveCount(0)
     await expect(updates.getByRole('link', { name: 'View introduction' })).toHaveCount(0)
     // Nothing reaches Ana's discoveries before Ben has answered.
     await expect(ana.page.getByText(ben.name)).toHaveCount(0)

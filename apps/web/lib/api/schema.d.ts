@@ -547,7 +547,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description The caller's 30 most recently updated agent conversations. This list contains no dialogue. Fetch a completed island transcript separately. */
+        /** @description Visible updates for the caller’s agent. Unanswered decisions come first, followed by active island chats and then recent updates. Transcripts are fetched separately. */
         get: operations["listWorldConversations"];
         put?: never;
         post?: never;
@@ -2978,14 +2978,22 @@ export interface operations {
     };
     listWorldConversations: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                cursor?: components["parameters"]["Cursor"];
+                filter?: "all" | "pending" | "introductions" | "chats" | "checks";
+                /** @description Case-insensitive partial name of another participating agent. */
+                q?: string;
+                /** @description Include a permitted linked update separately on the first page. */
+                focus?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Agent conversations, newest first */
+            /** @description A page of updates and counts across the caller’s matching history. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2993,7 +3001,26 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: components["schemas"]["WorldConversation"][];
+                        next_cursor: string | null;
+                        focused?: components["schemas"]["WorldConversation"];
+                        /** @description Totals after name search and before filtering. Pending questions and introductions can overlap with chats and checks. */
+                        counts: {
+                            all: number;
+                            pending: number;
+                            introductions: number;
+                            chats: number;
+                            checks: number;
+                        };
                     };
+                };
+            };
+            /** @description Invalid filter, query or pagination parameters. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };

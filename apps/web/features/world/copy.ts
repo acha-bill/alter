@@ -69,15 +69,29 @@ export const isOut = (world: World) => ['exploring', 'investigating', 'waiting',
 
 export const checkWords = { met: 'Fits', unmet: 'Does not fit', unknown: 'Not known yet' } as const
 
-/** "Today at 14:05", "Yesterday at 09:30" or "3 March at 18:00", where the member lives. */
-export function when(iso: string, timezone: string | undefined, now: Date): string {
-  const zone = validZone(timezone)
+/** Compare calendar dates in the member’s time zone even on 23- and 25-hour days. */
+export function updateTime(iso: string, timezone: string | undefined, now: Date) {
+  const timeZone = validZone(timezone)
   const date = new Date(iso)
-  const day = (value: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(value)
-  const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: zone }).format(date)
-  if (day(date) === day(now)) return `Today at ${time}`
-  if (day(date) === day(new Date(now.getTime() - 86_400_000))) return `Yesterday at ${time}`
-  return `${new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: zone }).format(date)} at ${time}`
+  const calendar = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
+  const localDay = (value: Date) => {
+    const parts = calendar.formatToParts(value)
+    const part = (name: string) => parts.find(entry => entry.type === name)!.value
+    return `${part('year')}-${part('month')}-${part('day')}`
+  }
+  const today = localDay(now)
+  const yesterday = new Date(today)
+  yesterday.setUTCDate(yesterday.getUTCDate() - 1)
+  const local = localDay(date)
+  const day = local === today ? 'Today' : local === yesterday.toISOString().slice(0, 10) ? 'Yesterday'
+    : new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: local.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric', timeZone }).format(date)
+  const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone }).format(date)
+  return { day, time }
+}
+
+export function when(iso: string, timezone: string | undefined, now: Date): string {
+  const { day, time } = updateTime(iso, timezone, now)
+  return `${day} at ${time}`
 }
 
 function validZone(timezone: string | undefined) {
