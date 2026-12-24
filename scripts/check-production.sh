@@ -23,7 +23,7 @@ good=(
   SUPABASE_ADMIN_URL=https://project.supabase.example/auth/v1 SUPABASE_SERVICE_ROLE_KEY=placeholder-service-key
   "HASH_KEY=$(openssl rand -hex 32)"
   S3_ENDPOINT=https://storage.example S3_BUCKET=placeholder S3_ACCESS_KEY_ID=placeholder-id S3_SECRET_ACCESS_KEY=placeholder-secret
-  RESEND_API_KEY=placeholder-resend 'EMAIL_FROM=Alter <hello@alter.example>'
+  RESEND_API_KEY=placeholder-resend 'EMAIL_FROM=Say Hi For Me <hello@alter.example>'
 )
 # alter COMMAND [NAME=value...] runs one command with the good settings, changed as given.
 # A name without a value removes it.

@@ -137,7 +137,7 @@ func (s *Service) moderate(ctx context.Context, r *http.Request) (any, error) {
 			}
 			switch in.Action {
 			case "warn":
-				err = s.notices.Send(ctx, tx, *subject, notify.Notice{Kind: notify.Safety, Title: "A message from the Alter safety team",
+				err = s.notices.Send(ctx, tx, *subject, notify.Notice{Kind: notify.Safety, Title: "A message from the Say Hi For Me safety team",
 					Body: "Something you did was reported, and we reviewed it. Please be respectful and honest with the people you meet. Another problem may lead to suspension.",
 					Link: "/notifications", DedupeKey: "warning/" + action.String()})
 			case "suspend":

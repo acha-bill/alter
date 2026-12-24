@@ -40,7 +40,7 @@ for (const [area, paths] of Object.entries(routes)) {
       await expect(page.locator('h1')).toHaveCount(1)
       await page.waitForLoadState('networkidle')
       await expect(page.getByRole('main')).toHaveCount(1)
-      await expect(page.locator('h1')).not.toHaveText(/This page broke|Alter did not start/)
+      await expect(page.locator('h1')).not.toHaveText(/This page broke|Say Hi For Me did not start/)
       await expectAccessible(page)
       const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
       expect.soft(await overflow(), path).toBeLessThanOrEqual(0)

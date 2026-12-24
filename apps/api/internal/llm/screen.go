@@ -44,7 +44,7 @@ var (
 	romanceRE  = regexp.MustCompile(`(?i)\b(?:to date|dates?|dating|girlfriend|boyfriend|romance|romantic\w*|hook(?:ing)?[ -]?up|sex\w*|flirt\w*|intimate|sleep with)\b`)
 	sentenceRE = regexp.MustCompile(`[.!?\n]+`)
 
-	minorsRule = screenRule{code: RefusedMinors, text: "I can't help with that. Alter is for adults, and I never look for minors."}
+	minorsRule = screenRule{code: RefusedMinors, text: "I can't help with that. Say Hi For Me is for adults, and I never look for minors."}
 )
 
 // RomanceWithMinors reports whether text puts romance and anyone under 18 together.

@@ -16,11 +16,11 @@ export function UnsubscribeScreen({ token }: { token: string }) {
     <main id="content" className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-6 px-6 py-12">
       <Brand />
       <div role="status" className="space-y-4">
-        <h1 className="display text-[2.5rem] sm:text-[3.25rem]">{stop.isSuccess ? 'Emails are off' : invalid ? 'This link does not work' : 'Stop emails from Alter?'}</h1>
+        <h1 className="display text-[2.5rem] sm:text-[3.25rem]">{stop.isSuccess ? 'Emails are off' : invalid ? 'This link does not work' : 'Stop emails from Say Hi For Me?'}</h1>
         <p className="text-[1.125rem]">
           {stop.isSuccess ? 'We will not email you notifications any more. You still get the emails you ask for when signing in, such as a new password.'
             : invalid ? 'This link may be incomplete or expired. Check your notification settings or try the link in a more recent email.'
-              : 'Your account, your agent and your chats stay as they are. Notifications wait for you inside Alter.'}
+              : 'Your account, your agent and your chats stay as they are. Notifications wait for you inside Say Hi For Me.'}
         </p>
       </div>
       {stop.isError && !invalid && <Banner tone="problem">{errorMessage(stop.error)}</Banner>}

@@ -34,7 +34,7 @@ export function MemberGuard({ children }: { children: ReactNode }) {
     if (redirect) router.replace(redirect)
   }, [redirect, router])
 
-  if (status === 'unavailable') return <Centre><ErrorState title="Alter did not start" onRetry={retry} /></Centre>
+  if (status === 'unavailable') return <Centre><ErrorState title="Say Hi For Me did not start" onRetry={retry} /></Centre>
   if (me.isError && !me.data) {
     return (
       <Centre>
@@ -43,7 +43,7 @@ export function MemberGuard({ children }: { children: ReactNode }) {
       </Centre>
     )
   }
-  if (!me.data || redirect || status !== 'signed_in') return <Centre><Loading label="Opening Alter" /></Centre>
+  if (!me.data || redirect || status !== 'signed_in') return <Centre><Loading label="Opening Say Hi For Me" /></Centre>
   return children
 }
 

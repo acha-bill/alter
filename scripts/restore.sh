@@ -104,7 +104,7 @@ tables=$(run -c "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = 
 if [ "$tables" -gt 0 ]; then
   [ -n "$OVERWRITE" ] || { echo "The target database is not empty. Nothing was changed. Add --overwrite to replace it." >&2; exit 1; }
   busy=$(run -c "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND application_name = 'alter'")
-  [ "$busy" -eq 0 ] || { echo "Alter is still connected to the target database. Stop the api and worker first. Nothing was changed." >&2; exit 1; }
+  [ "$busy" -eq 0 ] || { echo "Say Hi For Me is still connected to the target database. Stop the api and worker first. Nothing was changed." >&2; exit 1; }
 fi
 # Keep the owners only where the same roles exist, as on the local stack.
 owners=$(pg_restore -l /backup/database.dump | awk '!/^;/ {print $NF}' | sort -u | grep -vxE 'pg_database_owner|-' || true)

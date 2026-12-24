@@ -13,9 +13,9 @@ export function Mark({ className }: { className?: string }) {
 
 export function Brand({ href = '/', className }: { href?: string; className?: string }) {
   return (
-    <Link href={href} className={cx('inline-flex min-h-11 items-center gap-2 rounded-full', className)}>
-      <Mark className="size-7" />
-      <span className="display text-[1.75rem] leading-none">Alter</span>
+    <Link href={href} className={cx('inline-flex min-h-11 items-center gap-1.5 rounded-full sm:gap-2', className)}>
+      <Mark className="size-6 shrink-0 sm:size-7" />
+      <span className="display text-[clamp(1rem,5vw,1.625rem)] leading-none text-balance">Say Hi For Me</span>
     </Link>
   )
 }

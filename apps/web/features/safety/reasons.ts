@@ -9,7 +9,7 @@ export const reasons: { value: ReportReason; label: string; description: string 
   { value: 'unsafe_meeting', label: 'I felt unsafe when we met', description: 'Something that happened in person, or was planned to.' },
   { value: 'fake_profile', label: 'Not who they say they are', description: 'A fake name, photo or story.' },
   { value: 'spam', label: 'Selling, spam or a scam', description: 'Asking for money, advertising or suspicious links.' },
-  { value: 'underage', label: 'Seems to be under 18', description: 'Alter is only for adults.' },
+  { value: 'underage', label: 'Seems to be under 18', description: 'Say Hi For Me is only for adults.' },
   { value: 'other', label: 'Something else', description: 'Tell us in your own words below.' },
 ]
 

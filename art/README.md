@@ -1,4 +1,4 @@
-# Alter art
+# Say Hi For Me art
 
 Everything the app shows as artwork is made here and shipped from `apps/web/public/art`.
 

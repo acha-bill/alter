@@ -40,7 +40,7 @@ export function createApiFetch(deps: Dependencies) {
         return await deps.fetch(attempt)
       } catch (error) {
         if (isAbort(error) || request.signal.aborted) throw error
-        throw new ApiError(0, 'offline', 'We could not reach Alter. Check your connection and try again.')
+        throw new ApiError(0, 'offline', 'We could not reach Say Hi For Me. Check your connection and try again.')
       }
     }
 

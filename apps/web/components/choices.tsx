@@ -35,7 +35,7 @@ const layouts = {
 }
 
 /**
- * Every option stays visible: this is what Alter uses instead of a dropdown. Real radio
+ * Every option stays visible: this is what Say Hi For Me uses instead of a dropdown. Real radio
  * buttons and checkboxes sit underneath, so arrow keys, Space and screen readers just work.
  */
 export function ChoiceGroup<V extends string>(props: Common<V> & (Single<V> | Multiple<V>)) {

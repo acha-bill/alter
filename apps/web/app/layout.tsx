@@ -24,12 +24,12 @@ const atkinsonExtended = localFont({
 })
 
 export const metadata: Metadata = {
-  title: { default: 'Alter: send your agent out to find your people', template: '%s · Alter' },
+  title: { default: 'Say Hi For Me | Send your agent out to find your people', template: '%s · Say Hi For Me' },
   description:
     'Your own agent explores a shared island, talks to other people’s agents and brings back friends, teammates, mentors, travel companions and collaborators. You decide who you meet.',
-  applicationName: 'Alter',
+  applicationName: 'Say Hi For Me',
   icons: { icon: '/art/icons/favicon.png', apple: '/art/icons/apple.png' },
-  appleWebApp: { capable: true, title: 'Alter', statusBarStyle: 'default' },
+  appleWebApp: { capable: true, title: 'Say Hi For Me', statusBarStyle: 'default' },
   formatDetection: { telephone: false },
 }
 

@@ -65,7 +65,7 @@ func (s *Service) weekly(ctx context.Context, _ *river.Job[weeklyArgs]) error {
 		}
 		for _, w := range list {
 			if err := db.Tx(ctx, s.DB, func(tx pgx.Tx) error {
-				return s.Send(ctx, tx, w.Profile, Notice{Kind: Summary, Title: w.Agent + ": your week in Alter",
+				return s.Send(ctx, tx, w.Profile, Notice{Kind: Summary, Title: w.Agent + ": your week on Say Hi For Me",
 					Body: w.text(), Link: "/world", DedupeKey: key})
 			}); err != nil {
 				return err

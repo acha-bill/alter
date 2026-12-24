@@ -13,7 +13,7 @@ export class ApiError extends Error {
     this.name = 'ApiError'
   }
 
-  /** The request never reached Alter. */
+  /** The request never reached Say Hi For Me. */
   get offline() {
     return this.status === 0
   }
@@ -39,7 +39,7 @@ export async function errorFromResponse(response: Response): Promise<ApiError> {
     return new ApiError(response.status, detail.code, detail.message, detail.allowance)
   }
   if (response.status >= 500) {
-    return new ApiError(response.status, 'unavailable', 'Alter is not responding properly. Please try again in a moment.')
+    return new ApiError(response.status, 'unavailable', 'Say Hi For Me isn’t responding. Please try again in a moment.')
   }
   return new ApiError(response.status, 'request_failed', 'That did not work. Please try again.')
 }

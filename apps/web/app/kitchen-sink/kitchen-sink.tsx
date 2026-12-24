@@ -62,7 +62,7 @@ export function KitchenSink() {
           <TextField label="Email" defaultValue="sam@" error="That address is not complete. It should look like name@example.com." />
           <TextField label="Password" type="password" defaultValue="correct horse" />
           <TextArea label="About you" optional maxLength={60} value={text} onChange={(event) => setText(event.target.value)} />
-          <DateField label="Date of birth" hint="Alter is for adults. Nobody else sees this." birthday value={date} onChange={setDate} />
+          <DateField label="Date of birth" hint="Say Hi For Me is for adults. Nobody else sees this." birthday value={date} onChange={setDate} />
           <p>Value: {date ?? 'none'}</p>
         </div>
       </Block>
@@ -107,7 +107,7 @@ export function KitchenSink() {
       </Block>
       <Block title="States">
         <EmptyState title="No chats yet" action={<Button variant="secondary">See who it found</Button>}>A chat opens when you and someone else both say yes.</EmptyState>
-        <ErrorState error={new ApiError(0, 'offline', 'We could not reach Alter. Check your connection and try again.')} onRetry={() => undefined} />
+        <ErrorState error={new ApiError(0, 'offline', 'We could not reach Say Hi For Me. Check your connection and try again.')} onRetry={() => undefined} />
         <Loading label="Loading chats" className="space-y-3"><Skeleton className="h-16" /><Skeleton className="h-16 w-3/4" /></Loading>
       </Block>
     </main>

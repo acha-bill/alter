@@ -184,7 +184,7 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
         )}
         {(stale || !online) && (
           <Banner tone="warning" className="max-w-xl shadow-lift" action={online ? <Button variant="secondary" onClick={onRetry}>Check again</Button> : undefined}>
-            {online ? 'This may be out of date. Alter did not answer the last time we checked.' : `You are offline. The map shows ${agent.name}’s last position and updates when you reconnect.`}
+            {online ? 'This may be out of date. Say Hi For Me did not answer the last time we checked.' : `You are offline. The map shows ${agent.name}’s last position and updates when you reconnect.`}
           </Banner>
         )}
         {mode === 'picture' && (

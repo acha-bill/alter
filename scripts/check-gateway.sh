@@ -33,7 +33,7 @@ api_env=(
   -e "SUPABASE_ADMIN_URL=$issuer" -e SUPABASE_SERVICE_ROLE_KEY=placeholder-service-key
   -e "HASH_KEY=$(openssl rand -hex 32)"
   -e S3_ENDPOINT=https://storage.example -e S3_BUCKET=placeholder -e S3_ACCESS_KEY_ID=placeholder-id -e S3_SECRET_ACCESS_KEY=placeholder-secret
-  -e RESEND_API_KEY=placeholder-resend -e 'EMAIL_FROM=Alter <hello@alter.example>'
+  -e RESEND_API_KEY=placeholder-resend -e 'EMAIL_FROM=Say Hi For Me <hello@alter.example>'
 )
 docker run -d --name "$id-db" --network "$id-inside" --memory 512m --tmpfs /var/lib/postgresql/data \
   -e POSTGRES_USER=railway -e POSTGRES_DB=railway -e POSTGRES_PASSWORD="$password" alter-db >/dev/null

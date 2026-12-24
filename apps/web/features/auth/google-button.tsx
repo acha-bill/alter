@@ -49,7 +49,7 @@ export function GoogleButton({ next = '/world', disabled, googleOnly = false }: 
 export function GoogleNotice() {
   return (
     <p className="mt-5 text-[0.9375rem] leading-snug text-bark">
-      Your first sign-in creates an Alter account. By continuing, you agree to the <Link href="/terms" className="link text-ink">terms</Link>. Read how we use your data in the <Link href="/privacy" className="link text-ink">privacy notice</Link>.
+      Your first sign-in creates a Say Hi For Me account. By continuing, you agree to the <Link href="/terms" className="link text-ink">terms</Link>. Read how we use your data in the <Link href="/privacy" className="link text-ink">privacy notice</Link>.
     </p>
   )
 }

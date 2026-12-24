@@ -2,7 +2,7 @@ import { isAuthRetryableFetchError, type AuthError } from '@supabase/supabase-js
 
 /** Plain sentences for the failures a member can act on. */
 export function authMessage(error: AuthError | Error): string {
-  if (isAuthRetryableFetchError(error)) return 'We could not reach Alter. Check your connection and try again.'
+  if (isAuthRetryableFetchError(error)) return 'We could not reach Say Hi For Me. Check your connection and try again.'
   const code = 'code' in error ? error.code : undefined
   switch (code) {
     case 'invalid_credentials':

@@ -73,7 +73,7 @@ export async function enter(page: Page, start: Partial<Omit<World, 'calls' | 'pu
     const path = url.pathname.replace('/v1', '')
     const body = (request.postData() ? request.postDataJSON() : null) as Json | null
     world.calls.push({ method, path, body })
-    if (world.fail.has(`${method} ${path}`)) return route.fulfill(problem(503, 'unavailable', 'Alter is not responding properly. Please try again in a moment.'))
+    if (world.fail.has(`${method} ${path}`)) return route.fulfill(problem(503, 'unavailable', 'Say Hi For Me isn’t responding. Please try again in a moment.'))
     const answer = respond(world, method, path, url.searchParams, body)
     return route.fulfill('json' in answer || 'status' in answer ? (answer as { status: number; json: Json }) : { json: answer })
   })

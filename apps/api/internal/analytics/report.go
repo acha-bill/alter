@@ -242,7 +242,7 @@ func (r Report) Print(w io.Writer) error {
 		who = "TEST MEMBERS ARE COUNTED. Do not use these figures to describe real people."
 	}
 	t := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-	fmt.Fprintf(t, "Alter success report\n%s to %s UTC\n%s\n", r.From.UTC().Format("2006-01-02 15:04"), r.To.UTC().Format("2006-01-02 15:04"), who)
+	fmt.Fprintf(t, "Say Hi For Me success report\n%s to %s UTC\n%s\n", r.From.UTC().Format("2006-01-02 15:04"), r.To.UTC().Format("2006-01-02 15:04"), who)
 	for _, s := range r.Sections {
 		fmt.Fprintf(t, "\n%s\n", s.Title)
 		for _, m := range s.Metrics {

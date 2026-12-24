@@ -3,8 +3,8 @@ import type { MetadataRoute } from 'next'
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: '/world',
-    name: 'Alter',
-    short_name: 'Alter',
+    name: 'Say Hi For Me',
+    short_name: 'Say Hi For Me',
     description: 'Send your agent out to find your people.',
     start_url: '/world',
     scope: '/',

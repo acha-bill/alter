@@ -33,7 +33,7 @@ export const upcoming = (all: readonly Reminder[]) =>
 
 /** Where a reminder turns up, for the choices this member has made. */
 export function arrival(preferences: Preferences | undefined): string {
-  const here = 'At that time, your agent puts it in your notifications here in Alter.'
+  const here = 'At that time, your agent puts it in your notifications here in Say Hi For Me.'
   if (!preferences) return here
   if (!preferences.email_enabled) return `${here} It is not emailed, because your emails are off.`
   if (preferences.muted_kinds.includes('follow_up')) return `${here} It is not emailed, because “Afterwards and reminders” is off in your notification settings.`

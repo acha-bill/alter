@@ -51,7 +51,7 @@ export function DevelopmentInbox() {
   const { data } = useQuery({ queryKey: keys.config, queryFn: loadConfig, staleTime: Infinity })
   if (data?.environment !== 'development') return null
   return (
-    <Banner className="mt-5" title="This is a local copy of Alter">
+    <Banner className="mt-5" title="This is a local copy of Say Hi For Me">
       Its emails do not leave this computer. Read them at <a className="link font-bold" href="http://127.0.0.1:8026" target="_blank" rel="noreferrer">127.0.0.1:8026</a>.
     </Banner>
   )

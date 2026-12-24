@@ -19,7 +19,7 @@ export function Devices({ googleOnly }: { googleOnly: boolean }) {
     <>
       {googleOnly ? (
         <Part title="Sign in with Google">
-          <p>Use your Google Account to sign in to Alter. You can change your password in your Google Account settings.</p>
+          <p>Use your Google Account to sign in to Say Hi For Me. You can change your password in your Google Account settings.</p>
         </Part>
       ) : (
         <Part title="Password">
@@ -28,7 +28,7 @@ export function Devices({ googleOnly }: { googleOnly: boolean }) {
         </Part>
       )}
       <Part title="Other devices">
-        <p>If you used Alter on a shared or lost device, sign it out from here. A page that is already open there can keep working for up to an hour.</p>
+        <p>If you used Say Hi For Me on a shared or lost device, sign it out from here. A page that is already open there can keep working for up to an hour.</p>
         <Button variant="secondary" busy={others.isPending} busyLabel="Signing them out" onClick={() => others.mutate()}>Sign out my other devices</Button>
         <Saved save={{ ...others, isPending: false }}>Done. This is the only device still signed in.</Saved>
       </Part>

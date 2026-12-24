@@ -1,4 +1,4 @@
-// Shows a friendly page when a navigation fails. It never stores pages, API responses or anything private.
+// Cache only the Say Hi For Me offline page and illustration. Never store API or private responses.
 const CACHE = 'alter-offline-1'
 const OFFLINE = '/offline.html'
 const PICTURE = '/art/spots/offline.webp'

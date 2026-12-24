@@ -19,7 +19,7 @@ const kinds: { value: string; label: string; on: string }[] = [
   { value: 'clarification', label: 'Questions from your agent', on: 'Your agent needs an answer before it can go on.' },
   { value: 'group', label: 'Groups', on: 'You are invited, a group starts, or it closes.' },
   { value: 'activity', label: 'Plans', on: 'Someone suggests, answers or cancels a plan.' },
-  { value: 'follow_up', label: 'Afterwards and reminders', on: 'Your agent asks how a plan went. Reminders you set always appear in Alter.' },
+  { value: 'follow_up', label: 'Afterwards and reminders', on: 'Your agent asks how a plan went. Reminders you set always appear in Say Hi For Me.' },
   { value: 'intention', label: 'Your intentions', on: 'One pauses, ends or needs you.' },
   { value: 'summary', label: 'Weekly summary', on: 'What your agent did this week.' },
   { value: 'billing', label: 'Billing', on: 'A payment, or a change to your plan.' },
@@ -72,7 +72,7 @@ function EmailChoices({ me, now }: { me: Me; now: Preferences }) {
         checked={shown.email_enabled}
         busy={emails.isPending}
         onChange={(email_enabled) => emails.mutate({ email_enabled })}
-        description={shown.email_enabled ? `We write to ${me.email}. Every email has a link that stops them.` : `Nothing is sent to ${me.email}, except about signing in. Notifications wait for you here in Alter.`}
+        description={shown.email_enabled ? `We write to ${me.email}. Every email has a link that stops them.` : `Nothing is sent to ${me.email}, except about signing in. Notifications wait for you here in Say Hi For Me.`}
       />
       {shown.email_enabled && (
         <div className="animate-rise space-y-3">
@@ -118,7 +118,7 @@ function Quiet({ me, now }: { me: Me; now: Preferences }) {
         checked={shown}
         busy={save.isPending}
         onChange={(want) => (want ? set() : save.mutate({ quiet_start: null, quiet_end: null }))}
-        description={shown ? 'Emails wait until quiet hours end. Notifications inside Alter still arrive.' : 'Emails can arrive at any hour.'}
+        description={shown ? 'Emails wait until quiet hours end. Notifications inside Say Hi For Me still arrive.' : 'Emails can arrive at any hour.'}
       />
       {shown && (
         <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); set() }}>

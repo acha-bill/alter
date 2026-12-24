@@ -34,7 +34,7 @@ export function useAuthForm(check: () => Problems, send: (client: SupabaseClient
       if (!error) return onDone()
       setFailure({ code: error.code, message: authMessage(error) })
     } catch {
-      setFailure({ message: 'We could not reach Alter. Check your connection and try again.' })
+      setFailure({ message: 'We could not reach Say Hi For Me. Check your connection and try again.' })
     } finally {
       setBusy(false)
     }

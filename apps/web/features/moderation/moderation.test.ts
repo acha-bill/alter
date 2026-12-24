@@ -13,7 +13,7 @@ it('offers only what can still be done', () => {
   expect(values({ subject: null })).toEqual(['review', 'dismiss'])
 })
 
-it('follows notification links only inside Alter', () => {
+it('follows notification links only inside Say Hi For Me', () => {
   expect(safeLink('/chats/1')).toBe('/chats/1')
   for (const link of ['https://evil.example', '//evil.example', '/\\evil.example', 'javascript:alert(1)', '']) expect(safeLink(link)).toBeUndefined()
 })

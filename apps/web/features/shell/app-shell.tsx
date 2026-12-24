@@ -122,7 +122,7 @@ function Rail({ path, me }: { path: string; me?: Me }) {
   }
   return (
     <div className="on-dark fixed inset-y-0 left-0 z-30 flex w-[6.5rem] flex-col overflow-y-auto bg-moss-800 px-1.5 py-5 max-lg:hidden">
-      <Link href="/world" aria-label="Alter, open your World" className="mx-auto mb-6 grid size-14 shrink-0 place-items-center rounded-full text-moss-200">
+      <Link href="/world" aria-label="Say Hi For Me, open your World" className="mx-auto mb-6 grid size-14 shrink-0 place-items-center rounded-full text-moss-200">
         <Mark className="size-10" />
       </Link>
       <nav aria-label="Main"><ul className="space-y-1.5">{destinations.map(link)}</ul></nav>

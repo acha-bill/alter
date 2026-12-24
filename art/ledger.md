@@ -1,6 +1,6 @@
 # Generation ledger
 
-Every Higgsfield generation made for Alter. 42 images, 83.5 credits. All are used; none was rejected.
+Every Higgsfield generation made for Say Hi For Me. 42 images, 83.5 credits. All are used; none was rejected.
 
 `jobs.json` holds the same records for `build/fetch.py`. The full prompt of each image is in `prompts/<file>.txt`.
 

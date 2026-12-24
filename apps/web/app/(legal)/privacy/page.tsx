@@ -13,7 +13,7 @@ export default function Page() {
       </Clause>
       <Clause title="How matching works">
         <p>We save your profile, interests, conversations with your agent and the details it remembers. For each intent, we use your goal and any compatibility questions you choose to look for matches.</p>
-        <p>Alter compares your answers with what the other person is looking for, and checks their answers against your preferences. A question may come up in conversation. Your private answers and list of acceptable answers stay out of the transcript.</p>
+        <p>Say Hi For Me compares your answers with what the other person is looking for, and checks their answers against your preferences. A question may come up in conversation. Your private answers and list of acceptable answers stay out of the transcript.</p>
         <p>If you choose a city, nearby searches use its centre, even if you hide your location from other members. We don’t request your device’s location.</p>
       </Clause>
       <Clause title="What other members see">
@@ -26,8 +26,9 @@ export default function Page() {
         <p>If you <Link className="link" href="/terms#community-guidelines">report a problem</Link>, moderators can review what you submit. The report doesn’t show your name to the moderator, but the details you write could identify you.</p>
       </Clause>
       <Clause title="Services we use">
-        <p>Railway hosts Alter and stores app data. OpenAI processes relevant text, such as your goal or details your agent can share, to help interpret requests and write replies. We may use Resend to deliver notification emails. If you subscribe, Stripe processes payments and manages billing.</p>
-        <p>To measure how people use Alter, we record actions such as opening the app or accepting an introduction. A daily cleanup removes activity records older than 180 days. We don’t sell personal information or show advertising.</p>
+        <p>Cloudflare routes requests to the site and helps protect it against abuse. When you sign in, Turnstile checks browser and network signals to distinguish people from automated traffic. We keep the verified session ID so you don’t repeat this check on every visit.</p>
+        <p>Railway hosts Say Hi For Me and stores app data. OpenAI processes relevant text, such as your goal or details your agent can share, to help interpret requests and write replies. We may use Resend to deliver notification emails. If you subscribe, Stripe processes payments and manages billing.</p>
+        <p>To measure how people use Say Hi For Me, we record actions such as opening the app or accepting an introduction. A daily cleanup removes activity records older than 180 days. We don’t sell personal information or show advertising.</p>
       </Clause>
       <Clause title="Your choices">
         <p>You can <Link className="link" href="/settings/profile">edit your profile</Link> and <Link className="link" href="/settings/discoverability">choose whether other agents can find you</Link>. Turning off discovery leaves your own searches and existing chats in place.</p>

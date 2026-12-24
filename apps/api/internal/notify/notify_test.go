@@ -166,7 +166,7 @@ func TestEmailContentPrivacy(t *testing.T) {
 			t.Error("the title is not escaped")
 		}
 	}
-	if subjects["You have an update on Alter"] != 2 || subjects["Milo met <Daniel>"] != 1 {
+	if subjects["You have an update on Say Hi For Me"] != 2 || subjects["Milo met <Daniel>"] != 1 {
 		t.Errorf("%v", subjects)
 	}
 }
@@ -342,7 +342,7 @@ func TestWeeklySummaryNeedsSomethingReal(t *testing.T) {
 		e.RunJob(t, "notify.weekly")
 	}
 	list := testkit.Call[inbox](t, e.Env, maya, "GET", "/v1/notifications", nil, 200).Items
-	if len(list) != 1 || list[0].Title != "Milo: your week in Alter" || list[0].Body != "In the last seven days, I found 1 person worth your time." {
+	if len(list) != 1 || list[0].Title != "Milo: your week on Say Hi For Me" || list[0].Body != "In the last seven days, I found 1 person worth your time." {
 		t.Fatalf("%+v", list)
 	}
 	if n := e.Count(t, `SELECT count(*) FROM notifications WHERE profile_id = $1`, noah.ID); n != 0 {
@@ -367,7 +367,7 @@ func TestResend(t *testing.T) {
 		io.WriteString(w, answer)
 	}))
 	defer srv.Close()
-	r := &notify.Resend{Key: "k", From: "Alter <hello@alter.test>", URL: srv.URL, Client: srv.Client()}
+	r := &notify.Resend{Key: "k", From: "Say Hi For Me <hello@alter.test>", URL: srv.URL, Client: srv.Client()}
 	id, err := r.Send(context.Background(), email())
 	h := got["headers"].(map[string]any)
 	if err != nil || id != "re_1" || header.Get("Idempotency-Key") != "notification/1" || h["List-Unsubscribe-Post"] != "List-Unsubscribe=One-Click" || h["List-Unsubscribe"] != "<https://alter.test/v1/unsubscribe/x>" {
@@ -436,7 +436,7 @@ func TestSMTP(t *testing.T) {
 			c.Close()
 		}
 	}()
-	s := &notify.SMTP{Addr: l.Addr().String(), From: "Alter <hello@alter.test>"}
+	s := &notify.SMTP{Addr: l.Addr().String(), From: "Say Hi For Me <hello@alter.test>"}
 	reply <- "250 ok"
 	id, err := s.Send(context.Background(), email())
 	if err != nil {

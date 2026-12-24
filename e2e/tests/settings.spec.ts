@@ -48,7 +48,7 @@ test('dating is available through intentions without a global switch', async ({ 
   await expect(page.locator('a[href="/settings/dating"]')).toHaveCount(0)
 })
 
-test('without email delivery, notification choices still work in Alter', async ({ page }) => {
+test('without email delivery, notification choices still work in Say Hi For Me', async ({ page }) => {
   const world = await enter(page)
   await page.route('**/config.json', async route => {
     const response = await route.fetch()
@@ -56,7 +56,7 @@ test('without email delivery, notification choices still work in Alter', async (
   })
   await page.goto('/settings')
   const settings = page.locator('a[href="/settings/notifications"]')
-  await expect(settings).toContainText('Choose which updates appear in Alter')
+  await expect(settings).toContainText('Choose which updates appear in Say Hi For Me')
   await settings.click()
   const messages = page.getByRole('switch', { name: 'New messages' })
   await expect(messages).toBeVisible()
