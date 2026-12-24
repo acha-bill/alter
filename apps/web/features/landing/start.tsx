@@ -2,19 +2,21 @@
 
 import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
-import { ButtonLink } from '@/components'
+import { ButtonLink, Icon } from '@/components'
 import { keys } from '@/lib/api/keys'
 import { useSession } from '@/lib/auth/session'
 import { loadConfig } from '@/lib/config'
 
 /** The one action on this page. Members who are signed in go straight in. */
-export function Start({ block }: { block?: boolean }) {
+export function Start() {
   const { status } = useSession()
-  if (status === 'signed_in') return <ButtonLink href="/world" size="lg" block={block} next="You are signed in on this device.">Open your World</ButtonLink>
+  const member = status === 'signed_in'
   return (
-    <ButtonLink href="/sign-up" size="lg" block={block} next="Free to join. No card needed.">
-      Create your account
-    </ButtonLink>
+    <span className="inline-flex max-w-full text-center [&>span]:items-center">
+      <ButtonLink href={member ? '/world' : '/sign-up'} size="lg" next={member ? 'You’re signed in on this device.' : 'Free to join · No card needed'}>
+        <span className="inline-flex items-center gap-3">{member ? 'Open your World' : 'Create your account'} <Icon name="forward" className="shrink-0" size={21} /></span>
+      </ButtonLink>
+    </span>
   )
 }
 
@@ -34,7 +36,7 @@ export function TestNotice() {
   return (
     <div>
       <dt className="display text-[1.5rem]">Is this version live?</dt>
-      <dd className="mt-2 text-bark">No, this is a test copy. Some members here are made up so that you can try everything. They are always marked “Test member”.</dd>
+      <dd className="mt-2 text-bark">This is a test environment. You’ll see a “Test member” label on accounts created for testing.</dd>
     </div>
   )
 }

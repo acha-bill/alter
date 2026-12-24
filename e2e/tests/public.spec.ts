@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { expectAccessible } from '../support/axe'
+import { enter } from '../support/me'
 
 const pages = ['/', '/sign-up', '/sign-in', '/check-email', '/forgot-password', '/reset-password', '/auth/confirm', '/terms', '/privacy', '/account-deleted', '/unsubscribe/example', '/kitchen-sink']
 
@@ -33,6 +34,31 @@ for (const path of pages) {
     expect(errors).toEqual([])
   })
 }
+
+test('the homepage leads to the island and keeps the chosen agent in view after rotation', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await expect(page.getByRole('link', { name: 'Create your account' }).first()).toHaveAttribute('href', '/sign-up')
+  await page.getByRole('link', { name: 'Explore the island' }).click()
+  await expect(page.getByRole('heading', { name: 'Who would you like to meet?' })).toBeInViewport()
+  await expect(page.getByText(/up to three introductions/)).toBeVisible()
+  await page.getByRole('radio', { name: 'Mentors' }).check()
+  await expect(page.getByText(/former teacher/)).toBeVisible()
+  await page.getByRole('button', { name: 'Next agent' }).click()
+  const chosen = page.locator('[data-avatar]:has(input:checked) img')
+  for (const width of [900, 320]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.getByRole('button', { name: 'Next agent' }).scrollIntoViewIfNeeded()
+    await expect(chosen).toBeInViewport({ ratio: 0.99999 })
+  }
+})
+
+test('returning members can open their world directly from the homepage', async ({ page }) => {
+  await enter(page)
+  await page.goto('/')
+  await expect(page.getByRole('link', { name: 'Open your World' }).first()).toHaveAttribute('href', '/world')
+  await expect(page.getByRole('link', { name: 'Create your account' })).toHaveCount(0)
+})
 
 test('the landing map works from the keyboard', async ({ page }) => {
   await page.goto('/')

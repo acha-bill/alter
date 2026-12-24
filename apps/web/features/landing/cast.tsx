@@ -23,7 +23,23 @@ export function Cast() {
   useEffect(() => {
     const box = line.current
     const figure = box?.querySelector<HTMLElement>(`[data-avatar=${chosen}]`)
-    if (box && figure) box.scrollTo({ left: figure.offsetLeft + figure.offsetWidth / 2 - box.clientWidth / 2, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+    if (!box || !figure) return
+    const centre = (behavior: ScrollBehavior = 'auto') => box.scrollTo({ left: figure.offsetLeft + figure.offsetWidth / 2 - box.clientWidth / 2, behavior })
+    centre(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth')
+    // On rotation, the scroller and the row’s viewport-based padding can
+    // settle on different frames. Re-centre after either layout changes.
+    const row = figure.parentElement!
+    let width = box.clientWidth
+    let content = row.offsetWidth
+    const observer = new ResizeObserver(() => {
+      if (width === box.clientWidth && content === row.offsetWidth) return
+      width = box.clientWidth
+      content = row.offsetWidth
+      centre()
+    })
+    observer.observe(box)
+    observer.observe(row)
+    return () => observer.disconnect()
   }, [chosen, ready])
 
   if (!ready) return null
@@ -33,8 +49,8 @@ export function Cast() {
   return (
     <section aria-labelledby="cast" className="overflow-hidden bg-ochre-100">
       <div className="mx-auto max-w-6xl px-5 pt-20 sm:px-8 lg:pt-28">
-        <h2 id="cast" className="display max-w-3xl text-[2.5rem] sm:text-[3.5rem]">Give your agent a look</h2>
-        <p className="mt-4 max-w-xl text-[1.1875rem] text-bark">Try a few looks here. Once you join, you can choose your agent’s name, appearance and voice.</p>
+        <h2 id="cast" className="display max-w-3xl text-[2.5rem] sm:text-[3.5rem]">Meet the agents</h2>
+        <p className="mt-4 max-w-xl text-[1.1875rem] text-bark">Pick a favourite to see it up close. When you join, you’ll choose your agent’s look, name and personality.</p>
       </div>
       <fieldset className="relative mt-4 min-w-0">
         <legend className="sr-only">Agents to choose from</legend>
