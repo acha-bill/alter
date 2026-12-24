@@ -25,9 +25,13 @@ export default function Page() {
         <p>We save introductions and messages so you can return to them. Each person decides whether their own agent may read a chat. When someone enables this, everyone in the chat can see which agents have access. Those agents can read the last 30 messages, including yours, when asked for ideas.</p>
         <p>If you <Link className="link" href="/terms#community-guidelines">report a problem</Link>, moderators can review what you submit. The report doesn’t show your name to the moderator, but the details you write could identify you.</p>
       </Clause>
+      <Clause title="Notifications">
+        <p>If you turn on push notifications, we store the delivery address and encryption keys your browser provides. Your browser’s push service delivers an alert that leaves out names, messages and match details. Open your inbox to see the update.</p>
+        <p>If you choose email backup and none of your devices can receive an alert, Cloudflare or Resend may deliver an email to you. You can hide details in these emails, pause alerts during quiet hours or turn off delivery in <Link className="link" href="/settings/notifications">Notifications</Link>.</p>
+      </Clause>
       <Clause title="Services we use">
         <p>Cloudflare routes requests to the site and helps protect it against abuse. When you sign in, Turnstile checks browser and network signals to distinguish people from automated traffic. We keep the verified session ID so you don’t repeat this check on every visit.</p>
-        <p>Railway hosts Say Hi For Me and stores app data. OpenAI processes relevant text, such as your goal or details your agent can share, to help interpret requests and write replies. We may use Resend to deliver notification emails. If you subscribe, Stripe processes payments and manages billing.</p>
+        <p>Railway hosts Say Hi For Me and stores app data. OpenAI processes relevant text, such as your goal or details your agent can share, to help interpret requests and write replies. If you subscribe, Stripe processes payments and manages billing.</p>
         <p>To measure how people use Say Hi For Me, we record actions such as opening the app or accepting an introduction. A daily cleanup removes activity records older than 180 days. We don’t sell personal information or show advertising.</p>
       </Clause>
       <Clause title="Your choices">

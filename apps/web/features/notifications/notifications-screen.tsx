@@ -7,6 +7,7 @@ import { useNow } from '@/features/plans/use-now'
 import { dayLabel, isoDay, timeLabel } from '@/features/plans/when'
 import type { Schemas } from '@/lib/api/client'
 import { errorMessage } from '@/lib/api/errors'
+import { DeviceAlerts } from './device-alerts'
 import { useMarkRead, useNotifications } from './use-notifications'
 
 type Notification = Schemas['Notification']
@@ -37,6 +38,7 @@ export function NotificationsScreen() {
       intro={list.data ? (unread ? `${unread} you have not opened yet.` : 'Nothing new. You have seen everything.') : undefined}
       action={unread > 0 && <Button variant="secondary" icon="check" busy={read.isPending && read.variables.all} busyLabel="Marking" onClick={() => read.mutate({ all: true })}>Mark all as read</Button>}
     >
+      <DeviceAlerts invitation />
       <ButtonLink href="/notifications/reminders" variant="secondary" className="mb-6">See your reminders</ButtonLink>
       {read.isError && <Banner tone="problem" className="mb-5">{errorMessage(read.error)}</Banner>}
       {!list.data ? (

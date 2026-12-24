@@ -28,7 +28,7 @@ it('lists only what has not arrived, soonest first', () => {
 
 it('promises an email only when one will be sent', () => {
   const choices = { email_enabled: true, email_mode: 'immediate' as const, muted_kinds: [], quiet_start: null, quiet_end: null, hide_content: true }
-  expect(arrival(choices)).toContain('You also get an email.')
+  expect(arrival(choices)).toContain('If push can’t reach a device, you get an email.')
   expect(arrival({ ...choices, email_mode: 'summary' })).toContain('daily email at 18:00')
   expect(arrival({ ...choices, email_enabled: false })).toContain('not emailed')
   expect(arrival({ ...choices, muted_kinds: ['follow_up'] })).toContain('not emailed')

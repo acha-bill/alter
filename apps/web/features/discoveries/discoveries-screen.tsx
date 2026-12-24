@@ -6,6 +6,7 @@ import { Suspense, type ReactNode } from 'react'
 import { Banner, Button, ButtonLink, EmptyState, ErrorState, Icon, Loading, Page, Skeleton, Tabs } from '@/components'
 import { useIntentions, useMyAgent, useMyAgentQuery, type MyAgent } from '@/features/intentions/api'
 import { AgentUpdates } from '@/features/world/conversations'
+import { DeviceAlerts } from '@/features/notifications/device-alerts'
 import { PLACES } from '@/features/world/copy'
 import { useWorldConversations } from '@/features/world/use-world'
 import { useMe } from '@/lib/me'
@@ -152,7 +153,7 @@ function EmptyNew({ agent, state }: { agent: MyAgent; state: (title: string, tex
     )
   }
   if (agent.paused) return state(`${agent.name} is paused`, 'Nobody is being looked for until you resume it.', <ButtonLink href="/agent">Go to the Agent page</ButtonLink>)
-  return state(
+  const progress = state(
     'Nobody new yet',
     active.length === 1 ? (
       <>
@@ -162,4 +163,5 @@ function EmptyNew({ agent, state }: { agent: MyAgent; state: (title: string, tex
     ) : `I’m keeping your ${active.length} intentions in mind as I explore the island. I’ll let you know when I find a fit.`,
     <ButtonLink variant="secondary" href={active.length === 1 ? `/intentions/${first.id}` : '/intentions'}>See how it is going</ButtonLink>,
   )
+  return <>{progress}<DeviceAlerts invitation /></>
 }

@@ -82,7 +82,7 @@ Codex writes code, builds assets and runs tests locally. External development se
 | Authentication | Supabase Auth manages sign-in and sessions. The Go API validates access tokens and maps the verified subject to a profile in Railway PostgreSQL. Go enforces application permissions. Track human verification separately from sign-in. Choose the verification method before the real-user pilot. |
 | Files | Store uploads and World assets in Railway Buckets. The Go API checks permissions before issuing short-lived URLs for private files. |
 | Matching | Railway PostgreSQL and PostGIS for eligibility and distance. Add pgvector when testing semantic ranking against structured matching. |
-| Jobs and notifications | Run River in a Railway worker. Store in-app alerts in PostgreSQL and send opt-in email through the Resend API. Deduplicate retries. |
+| Jobs and notifications | Run River in a Railway worker. Keep the inbox in PostgreSQL, send private Web Push alerts first and fall back to opt-in email through Cloudflare or Resend. Deduplicate retries. |
 | Safety operations | Provide a restricted report queue with review history. Enforce existing blocks across discovery and messaging. |
 | Product analytics | Use PostgreSQL events and SQL reports for activation, mutual acceptance, reciprocal conversations and inference cost. Exclude message bodies and private memories. |
 | Billing | Use Stripe Checkout and Customer Portal. Process signed webhook events idempotently and preserve free messaging after downgrade. |

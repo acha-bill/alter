@@ -112,6 +112,8 @@ Goal: the complete product, running end to end with `docker compose up --build`.
 | [x] V46 | V43 | Route the site, API, WebSockets and signed files through Cloudflare. Verify every new Google session with Turnstile. | Test session enforcement, private origins, security headers, tunnel, caching, live Google return and WebSocket upgrade. |
 | [x] V47 | V46 | Deploy published stable GitHub releases to Railway using the app Dockerfiles. | Lint both workflows, simulate success and failure, check tag restrictions and production endpoints. |
 | [x] V48 | V47 | Make the notification quiet-hours test reliable before the first release. | Repeat the snooze test three times and run the Go suite. |
+| [x] V49 | V48 | Publish the first release through GitHub and verify all four Railway deployments. | Match deployment IDs to the workflow and check public HTTP and WebSocket responses. |
+| [x] V50 | V49 | Offer private push alerts for background updates and fall back to opted-in email. | Exercise device consent and removal, quiet hours, provider failures, privacy and the PWA worker. |
 
 ## Needs from the user
 
@@ -119,7 +121,7 @@ Nothing here blocks local building. Each item is needed only before real people 
 
 | Item | Why |
 |---|---|
-| Verified email sender and SMTP | Optional for Google-only sign-in and in-app notifications. Needed to turn on email. |
+| Transactional email provider | Cloudflare currently allows verified recipients only. Member email requires approval for Workers Paid or a sender with another provider. |
 | Stripe account | Payments. Test mode works without live activation |
 | Person who handles safety reports | The queue needs an owner before invitations |
 | Legal review of terms, privacy and retention | Public notices describe product behavior. Legal review remains unverified. |
@@ -190,7 +192,9 @@ Nothing here blocks local building. Each item is needed only before real people 
 | V44 | Verified in Chrome | Google OAuth is external and in production. Google Search Console confirmed ownership and Google confirmed the verified brand is published. Supabase and Google use sayhiforme.com in place of the deleted Railway hostname. A live Google login passed Turnstile and reached onboarding after refresh. No onboarding answers were entered. |
 | V45 | Verified | Renamed the site, installed app, policies, generated messages and project display names. Internal IDs remain stable. Phone and desktop checks and 234 web tests passed. |
 | V46 | Verified | HTTPS and www redirects work. Cloudflare Tunnel is healthy, with zero public Railway domains. Cloudflare bypasses caching on private routes and limits sign-in requests. Server-side verification checks the JWT session ID, Turnstile hostname and action before member access. The live WebSocket upgraded with 101. Unauthenticated API access returned 401. The full Go suite passed with reduced parallelism, along with Go vet, the web build, lint, type checks and both production and gateway check scripts. The local stack was rebuilt without reseeding. |
-| V47 | Configured | GitHub's tag-only production environment holds a Railway production project token. Both workflows passed actionlint. Eleven offline cases covered service order, exact deployment IDs, failures and site checks. The current site passed health, configuration and anonymous access checks. The first published stable release will exercise the live rollout. |
+| V47 | Verified | GitHub's tag-only production environment holds a Railway production project token. Both workflows passed actionlint. Eleven offline cases covered service order, exact deployment IDs, failures and site checks. |
 | V48 | Verified | Tested a change to quiet hours before advancing the simulated clock, so River's real-time snooze stays in the future. Three consecutive checks, all 31 Go packages and go vet passed. Production code is unchanged. |
+| V49 | Verified | [v0.1.0](https://github.com/acha-bill/alter/actions/runs/51632823988) deployed api, worker, web and gateway from the tagged source. All four deployment IDs matched Railway. The homepage, health, production configuration, anonymous denial and WebSocket upgrade passed through Cloudflare. |
+| V50 | Verified locally | The encrypted push worker and email adapters passed controlled provider tests, including expired subscriptions and fallback. Chrome displayed a generic notification from a simulated push. Six browser checks and 250 web tests passed. Private delivery credentials are excluded from account exports and removed on deletion. No real member messages were sent. |
 
 The earlier three-screen prototype and its evidence are preserved in commit `b0bf897`.

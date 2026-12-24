@@ -17,7 +17,7 @@ function current(slug: Section, me: Me, preferences?: Preferences, blocked?: num
     case 'sharing': return 'Choose what your agent can tell other agents about you'
     case 'social': return 'Choose whether your agent stops to chat on walks'
     case 'discoverability': return me.discoverable ? 'On. Other agents can find you.' : 'Off. Other agents cannot find you.'
-    case 'notifications': return !preferences ? 'Choose which updates appear in Say Hi For Me' : preferences.email_enabled ? `Emails on, ${preferences.email_mode === 'immediate' ? 'as things happen' : 'once a day'}` : 'Emails off. Everything is in your inbox here.'
+    case 'notifications': return !preferences ? 'Device alerts, quiet hours and inbox preferences' : preferences.email_enabled ? `Email backup on, ${preferences.email_mode === 'immediate' ? 'as things happen' : 'once a day'}` : 'Device alerts and quiet hours. Email backup is off.'
     case 'blocked': return blocked === undefined ? 'See and unblock people' : blocked === 0 ? 'Nobody' : `${blocked} ${blocked === 1 ? 'person' : 'people'}`
     case 'data': return 'A file with everything we keep about you'
     case 'devices': return 'Manage where you’re signed in'

@@ -82,10 +82,11 @@ The [production Caddyfile](../infra/gateway/Caddyfile.production) fronts `api.ra
 | `S3_BUCKET` | The bucket's `BUCKET`. Not `RAILWAY_BUCKET_NAME`. |
 | `S3_ACCESS_KEY_ID` | The bucket's `ACCESS_KEY_ID`. |
 | `S3_SECRET_ACCESS_KEY` | The bucket's `SECRET_ACCESS_KEY`. |
-| `EMAIL_DELIVERY` | Set `off` on api, worker and web for in-app notifications only. This makes the following two mail settings optional. |
+| `EMAIL_DELIVERY` | Set `off` on api, worker and web until the sender can reach members. The inbox and Web Push work independently. |
 | `S3_BROWSER_URL` | `https://sayhiforme.com/files`. Keep signing against the original virtual-hosted bucket. |
-| `RESEND_API_KEY` | Resend, API Keys. Sending permission is enough. |
-| `EMAIL_FROM` | You choose it, such as `Say Hi For Me <hello@alter.example>`. The domain must be verified in Resend when email is enabled. |
+| `CLOUDFLARE_EMAIL_ACCOUNT_ID`, `CLOUDFLARE_EMAIL_API_TOKEN` | For Cloudflare Email Sending, set the account ID and a token scoped to sending mail for that account. |
+| `RESEND_API_KEY` | Alternative to Cloudflare. Configure one provider only. Sending permission is enough. |
+| `EMAIL_FROM` | Use an address at a verified sending domain, such as `Say Hi For Me <hello@notify.sayhiforme.com>`. |
 
 ### Session checks on API
 
@@ -120,7 +121,7 @@ These values are public. Never put a secret here.
 | `APP_ENV` | The same as the API. |
 | `PUBLIC_AUTH_URL` | `https://sayhiforme.com` on web only. API and worker use the Supabase issuer as above. |
 | `TURNSTILE_SITE_KEY` | Public key for the managed widget on sayhiforme.com. |
-| `GOOGLE_ONLY`, `EMAIL_DELIVERY` | `true` and `off` respectively in production. |
+| `GOOGLE_ONLY`, `EMAIL_DELIVERY` | Use `true` for Google sign-in. Match the API's email setting. |
 | `PUBLIC_AUTH_ANON_KEY` | Supabase, API Keys, publishable key. |
 | `PUBLIC_FILES_URL` | The start of a real photo link, from `https://` to the first `/`. The browser blocks photos when it is wrong. |
 | `BILLING_ENABLED` | `true` only when Stripe is set on the API. |
@@ -187,6 +188,16 @@ Apply these settings to each project.
 After that, Supabase allows 30 emails an hour. Raise the limit before you invite people.
 
 Say Hi For Me's tables are not in Supabase. A Supabase backup holds only sign-ins.
+
+## Background notifications
+
+Set the same `WEB_PUSH_PUBLIC_KEY`, `WEB_PUSH_PRIVATE_KEY` and `WEB_PUSH_SUBJECT` on api and worker. Generate a P-256 VAPID pair for each environment. Use unpadded base64url, a 65-byte uncompressed public key, a 32-byte private key and an HTTPS contact URL. Keep the private key out of web, images and logs. Rotating it requires members to reconnect their browsers.
+
+Members can enable push in Notifications or Settings → Notifications. On iOS, first add the site to the Home Screen and launch it there. A generic alert opens the signed-in inbox. API responses and private content stay out of the offline cache. Signing out removes the corresponding device registrations.
+
+The inbox updates immediately. Push and backup email respect quiet hours. If any push service accepts the alert, the worker skips email. Acceptance does not prove the device displayed it. When no service accepts the alert, the member's opt-in email preference controls immediate delivery or a daily summary at 18:00 local time. An expired subscription is removed after a 404 or 410.
+
+For [Cloudflare Email Sending](https://developers.cloudflare.com/email-service/platform/pricing/), verify the sending subdomain and check the account can send to ordinary members. The verified-address-only tier cannot do this. Set the sender and server credentials above, then enable email on all three services. Use a controlled account to verify delivery and unsubscribe. Cloudflare assigns message IDs, so a lost response followed by a retry can produce a duplicate.
 
 ## Resend
 

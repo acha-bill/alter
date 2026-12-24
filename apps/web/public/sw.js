@@ -30,3 +30,25 @@ self.addEventListener('fetch', (event) => {
   if (event.request.mode !== 'navigate') return
   event.respondWith(fetch(event.request).catch(async () => (await caches.match(OFFLINE)) ?? Response.error()))
 })
+
+// Push data is never used for display or navigation. The signed-in inbox is
+// the only place where the member's identity and private details are shown.
+self.addEventListener('push', (event) => {
+  event.waitUntil(self.registration.showNotification('Say Hi For Me', {
+    body: 'You have a new update. Tap to open your notifications.',
+    icon: '/art/icons/192.png',
+    tag: 'sayhiforme-updates',
+    renotify: true,
+  }))
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const inbox = new URL('/notifications', self.location.origin).href
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    const open = windows.find((client) => client.url === inbox)
+    if (open) return open.focus()
+    return self.clients.openWindow(inbox)
+  })())
+})

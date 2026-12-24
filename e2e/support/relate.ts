@@ -118,6 +118,7 @@ function respond(world: Related, method: string, path: string, query: URLSearchP
   if (root === 'conversations') return conversations(world, method, key, action, query, body)
   if (root === 'groups') return groups(world, method, key, action, body)
   if (root === 'notifications') {
+    if (key === 'push') return method === 'GET' ? ok({ enabled: false, public_key: '' }) : done
     if (key === 'preferences') return ok(method === 'PUT' ? Object.assign(world.preferences, body) : world.preferences)
     if (key === 'read') { for (const n of world.notifications) if (body.all || (body.ids as string[]).includes(n.id as string)) n.read = true; return done }
     return ok({ items: world.notifications, next_cursor: null, unread: world.notifications.filter((n) => !n.read).length })

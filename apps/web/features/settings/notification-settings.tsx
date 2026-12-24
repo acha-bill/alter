@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { Banner, Button, ErrorState, FieldError, Loading, Segmented, Skeleton } from '@/components'
+import { DeviceAlerts } from '@/features/notifications/device-alerts'
 import { zoneName } from '@/features/onboarding/places'
 import type { Me } from '@/lib/me'
 import { Saved } from './saved'
@@ -39,10 +40,11 @@ function Choices({ me, now }: { me: Me; now: Preferences }) {
   const muted = kind.isPending ? (kind.variables.muted_kinds ?? now.muted_kinds) : now.muted_kinds
   return (
     <>
-      {email && <EmailChoices me={me} now={now} />}
-      {email && now.email_enabled && <Quiet me={me} now={now} />}
+      <Part title="On this device"><DeviceAlerts /></Part>
+      {email ? <div id="email" className="scroll-mt-24"><EmailChoices me={me} now={now} /></div> : <Part title="Email backup"><p className="text-bark">Email backup is unavailable. All your updates stay in your inbox here.</p></Part>}
+      <Quiet me={me} now={now} />
       <Part title="What to tell you about">
-        <p className="text-bark">{email ? 'Turning one off stops it here and in emails.' : 'Choose which updates appear in your notifications.'}</p>
+        <p className="text-bark">Turning a category off stops those updates in your inbox and on all your devices{email ? ', including email' : ''}.</p>
         <ul className="space-y-2.5">
           {kinds.map(({ value, label, on }) => {
             if (value === 'billing' && !billing && me.plan !== 'premium') return null
@@ -66,13 +68,13 @@ function EmailChoices({ me, now }: { me: Me; now: Preferences }) {
   const emails = useSavePreferences()
   const shown = emails.isPending ? { ...now, ...emails.variables } : now
   return (
-    <Part title="Emails">
+    <Part title="Email backup">
       <Switch
-        label="Send me emails"
+        label="Send me backup emails"
         checked={shown.email_enabled}
         busy={emails.isPending}
         onChange={(email_enabled) => emails.mutate({ email_enabled })}
-        description={shown.email_enabled ? `We write to ${me.email}. Every email has a link that stops them.` : `Nothing is sent to ${me.email}, except about signing in. Notifications wait for you here in Say Hi For Me.`}
+        description={shown.email_enabled ? `If none of your devices can receive an alert, we’ll email ${me.email}. You can unsubscribe in any email.` : `Get an email at ${me.email} if none of your devices can receive a push notification.`}
       />
       {shown.email_enabled && (
         <div className="animate-rise space-y-3">
@@ -82,7 +84,7 @@ function EmailChoices({ me, now }: { me: Me; now: Preferences }) {
             onChange={(email_mode) => emails.mutate({ email_mode })}
             options={[{ value: 'summary', label: 'Once a day' }, { value: 'immediate', label: 'As it happens' }]}
           />
-          <p className="text-[0.9375rem] text-bark">{shown.email_mode === 'summary' ? 'One email at 18:00 with everything new. No email on days when nothing happened.' : 'One email for each notification, except during quiet hours.'}</p>
+          <p className="text-[0.9375rem] text-bark">{shown.email_mode === 'summary' ? 'One email at 18:00 with unread updates that couldn’t reach a device.' : 'One email for each update that couldn’t reach a device, after quiet hours if needed.'}</p>
           <Switch
             label="Hide private details in emails"
             checked={shown.hide_content}
@@ -114,11 +116,11 @@ function Quiet({ me, now }: { me: Me; now: Preferences }) {
   return (
     <Part title="Quiet hours">
       <Switch
-        label="No emails at night"
+        label="Pause alerts during quiet hours"
         checked={shown}
         busy={save.isPending}
         onChange={(want) => (want ? set() : save.mutate({ quiet_start: null, quiet_end: null }))}
-        description={shown ? 'Emails wait until quiet hours end. Notifications inside Say Hi For Me still arrive.' : 'Emails can arrive at any hour.'}
+        description={shown ? 'Push notifications and backup emails wait until quiet hours end. Your inbox still updates right away.' : 'Alerts can arrive at any hour.'}
       />
       {shown && (
         <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); set() }}>
@@ -131,7 +133,7 @@ function Quiet({ me, now }: { me: Me; now: Preferences }) {
           <p className="text-[0.9375rem] text-bark">Quiet hours follow {zoneName(me.timezone)} time.</p>
         </form>
       )}
-      <Saved save={save}>{on ? `Saved. No emails from ${now.quiet_start} until ${now.quiet_end}.` : 'Saved. Quiet hours are off.'}</Saved>
+      <Saved save={save}>{on ? `Saved. Alerts pause from ${now.quiet_start} until ${now.quiet_end}.` : 'Saved. Quiet hours are off.'}</Saved>
     </Part>
   )
 }

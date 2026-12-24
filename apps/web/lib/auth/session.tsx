@@ -1,5 +1,6 @@
 'use client'
 
+import { disablePush, pushAccountChanged } from '@/lib/push'
 import type { Session } from '@supabase/supabase-js'
 import { useQueryClient } from '@tanstack/react-query'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -38,6 +39,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           // One member's data must never be shown to the next one on a shared device.
           if (member && member !== session?.user.id) queries.clear()
           member = session?.user.id
+          pushAccountChanged(member)
           if (session) signOutRequested = false
           setState(session ? { status: 'signed_in', session } : { status: 'signed_out', session: null })
         })
@@ -59,6 +61,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     signOutRequested = true
+    await disablePush().catch(() => undefined)
     const client = await authClient()
     const { error } = await client.auth.signOut({ scope: 'local' })
     // With no connection the server cannot be told, but this device must still forget the session.

@@ -52,16 +52,16 @@ test('without email delivery, notification choices still work in Say Hi For Me',
   const world = await enter(page)
   await page.route('**/config.json', async route => {
     const response = await route.fetch()
-    await route.fulfill({ response, json: { ...await response.json(), email_enabled: false, billing_enabled: false } })
+    await route.fulfill({ response, json: { ...await response.json(), auth_url: '', email_enabled: false, billing_enabled: false } })
   })
   await page.goto('/settings')
   const settings = page.locator('a[href="/settings/notifications"]')
-  await expect(settings).toContainText('Choose which updates appear in Say Hi For Me')
+  await expect(settings).toContainText('Device alerts')
   await settings.click()
   const messages = page.getByRole('switch', { name: 'New messages' })
   await expect(messages).toBeVisible()
   await expect(page.getByRole('switch', { name: /email|billing/i })).toHaveCount(0)
-  await expect(page.getByRole('main')).not.toContainText(/email/i)
+  await expect(page.getByRole('main')).toContainText('Email backup is unavailable')
   await messages.click()
   await expect.poll(() => world.preferences).toMatchObject({ email_enabled: false, muted_kinds: ['message'] })
   await page.goto('/notifications/reminders')
@@ -69,18 +69,56 @@ test('without email delivery, notification choices still work in Say Hi For Me',
   await expect(page.getByRole('main')).not.toContainText(/email/i)
 })
 
+test('a member can register and remove this browser without sending an alert', async ({ page }) => {
+  const world = await enter(page)
+  await page.route('**/config.json', async route => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: { ...await response.json(), auth_url: '' } })
+  })
+  await page.addInitScript(() => {
+    // Use a local PushManager so a CI run never contacts a real push service.
+    let subscribed = false
+    const fixture = {
+      endpoint: 'https://fcm.googleapis.com/fcm/send/test-device',
+      toJSON: () => ({ keys: { p256dh: 'fixture-public', auth: 'fixture-auth' } }),
+      unsubscribe: async () => { subscribed = false; return true },
+    }
+    Object.defineProperty(window, 'PushManager', { value: class {} })
+    Object.defineProperty(window, 'Notification', { value: { permission: 'granted' } })
+    Object.defineProperty(navigator, 'serviceWorker', { value: {
+      register: async () => undefined,
+      getRegistration: async () => ({
+        active: true, getNotifications: async () => [],
+        pushManager: {
+          getSubscription: async () => subscribed ? fixture : null,
+          subscribe: async () => { subscribed = true; return fixture },
+        },
+      }),
+    } })
+  })
+  await page.route('**/v1/notifications/push', route => route.request().method() === 'GET'
+    ? route.fulfill({ json: { enabled: true, public_key: 'AQID' } })
+    : route.fallback())
+  await page.goto('/settings/notifications')
+  await page.getByRole('button', { name: 'Turn on push notifications' }).click()
+  await expect(page.getByText(/Push notifications are on/)).toBeVisible()
+  await page.getByRole('button', { name: 'Turn off on this device' }).click()
+  await expect(page.getByRole('button', { name: 'Turn on push notifications' })).toBeVisible()
+  expect(world.calls.filter(c => c.path === '/notifications/push').map(c => c.method)).toEqual(['PUT', 'DELETE'])
+})
+
 test('notification choices, quiet hours and the message kind', async ({ page }) => {
   const world = await enter(page)
   await page.route('**/config.json', async route => {
     const response = await route.fetch()
-    await route.fulfill({ response, json: { ...await response.json(), email_enabled: true } })
+    await route.fulfill({ response, json: { ...await response.json(), auth_url: '', email_enabled: true } })
   })
   await page.goto('/settings/notifications')
   await expect(page.getByRole('switch', { name: 'New messages' })).toHaveAccessibleDescription('Someone wrote to you and you have not read it after 10 minutes.')
-  await page.getByRole('switch', { name: 'Send me emails' }).click()
+  await page.getByRole('switch', { name: 'Send me backup emails' }).click()
   await expect(page.getByRole('switch', { name: 'Hide private details in emails' })).toBeChecked()
-  await page.getByRole('switch', { name: 'No emails at night' }).click()
-  await expect(page.getByText('Saved. No emails from 22:00 until 08:00.')).toBeVisible()
+  await page.getByRole('switch', { name: 'Pause alerts during quiet hours' }).click()
+  await expect(page.getByText('Saved. Alerts pause from 22:00 until 08:00.')).toBeVisible()
   await page.getByRole('switch', { name: 'New messages' }).click()
   await expect.poll(() => world.preferences).toEqual({ email_enabled: true, email_mode: 'summary', muted_kinds: ['message'], quiet_start: '22:00', quiet_end: '08:00', hide_content: true })
   await check(page, 'settings-notifications')

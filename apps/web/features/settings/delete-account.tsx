@@ -1,5 +1,6 @@
 'use client'
 
+import { disablePush } from '@/lib/push'
 import { Button, ButtonLink, ConfirmAction } from '@/components'
 import { api, call } from '@/lib/api/client'
 import { clearStoredSession } from '@/lib/auth/client'
@@ -21,6 +22,7 @@ async function deleteAccount() {
   }
   // Not the ordinary sign-out: that page says the agent keeps working. Loading a new page
   // also drops everything this tab still remembers.
+  await disablePush(false).catch(() => undefined)
   await clearStoredSession()
   window.location.replace('/account-deleted')
   await new Promise(() => {})

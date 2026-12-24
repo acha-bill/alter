@@ -37,6 +37,6 @@ export function arrival(preferences: Preferences | undefined): string {
   if (!preferences) return here
   if (!preferences.email_enabled) return `${here} It is not emailed, because your emails are off.`
   if (preferences.muted_kinds.includes('follow_up')) return `${here} It is not emailed, because “Afterwards and reminders” is off in your notification settings.`
-  if (preferences.email_mode === 'summary') return `${here} If you have not read it by then, it is also in your next daily email at 18:00.`
-  return `${here} You also get an email${preferences.quiet_start ? ', held until your quiet hours end' : ''}.`
+  if (preferences.email_mode === 'summary') return `${here} If push can’t reach a device and the reminder is unread, it goes in your next daily email at 18:00.`
+  return `${here} If push can’t reach a device, you get an email${preferences.quiet_start ? ', held until your quiet hours end' : ''}.`
 }
