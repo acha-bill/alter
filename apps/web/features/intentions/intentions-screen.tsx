@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { Banner, ButtonLink, cx, EmptyState, ErrorState, Icon, Loading, Page, Skeleton } from '@/components'
 import { useIntentions, useMyAgent, type Allowance, type Intention, type MyAgent } from './api'
 import { AgentSays, PlaceWindow, Section, useCategory } from './parts'
-import { isOver, nextLook, report, statusWords } from './words'
+import { isOver, report, statusWords } from './words'
 
 export function IntentionsScreen() {
   const intentions = useIntentions()
@@ -21,7 +21,7 @@ export function IntentionsScreen() {
   return (
     <Page
       title="Intentions"
-      intro={`An intention tells ${agent.name === 'Your agent' ? 'your agent' : agent.name} who to look for. It works on each one until you pause it, finish it or cancel it.`}
+      intro={`An intention tells ${agent.name === 'Your agent' ? 'your agent' : agent.name} who to look for. Your agent keeps looking as it explores the island, even when you’re away.`}
       action={open && <ButtonLink href="/intentions/new" icon="plus">New intention</ButtonLink>}
     >
       {intentions.isPending ? (
@@ -46,11 +46,11 @@ export function IntentionsScreen() {
               title={over.length ? 'Nothing is running' : 'I do not know who to look for yet'}
               action={<ButtonLink size="lg" href="/intentions/new" next="You choose what it is for. Nobody is contacted until you say so.">Tell {agent.name === 'Your agent' ? 'your agent' : agent.name} who to look for</ButtonLink>}
             >
-              {over.length ? 'Every intention you made has ended. Start another and I will go out again.' : 'A new friend, a mentor, someone to practise French with. Tell me in a sentence and I will ask about the rest.'}
+              {over.length ? 'Your previous intentions have ended. Tell me who you’d like to meet next.' : 'A new friend, a mentor, someone to practise French with. Tell me in a sentence and I will ask about the rest.'}
             </EmptyState>
           )}
           {waiting.length > 0 && <Group title="Needs your answer" items={waiting} agent={agent} />}
-          {active.length > 0 && <Group title="Looking now" items={active} agent={agent} note={<Capacity capacity={intentions.data.capacity} />} />}
+          {active.length > 0 && <Group title={agent.paused ? 'On hold while your agent is paused' : 'Looking now'} items={active} agent={agent} note={<Capacity capacity={intentions.data.capacity} />} />}
           {drafts.length > 0 && <Group title="Not sent out yet" items={drafts} agent={agent} />}
           {paused.length > 0 && <Group title="Paused" items={paused} agent={agent} />}
           {over.length > 0 && (
@@ -100,7 +100,6 @@ const actions: Partial<Record<Intention['status'], string>> = {
 function Card({ intention, agent }: { intention: Intention; agent: MyAgent }) {
   const category = useCategory(intention.category)
   const live = intention.status === 'active' && !agent.paused
-  const next = nextLook(intention, agent.paused, new Date())
   return (
     <li className={cx('relative rounded-xl p-5 ring-1 ring-ink/8 sm:p-6', live || intention.status === 'needs_input' ? 'bg-paper shadow-lift' : 'bg-paper/70 shadow-clay')}>
       <div className="flex items-start gap-4">
@@ -112,7 +111,6 @@ function Card({ intention, agent }: { intention: Intention; agent: MyAgent }) {
       </div>
       <AgentSays agent={agent} className="mt-5 [&_div]:shadow-none [&_div_div]:bg-moss-50 [&_div_div>span]:bg-moss-50">
         {report(intention, agent.paused)}
-        {next && <span className="mt-1.5 block text-bark">{next}</span>}
       </AgentSays>
       <div className="mt-4 flex justify-end">
         <Link href={`/intentions/${intention.id}`} className="inline-flex min-h-12 items-center gap-2 rounded-full px-3 font-bold after:absolute after:inset-0 after:rounded-xl hover:underline">

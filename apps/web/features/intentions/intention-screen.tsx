@@ -12,7 +12,7 @@ import { changeIntention, isLimit, needsDating, useChangeIntention, useDisclosur
 import { CapacityReached } from './capacity'
 import { DatingOptIn } from './dating-opt-in'
 import { AgentSays, PageError, PageLoading, Problem, Section, Subpage, useCategory } from './parts'
-import { autonomyWords, isOver, labels, moment, nextLook, report, whoSentence } from './words'
+import { autonomyWords, isOver, labels, moment, report, retiredLimit, whoSentence } from './words'
 
 export function IntentionScreen({ id }: { id: string }) {
   const intention = useIntention(id)
@@ -197,16 +197,15 @@ function Facts({ title, facts, none, open }: { title: string; facts: readonly st
 function Running({ intention, agent }: { intention: Intention; agent: MyAgent }) {
   const toast = useToast()
   const { change, obstacle, category } = useSteps(intention, agent)
-  const next = nextLook(intention, agent.paused, new Date())
   const over = isOver(intention)
+  const active = intention.status === 'active' && !agent.paused
   const running = intention.status === 'active' || intention.status === 'needs_input'
   const done = (message: string) => ({ onSuccess: () => toast({ message }) })
   return (
     <>
-      <Heading intention={intention} label={category?.label} />
+      <Heading intention={intention} label={active ? [category?.label, 'Ongoing search'].filter(Boolean).join(' · ') : category?.label} />
       <AgentSays agent={agent} figure live>
         {report(intention, agent.paused)}
-        {next && <span className="mt-1.5 block text-bark">{next}</span>}
       </AgentSays>
       {intention.status === 'needs_input' && (
         <div className="mt-2 flex flex-wrap gap-3">
@@ -222,7 +221,7 @@ function Running({ intention, agent }: { intention: Intention; agent: MyAgent })
               Pause this search
             </Button>
           ) : (
-            <Button busy={change.isPending && change.variables === 'resume'} busyLabel="Resuming" onClick={() => change.mutate('resume', done('Resumed.'))} next="I go out again with the same details.">
+            <Button busy={change.isPending && change.variables === 'resume'} busyLabel="Resuming" onClick={() => change.mutate('resume', done('Resumed.'))} next={agent.paused ? 'I’ll pick this up when you resume me.' : 'I’ll keep looking with the same details.'}>
               Resume this search
             </Button>
           )}
@@ -230,7 +229,7 @@ function Running({ intention, agent }: { intention: Intention; agent: MyAgent })
         </div>
       )}
       <History id={intention.id} over={over} />
-      <Section title={over ? 'Who I looked for' : 'Who I am looking for'}><Criteria intention={intention} agent={agent} /></Section>
+      <Section title={over ? 'Who I looked for' : active ? 'Who I am looking for' : 'Who you asked me to find'}><Criteria intention={intention} agent={agent} /></Section>
       {over ? (
         <div className="mt-10"><ButtonLink href={`/intentions/new?category=${intention.category}`} next="Starts a new one in the same category. This one stays here as a record.">Look for something like this again</ButtonLink></div>
       ) : (
@@ -270,7 +269,9 @@ function History({ id, over }: { id: string; over: boolean }) {
   if (history.isPending) return <Section title="Who I found"><Loading label="Loading what happened"><Skeleton className="h-28 rounded-xl" /></Loading></Section>
   if (!history.data) return <Section title="Who I found"><ErrorState className="py-4" error={history.error} onRetry={() => void history.refetch()} /></Section>
   const { discoveries } = history.data
-  const events = [...history.data.events].sort((a, b) => b.seq - a.seq)
+  const events = history.data.events
+    .filter(event => event.kind !== 'search_finished' || !retiredLimit(event.text))
+    .sort((a, b) => b.seq - a.seq)
   const now = new Date()
   return (
     <>

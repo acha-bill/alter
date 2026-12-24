@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { Exchange } from './words'
-import { allowanceSentence, questionFrom, standing, tellApart, unanswered } from './words'
+import { questionFrom, standing, tellApart, unanswered } from './words'
 
 const line = (from: 'mine' | 'theirs', kind: Exchange[number]['kind']) => ({ from, kind, body: '', certainty: 'confirmed' as const, created_at: '' })
 
@@ -18,11 +18,6 @@ it('turns what is unknown into a question', () => {
 
 it('never says who ended an introduction', () => {
   expect(standing({ status: 'closed', direction: 'outgoing' })).toBe('Not going ahead')
-})
-
-it('explains the allowance with the day it starts again', () => {
-  expect(allowanceSentence({ used: 3, limit: 3, resets_at: '2027-01-01T00:00:00Z' }, 'Milo')).toContain('all 3 people your plan includes this month. The count starts again on 1 January.')
-  expect(allowanceSentence({ used: 1, limit: null, resets_at: null }, 'Milo')).toBe('Milo has brought you 1 person this month. Your plan has no fixed limit.')
 })
 
 it('tells two agents with the same name apart', () => {

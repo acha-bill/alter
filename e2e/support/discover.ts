@@ -11,13 +11,12 @@ const read = (name: string) => JSON.parse(readFileSync(new URL(`../../apps/api/c
 const categories = read('categories').categories!.map((c) => ({ id: c.id, label: c.label, description: c.description, examples: c.examples, district: c.district_id, sensitive: c.sensitive, notice: c.notice ?? null }))
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
-const ahead = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString()
 
 export function intention(n: number, over: Json = {}): Json {
   return {
     id: id(n), category: 'sports', objective: 'Find a beginner tennis partner', description: '', mode: 'one_to_one', group_size: null, topics: ['tennis'], level: 'beginner', remote_ok: false,
     max_distance_km: 25, availability: ['sat_morning'], requirements: [], preferences: [{ label: 'Plays for fun', topic: null }], exclusions: [], priority: 2, recurrence: 'recurring', autonomy: null, expires_at: null,
-    status: 'active', status_reason: null, last_explored_at: ago(200), next_explore_at: ahead(70), created_at: ago(3000),
+    status: 'active', status_reason: null, last_explored_at: ago(200), created_at: ago(3000),
     progress: { considered: 4, investigating: 1, discoveries: 1, note: 'Most people looking for this are free at other times. More times would help.' }, ...over,
   }
 }
@@ -58,7 +57,7 @@ export async function enter(page: Page, start: Partial<Omit<World, 'calls' | 'pu
       dating_opt_in: false, role: 'member', plan: 'free', test_member: false, unread: { discoveries: 0, chats: 0, notifications: 0, approvals: 0 },
     },
     agent: { id: id(501), name: 'Milo', avatar_id: 'moss', personality_id: 'warm', accent: 'default', accessory: 'none', home_theme: 'default', autonomy: 'balanced', paused: false },
-    intentions: [], discoveries: [], capacity: 1, events: [], allowance: { used: 1, limit: 3, resets_at: '2027-01-01T00:00:00Z' }, fail: new Set(), ...start,
+    intentions: [], discoveries: [], capacity: 1, events: [], allowance: { used: 5, limit: null, resets_at: null }, fail: new Set(), ...start,
     calls: [], push: (type, payload = {}) => sockets.forEach((socket) => socket.send(JSON.stringify({ type, payload }))),
   }
   const payload = Buffer.from(JSON.stringify({ sub: id(500), exp: Math.floor(Date.now() / 1000) + 86_400 })).toString('base64url')
@@ -112,7 +111,7 @@ function intentions(world: World, method: string, key: string | undefined, actio
   const capacity = () => ({ used: active(), limit: world.capacity, resets_at: null })
   if (!key && method === 'GET') return ok({ items: world.intentions, capacity: capacity() })
   if (!key) {
-    const made = intention(100 + world.intentions.length, { topics: [], level: null, availability: [], preferences: [], recurrence: 'one_time', ...body, status: 'draft', last_explored_at: null, next_explore_at: null, progress: { considered: 0, investigating: 0, discoveries: 0 } })
+    const made = intention(100 + world.intentions.length, { topics: [], level: null, availability: [], preferences: [], recurrence: 'one_time', ...body, status: 'draft', last_explored_at: null, progress: { considered: 0, investigating: 0, discoveries: 0 } })
     world.intentions.push(made)
     return { status: 201, json: made }
   }
@@ -134,7 +133,7 @@ function intentions(world: World, method: string, key: string | undefined, actio
   if (action === 'activate' || action === 'resume') {
     if (found.category === 'dating' && !world.me.dating_opt_in) return problem(403, 'dating_opt_in_required', 'Turn on dating first.')
     if (active() >= world.capacity) return problem(402, 'limit_reached', 'Your free plan covers one active intention. Pause it to start another, or see Premium.', { allowance: capacity() })
-    Object.assign(found, { status: 'active', next_explore_at: ahead(1) })
+    Object.assign(found, { status: 'active' })
   } else Object.assign(found, { status: { pause: 'paused', complete: 'completed', cancel: 'cancelled' }[action] })
   return ok(found)
 }

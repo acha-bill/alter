@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { conditionsOf, moment, nextLook, report, termsFrom, whoSentence } from './words'
+import { conditionsOf, moment, report, termsFrom, whoSentence } from './words'
 
 const progress = { considered: 0, investigating: 0, discoveries: 0 }
 const now = new Date('2026-03-10T12:00:00Z')
@@ -14,19 +14,17 @@ describe('report', () => {
     expect(report({ status: 'active', last_explored_at: '2026-03-09T00:00:00Z', progress: { considered: 1, investigating: 0, discoveries: 2, note: 'Your agent has looked, and will look again.' } })).toBe('This has led to 2 introductions in your Discoveries.')
   })
   it('does not claim to have looked before it has', () => {
-    expect(report({ status: 'active', progress })).toContain('I have not compared anyone yet')
-    expect(report({ status: 'active', progress, last_explored_at: '2026-03-09T00:00:00Z' })).toContain('nobody to compare')
+    expect(report({ status: 'active', progress })).toContain('even when you’re away')
+    expect(report({ status: 'active', progress, last_explored_at: '2026-03-09T00:00:00Z' })).toContain('I haven’t found a fit yet.')
   })
   it('says a paused agent is not looking', () => {
     expect(report({ status: 'active', progress }, true)).toBe('You paused me, so I am not looking for anyone right now.')
-    expect(nextLook({ status: 'active', next_explore_at: '2026-03-11T12:00:00Z' }, true, now)).toBeNull()
   })
-})
-
-it('names the next search once', () => {
-  const next_explore_at = '2026-04-01T00:00:00Z'
-  expect(nextLook({ status: 'active', next_explore_at, progress: { ...progress, note: 'I’ll look again on 1 April.' } }, false, now)).toBeNull()
-  expect(nextLook({ status: 'active', next_explore_at, progress }, false, now)).toMatch(/^I go out again on /)
+  it('ignores old monthly introduction limits without losing real counts', () => {
+    const note = "I've brought you the 3 introductions your plan includes this month. I'll look again on 1 April."
+    expect(report({ status: 'active', progress: { ...progress, discoveries: 5, note } })).toBe('This has led to 5 introductions in your Discoveries.')
+    expect(report({ status: 'active', progress: { ...progress, note } })).toContain('as I explore the island')
+  })
 })
 
 describe('whoSentence', () => {

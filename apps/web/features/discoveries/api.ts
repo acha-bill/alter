@@ -30,7 +30,7 @@ export function useDiscoveries(view: View) {
       .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)
       .map((entry) => (entry.state.data as InfiniteData<Page> | undefined)?.pages[0])
       .find(Boolean)
-  return { ...query, items: query.data?.pages.flatMap((page) => page.items), counts: latest?.counts, allowance: latest?.allowance }
+  return { ...query, items: query.data?.pages.flatMap((page) => page.items), counts: latest?.counts }
 }
 
 export function useDiscovery(id: string) {

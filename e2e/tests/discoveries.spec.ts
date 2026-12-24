@@ -11,12 +11,12 @@ async function check(page: Page, name: string) {
 }
 const at = (d: Record<string, unknown>) => `/discoveries/${d.id as string}`
 
-test('a seen introduction stays available alongside the next search', async ({ page }) => {
+test('a seen introduction links to the ongoing intention', async ({ page }) => {
   await enter(page, { intentions: [intention(1)], discoveries: [discovery(10, 0, { status: 'seen' })] })
   await page.goto('/discoveries')
   await expect(page.getByRole('tab', { name: 'For you 1' })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByText(/You’ve opened this introduction/)).toBeVisible()
-  await expect(page.getByRole('link', { name: /next scheduled search/ })).toHaveAttribute('href', /intentions\//)
+  await expect(page.getByRole('link', { name: 'See your active intention' })).toHaveAttribute('href', /intentions\//)
 })
 
 test('a search waiting for input links to the existing request', async ({ page }) => {
@@ -34,7 +34,8 @@ test('four views with counts, and the way back to each', async ({ page }) => {
   })
   await page.goto('/discoveries')
   await expect(page.getByRole('tab', { name: 'For you 2' })).toHaveAttribute('aria-selected', 'true')
-  await expect(page.getByText('Milo has brought you 1 of the 3 people your plan includes this month.')).toBeVisible()
+  await expect(page.getByText('Milo keeps looking as you go about your day.')).toBeVisible()
+  await expect(page.getByText(/your plan includes this month|next scheduled search/i)).toHaveCount(0)
   await expect(page.getByText('Test member').first()).toBeVisible()
   await check(page, 'discoveries-new')
   await page.getByRole('tab', { name: 'For you 2' }).focus()
@@ -139,13 +140,10 @@ test('block and report from a person’s page', async ({ page }) => {
 test('empty views give the real reason', async ({ page }) => {
   const world = await enter(page, { intentions: [intention(1)] })
   await page.goto('/discoveries')
-  await expect(page.getByText('I am looking for “Find a beginner tennis partner”.')).toBeVisible()
+  await expect(page.getByText('“Find a beginner tennis partner”')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'See how it is going' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'See what Premium includes' })).toHaveCount(0)
   await check(page, 'discoveries-empty')
-  world.allowance = { used: 3, limit: 3, resets_at: '2027-01-01T00:00:00Z' }
-  await page.reload()
-  await expect(page.getByRole('heading', { name: 'That is everyone for this month' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'See what Premium includes' })).toBeVisible()
-  await shot(page, 'discoveries-limit')
   world.agent.paused = true
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Milo is paused' })).toBeVisible()

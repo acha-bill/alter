@@ -35,7 +35,7 @@ export function Social({ me }: { me: Me }) {
           busy={save.isPending}
           onChange={(serendipity_enabled) => save.mutate({ serendipity_enabled })}
           description={current.serendipity_enabled
-            ? `${name} can suggest people outside your searches, at most ${current.frequency}. Turning this off also stops chance conversations.`
+            ? `${name} can suggest someone outside your intentions at most ${current.frequency}. This doesn’t slow down your searches. Turning it off also stops chance conversations.`
             : `${name} sticks to your searches. Chance conversations are on hold.`}
         />
         <Saved save={save} />

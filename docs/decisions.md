@@ -65,8 +65,9 @@ The following represent the principal decisions established during product ideat
 | Incoming introductions | Free |
 | Free active intentions | 1 |
 | Premium active intentions | 10 |
-| Free proactive discoveries | 3/month |
-| Premium proactive discoveries | Unlimited, subject to fair usage |
+| Proactive introductions | Unlimited on both plans |
+| Active intentions | Ongoing on both plans, triggered by changes and encounters |
+| Spontaneous conversations | Up to six on Free or twelve on Premium in a rolling 24 hours |
 | Memory | Persistent, editable and permission-controlled |
 | Authentication | Supabase Auth only |
 | Hosting | Railway for the web app, API, workers, PostgreSQL and object storage |

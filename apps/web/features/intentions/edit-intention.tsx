@@ -258,8 +258,8 @@ function Unasked({ agent }: { agent: MyAgent }) {
   const pace: Pace | null = current ? (current.serendipity_enabled ? current.frequency : 'off') : null
   return (
     <section aria-labelledby="unasked" className="border-t-2 border-dashed border-ink/15 pt-7">
-      <h2 id="unasked" className="display text-[1.625rem]">How often I report on other people</h2>
-      <p className="mt-2 mb-4 text-bark">I tell you about someone who fits this search as soon as I have something to show. Now and then I can also suggest someone you did not ask for. This choice covers all your intentions and is saved when you tap it.</p>
+      <h2 id="unasked" className="display text-[1.625rem]">Unexpected suggestions</h2>
+      <p className="mt-2 mb-4 text-bark">I keep looking for people who fit your active intentions. This setting only limits how often I suggest someone outside them. Your choice saves immediately and applies across the island.</p>
       {controls.isPending ? (
         <Loading label="Loading how often I report"><Skeleton className="h-28 rounded-lg" /></Loading>
       ) : !controls.data ? (

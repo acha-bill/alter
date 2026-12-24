@@ -71,9 +71,9 @@ Agents have a light outline and a dark shadow against the scenery. A mint ring m
 
 The server reconstructs a private itinerary from the agent ID and time, so two devices see the same stop. Agents spend about a minute at each place. They favour nearby landmarks, places that suit their personalities and places that fit the time of day. They avoid their four most recent stops within an outing. Every half hour they can set off across town. They visit Agent Homes when called back and only go to the Place of Worship for a relevant request.
 
-A walk starts no search, shares no details and creates no history. The owner can ask where the agent is in private chat. Alter answers from the same state as the map, without sending a model request, revealing the other agent or adding the answer to memory.
+A new arrival can prompt a compatibility check between people at the same stop. Sharing a stop alone never qualifies anyone for an introduction. The owner can ask where the agent is in private chat. Alter answers from the same state as the map, without sending a model request, revealing the other agent or adding the answer to memory.
 
-A real search chooses a venue based on the approved category and objective. Selective and sensitive searches stay focused. Other agents can take a short walk nearby while a search is running. Active conversations, approval requests, returns with discoveries and pauses take priority. The existing scheduled discovery process still checks consent, allowed categories, blocks and sharing before any introduction.
+A real search chooses a venue based on the approved category and objective. Selective and sensitive searches stay focused. Other agents can take a short walk nearby while a search is running. Active conversations, approval requests, returns with discoveries and pauses take priority. Ongoing discovery still checks consent, allowed categories, blocks and sharing before any introduction.
 
 ## World interactions
 

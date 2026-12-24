@@ -1,7 +1,5 @@
 import type { Discovery, Person, Summary, View } from './api'
 
-type Allowance = { used: number; limit: number | null; resets_at: string | null }
-
 /** Where one introduction stands, without ever saying who ended it. */
 export function standing({ status, direction }: Pick<Summary, 'status' | 'direction'>): string {
   switch (status) {
@@ -31,19 +29,6 @@ export function tellApart<D extends { person: { first_name: string; agent: { nam
   const { person } = discovery
   if (person.agent.name.trim().toLowerCase() !== mine.trim().toLowerCase()) return discovery
   return { ...discovery, person: { ...person, agent: { ...person.agent, name: `${person.first_name}’s agent` } } }
-}
-
-// Counts restart at midnight UTC on the first of the month. Local time would show the day before.
-const date = (iso: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(iso))
-
-export const usedUp = ({ used, limit }: Allowance) => limit !== null && used >= limit
-
-export function allowanceSentence(allowance: Allowance, agent: string): string {
-  const { used, limit, resets_at } = allowance
-  if (limit === null) return `${agent} has brought you ${used} ${used === 1 ? 'person' : 'people'} this month. Your plan has no fixed limit.`
-  const fresh = resets_at ? ` The count starts again on ${date(resets_at)}.` : ''
-  if (used >= limit) return `${agent} has brought you all ${limit} people your plan includes this month.${fresh} People whose agents find you are never counted.`
-  return `${agent} has brought you ${used} of the ${limit} people your plan includes this month.${fresh} People whose agents find you are never counted.`
 }
 
 export const views: Record<View, { label: string; about: string }> = {

@@ -14,9 +14,10 @@ export const usageLine = ({ used, limit }: Allowance) => (limit === null ? `${us
 export const comparison = [
   { what: 'Active intentions', free: '1', premium: '10' },
   { what: 'Messages to your agent, a month', free: '100', premium: '3,000' },
-  { what: 'New people your agent shows you, a month', free: '3', premium: 'No fixed limit, within fair use' },
+  { what: 'Introductions', free: 'No limit', premium: 'No limit' },
   { what: 'Follow-up questions your agent asks for you, a month', free: '10', premium: '300' },
-  { what: 'How often your agent searches by itself', free: 'About once a week', premium: 'About every 6 hours' },
+  { what: 'Looking while you’re away', free: 'Ongoing', premium: 'Ongoing' },
+  { what: 'Chance conversations on the island per 24 hours', free: 'Up to 6', premium: 'Up to 12' },
   { what: 'Writing to people you have met', free: 'Always free', premium: 'Always free' },
   { what: 'Answering introductions, plans and groups', free: 'Always free', premium: 'Always free' },
   { what: 'Privacy, blocking and reporting', free: 'The same', premium: 'The same' },

@@ -31,7 +31,7 @@ Goal: the complete product, running end to end with `docker compose up --build`.
 | ID | Needs | Deliverable | Verify |
 |---|---|---|---|
 | [x] D01 | M05 | Candidate search with reciprocal ranking, distance, availability, blocks and duplicate prevention | One-sided matches fail. Plan never changes rank |
-| [x] D02 | D01, M02 | Agent-to-agent investigation limited to approved facts, scheduled exploration and serendipity | Secrets never leave. Paused, expired or blocked work stops |
+| [x] D02 | D01, M02 | Agent-to-agent investigation limited to approved facts, ongoing exploration and serendipity | Secrets never leave. Paused, expired or blocked work stops |
 | [x] D03 | D02 | Discoveries with reasons, unknowns, save, pass, follow-up and feedback | Empty results stay empty. Pass reveals nothing |
 | [x] D04 | D03 | Mutual consent and connections | Concurrent accepts create one connection. One yes never opens chat |
 | [x] D05 | D02 | World state and real activity events with catch-up | Nothing is shown that did not happen. Dating activity cannot be inferred |
@@ -84,6 +84,7 @@ Goal: the complete product, running end to end with `docker compose up --build`.
 | [x] V18 | V17 | Simplify island destinations and labels and make agents easier to see | Verify aliases, public walks, replay, mobile and desktop search, visibility and crowd navigation |
 | [x] V19 | V18 | Keep public conversations visible, sharpen agent contrast and clarify Discoveries | Verify group privacy and speaker changes, phone and desktop chat navigation, offline cleanup and introductions awaiting a decision |
 | [x] V20 | V19 | Show how Alter creates introductions on a mobile-first homepage | Verify accessible island examples, phone and desktop layouts, plan terms, and signed-in and new-member actions |
+| [x] V21 | V20 | Pursue active intentions on changes and island visits, with unlimited introductions on both plans | Verify browserless progress, quiet retries, safety, pause and resume, uncapped discoveries, plan differences and honest member screens |
 
 ## Needs from the user
 
@@ -140,5 +141,6 @@ Nothing here blocks local building. Each item is needed only before real people 
 | V18 | Verified locally | Consolidated 60 illustrated sites into 45 destinations across ten neighbourhoods. Preserved activity searches, former links, facility taps and prior records. Reduced label size, increased agent contrast and highlighted selected agents. Compared all 45 venue coordinates and 15 facilities to the catalog. Go vet, the full serial Go suite, web lint, types, 182 web tests, 10 phone and desktop browser cases, seven stack checks and storage passed. Inspected the live map and crowded mobile previews. |
 | V19 | Verified locally | Public pairs and trios stay together with a speech bubble on the latest speaker. Added chat navigation, stronger outlines and clearer Discoveries status. Verified two live public groups and a speaker change. Go vet, serial world, network and match tests, web lint and types, 188 web tests, browser test types, 16 phone and desktop cases, seven stack checks and storage passed. |
 | V20 | Verified locally | Redesigned the homepage around introductions, island conversations, shared interests, consent and the free plan. Verified ten map choices at four widths, sign-up and returning-member links, accessibility and character selection after rotation. Production build, web lint, web and browser types, 188 unit tests, 40 phone and desktop browser cases and six repeat rotation checks passed. |
+| V21 | Verified locally | Removed scheduled exploration and both introduction quotas. Active intentions respond to eligibility changes and public arrivals. Verified five more introductions after 300 prior uses, no duplication or automatic consent, pause and resume, and private decisions. Go vet and ten affected Go suites, web lint and types, 188 web tests, 20 browser cases, seven stack checks and storage passed. Verified the migration queue drained and the worker processed existing intentions. |
 
 The earlier three-screen prototype and its evidence are preserved in commit `b0bf897`.

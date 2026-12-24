@@ -28,7 +28,7 @@ export function BillingScreen() {
   }, [plan, client])
 
   return (
-    <Page title="Plan and billing" intro="Meeting people is free. Premium lets your agent do more of the looking.">
+    <Page title="Plan and billing" intro="On both plans, your agent keeps looking while you’re away. There’s no limit on introductions.">
       {billing.data ? <Plans billing={billing.data} returned={returned} /> : billing.isError ? <ErrorState error={billing.error} onRetry={() => void billing.refetch()} /> : (
         <Loading label="Loading your plan" className="space-y-4"><Skeleton className="h-32" /><Skeleton className="h-64" /></Loading>
       )}
@@ -48,7 +48,6 @@ function Plans({ billing, returned }: { billing: Billing; returned: string | nul
   const cost = `${price(billing.price.amount, billing.price.currency)} a month`
   const usage: [string, Schemas['Allowance']][] = [
     ['Active intentions', billing.usage.intentions],
-    ['New people shown to you', billing.usage.discoveries],
     ['Messages to your agent', billing.usage.messages],
     ['Follow-up questions', billing.usage.investigations],
   ]
@@ -75,7 +74,7 @@ function Plans({ billing, returned }: { billing: Billing; returned: string | nul
 
       <section>
         <h2 className="display text-[1.625rem]">What you have used</h2>
-        <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+        <ul className="mt-4 grid gap-3 md:grid-cols-3">
           {usage.map(([name, allowance]) => (
             <li key={name} className="rounded-lg bg-paper p-4.5 shadow-clay ring-1 ring-ink/10">
               <p className="font-bold">{name}</p>

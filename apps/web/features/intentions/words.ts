@@ -58,11 +58,14 @@ export function whoSentence(intention: IntentionInput): string {
 
 export const labels = (terms: readonly Term[] | undefined) => (terms ?? []).map(({ label }) => label)
 
+// Old search events can carry a limit and a date that no longer apply.
+export const retiredLimit = (text: string) => /look again on |introductions your plan includes this month/i.test(text)
+
 /** What the agent says about a search. Only real numbers, never encouragement. */
 export function report({ status, status_reason, progress, last_explored_at }: Pick<Intention, 'status' | 'status_reason' | 'progress' | 'last_explored_at'>, agentPaused = false): string {
   const { considered, investigating, discoveries } = progress
   // Without a reason to give, the service sends a status line about the agent. The agent says that itself below.
-  const note = /^(Your agent|Checking the details)/.test(progress.note ?? '') ? '' : progress.note
+  const note = /^(Your agent|Checking the details)/.test(progress.note ?? '') || retiredLimit(progress.note ?? '') ? '' : progress.note
   const found = discoveries ? `This has led to ${count(discoveries, 'introduction', 'introductions')} in your Discoveries.` : ''
   // Some introductions come from another agent, so there can be more of them than people I compared.
   const compared = considered && considered >= discoveries ? `I have compared ${count(considered, 'person', 'people')} with what you asked for.` : ''
@@ -83,7 +86,7 @@ export function report({ status, status_reason, progress, last_explored_at }: Pi
     case 'active':
       if (agentPaused) return join('You paused me, so I am not looking for anyone right now.', compared, found)
       if (!considered && !investigating && !discoveries) {
-        return join(last_explored_at ? note || 'I looked, and there is nobody to compare with this yet.' : 'I am about to start. I have not compared anyone yet.')
+        return note || (last_explored_at ? 'I haven’t found a fit yet. I’ll keep looking as I explore the island.' : 'I’ll look for people who fit as I explore the island, even when you’re away.')
       }
       return join(compared, investigating > 0 && `I am asking ${count(investigating, 'agent', 'agents')} about the details now.`, found, note)
   }
@@ -100,14 +103,6 @@ export function moment(iso: string, now: Date, timeZone?: string): string {
   if (key(date) === key(new Date(now.getTime() + day))) return `tomorrow at ${time}`
   if (key(date) === key(new Date(now.getTime() - day))) return `yesterday at ${time}`
   return `on ${new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone }).format(date)}`
-}
-
-/** When the agent goes out again, or null when it will not. */
-export function nextLook({ status, next_explore_at, progress }: Pick<Intention, 'status' | 'next_explore_at'> & Partial<Pick<Intention, 'progress'>>, agentPaused: boolean, now: Date): string | null {
-  if (status !== 'active' || agentPaused || !next_explore_at) return null
-  // The note already names the day. It counts in UTC, so a second date in local time could differ by one.
-  if (progress?.note?.includes('look again on')) return null
-  return new Date(next_explore_at) <= now ? 'I go out again in the next few minutes.' : `I go out again ${moment(next_explore_at, now)}.`
 }
 
 export type Weight = 'must' | 'prefer' | 'avoid'

@@ -41,7 +41,7 @@ test('the homepage leads to the island and keeps the chosen agent in view after 
   await expect(page.getByRole('link', { name: 'Create your account' }).first()).toHaveAttribute('href', '/sign-up')
   await page.getByRole('link', { name: 'Explore the island' }).click()
   await expect(page.getByRole('heading', { name: 'Who would you like to meet?' })).toBeInViewport()
-  await expect(page.getByText(/up to three introductions/)).toBeVisible()
+  await expect(page.getByText(/no limit on introductions/)).toBeVisible()
   await page.getByRole('radio', { name: 'Mentors' }).check()
   await expect(page.getByText(/former teacher/)).toBeVisible()
   await page.getByRole('button', { name: 'Next agent' }).click()

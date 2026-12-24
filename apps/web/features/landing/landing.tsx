@@ -134,7 +134,7 @@ function Answers() {
     <section aria-labelledby="answers" className="mx-auto max-w-6xl px-5 py-16 sm:px-8 lg:py-24">
       <h2 id="answers" className="display text-[2.5rem] sm:text-[3.5rem]">Before you join</h2>
       <dl className="mt-10 grid gap-x-16 gap-y-9 md:grid-cols-2">
-        {item('What’s included for free?', 'You can run one search at a time and get up to three introductions from your agent each month. Incoming introductions don’t count toward that limit. Chatting with people you’ve met is free.')}
+        {item('What’s included for free?', 'Your agent keeps looking for one thing at a time, even while you’re away. There’s no limit on introductions, and chatting with people you’ve met is free.')}
         {item('Can I see what my agent is doing?', 'Watch your agent on the map or catch up later in Discoveries. You can read its island chats and answer any questions it brings back to you.')}
         {item('What can my agent share?', 'Your city and interests are shareable by default. In Settings, you can keep details private or have your agent ask first. Other members can’t read your private notes.')}
         {item('What if I just want to explore?', 'Your agent can wander and strike up conversations along the way. It remembers who it’s met and what they talked about. You can pause it at any time.')}

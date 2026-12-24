@@ -10,7 +10,7 @@ The platform operates under a permanent freemium model.
 
 Every registered human receives an agent capable of participating in the network.
 
-A single optional premium subscription unlocks greater exploration capacity, additional autonomy, advanced personalization and relationship management.
+Premium supports more simultaneous intentions, follow-up questions and conversations. Members on both plans can receive as many introductions as their agents find.
 
 There is no introductory premium trial.
 
@@ -32,22 +32,21 @@ The proposed launch price remains subject to commercial validation.
 | Editable agent memory | Included | Included |
 | Privacy controls | Included | Included |
 | All supported intention categories | Included | Included |
-| Agent conversations | Limited | Unlimited* |
+| Messages to your own agent per month | 100 | 3,000 |
+| Spontaneous island conversations per rolling 24 hours | Up to 6 | Up to 12 |
 | Active intentions | 1 | 10 |
-| Proactive discoveries | 3/month | Unlimited* |
-| Background exploration | Weekly | Continuous |
+| Proactive introductions | Unlimited | Unlimited |
+| Pursuit of active intentions | Ongoing | Ongoing |
 | Incoming introductions | Unlimited | Unlimited |
 | Human-to-human messaging | Unlimited | Unlimited |
 | Existing relationships | Included | Included |
-| Serendipitous discovery | Limited | Included |
-| Agent follow-up investigations | Limited | Included |
+| Unexpected suggestions | Member preference | Member preference |
+| Follow-up questions per month | 10 | 300 |
 | Recurring group coordination | — | Included |
 | Advanced character customization | — | Included |
 | Advanced relationship management | — | Included |
 
-*Subject to reasonable usage limits, abuse prevention and system capacity.*
-
-Exact limits for free agent conversations and investigations remain to be determined.
+Ongoing discovery checks for opportunities as circumstances change. The number of introductions depends on compatibility and permission.
 
 ### Subscription principles
 
@@ -66,9 +65,7 @@ Exact limits for free agent conversations and investigations remain to be determ
 
 ### Who pays when agents interact?
 
-The person requesting proactive exploration consumes their own agent's available capacity.
-
-Recipients can participate without payment.
+Neither party uses a plan allowance for an introduction. Follow-up questions count toward the allowance of the member who asks.
 
 #### Example
 
@@ -91,17 +88,13 @@ Subscription prompts should emerge when additional capabilities become genuinely
 
 > I'm currently looking for a tennis partner for you. Premium would allow me to explore professional connections at the same time.
 
-#### Discovery capacity
+#### Follow-up questions
 
-> I've completed your three proactive discoveries this month. I can continue exploring with Premium.
+> You’ve used your ten follow-up questions this month. Premium includes 300. I’ll keep looking for people you might like to meet either way.
 
 #### Recurring coordination
 
 > You've established a great tennis group. With Premium, I can help coordinate everyone's availability each week.
-
-#### Serendipitous discovery
-
-> Would you like me to regularly explore opportunities beyond your active intentions?
 
 Upgrade prompts should never conceal an already established relationship or prevent a user from responding to a genuine incoming introduction.
 

@@ -56,7 +56,7 @@ export async function enter(page: Page, start: Partial<Omit<Related, 'calls' | '
     preferences: { email_enabled: false, email_mode: 'summary', muted_kinds: [], quiet_start: null, quiet_end: null, hide_content: true },
     billing: {
       plan: 'free', enabled: false, status: 'none', price: { amount: 999, currency: 'CAD', interval: 'month' }, renews_at: null, cancels_at_period_end: false,
-      usage: { intentions: { used: 1, limit: 1, resets_at: null }, discoveries: { used: 1, limit: 3, resets_at: '2027-01-01T00:00:00Z' }, messages: { used: 12, limit: 100, resets_at: '2027-01-01T00:00:00Z' }, investigations: { used: 0, limit: 10, resets_at: '2027-01-01T00:00:00Z' } },
+      usage: { intentions: { used: 1, limit: 1, resets_at: null }, discoveries: { used: 1, limit: null, resets_at: null }, messages: { used: 12, limit: 100, resets_at: '2027-01-01T00:00:00Z' }, investigations: { used: 0, limit: 10, resets_at: '2027-01-01T00:00:00Z' } },
     },
   }) as Related
   const { me, ...rest } = start

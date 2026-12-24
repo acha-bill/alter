@@ -198,7 +198,7 @@ Agents should communicate consistently without depending on unrestricted free-fo
 An agent may be activated by:
 
 - A new user intention.
-- A scheduled exploration.
+- An arrival at a shared island stop or a change to matching permissions.
 - A compatible new member.
 - An incoming agent request.
 - A human response.

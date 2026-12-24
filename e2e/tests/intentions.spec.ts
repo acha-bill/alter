@@ -41,7 +41,7 @@ test('an intention from a category, through questions, to an agent on its way', 
   await check(page, 'draft-summary')
   expect(world.intentions[0]).toMatchObject({ category: 'sports', availability: ['sat_morning'], status: 'draft' })
   await page.getByRole('button', { name: 'Send my agent out' }).click()
-  await expect(page.getByText('I am about to start. I have not compared anyone yet.')).toBeVisible()
+  await expect(page.getByText('I’ll look for people who fit as I explore the island, even when you’re away.')).toBeVisible()
   expect(world.intentions[0]).toMatchObject({ status: 'active' })
 })
 
@@ -126,14 +126,18 @@ test('pause, resume, finish and history', async ({ page }) => {
     discoveries: [discovery(10)],
     events: [
       { seq: 1, id: '00000000-0000-4000-8000-000000000071', kind: 'search_started', district: 'arena', text: 'Looking for “Find a beginner tennis partner”.', refs: {}, created_at: new Date(Date.now() - 9e6).toISOString() },
+      { seq: 3, id: '00000000-0000-4000-8000-000000000073', kind: 'search_finished', district: 'home', text: 'I’ll look again on 1 April.', refs: {}, created_at: new Date(Date.now() - 3e6).toISOString() },
       { seq: 2, id: '00000000-0000-4000-8000-000000000072', kind: 'discovery_ready', district: 'arena', text: 'Found someone you may like.', refs: {}, created_at: new Date(Date.now() - 6e6).toISOString() },
     ],
   })
   await page.goto(`/intentions/${world.intentions[0]!.id as string}`)
   await expect(page.getByText('Found someone you may like.')).toBeVisible()
+  await expect(page.getByText(/Ongoing search/)).toBeVisible()
+  await expect(page.getByText(/next scheduled search|look again on/i)).toHaveCount(0)
   await check(page, 'intention-active')
   await page.getByRole('button', { name: 'Pause this search' }).click()
   await expect(page.getByText('This search is paused, so I am not contacting anyone new.')).toBeVisible()
+  await expect(page.getByText(/Ongoing search/)).toHaveCount(0)
   await page.getByRole('button', { name: 'Resume this search' }).click()
   await expect(page.getByRole('button', { name: 'Pause this search' })).toBeVisible()
   await page.getByRole('button', { name: 'Mark as done' }).click()

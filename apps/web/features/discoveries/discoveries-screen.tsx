@@ -9,10 +9,10 @@ import { AgentChats } from '@/features/world/conversations'
 import { PLACES } from '@/features/world/copy'
 import { useWorldConversations } from '@/features/world/use-world'
 import { useMe } from '@/lib/me'
-import { moment, nextLook } from '@/features/intentions/words'
+import { report } from '@/features/intentions/words'
 import { useDiscoveries, type View } from './api'
 import { DiscoveryList } from './discovery-card'
-import { allowanceSentence, usedUp, views } from './words'
+import { views } from './words'
 
 const order: View[] = ['new', 'incoming', 'saved', 'history']
 
@@ -80,7 +80,7 @@ function IntroductionList({ asked }: { asked: string | null }) {
 }
 
 function Panel({ view, list, agent }: { view: View; list: ReturnType<typeof useDiscoveries>; agent: MyAgent }) {
-  const { items, allowance } = list
+  const { items } = list
   if (list.isPending) {
     return (
       <Loading label={`Loading ${views[view].label.toLowerCase()} discoveries`} className="space-y-4">
@@ -103,43 +103,39 @@ function Panel({ view, list, agent }: { view: View; list: ReturnType<typeof useD
           {list.hasNextPage && <div className="mt-6 flex justify-center"><Button variant="secondary" busy={list.isFetchingNextPage} busyLabel="Loading" onClick={() => void list.fetchNextPage()}>Show older ones</Button></div>}
         </>
       ) : (
-        <Empty view={view} agent={agent} full={allowance ? usedUp(allowance) : false} />
+        <Empty view={view} agent={agent} />
       )}
-      {view === 'new' && allowance && (
-        <div className="mt-9 border-t-2 border-dashed border-ink/15 pt-5 text-[0.9375rem] text-bark">
-          <p>{allowanceSentence(allowance, agent.name)}</p>
-          {items.length > 0 && !usedUp(allowance) && !agent.paused && <NextSearch agent={agent} />}
-          {usedUp(allowance) && <Link href="/billing" className="link mt-1 inline-flex min-h-11 items-center font-bold text-ink">See what Premium includes</Link>}
-        </div>
-      )}
+      {view === 'new' && items.length > 0 && <SearchStatus agent={agent} />}
     </>
   )
 }
 
-function NextSearch({ agent }: { agent: MyAgent }) {
+function SearchStatus({ agent }: { agent: MyAgent }) {
   const { data } = useIntentions()
-  const { data: me } = useMe()
-  const now = new Date()
-  const check = data?.items.filter(i => i.status === 'active' && i.next_explore_at && new Date(i.next_explore_at) > now)
-    .sort((a, b) => Date.parse(a.next_explore_at!) - Date.parse(b.next_explore_at!))[0]
-  if (!check?.next_explore_at) return null
+  const active = data?.items.filter(item => item.status === 'active') ?? []
+  const first = active[0]
+  if (!first) return null
+  const single = active.length === 1
   return (
-    <Link className="mt-2 inline-flex min-h-11 items-center gap-1 font-bold text-moss-800 underline" href={`/intentions/${check.id}`}>
-      {agent.name}’s next scheduled search is {moment(check.next_explore_at, now, me?.timezone)}.
-    </Link>
+    <div className="mt-8 border-t-2 border-dashed border-ink/15 pt-5 text-bark">
+      <p>{agent.paused ? `${agent.name} is paused.` : `${agent.name} keeps looking as you go about your day.`}</p>
+      <Link className="link inline-flex min-h-11 items-center font-bold text-moss-800" href={agent.paused ? '/agent' : single ? `/intentions/${first.id}` : '/intentions'}>
+        {agent.paused ? 'Go to your agent to resume' : single ? 'See your active intention' : `See your ${active.length} active intentions`}
+      </Link>
+    </div>
   )
 }
 
-function Empty({ view, agent, full }: { view: View; agent: MyAgent; full: boolean }) {
+function Empty({ view, agent }: { view: View; agent: MyAgent }) {
   const state = (title: string, text: ReactNode, action?: ReactNode) => <EmptyState spot="no-discoveries" avatar={agent.avatar} accent={agent.accent} title={title} action={action}>{text}</EmptyState>
-  if (view === 'new') return <EmptyNew agent={agent} full={full} state={state} />
+  if (view === 'new') return <EmptyNew agent={agent} state={state} />
   if (view === 'incoming') return state('No agent has found you yet', 'When someone else’s agent thinks you would get along, it asks here first. You do not need to do anything. A clear headline and interests you allow to be shared make you easier to find.', <ButtonLink variant="secondary" href="/settings">Check what others can see</ButtonLink>)
   if (view === 'saved') return state('Nothing saved', 'When you are not ready to decide about someone, choose “Save for later” on their page and they wait here.')
   return state('Nothing settled yet', 'Introductions move here after you pass, after you both say yes, or when one is not going ahead.')
 }
 
 /** Says the real reason there is nobody new, in order of what stops the search. */
-function EmptyNew({ agent, full, state }: { agent: MyAgent; full: boolean; state: (title: string, text: ReactNode, action?: ReactNode) => ReactNode }) {
+function EmptyNew({ agent, state }: { agent: MyAgent; state: (title: string, text: ReactNode, action?: ReactNode) => ReactNode }) {
   const { data } = useIntentions()
   if (!data) return state('Nobody new right now', 'When your agent has someone to show you, they appear here.')
   const active = data.items.filter(({ status }) => status === 'active')
@@ -155,14 +151,14 @@ function EmptyNew({ agent, full, state }: { agent: MyAgent; full: boolean; state
     )
   }
   if (agent.paused) return state(`${agent.name} is paused`, 'Nobody is being looked for until you resume it.', <ButtonLink href="/agent">Go to the Agent page</ButtonLink>)
-  if (full) return state('That is everyone for this month', 'You have settled everyone I brought you, and your plan’s count for this month is used up. Agents can still find you.')
-  const next = nextLook(first, false, new Date())
   return state(
     'Nobody new yet',
-    <>
-      <p>{active.length === 1 ? `I am looking for “${first.objective}”.` : `I am working on ${active.length} intentions.`} {first.progress.note ?? 'I only bring someone when there is a real reason to.'}</p>
-      {next && <p className="mt-2">{next}</p>}
-    </>,
+    active.length === 1 ? (
+      <>
+        <p>“{first.objective}”</p>
+        <p className="mt-2">{report(first)}</p>
+      </>
+    ) : `I’m keeping your ${active.length} intentions in mind as I explore the island. I’ll let you know when I find a fit.`,
     <ButtonLink variant="secondary" href={active.length === 1 ? `/intentions/${first.id}` : '/intentions'}>See how it is going</ButtonLink>,
   )
 }
