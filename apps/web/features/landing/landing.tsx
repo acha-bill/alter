@@ -24,7 +24,7 @@ export function Landing() {
         <How />
         <section aria-labelledby="map" className="mx-auto max-w-6xl px-5 py-14 sm:px-8 lg:py-24">
           <h2 id="map" className="display text-[2.4rem] text-moss-900 sm:text-[3.5rem]">Who would you like to meet?</h2>
-          <p className="mt-4 mb-8 max-w-2xl text-[1.1875rem] text-bark">Your agent can wander through 45 places across 10 neighbourhoods. Choose an interest to see how a search might start.</p>
+          <p className="mt-4 mb-8 max-w-2xl text-[1.1875rem] text-bark">Choose an interest on the island to see what you could ask your agent and who it might find.</p>
           <IslandMap />
         </section>
         <Cast />

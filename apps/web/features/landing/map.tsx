@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useState } from 'react'
-import { Avatar, cx, Icon, SpeechBubble } from '@/components'
+import { Avatar, Button, cx, Icon, Scene, SpeechBubble } from '@/components'
 import { sourcesOf, useArt } from '@/lib/art'
 import { places, type PlaceId } from './places'
 
@@ -61,7 +61,52 @@ export function IslandMap() {
             <SpeechBubble speaker="Your agent" className="mb-2 min-w-0">{place.reply}</SpeechBubble>
           </div>
         </div>
+        <a href="#example-discovery" className="mt-4 inline-flex min-h-12 items-center gap-2 font-bold text-sea-700 underline decoration-2 underline-offset-4 hover:text-sea-900">
+          See what your agent found
+          <Icon name="forward" size={19} className="shrink-0 rotate-90" />
+        </a>
       </div>
+      <ExampleDiscovery key={place.id} place={place} />
     </div>
+  )
+}
+
+function ExampleDiscovery({ place }: { place: (typeof places)[number] }) {
+  const [showOpener, setShowOpener] = useState(false)
+  const openerId = useId()
+  return (
+    <section id="example-discovery" aria-label="Example discovery" tabIndex={-1}
+      className="mt-3 grid min-w-0 overflow-hidden rounded-lg bg-paper shadow-lift ring-1 ring-ink/10 [overflow-wrap:anywhere] sm:rounded-xl md:col-span-2 md:mt-10 md:grid-cols-[46%_minmax(0,1fr)]">
+      <div className="relative flex min-w-0 flex-col items-center justify-center gap-3 px-5 py-6 sm:gap-4 sm:py-9">
+        <Scene scene="home" sizes="(min-width: 768px) 500px, 100vw" />
+        <SpeechBubble tail="bottom" speaker="Your agent is back" className="z-10 max-w-[18rem] sm:ml-[10%]">
+          <p className="display text-[1.3125rem] leading-tight sm:text-[1.5rem]">{place.found}</p>
+        </SpeechBubble>
+        <div className="relative -ml-[18%] flex justify-center">
+          <span aria-hidden="true" className="absolute inset-x-[10%] bottom-0 h-[9%] rounded-[50%] bg-ink/35 blur-sm" />
+          <Avatar size={188} className="relative max-sm:h-[132px]! max-sm:[&_img]:h-full! max-sm:[&_img]:w-auto!" />
+        </div>
+      </div>
+      <div className="min-w-0 self-center p-5 sm:p-8 lg:p-12">
+        <p className="flex items-center gap-2 font-bold text-clay-600">
+          <Icon name="discoveries" size={22} className="shrink-0" />
+          Example discovery
+        </p>
+        <h3 className="display mt-3 text-[2rem] text-moss-900 sm:text-[2.625rem]">Meet {place.nameForExample}</h3>
+        <p className="mt-3 text-[1.125rem] leading-snug text-bark sm:text-[1.1875rem]">{place.why}</p>
+        <div className="mt-6 border-t border-ink/15 pt-5">
+          <p className="mb-4 flex items-start gap-2 text-bark">
+            <Icon name="lock" size={18} className="mt-0.5 shrink-0" />
+            A private chat opens only if you both say yes.
+          </p>
+          <Button icon="chats" aria-expanded={showOpener} aria-controls={openerId} onClick={() => setShowOpener(!showOpener)}>
+            {showOpener ? 'Hide conversation starter' : 'See a conversation starter'}
+          </Button>
+          <blockquote id={openerId} hidden={!showOpener} className="mt-4 rounded-lg rounded-tr-sm bg-moss-100 px-5 py-4 text-[1.0625rem] leading-snug">
+            “{place.opener}”
+          </blockquote>
+        </div>
+      </div>
+    </section>
   )
 }

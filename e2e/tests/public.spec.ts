@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { expectAccessible } from '../support/axe'
-import { enter } from '../support/me'
+import { enter, expectNoSidewaysScroll } from '../support/me'
 
 const pages = ['/', '/sign-up', '/sign-in', '/check-email', '/forgot-password', '/reset-password', '/auth/confirm', '/terms', '/privacy', '/account-deleted', '/unsubscribe/example', '/kitchen-sink']
 
@@ -82,6 +82,38 @@ test('the landing map works from the keyboard', async ({ page }) => {
   await expect(page.getByText('An example at the Gym')).toBeVisible()
   await page.getByRole('radio', { name: 'Outings' }).click()
   await expect(page.getByText('An example at the Beach')).toBeVisible()
+})
+
+test('the example discovery follows the chosen interest and resets its conversation starter', async ({ page }) => {
+  await page.goto('/')
+  const discovery = page.getByRole('region', { name: 'Example discovery' })
+  const show = discovery.getByRole('button', { name: 'See a conversation starter' })
+  const hide = discovery.getByRole('button', { name: 'Hide conversation starter' })
+  const starter = discovery.getByRole('blockquote').filter({ hasText: /\?/ })
+  await page.getByRole('link', { name: 'See what your agent found' }).click()
+  await expect(discovery).toBeInViewport()
+  await expect(discovery).toContainText(/Sunday/i)
+  await expect(discovery).toContainText(/café/i)
+  await expect(show).toHaveAttribute('aria-expanded', 'false')
+  await expect(starter).toBeHidden()
+
+  await show.press('Enter')
+  await expect(hide).toHaveAttribute('aria-expanded', 'true')
+  await expect(starter).toBeVisible()
+  await expectAccessible(page)
+  await page.setViewportSize({ width: 320, height: 740 })
+  await expectNoSidewaysScroll(page)
+  await hide.press('Space')
+  await expect(starter).toBeHidden()
+  await show.click()
+  await expect(starter).toBeVisible()
+
+  await page.getByRole('radio', { name: 'Teammates' }).check()
+  await expect(discovery).toContainText(/football|five-a-side/i)
+  await expect(discovery).not.toContainText(/café/i)
+  await expect(show).toHaveAttribute('aria-expanded', 'false')
+  await expect(starter).toBeHidden()
+  await expectNoSidewaysScroll(page)
 })
 
 test('signing up needs only the keyboard', async ({ page }) => {
