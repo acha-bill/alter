@@ -62,32 +62,38 @@ func (s *Service) remove(ctx context.Context, r *http.Request) (any, error) {
 	}
 	me := auth.Profile(ctx)
 	err = db.Tx(ctx, s.DB, func(tx pgx.Tx) error {
-		now := s.Clock()
-		if _, err := tx.Exec(ctx, `SELECT 1 FROM profiles WHERE id = $1 FOR UPDATE`, me.ID); err != nil {
-			return err
-		}
-		tag, err := tx.Exec(ctx, `INSERT INTO account_deletions (auth_subject, requested_at) VALUES ($1, $2)
-			ON CONFLICT (auth_subject) DO NOTHING`, me.Subject, now)
-		if err != nil || tag.RowsAffected() == 0 {
-			return err // a second tap at the same moment: the first one does the work
-		}
-		if _, err := tx.Exec(ctx, `UPDATE profiles SET deleted_at = $2, discoverable = false, dating_opt_in_at = NULL,
-			location = NULL WHERE id = $1`, me.ID, now); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, `UPDATE agents SET paused_at = COALESCE(paused_at, $2) WHERE profile_id = $1`, me.ID, now); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, `DELETE FROM push_subscriptions WHERE profile_id = $1`, me.ID); err != nil {
-			return err
-		}
-		if err := s.Realtime.Disconnect(ctx, tx, me.ID); err != nil {
-			return err
-		}
-		return s.enqueue(ctx, tx, eraseArgs{ProfileID: me.ID, Subject: me.Subject})
+		return s.RequestErasure(ctx, tx, me.ID, me.Subject)
 	})
 	if err != nil {
 		return nil, err
 	}
 	return httpx.Accepted(nil), nil
+}
+
+// RequestErasure queues the same irreversible erasure for owner and staff actions.
+// The caller authenticates and authorizes the request before opening the transaction.
+func (s *Service) RequestErasure(ctx context.Context, tx pgx.Tx, id uuid.UUID, subject string) error {
+	now := s.Clock()
+	if _, err := tx.Exec(ctx, `SELECT 1 FROM profiles WHERE id = $1 FOR UPDATE`, id); err != nil {
+		return err
+	}
+	tag, err := tx.Exec(ctx, `INSERT INTO account_deletions (auth_subject, requested_at) VALUES ($1, $2)
+			ON CONFLICT (auth_subject) DO NOTHING`, subject, now)
+	if err != nil || tag.RowsAffected() == 0 {
+		return err // a second tap at the same moment: the first one does the work
+	}
+	if _, err := tx.Exec(ctx, `UPDATE profiles SET deleted_at = $2, discoverable = false, dating_opt_in_at = NULL,
+			location = NULL WHERE id = $1`, id, now); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE agents SET paused_at = COALESCE(paused_at, $2) WHERE profile_id = $1`, id, now); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM push_subscriptions WHERE profile_id = $1`, id); err != nil {
+		return err
+	}
+	if err := s.Realtime.Disconnect(ctx, tx, id); err != nil {
+		return err
+	}
+	return s.enqueue(ctx, tx, eraseArgs{ProfileID: id, Subject: subject})
 }

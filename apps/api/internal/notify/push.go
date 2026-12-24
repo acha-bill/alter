@@ -46,7 +46,7 @@ var pushTransport = &http.Transport{
 }
 
 func (s *Service) queueDelivery(ctx context.Context, tx pgx.Tx, profile, id uuid.UUID, kind string, now time.Time) error {
-	if s.Config.WebPush.Enabled() {
+	if s.QueueWebPush || s.Config.WebPush.Enabled() {
 		var tz string
 		err := tx.QueryRow(ctx, `SELECT timezone FROM profiles WHERE id = $1 AND NOT synthetic
 			AND EXISTS(SELECT 1 FROM push_subscriptions WHERE profile_id = $1)`, profile).Scan(&tz)

@@ -60,7 +60,9 @@ type Notice struct {
 
 type Service struct {
 	platform.Deps
-	Mailer        Mailer            // chosen from the configuration; tests replace it
+	Mailer Mailer // chosen from the configuration; tests replace it
+	// QueueWebPush lets an insert-only service schedule delivery without holding worker keys.
+	QueueWebPush  bool
 	PushTransport http.RoundTripper // tests replace the network, retaining encryption and redirect policy
 }
 

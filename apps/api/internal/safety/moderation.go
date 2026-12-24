@@ -178,6 +178,20 @@ func (s *Service) setSuspended(ctx context.Context, tx pgx.Tx, who uuid.UUID, on
 	if err := chat.LockContact(ctx, tx, who); err != nil {
 		return err
 	}
+	if on {
+		// The grant path takes the same profile lock. Read the grant in a new
+		// statement after waiting so a concurrent promotion cannot be missed.
+		if _, err := tx.Exec(ctx, `SELECT id FROM profiles WHERE id=$1 FOR UPDATE`, who); err != nil {
+			return err
+		}
+		var protected bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM admin_grants WHERE profile_id=$1 AND revoked_at IS NULL)`, who).Scan(&protected); err != nil {
+			return err
+		}
+		if protected {
+			return httpx.Conflict("protected_account", "This account cannot be suspended. Escalate the report for review.")
+		}
+	}
 	rows, err := tx.Query(ctx, `SELECT c.id FROM conversations c JOIN conversation_members m ON m.conversation_id = c.id
 		WHERE m.profile_id = $1 AND m.left_at IS NULL ORDER BY c.id FOR UPDATE OF c`, who)
 	if err != nil {

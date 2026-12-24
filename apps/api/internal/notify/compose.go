@@ -108,3 +108,31 @@ func (s *Service) renderEmail(r recipient, subject string, v emailView) (Email, 
 	return Email{To: r.Email, Subject: oneLine(subject), HTML: h.String(), Text: t.String(),
 		UnsubscribeURL: base + "/v1/unsubscribe/" + r.Token.String()}, nil
 }
+
+// Templates renders the actual messages with no recipient or live unsubscribe token.
+func (s *Service) Templates() ([]Template, error) {
+	r := recipient{}
+	r.HideContent = true
+	items := []pending{{}}
+	out := []Template{}
+	for _, name := range []string{"Welcome", "Private update", "Daily summary"} {
+		var m Email
+		var err error
+		if name == "Welcome" {
+			m, err = s.composeWelcome(r)
+		} else {
+			m, err = s.compose(r, items, name == "Daily summary")
+		}
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, Template{Name: name, Subject: m.Subject, HTML: m.HTML})
+	}
+	return out, nil
+}
+
+type Template struct {
+	Name    string `json:"name"`
+	Subject string `json:"subject"`
+	HTML    string `json:"html"`
+}

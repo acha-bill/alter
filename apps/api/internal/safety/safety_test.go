@@ -297,3 +297,27 @@ func TestReportsAreErasedAfterAYear(t *testing.T) {
 		t.Fatal("kept too long")
 	}
 }
+
+func TestModeratorCannotSuspendAdministrator(t *testing.T) {
+	t.Parallel()
+	e := peopletest.New(t)
+	mod, admin := e.Member(t, "Moderator"), e.Member(t, "Operator")
+	report := uuid.New()
+	e.Exec(t, `UPDATE profiles SET role='moderator' WHERE id=$1`, mod.ID)
+	e.Exec(t, `INSERT INTO admin_grants(profile_id,identity_hash)
+ SELECT id,sha256(convert_to(auth_subject||':'||lower(email),'UTF8')) FROM profiles WHERE id=$1`, admin.ID)
+	e.Exec(t, `INSERT INTO reports(id,subject_id,subject_kind,reason) VALUES ($1,$2,'profile','spam')`, report, admin.ID)
+	path := "/v1/moderation/reports/" + report.String() + "/actions"
+	body := map[string]any{"action": "suspend", "note": "Reported abuse"}
+	res := e.Do(t, mod, "POST", path, body)
+	if res.Status != 409 || res.ErrorCode() != "protected_account" {
+		t.Fatalf("suspension of administrator: %d", res.Status)
+	}
+	if e.Count(t, `SELECT count(*) FROM profiles WHERE id=$1 AND suspended_at IS NULL`, admin.ID) != 1 ||
+		e.Count(t, `SELECT count(*) FROM reports WHERE id=$1 AND state='open'`, report) != 1 ||
+		e.Count(t, `SELECT count(*) FROM moderation_actions WHERE report_id=$1`, report) != 0 {
+		t.Fatal("failed suspension must leave the member, report and decision history unchanged")
+	}
+	e.Exec(t, `UPDATE admin_grants SET revoked_at=now() WHERE profile_id=$1`, admin.ID)
+	testkit.Call[safety.Report](t, e.Env, mod, "POST", path, body, 200)
+}
