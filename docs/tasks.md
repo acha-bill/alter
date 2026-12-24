@@ -111,6 +111,7 @@ Goal: the complete product, running end to end with `docker compose up --build`.
 | [x] V45 | V42 | Rename user-facing surfaces to Say Hi For Me. | Check desktop and mobile branding, app metadata, offline screen, notifications and public policies. |
 | [x] V46 | V43 | Route the site, API, WebSockets and signed files through Cloudflare. Verify every new Google session with Turnstile. | Test session enforcement, private origins, security headers, tunnel, caching, live Google return and WebSocket upgrade. |
 | [x] V47 | V46 | Deploy published stable GitHub releases to Railway using the app Dockerfiles. | Lint both workflows, simulate success and failure, check tag restrictions and production endpoints. |
+| [x] V48 | V47 | Make the notification quiet-hours test reliable before the first release. | Repeat the snooze test three times and run the Go suite. |
 
 ## Needs from the user
 
@@ -190,5 +191,6 @@ Nothing here blocks local building. Each item is needed only before real people 
 | V45 | Verified | Renamed the site, installed app, policies, generated messages and project display names. Internal IDs remain stable. Phone and desktop checks and 234 web tests passed. |
 | V46 | Verified | HTTPS and www redirects work. Cloudflare Tunnel is healthy, with zero public Railway domains. Cloudflare bypasses caching on private routes and limits sign-in requests. Server-side verification checks the JWT session ID, Turnstile hostname and action before member access. The live WebSocket upgraded with 101. Unauthenticated API access returned 401. The full Go suite passed with reduced parallelism, along with Go vet, the web build, lint, type checks and both production and gateway check scripts. The local stack was rebuilt without reseeding. |
 | V47 | Configured | GitHub's tag-only production environment holds a Railway production project token. Both workflows passed actionlint. Eleven offline cases covered service order, exact deployment IDs, failures and site checks. The current site passed health, configuration and anonymous access checks. The first published stable release will exercise the live rollout. |
+| V48 | Verified | Tested a change to quiet hours before advancing the simulated clock, so River's real-time snooze stays in the future. Three consecutive checks, all 31 Go packages and go vet passed. Production code is unchanged. |
 
 The earlier three-screen prototype and its evidence are preserved in commit `b0bf897`.

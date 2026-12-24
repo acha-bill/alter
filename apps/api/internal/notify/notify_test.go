@@ -175,6 +175,26 @@ func TestQuietHoursAndSummary(t *testing.T) {
 	t.Parallel()
 	e := peopletest.New(t)
 	maya := e.Member(t, "Maya")
+	mails := func() int { e.WorkJobs(t); return len(e.Mail.Take()) }
+
+	// Change quiet hours after queuing. River snoozes relative to real time,
+	// so exercise that path before advancing the test clock past the snooze.
+	e.Exec(t, `UPDATE profiles SET timezone = 'UTC' WHERE id = $1`, maya.ID)
+	save(t, e, maya, nil)
+	send(t, e, maya, notice("morning"))
+	now := e.Clock.Now()
+	save(t, e, maya, map[string]any{
+		"quiet_start": now.Add(-time.Hour).Format("15:04"),
+		"quiet_end":   now.Add(time.Hour).Format("15:04"),
+	})
+	if mails() != 0 {
+		t.Fatal("new quiet hours were ignored")
+	}
+	e.Clock.Advance(65 * time.Minute)
+	if mails() != 1 {
+		t.Fatal("the snoozed email never came")
+	}
+
 	loc, _ := time.LoadLocation("America/Toronto")
 	e.Exec(t, `UPDATE profiles SET timezone = 'America/Toronto' WHERE id = $1`, maya.ID)
 	to := func(hour int) { // the next time the clock shows this hour where Maya lives
@@ -185,8 +205,6 @@ func TestQuietHoursAndSummary(t *testing.T) {
 		}
 		e.Clock.Advance(next.Sub(e.Clock.Now()))
 	}
-	mails := func() int { e.WorkJobs(t); return len(e.Mail.Take()) }
-
 	save(t, e, maya, map[string]any{"quiet_start": "22:00", "quiet_end": "07:00"})
 	to(23)
 	send(t, e, maya, notice("night"))
@@ -200,17 +218,6 @@ func TestQuietHoursAndSummary(t *testing.T) {
 	to(7)
 	if mails() != 1 {
 		t.Fatal("the email did not arrive after quiet hours")
-	}
-	// Quiet hours set after the email was queued are honoured too.
-	save(t, e, maya, map[string]any{"quiet_start": "08:00", "quiet_end": "10:00"})
-	send(t, e, maya, notice("morning"))
-	to(9)
-	if mails() != 0 {
-		t.Fatal("new quiet hours were ignored")
-	}
-	to(10)
-	if mails() != 1 {
-		t.Fatal("the snoozed email never came")
 	}
 
 	save(t, e, maya, map[string]any{"email_mode": "summary", "hide_content": false})
