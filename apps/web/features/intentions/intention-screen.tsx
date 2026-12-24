@@ -1,16 +1,15 @@
 'use client'
 
 import Link from 'next/link'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { useState, type ReactNode } from 'react'
 import { Banner, Button, ButtonLink, ConfirmAction, ErrorState, Icon, Loading, Skeleton, useToast } from '@/components'
 import { errorMessage, isApiError } from '@/lib/api/errors'
 import { DiscoveryList } from '@/features/discoveries/discovery-card'
 import { keys } from '@/lib/api/keys'
-import { api, call } from '@/lib/api/client'
-import { ApproachEditor, ApproachSummary } from './approach-editor'
-import { cleanApproach, needsReview, type Approach } from './approach'
+import { ApproachSummary } from './approach-editor'
+import { needsReview } from './approach'
 import { changeIntention, isLimit, useChangeIntention, useDisclosurePreview, useIntention, useIntentionHistory, useMyAgent, type Change, type Intention, type MyAgent } from './api'
 import { CapacityReached } from './capacity'
 import { AgentSays, PageError, PageLoading, Problem, Section, Subpage, useCategory } from './parts'
@@ -64,34 +63,16 @@ function Draft({ intention, agent, onLeaving }: { intention: Intention; agent: M
   const router = useRouter()
   const toast = useToast()
   const { change, obstacle, category } = useSteps(intention, agent)
-  const [changes, setChanges] = useState<Approach>()
-  const invalid = needsReview(changes ?? intention)
-  const save = useMutation({
-    mutationFn: () => call(api.PATCH('/v1/intentions/{id}', {
-      params: { path: { id: intention.id } }, body: cleanApproach(changes!),
-    })),
-    onSuccess: saved => {
-      queries.setQueryData([...keys.intentions, intention.id], saved)
-      void queries.invalidateQueries({ queryKey: [...keys.intentions, 'list'] })
-      setChanges(undefined)
-    },
-  })
-  function activate() {
-    const start = () => change.mutate('activate', { onSuccess: () => toast({ message: `${agent.name} is on the way out.` }) })
-    if (changes) save.mutate(undefined, { onSuccess: start })
-    else start()
-  }
-  const busy = save.isPending || change.isPending
+  const invalid = needsReview(intention)
+  const busy = change.isPending
   return (
     <>
       <Heading intention={intention} label={category?.label} />
-      <AgentSays agent={agent} figure>Here’s what I understood. Add what matters to you before I start looking. I haven’t contacted anyone yet.</AgentSays>
+      <AgentSays agent={agent} figure>Here’s what I understood. Check the details before you send me out. I haven’t contacted anyone yet.</AgentSays>
       <Section title="Who I will look for" className="mt-6" action={<EditLink id={intention.id}>Change this</EditLink>}><Criteria intention={intention} agent={agent} /></Section>
-      <div className="mt-6 space-y-4">
-        <ApproachEditor value={{ ...intention, ...changes }} onChange={setChanges} disabled={busy} />
-        {changes && <Button variant="secondary" disabled={invalid || busy} next="Send my agent out also saves your changes." onClick={() => save.mutate(undefined, { onSuccess: () => toast({ message: 'Draft saved.' }) })}>Save draft changes</Button>}
-        {save.isError && <Problem>{errorMessage(save.error)}</Problem>}
-      </div>
+      <Section title="Matching criteria" action={<Link href={`/intentions/new?draft=${intention.id}`} className="link inline-flex min-h-11 items-center font-bold">Edit criteria</Link>}>
+        {intention.match_questions?.length ? <ApproachSummary value={intention} onboarding /> : <p>I’ll use your goal without extra match questions.</p>}
+      </Section>
       <MayShare category={intention.category} />
       <Section title="What happens next">
         <ol className="relative space-y-5 before:absolute before:top-3 before:bottom-3 before:left-[0.9375rem] before:border-l-2 before:border-dashed before:border-clay-400">
@@ -110,14 +91,13 @@ function Draft({ intention, agent, onLeaving }: { intention: Intention; agent: M
       <div className="mt-10 space-y-5 rounded-xl bg-moss-100 p-5 sm:p-7">
         {obstacle}
         {invalid && <Problem>Check your match questions before starting.</Problem>}
-        {save.isError && <Problem>{errorMessage(save.error)}</Problem>}
         <Button
           size="lg"
           block
           busy={busy}
           disabled={invalid}
           busyLabel="Sending your agent out"
-          onClick={activate}
+          onClick={() => change.mutate('activate', { onSuccess: () => toast({ message: `${agent.name} is on the way out.` }) })}
           next={agent.paused ? `${agent.name} is paused, so this waits until you resume it on the Agent page.` : 'The search starts now. You can pause or cancel it at any time.'}
         >
           Send my agent out
@@ -191,7 +171,7 @@ function Criteria({ intention, agent }: { intention: Intention; agent: MyAgent }
 function MayShare({ category }: { category: string }) {
   const preview = useDisclosurePreview(category)
   return (
-    <Section title="What I may share" action={<Link href="/agent?tab=memories" className="link inline-flex min-h-11 items-center font-bold">Change what I may share</Link>}>
+    <Section title="What I may share" action={<Link href="/settings/sharing" className="link inline-flex min-h-11 items-center font-bold">Change what I may share</Link>}>
       {preview.isPending ? (
         <Loading label="Loading what may be shared"><Skeleton className="h-24 rounded-lg" /></Loading>
       ) : !preview.data ? (

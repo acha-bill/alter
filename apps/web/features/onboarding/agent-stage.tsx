@@ -74,12 +74,12 @@ function Words({ name, children }: { name?: string; children: ReactNode }) {
   )
 }
 
-export function AgentStage({ says }: { says: ReactNode }) {
+export function AgentStage({ says, compact }: { says: ReactNode; compact?: boolean }) {
   const { data: agent } = useAgent()
   const motion = useMoment(says, 'talk', 2000)
   if (!agent) return <div className="absolute inset-0 bg-sea-300" />
   return (
-    <OnboardingStage avatar={agent.avatar_id} accent={agent.accent} motion={motion} alt={`${agent.name}, your agent`}>
+    <OnboardingStage className={compact ? styles.compact : undefined} avatar={agent.avatar_id} accent={agent.accent} motion={motion} alt={`${agent.name}, your agent`}>
       <Words name={agent.name}>{says}</Words>
     </OnboardingStage>
   )

@@ -28,6 +28,8 @@ Keep Step 2 focused on the current action. Ask “What’s your goal?” while t
 
 Questions are optional. Once someone chooses a question, require their own answer and at least one answer they would accept in someone else, or an explicit “Any answer is fine”. Leave both sides unselected at first. Choosing any answer clears specific choices and hides importance and follow-up controls. A blank preference stays incomplete. Explain how preferred answers affect ranking and required answers affect introductions. Every saved answer counts privately. When a member picks a built-in question during onboarding, the guide explains that the agent may ask it if an answer is missing. Only the question may be shared. Custom, reworded and generated questions start private. Preserve saved permissions. Members can change them later in the intention editor. Show a short summary after each question.
 
+Use the same goal and compatibility screens for later intents. A draft from Talk opens with its existing goal and criteria. Save the changes to the same draft and let the member review it before starting the search.
+
 ### Meet the agent
 
 Choose an appearance and name. Review the goal, matching criteria and sharing controls. Members who decide later can finish without starting a search.
@@ -50,7 +52,7 @@ A proposed navigation structure consists of five primary destinations.
 
 ### World
 
-The application's homepage.
+The application’s homepage. “Your World in words” lists only events from the member’s own agent. Keep platform counts and model information out of the World. When an agent is home with a discovery, its map position, status and reply in Talk should agree.
 
 Contains:
 
@@ -65,18 +67,9 @@ Contains:
 
 ### Agent
 
-Private interaction with the personal agent.
+Use Talk for private conversation, new interests, personal context and search drafts. Show what was saved with a way to correct or remove it. Respect “Don’t remember this”. A personal update leaves the current draft intact.
 
-Contains:
-
-- Natural-language conversation.
-- Agent character.
-- Current activity.
-- Instructions.
-- Memory access.
-- Personality settings.
-- Agent customization.
-- Daily summaries.
+Interests lists the member’s interests and how each one can be used. Adding an interest opens Talk. Requests and Look keep their own tabs. Settings → What I share contains the per-intent sharing preview and controls to change or remove saved details.
 
 ### Discoveries
 

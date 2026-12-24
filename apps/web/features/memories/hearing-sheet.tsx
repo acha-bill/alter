@@ -49,7 +49,7 @@ export function HearingSheet({ kinds, agentName, onClose }: { kinds: MemoryCateg
                   {items.length ? <ul className="mt-1.5 space-y-1">{items.map((item) => <li key={item}>“{item}”</li>)}</ul> : <p className="mt-1">{none}</p>}
                 </section>
               ))}
-              <p className="text-[0.9375rem] leading-snug text-bark">Addresses and contact details are never said, whatever a memory is set to.</p>
+              <p className="text-[0.9375rem] leading-snug text-bark">Your agent never shares addresses or contact details.</p>
             </div>
             <Exceptions key={category} category={category} label={label ?? 'this'} kinds={kinds} />
           </>
@@ -78,7 +78,7 @@ function Exceptions({ category, label, kinds }: { category: string; label: strin
   return (
     <section>
       <h3 className="display text-[1.375rem]">Exceptions for “{label}”</h3>
-      <p className="mt-1 mb-3 leading-snug text-bark">An exception applies only to this kind of search and replaces what each memory says. It saves as soon as you tap.</p>
+      <p className="mt-1 mb-3 leading-snug text-bark">An exception overrides your sharing choices for this kind of search only. Changes save as soon as you tap.</p>
       {save.error && <SaveProblem className="mb-3" message={errorMessage(save.error)} />}
       <ul className="divide-y divide-dashed divide-ink/20">
         {kinds.map((kind) => {
@@ -86,7 +86,7 @@ function Exceptions({ category, label, kinds }: { category: string; label: strin
           return (
             <li key={kind} className="py-3">
               <div className="flex items-center justify-between gap-3">
-                <p className="min-w-0 leading-snug"><strong>{kindOf(kind).label}</strong><br /><span className="text-bark">{rule ? `Exception: ${levelOf(rule).label}` : 'As set on each memory'}</span></p>
+                <p className="min-w-0 leading-snug"><strong>{kindOf(kind).label}</strong><br /><span className="text-bark">{rule ? `Exception: ${levelOf(rule).label}` : 'As set on each detail'}</span></p>
                 <Button variant="secondary" aria-expanded={open === kind} onClick={() => setOpen(open === kind ? null : kind)}>{open === kind ? 'Close' : 'Change'}<span className="sr-only"> {kindOf(kind).label}</span></Button>
               </div>
               {open === kind && (
@@ -97,7 +97,7 @@ function Exceptions({ category, label, kinds }: { category: string; label: strin
                     setTapped(value)
                     save.mutate({ kind, level: value === 'none' ? null : value }, { onSettled: () => setTapped(null) })
                   }}
-                  options={[{ value: 'none' as const, label: 'As set on each memory', description: 'No exception.' }, ...[...LEVELS, RESTRICTED].map(({ value, label, means }) => ({ value, label, description: means }))]}
+                  options={[{ value: 'none' as const, label: 'As set on each detail', description: 'No exception.' }, ...[...LEVELS, RESTRICTED].map(({ value, label, means }) => ({ value, label, description: means }))]}
                 />
               )}
             </li>

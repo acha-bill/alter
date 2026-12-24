@@ -4,8 +4,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { expect, it, vi } from 'vitest'
 import type { MatchQuestion } from '@/features/intentions/approach'
 import type { Me } from '@/lib/me'
-import { IntentCriteria } from './criteria'
-import { FlowContext } from './flow'
+import { GoalSetup, IntentCriteria } from './criteria'
+import { finishStep, FlowContext } from './flow'
 import { ShellContext } from './frame'
 import { parseGoal, saveGoal } from './goal'
 import type { Draft } from './intention'
@@ -15,7 +15,10 @@ vi.mock('./flow', async importOriginal => ({
   finishStep: vi.fn().mockResolvedValue({ onboarding_step: 'agent' }),
 }))
 vi.mock('./goal', () => ({ saveGoal: vi.fn(async goal => goal), parseGoal: vi.fn() }))
-vi.mock('./agent-stage', () => ({ GuideStage: ({ says }: { says: string }) => <p>{says}</p> }))
+vi.mock('./agent-stage', () => ({
+  GuideStage: ({ says }: { says: string }) => <p>{says}</p>,
+  AgentStage: ({ says }: { says: string }) => <p>My agent · {says}</p>,
+}))
 
 const askNotice = 'I may ask their agent this question if needed. Your answers stay private.'
 const button = (name: string) => screen.getByRole('button', { name })
@@ -49,6 +52,27 @@ it('explains separate matching profiles and lets a member decide later', async (
   fireEvent.click(button('Decide later'))
   await waitFor(() => expect(next).toHaveBeenCalledWith('look'))
   expect(saveGoal).not.toHaveBeenCalled()
+})
+
+it('uses the member’s own agent and saves a new draft without changing onboarding', async () => {
+  vi.mocked(finishStep).mockClear()
+  const review = vi.fn()
+  const goal: Draft = { part: 'review', text: 'Find a tennis partner', draft: { category: 'sports', objective: 'Find a tennis partner' } }
+  vi.mocked(saveGoal).mockResolvedValueOnce({ ...goal, id: 'draft-id' })
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <main><GoalSetup mode="new" revisionKey="member.new-intent.edit" free state={goal}
+        update={vi.fn()} onBack={vi.fn()} onSaved={review} /></main>
+    </QueryClientProvider>,
+  )
+  expect(screen.getAllByRole('main')).toHaveLength(1)
+  expect(screen.getByText(/My agent · Tell me your answer/)).toBeVisible()
+  expect(screen.getByText(/goes both ways/)).toBeVisible()
+  expect(button('What pace of play do you enjoy?')).toBeVisible()
+  expect(screen.queryByText(/Meet my agent|Decide later|Step 2 of 4/)).toBeNull()
+  fireEvent.click(button('Save and review'))
+  await waitFor(() => expect(review).toHaveBeenCalledWith({ ...goal, id: 'draft-id' }))
+  expect(finishStep).not.toHaveBeenCalled()
 })
 
 it('asks for clarification before showing any matching criteria', async () => {

@@ -32,13 +32,6 @@ export function useMemoryActions() {
         after()
       },
     }),
-    add: useMutation({
-      mutationFn: ({ category, body, visibility }: { category: MemoryCategory; body: string; visibility?: Visibility }) => addMemory(category, body, visibility),
-      onSuccess: (memory) => {
-        client.setQueryData<List>(keys.memories, (list) => list && { items: [memory, ...list.items.filter(({ id }) => id !== memory.id)] })
-        after()
-      },
-    }),
     remove: useMutation({
       mutationFn: (id: string) => removeMemory(id),
       onSuccess: (_, id) => {

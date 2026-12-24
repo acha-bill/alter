@@ -190,7 +190,7 @@ func (a *apply) remember(ctx context.Context, category, key string, p llm.Propos
 	}
 	id, err := a.mem.Remember(ctx, a.tx, a.me, f)
 	if err == memory.ErrFull {
-		return httpx.Conflict("too_many_memories", "My notebook is full. Delete something you no longer need under Memory, then tell me again.")
+		return httpx.Conflict("too_many_memories", "My notebook is full. Remove a detail in Settings under What I share, then tell me again.")
 	}
 	if err != nil {
 		return err
@@ -206,7 +206,7 @@ func (a *apply) remember(ctx context.Context, category, key string, p llm.Propos
 	case memory.AskFirst:
 		a.reply = strings.ReplaceAll(a.reply, llm.StaysPrivate, "I'll ask you before I share it with anyone.")
 	case memory.Shareable:
-		a.reply = strings.ReplaceAll(a.reply, llm.StaysPrivate, "You chose to let me share this. You can change that under Memory.")
+		a.reply = strings.ReplaceAll(a.reply, llm.StaysPrivate, "You chose to let me share this. You can change that in Settings under What I share.")
 	}
 	a.card = stored{Type: "memory", ID: &id}
 	return nil

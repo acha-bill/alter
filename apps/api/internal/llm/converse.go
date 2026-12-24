@@ -137,7 +137,7 @@ func (r *Rules) command(in ConverseInput, text string, v opener, noRemember bool
 	case remindRE.MatchString(text):
 		return r.reminder(in, text, v, now), true
 	case forgetAllRE.MatchString(text):
-		return ConverseResult{Reply: say(v.ack, "To protect you from slips, I don't clear everything from one message. You can delete memories one by one or all together in your notebook, under Memory.")}, true
+		return ConverseResult{Reply: say(v.ack, "To protect you from slips, I don't clear everything from one message. You can remove details one by one in Settings under What I share.")}, true
 	case forgetRE.MatchString(text) && !strings.HasPrefix(strings.ToLower(text), "forget it") && (!question || memoryCueRE.MatchString(text)):
 		what := strings.TrimRight(forgetRE.FindStringSubmatch(text)[1], "?")
 		if in.OpenDraft == nil || memoryCueRE.MatchString(text) || r.onlyInMemory(in, what) {
@@ -288,7 +288,7 @@ func (r *Rules) onlyInMemory(in ConverseInput, what string) bool {
 func (r *Rules) aboutAgent(in ConverseInput, text string, v opener) (ConverseResult, bool) {
 	switch {
 	case privacyAskRE.MatchString(text):
-		return ConverseResult{Reply: say(v.ack, "This conversation is private to you. I use what you tell me to find people, and I share a memory only if you marked it shareable or said yes when I asked. I never share your exact location or contact details. You can see and change each memory under Memory.")}, true
+		return ConverseResult{Reply: say(v.ack, "This conversation is private to you. I use what you tell me to find people, and I share a memory only if you marked it shareable or said yes when I asked. I never share your exact location or contact details. You can change these choices in Settings under What I share.")}, true
 	case aboutAgentRE.MatchString(text):
 		return ConverseResult{Reply: fmt.Sprintf("I'm %s, your agent. I'm software, not a person. I look for people who fit what you want, check the details with their agents, and leave every decision to you.", agentName(in.Persona))}, true
 	case canDoRE.MatchString(text):
@@ -324,6 +324,23 @@ func (r *Rules) route(in ConverseInput, text string, v opener, noRemember bool, 
 	if answer, ok := r.c.islandGuide(text); ok {
 		return ConverseResult{Reply: answer, settled: true}
 	}
+	// A personal update can mention a place or topic without changing the
+	// current search. Availability and other draft answers still go to parse.
+	if !question && !seekRE.MatchString(text) && !hasContact(text) && !wrongRE.MatchString(text) {
+		if note, ok := r.note(strings.TrimRight(text, ".!"), hedgeRE.MatchString(text)); ok &&
+			(note.MemoryCategory == "interests" || note.MemoryCategory == "background" || note.MemoryCategory == "experiences" || note.MemoryCategory == "personality") {
+			if noRemember {
+				return ConverseResult{Reply: say(v.ack, "I won't save that."), settled: true}
+			}
+			props := r.remember(text, in.Memories)
+			if len(props) == 0 {
+				return ConverseResult{Reply: say(v.ack, "I already have that detail."), settled: true}
+			}
+			out := r.noted(props, v)
+			out.settled = true
+			return out
+		}
+	}
 	if r.c.placeExamples[text] != "" {
 		out := r.draftReply(in.Persona.PersonalityID, r.parse(text, nil, now), v)
 		out.settled = true
@@ -342,7 +359,7 @@ func (r *Rules) route(in ConverseInput, text string, v opener, noRemember bool, 
 	}
 	if in.OpenDraft != nil && (!question || editAskRE.MatchString(text)) {
 		if yesRE.MatchString(text) {
-			return ConverseResult{Reply: say(v.ack, "The search starts when you confirm the draft. Check it and tap Start search.")}
+			return ConverseResult{Reply: say(v.ack, "Choose Finish intent setup on the draft to review your goal and compatibility questions. I'll wait for you to start the search.")}
 		}
 		if out, ok := r.draft(in, editText(text), in.OpenDraft, v); ok {
 			return out
@@ -593,7 +610,7 @@ func (r *Rules) recall(in ConverseInput, v opener) ConverseResult {
 		}
 	}
 	if len(sure)+len(maybe) == 0 {
-		return ConverseResult{Reply: say(v.ack, "I don't know anything about you yet. Whatever you tell me goes in your notebook, where you can change or delete it.")}
+		return ConverseResult{Reply: say(v.ack, "I don't know anything about you yet. Tell me something you enjoy, or ask me to remember a detail about you.")}
 	}
 	limit := func(xs []string) string {
 		extra := len(xs) - 6
@@ -654,7 +671,7 @@ func (r *Rules) forget(in ConverseInput, what string, v opener) ConverseResult {
 	}
 	switch len(hits) {
 	case 0:
-		return ConverseResult{Reply: say(v.ack, "I looked, and I don't have a memory about that. Your notebook under Memory shows everything I keep.")}
+		return ConverseResult{Reply: say(v.ack, "I couldn't find that detail. Ask me what I know about you, or tell me what to change.")}
 	case 1:
 		return ConverseResult{Reply: say(v.ack, "I'll delete “"+hits[0].Body+"” from my notebook."), Proposals: []Proposal{{Kind: ProposeForgetMemory, MemoryID: hits[0].ID}}}
 	}
@@ -693,6 +710,8 @@ var noteRules = []noteRule{
 	{"preferences", "", regexp.MustCompile(`(?i)^i (?:really )?(?:don'?t|do not) (?:like|enjoy) (.+)$`), "Doesn't like $1"},
 	{"preferences", "", regexp.MustCompile(`(?i)^i(?:'?m| am) not (?:really )?(?:into|a fan of|keen on) (.+)$`), "Isn't into $1"},
 	{"preferences", "", regexp.MustCompile(`(?i)^i (?:really )?(?:hate|can'?t stand|dislike) (.+)$`), "Dislikes $1"},
+	{"interests", "", regexp.MustCompile(`(?i)^(?:please )?add (.+) to my interests$`), "Interested in $1"},
+	{"interests", "", regexp.MustCompile(`(?i)^my (?:interests?|hobbies) (?:include|are|is) (.+)$`), "Interested in $1"},
 	{"interests", "", regexp.MustCompile(`(?i)^i (?:really |absolutely |also )?(?:love|adore) (.+)$`), "Loves $1"},
 	{"interests", "", regexp.MustCompile(`(?i)^i (?:really |also |do )?(?:like|enjoy) (.+)$`), "Enjoys $1"},
 	{"interests", "", regexp.MustCompile(`(?i)^i(?:'?m| am) (?:really |also )?(?:into|interested in|passionate about|a fan of|a big fan of) (.+)$`), "Interested in $1"},

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { levelOf, LEVELS, timesText, type Memory } from './copy'
 import { withException } from './hearing-sheet'
-import { search } from './memories-panel'
+import { interestsOf } from './interests-panel'
 
 it('says times in as few words as they need', () => {
   expect(timesText([])).toBe('Any time')
@@ -23,10 +23,13 @@ it('replaces and removes one exception, leaving the others', () => {
   expect(withException(one, 'friendship', 'interests', null)).toEqual([other])
 })
 
-it('searches words, groups and privacy without minding accents', () => {
-  const list = [{ id: '1', body: 'Café owner', category: 'background', visibility: 'private' }, { id: '2', body: 'Enjoys tennis', category: 'interests', visibility: 'shareable' }] as Memory[]
-  const ids = (text: string) => search(list, text).map(({ id }) => id)
-  expect(ids('cafe')).toEqual(['1'])
-  expect(ids('interests shareable')).toEqual(['2'])
-  expect(ids('')).toEqual(['1', '2'])
+it('shows interests from onboarding and Talk without exposing unrelated context', () => {
+  const list = [
+    { id: '1', source: 'chat', category: 'background' },
+    { id: '2', source: 'onboarding', category: 'interests', visibility: 'restricted' },
+    { id: '3', source: 'chat', category: 'interests', visibility: 'private' },
+    { id: '4', source: 'onboarding', category: 'availability' },
+  ] as Memory[]
+  expect(interestsOf(list)).toEqual([list[1], list[2]])
+  expect(interestsOf([])).toEqual([])
 })

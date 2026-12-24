@@ -103,7 +103,9 @@ test('save, pass, undo and feedback', async ({ page }) => {
   await check(page, 'discovery-passed')
   await page.getByRole('checkbox', { name: 'Too far away' }).check()
   await page.getByRole('button', { name: 'Save this for next time' }).click()
-  await expect(page.getByText('It is a private memory now')).toBeVisible()
+  await expect(page.getByText('I’ve saved your feedback privately for my next search.')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'What I share' })).toHaveAttribute('href', '/settings/sharing')
+  await expect(page.getByText(/choose “Edit or remove saved details”/)).toBeVisible()
   expect(world.calls.find(({ path }) => path.endsWith('/feedback'))?.body).toEqual({ reasons: ['too_far'] })
   await page.getByRole('button', { name: 'Undo the pass' }).click()
   await expect(page.getByRole('button', { name: 'Ask for an introduction' })).toBeVisible()
@@ -219,19 +221,16 @@ const hide = (send: Send) => send('PATCH', '/me', { discoverable: false }).catch
 /** Writes an intention in the member's own words and stops at the summary. */
 async function describeSearch(page: Page, words: string, kind?: string) {
   await page.goto('/intentions/new')
-  await page.getByLabel('In your own words').fill(words)
-  await page.getByRole('button', { name: 'Continue' }).click()
-  const go = page.getByRole('button', { name: 'Send my agent out' })
-  const skip = page.getByRole('button', { name: /^Skip the questions/ })
-  // The parser may already know the category and go straight to the next question.
+  await page.getByLabel('Tell me in your own words').fill(words)
+  await page.getByRole('button', { name: 'Show matching questions' }).click()
+  const save = page.getByRole('button', { name: 'Save and review' })
   if (kind) {
     const pick = page.getByRole('button', { name: kind, exact: true })
-    await expect(pick.or(go).or(skip).first()).toBeVisible()
+    await expect(pick.or(save).first()).toBeVisible()
     if (await pick.isVisible()) await pick.click()
   }
-  await expect(go.or(skip)).toBeVisible()
-  if (await skip.isVisible()) await skip.click()
-  await expect(go).toBeVisible()
+  await save.click()
+  await expect(page.getByRole('button', { name: 'Send my agent out' })).toBeVisible()
 }
 
 async function needsTestMembers(page: Page) {
@@ -296,7 +295,7 @@ test('with the real services: save, pass, undo, a silent no, a full plan and rep
     await expect(page.getByRole('heading', { name: 'You passed' })).toBeVisible()
     await page.getByRole('checkbox', { name: 'Too far away' }).check()
     await page.getByRole('button', { name: 'Save this for next time' }).click()
-    await expect(page.getByText('It is a private memory now')).toBeVisible()
+    await expect(page.getByText('I’ve saved your feedback privately for my next search.')).toBeVisible()
     await page.getByRole('button', { name: 'Undo the pass' }).click()
     await page.getByRole('button', { name: 'Ask for an introduction' }).click()
     // Wes says no after 20 seconds. That is held for ten minutes, so Wes can undo it, and nothing here may give it away.

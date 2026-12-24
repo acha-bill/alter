@@ -9,7 +9,7 @@ import { dayLabel, whenResets, type About } from './messages'
 import type { Conversation } from './use-conversation'
 
 const MAX = 2000
-const starters = ['Help me make new friends nearby', 'How is it going?', 'What do you know about me?', 'I am free on Saturday mornings']
+const starters = ['I enjoy', 'I’m looking for', 'Remember that']
 
 type Props = {
   agent: Agent
@@ -55,7 +55,7 @@ export function ConversationPanel({ agent, talk, context, about, onContextDone, 
     void history.fetchNextPage().then(() => requestAnimationFrame(() => { element.scrollTop = element.scrollHeight - below }))
   }
   const say = (body: string) => {
-    talk.send(body, true, about)
+    talk.send(body, about)
     onContextDone()
   }
 
@@ -73,7 +73,7 @@ export function ConversationPanel({ agent, talk, context, about, onContextDone, 
                   <ConfirmAction
                     trigger={(open) => <Button variant="quiet" onClick={open}>Clear conversation</Button>}
                     title="Clear this conversation?" danger
-                    consequence={`Every message between you and ${agent.name} is deleted for good. Memories and searches stay. You can delete those on their own pages.`}
+                    consequence={`Every message between you and ${agent.name} is deleted for good. Your interests, saved details and intents stay.`}
                     confirmLabel="Clear conversation" cancelLabel="Keep it"
                     onConfirm={talk.clear}
                   />
@@ -81,12 +81,12 @@ export function ConversationPanel({ agent, talk, context, about, onContextDone, 
               )}
               {!messages.length && !outgoing && (
                 <section className="py-4">
-                  <h2 className="display text-[1.625rem]">Say what you are looking for</h2>
-                  <p className="mt-2 text-bark">This conversation is private. {agent.name} never starts a search or shares anything because of a message alone. It asks you first.</p>
-                  {!spent && (
+                  <h2 className="display text-[1.625rem]">Tell {agent.name} about yourself</h2>
+                  <p className="mt-2 text-bark">Tell {agent.name} what you enjoy, what’s changed in your life or who you’d like to meet. You’ll see what gets saved here and can choose what to share.</p>
+                  {!spent && !context && !talk.text.trim() && (
                     <>
-                      <p className="mt-5 mb-3 font-bold">Tap one to send it, or write your own below</p>
-                      <div className="flex flex-wrap gap-2.5">{starters.map((text) => <Button key={text} variant="secondary" onClick={() => say(text)}>{text}</Button>)}</div>
+                      <p className="mt-5 mb-3 font-bold">Pick a starting point, then finish the sentence</p>
+                      <div className="flex flex-wrap gap-2.5">{starters.map((text) => <Button key={text} variant="secondary" onClick={() => { talk.setText(text + ' '); document.getElementById('to-agent')?.focus() }}>{text}…</Button>)}</div>
                     </>
                   )}
                 </section>
@@ -184,7 +184,7 @@ function Spent({ usage, agent, kept }: { usage: Allowance; agent: Agent; kept: s
       <div className="mx-auto max-w-2xl">
         <h2 className="font-bold">You have used all {usage.limit} messages for now</h2>
         <p className="mt-1 leading-snug">
-          {usage.resets_at ? `You can write again ${whenResets(usage.resets_at)}. ` : ''}{agent.name} carries on with your searches, and your memories and requests still work.{kept && ' We kept what you wrote.'}
+          {usage.resets_at ? `You can write again ${whenResets(usage.resets_at)}. ` : ''}{agent.name} carries on with your searches, and you can still manage interests and requests.{kept && ' We kept what you wrote.'}
         </p>
         <ButtonLink href="/billing" variant="secondary" className="mt-3">See what Premium adds</ButtonLink>
       </div>
@@ -193,8 +193,7 @@ function Spent({ usage, agent, kept }: { usage: Allowance; agent: Agent; kept: s
 }
 
 function Composer({ agent, talk, usage, context, about, onContextDone }: { agent: Agent; talk: Conversation; usage?: Allowance; context?: Context; about?: About; onContextDone: () => void }) {
-  const { text, setText, outgoing } = talk
-  const [offRecord, setOffRecord] = useState(false)
+  const { text, setText, outgoing, offRecord, setOffRecord } = talk
   const field = useRef<HTMLTextAreaElement>(null)
   useLayoutEffect(() => {
     const element = field.current!
@@ -204,9 +203,8 @@ function Composer({ agent, talk, usage, context, about, onContextDone }: { agent
   const submit = (event?: FormEvent) => {
     event?.preventDefault()
     if (text.trim() && !outgoing) {
-      talk.send(text.trim(), !offRecord, about)
+      talk.send(text.trim(), about)
       setText('')
-      setOffRecord(false)
       onContextDone()
     }
     field.current?.focus()
@@ -219,7 +217,7 @@ function Composer({ agent, talk, usage, context, about, onContextDone }: { agent
         <div className="flex items-end gap-2">
           <label htmlFor="to-agent" className="sr-only">Message to {agent.name}</label>
           <textarea
-            id="to-agent" ref={field} rows={1} dir="auto" value={text} maxLength={MAX} placeholder={`Message ${agent.name}`} aria-describedby="to-agent-help"
+            id="to-agent" ref={field} rows={1} dir="auto" value={text} maxLength={MAX} placeholder={`Tell ${agent.name} what’s on your mind`} aria-describedby="to-agent-help"
             onChange={(event) => setText(event.target.value)}
             onKeyDown={(event) => {
               if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || !window.matchMedia('(pointer: fine)').matches) return
@@ -240,7 +238,7 @@ function Composer({ agent, talk, usage, context, about, onContextDone }: { agent
           {left !== null && <span className="text-bark">{left} {left === 1 ? 'message' : 'messages'} left</span>}
         </div>
         <p id="to-agent-help" className={cx('text-[0.9375rem] leading-snug text-bark', !offRecord && 'sr-only')}>
-          {offRecord ? `${agent.name} answers, then leaves it out of memory and later answers. You still see it here until you clear the conversation.` : 'Only you and your agent can read this.'}
+          {offRecord ? `${agent.name} answers without saving a detail or using this in later replies. You still see it here until you clear the conversation.` : 'Only you and your agent can read this.'}
         </p>
         {text.length > MAX - 200 && <p role="status" className="text-right text-[0.875rem] text-bark">{MAX - text.length} characters left</p>}
       </div>

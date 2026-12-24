@@ -1,10 +1,14 @@
 'use client'
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'next/navigation'
 import { Suspense, useState } from 'react'
 import { Button, ButtonLink, cx, EmptyState, ErrorState, Loading, Tabs, useToast } from '@/components'
-import { MemoriesPanel } from '@/features/memories/memories-panel'
+import { useMemories } from '@/features/memories/data'
+import { InterestsPanel } from '@/features/memories/interests-panel'
+import { MemorySheet } from '@/features/memories/memory-sheet'
+import { activityTitle, isOut } from '@/features/world/copy'
+import { useWorldState } from '@/features/world/use-world'
 import { RequestsPanel, useRequests } from '@/features/memories/requests-panel'
 import { api, call } from '@/lib/api/client'
 import { errorMessage } from '@/lib/api/errors'
@@ -20,7 +24,7 @@ import { LookTab, type Edit } from './look-tab'
 import { useMoment } from './puppet'
 import { useConversation } from './use-conversation'
 
-const tabs = ['talk', 'memories', 'requests', 'look'] as const
+const tabs = ['talk', 'interests', 'requests', 'look'] as const
 type TabId = (typeof tabs)[number]
 const isTab = (value: string | null): value is TabId => tabs.includes(value as TabId)
 
@@ -45,11 +49,21 @@ function Home({ agent }: { agent: Agent }) {
   const params = useSearchParams()
   const client = useQueryClient()
   const wanted = params.get('tab')
-  const tab: TabId = isTab(wanted) ? wanted : 'talk'
-  const memory = params.get('memory') ?? undefined
-  const open = (next: TabId, id?: string) => window.history.pushState(null, '', `/agent${next === 'talk' ? '' : `?tab=${next}${id ? `&memory=${id}` : ''}`}`)
+  const tab: TabId = wanted === 'memories' ? 'interests' : isTab(wanted) ? wanted : 'talk'
+  const open = (next: TabId) => window.history.pushState(null, '', next === 'talk' ? '/agent' : `/agent?tab=${next}`)
+  const [detail, setDetail] = useState<string>()
+  const opened = detail ?? params.get('memory')
+  const closeDetail = () => {
+    setDetail(undefined)
+    if (params.has('memory')) window.history.replaceState(null, '', '/agent?tab=interests')
+  }
   const talk = useConversation(agent.id)
   const { context, about } = useArrivalContext(params, agent.name, talk.text, talk.setText)
+  const addInterest = () => {
+    if (!talk.text.trim() && !talk.outgoing) talk.setText('I enjoy ')
+    open('talk')
+    requestAnimationFrame(() => document.getElementById('to-agent')?.focus())
+  }
   const requests = useRequests()
   const [edit, setEdit] = useDraft<Edit>(`${agent.id}.look`)
   // Another device, or the agent itself when asked in chat, may have changed these.
@@ -72,20 +86,28 @@ function Home({ agent }: { agent: Agent }) {
           tab === 'talk' ? '[&>[role=tabpanel]]:flex [&>[role=tabpanel]]:flex-col [&>[role=tabpanel]]:p-0' : 'lg:[&>[role=tabpanel]]:overflow-y-auto',
         )}
         tabs={[
-          { value: 'talk', label: 'Talk', panel: <ConversationPanel agent={agent} talk={talk} context={context} about={about} onContextDone={() => params.size && window.history.replaceState(null, '', '/agent')} onMemory={(id) => open('memories', id)} /> },
-          { value: 'memories', label: 'Memories', panel: <MemoriesPanel agent={agent} opened={memory} onOpened={() => memory && window.history.replaceState(null, '', '/agent?tab=memories')} /> },
+          { value: 'talk', label: 'Talk', panel: <ConversationPanel agent={agent} talk={talk} context={context} about={about} onContextDone={() => params.size && window.history.replaceState(null, '', '/agent')} onMemory={setDetail} /> },
+          { value: 'interests', label: 'Interests', panel: <InterestsPanel agentName={agent.name} onEdit={setDetail} onAdd={addInterest} /> },
           { value: 'requests', label: 'Requests', count: pending, panel: <RequestsPanel agent={agent} /> },
           { value: 'look', label: 'Look', panel: <LookTab agent={agent} edit={edit} onEdit={setEdit} /> },
         ]}
       />
+      {opened && <EditDetail key={opened} id={opened} agentName={agent.name} onClose={closeDetail} />}
     </div>
   )
+}
+
+function EditDetail({ id, agentName, onClose }: { id: string; agentName: string; onClose: () => void }) {
+  const { data: me } = useMe()
+  const details = useMemories()
+  const item = details.data?.items.find((item) => item.id === id)
+  return item ? <MemorySheet memory={item} agentName={agentName} you={me?.first_name ?? 'you'} onClose={onClose} /> : null
 }
 
 /** The agent at home, what it is doing now, and the one switch that stops everything. */
 function Room({ agent, preview, speaking, small, pinned }: { agent: Agent; preview: Edit | null; speaking?: string; small: boolean; pinned: boolean }) {
   const { data: catalog } = useCatalog()
-  const world = useQuery({ queryKey: [...keys.world, 'state'], queryFn: ({ signal }) => call(api.GET('/v1/world', { signal })) })
+  const world = useWorldState()
   const client = useQueryClient()
   const toast = useToast()
   const [reply] = useState(speaking) // what had been said before this page opened
@@ -100,8 +122,10 @@ function Room({ agent, preview, speaking, small, pinned }: { agent: Agent; previ
   })
   const moment = useMoment(speaking ?? 'arrived', speaking && speaking !== reply ? 'talk' : 'greet', 2800, agent.paused ? 'rest' : 'idle')
   const look = preview ?? agent
-  const doing = agent.paused ? 'Resting. It is not looking for anyone.' : world.data?.activity.text ?? (world.isError ? 'We could not check what it is doing.' : 'Checking what it is doing')
-  const away = !agent.paused && world.data && world.data.activity.state !== 'home' && world.data.activity.state !== 'paused'
+  const away = !agent.paused && world.data && isOut(world.data)
+  const doing = agent.paused ? 'Resting. It is not looking for anyone.'
+    : world.data ? away ? world.data.activity.text : activityTitle(world.data)
+      : world.isError ? 'We could not check what it is doing.' : 'Checking what it is doing'
   const { data: me } = useMe()
   return (
     <section

@@ -11,7 +11,8 @@ import { Ask, type Draft } from './intention'
 import { SaveProblem } from '@/features/agent/look-panels'
 import { needsReview } from '@/features/intentions/approach'
 import { MatchQuestionsEditor } from '@/features/intentions/approach-editor'
-import { GuideStage } from './agent-stage'
+import type { Category } from '@/features/intentions/api'
+import { AgentStage, GuideStage } from './agent-stage'
 import { Frame } from './frame'
 
 const openings = [
@@ -25,12 +26,41 @@ const openings = [
 export function IntentCriteria({ fromReview = false }: { fromReview?: boolean }) {
   const { me, goal, writeGoal, go } = useFlow()
   const keep = useKeepMe()
-  const [open, setOpen] = useState<number | null>(null)
   // A review edit survives a reload, but cannot change the plan until saved.
   const [editing, setEditing] = useDraft<Draft>(`${me.id}.review-edit`)
-  const [revision, revise] = useDraft<string>(`${me.id}.goal-edit${fromReview ? '.review' : ''}`)
   const update = fromReview ? setEditing : writeGoal
   const state: Draft = (fromReview ? editing : null) ?? goal ?? { part: 'describe', text: '' }
+  return (
+    <GoalSetup state={state} update={update} free={me.plan === 'free'}
+      revisionKey={`${me.id}.goal-edit${fromReview ? '.review' : ''}`}
+      mode={fromReview ? 'revision' : 'onboarding'}
+      onBack={fromReview ? () => { setEditing(null); go('intention') } : undefined}
+      onSaved={async next => {
+        writeGoal(next)
+        setEditing(null)
+        keep(await finishStep('criteria'))
+        go(fromReview ? 'intention' : 'look')
+      }} />
+  )
+}
+
+type SetupProps = {
+  state: Draft
+  update: (goal: Draft) => void
+  free: boolean
+  revisionKey: string
+  mode: 'onboarding' | 'revision' | 'new'
+  category?: Category
+  onBack?: () => void
+  onSaved: (goal: Draft) => Promise<void> | void
+}
+
+/** Goal and private compatibility checks are identical for first and subsequent intents.
+ * The caller owns the saved draft, navigation and any onboarding checkpoints. */
+export function GoalSetup({ state, update, free, revisionKey, mode, category, onBack, onSaved }: SetupProps) {
+  const [open, setOpen] = useState<number | null>(null)
+  const [revision, revise] = useDraft<string>(revisionKey)
+  const examples = category ? category.examples.map(idea => [idea, idea, category.id] as const) : openings
   const text = revision ?? state.text
   const value = state.draft
   const complete = !!(value?.category && value.objective)
@@ -38,8 +68,8 @@ export function IntentCriteria({ fromReview = false }: { fromReview?: boolean })
   const ready = showing && complete
   const parse = useMutation({
     mutationFn: (answer?: string) => {
-      const category = openings.find(([, idea]) => idea === text.trim())?.[2]
-      return parseGoal({ ...state, category }, answer ?? text.trim(), answer !== undefined)
+      const selected = category?.id ?? openings.find(([, idea]) => idea === text.trim())?.[2]
+      return parseGoal({ ...state, category: selected }, answer ?? text.trim(), answer !== undefined)
     },
     onSuccess: next => {
       update(next)
@@ -49,14 +79,8 @@ export function IntentCriteria({ fromReview = false }: { fromReview?: boolean })
   const save = useMutation({
     mutationFn: async (skip: boolean) => {
       const next: Draft = skip ? { part: 'skip', text: '', id: state.id } : await saveGoal(state)
-      writeGoal(next)
-      setEditing(null)
       revise(null)
-      return finishStep('criteria')
-    },
-    onSuccess: next => {
-      keep(next)
-      go(fromReview ? 'intention' : 'look')
+      await onSaved(next)
     },
   })
   const busy = parse.isPending || save.isPending
@@ -80,27 +104,26 @@ export function IntentCriteria({ fromReview = false }: { fromReview?: boolean })
 
   return (
     <Frame title={title} stageHeight="compact" inlineFooter
-      onBack={editingQuestion ? () => setOpen(null) : fromReview ? () => {
-        setEditing(null)
+      onBack={editingQuestion ? () => setOpen(null) : mode === 'new' && showing ? () => change(state.text) : onBack && (() => {
         revise(null)
-        go('intention')
-      } : undefined}
+        onBack()
+      })}
       part={ready ? 'questions' : showing ? 'clarify' : 'goal'}
-      stage={<GuideStage compact says={prompt} />}
+      stage={mode === 'new' ? <AgentStage compact says={prompt} /> : <GuideStage compact says={prompt} />}
       intro={intro}
       footer={!editingQuestion && <div className="space-y-2">
         <SaveProblem message={save.error ? errorMessage(save.error) : parse.error ? errorMessage(parse.error) : undefined} />
         {incomplete && <p className="text-sm font-bold text-clay-700">Finish or remove incomplete questions to continue.</p>}
         {ready ? <>
           <Button size="lg" block busy={busy} busyLabel="Saving" disabled={incomplete} onClick={() => save.mutate(false)}>
-            {fromReview ? 'Save and review' : 'Meet my agent'}
+            {mode === 'onboarding' ? 'Meet my agent' : 'Save and review'}
           </Button>
         </> : <>
           {!showing && <Button size="lg" block busy={parse.isPending} busyLabel="Reading your goal" disabled={!text.trim() || busy} onClick={() => parse.mutate(undefined)}>
             Show matching questions
           </Button>}
           {complete && <Button block variant="secondary" disabled={busy} onClick={() => { parse.reset(); revise(null) }}>Keep my current goal</Button>}
-          {!state.id && !fromReview && <Button block variant="quiet" busy={save.isPending} busyLabel="Saving" disabled={busy} onClick={() => save.mutate(true)}>Decide later</Button>}
+          {!state.id && mode === 'onboarding' && <Button block variant="quiet" busy={save.isPending} busyLabel="Saving" disabled={busy} onClick={() => save.mutate(true)}>Decide later</Button>}
         </>}
       </div>}
     >
@@ -121,17 +144,18 @@ export function IntentCriteria({ fromReview = false }: { fromReview?: boolean })
           : <p>Try a more specific goal so I can suggest relevant questions.</p>}
       </div> : <fieldset className="min-w-0 space-y-4" disabled={busy}>
         <legend className="sr-only">Describe your intent</legend>
+        {category && <p className="font-bold text-moss-800">{category.label}</p>}
         <TextArea label="Tell me in your own words" rows={2} maxLength={1000} value={text}
           placeholder="I’d like a tennis partner for weekends." onChange={event => change(event.target.value)} />
         <div>
           <p className="mb-2 font-bold text-bark">Try an example</p>
           <div className="flex flex-wrap gap-2">
-            {openings.map(([label, idea]) => <button key={label} type="button" aria-pressed={text === idea}
+            {examples.map(([label, idea]) => <button key={label} type="button" aria-pressed={text === idea}
               className="min-h-11 rounded-full bg-paper px-3.5 py-2 text-[0.9375rem] font-bold ring-1 ring-ink/15 hover:bg-moss-100 aria-pressed:bg-moss-700 aria-pressed:text-paper"
               onClick={() => change(idea)}>{label}</button>)}
           </div>
         </div>
-        {me.plan === 'free' && <p className="text-sm text-bark">Free accounts can run one intent at a time.</p>}
+        {free && <p className="text-sm text-bark">Free accounts can run one intent at a time.</p>}
         {!!value?.match_questions?.length && <p className="text-sm text-bark">Switching to a different kind of connection starts a fresh set of questions.</p>}
       </fieldset>}
     </Frame>

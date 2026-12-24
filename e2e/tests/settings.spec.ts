@@ -213,3 +213,27 @@ test('sharing settings change one detail at a time and recover from errors', asy
   await expect.poll(() => items[0]!.visibility).toBe('shareable')
   expect(items.slice(2).map(item => item.visibility)).toEqual(['ask', 'matching', 'private'])
 })
+
+test('sharing includes interests and details from Talk with their original permissions', async ({ page }) => {
+  await enter(page)
+  const items = [
+    { id: uid(15), category: 'interests', body: 'Loves pottery', visibility: 'matching', source: 'chat' },
+    { id: uid(16), category: 'background', body: 'Teacher', visibility: 'private', source: 'chat' },
+  ]
+  await page.route('**/v1/memories', route => route.fulfill({ json: { items } }))
+  await page.route('**/v1/memories/*', route => {
+    const change = route.request().postDataJSON()
+    expect(change).toEqual({ body: 'Music teacher' })
+    Object.assign(items[1]!, change)
+    return route.fulfill({ json: items[1] })
+  })
+  await page.goto('/settings/sharing')
+  await expect(page.getByRole('switch', { name: /Share pottery/i })).not.toBeChecked()
+  await expect(page.getByRole('link', { name: 'Edit interests' })).toHaveAttribute('href', '/agent?tab=interests')
+  await page.getByText('Edit or remove saved details').click()
+  await page.getByRole('button', { name: /Teacher/ }).click()
+  await page.getByRole('textbox', { name: 'Saved detail' }).fill('Music teacher')
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  await expect(page.getByRole('button', { name: /Music teacher/ })).toBeVisible()
+  expect(items[1]!.visibility).toBe('private')
+})

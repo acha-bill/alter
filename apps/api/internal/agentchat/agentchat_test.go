@@ -119,7 +119,7 @@ func TestChatRespectsTheNotebookLimit(t *testing.T) {
 		t.Fatalf("%d memories", n)
 	}
 	r := say(t, e, m, "I enjoy sailing")
-	if r.Reply.Card != nil || r.Reply.Body != "I couldn't do that. My notebook is full. Delete something you no longer need under Memory, then tell me again." {
+	if r.Reply.Card != nil || r.Reply.Body != "I couldn't do that. My notebook is full. Remove a detail in Settings under What I share, then tell me again." {
 		t.Fatalf("%+v", r.Reply)
 	}
 }
@@ -287,6 +287,25 @@ func draftOf(t *testing.T, e *networktest.Env, m testkit.Member) string {
 		t.Fatal(err)
 	}
 	return s
+}
+
+func TestTalkAddsInterestsAndContextWithoutChangingSearch(t *testing.T) {
+	e := networktest.New(t)
+	m := e.Person(t, "Ana")
+	say(t, e, m, "Find someone to practise Spanish with")
+	before := draftOf(t, e, m)
+	for _, text := range []string{"I enjoy hiking", "Add pottery to my interests", "I'm a teacher"} {
+		r := say(t, e, m, text)
+		if r.Reply.Card == nil || r.Reply.Card.Type != "memory" || draftOf(t, e, m) != before {
+			t.Fatal("expected a saved detail and an unchanged search draft")
+		}
+	}
+	say(t, e, m, "I love painting", body{"remember": false})
+	if e.Count(t, `SELECT count(*) FROM memories WHERE source='chat' AND category='interests'`) != 2 ||
+		e.Count(t, `SELECT count(*) FROM memories WHERE source='chat' AND category='background'`) != 1 ||
+		e.Count(t, `SELECT count(*) FROM memories WHERE visibility='shareable'`) != 0 {
+		t.Fatal("unexpected saved facts or sharing without consent")
+	}
 }
 
 func TestCommandsKeepTheDraftOpen(t *testing.T) {

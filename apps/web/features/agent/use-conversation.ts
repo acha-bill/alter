@@ -23,6 +23,7 @@ export function useConversation(agentId: string) {
   })
   const [held, setHeld] = useDraft<Outgoing>(`${agentId}.sending`)
   const [text, setText] = useDraft<string>(`${agentId}.message`)
+  const [offRecord, setOffRecord] = useDraft<boolean>(`${agentId}.offRecord`)
   /** The reply that has just come in, so it can appear as if spoken. */
   const [fresh, setFresh] = useState<string>()
   const newest = history.data?.pages.flatMap(({ items }) => items) ?? []
@@ -42,6 +43,7 @@ export function useConversation(agentId: string) {
         // Nothing was sent. The words go back to the field, and the page shows when more are allowed.
         setHeld(null)
         setText(sent.body)
+        setOffRecord(!sent.remember || null)
         void client.invalidateQueries({ queryKey })
       } else setHeld({ ...sent, problem: errorMessage(error) })
     },
@@ -63,11 +65,19 @@ export function useConversation(agentId: string) {
     fresh,
     text: text ?? '',
     setText: (value: string) => setText(value || null),
-    send: (body: string, remember: boolean, about?: About) => deliver({ client_id: newId(), body, remember, about, after: newest[0]?.id ?? null }),
+    offRecord: offRecord ?? false,
+    setOffRecord,
+    send: (body: string, about?: About) => {
+      deliver({ client_id: newId(), body, remember: !offRecord, about, after: newest[0]?.id ?? null })
+      setOffRecord(null)
+    },
     retry: () => outgoing && deliver(outgoing),
     /** Puts an undelivered message back in the field. */
     takeBack: () => {
-      if (outgoing) setText(outgoing.body)
+      if (outgoing) {
+        setText(outgoing.body)
+        setOffRecord(!outgoing.remember || null)
+      }
       setHeld(null)
       post.reset()
     },

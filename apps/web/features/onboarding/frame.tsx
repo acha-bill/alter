@@ -33,12 +33,15 @@ type Props = {
 
 /** A picture and one thing to do. Beside each other on a wide screen, above each other on a phone. */
 export function Frame({ title, intro, stage, stageHeight = stage ? 'middle' : 'low', pinned, part, onBack, inlineFooter, footer, children }: Props) {
-  const { screen, back } = useContext(ShellContext)!
-  const goBack = onBack ?? back
+  // Inside the member app the shell already provides a main landmark and navigation.
+  const shell = useContext(ShellContext)
+  const screen = shell?.screen ?? 'criteria'
+  const Body = shell ? 'main' : 'div'
+  const goBack = onBack ?? shell?.back
   const heading = useRef<HTMLHeadingElement>(null)
   const labels = ['About you', 'Your intent', 'Your agent', 'Review']
   const phase = phases[screen]
-  const key = `${screen}/${part ?? ''}`
+  const key = `${shell ? screen : 'new'}/${part ?? ''}`
 
   useEffect(() => {
     // Not on arrival: the page itself has just been announced.
@@ -50,7 +53,7 @@ export function Frame({ title, intro, stage, stageHeight = stage ? 'middle' : 'l
   }, [key])
 
   return (
-    <div className="@container flex min-h-dvh flex-col lg:grid lg:grid-cols-[minmax(0,47fr)_minmax(0,53fr)]">
+    <div className={cx('@container flex flex-col lg:grid lg:grid-cols-[minmax(0,47fr)_minmax(0,53fr)]', shell ? 'min-h-dvh' : 'flex-1')}>
       <div
         className={cx(
           'relative shrink-0 lg:sticky lg:top-0 lg:min-h-dvh lg:self-start',
@@ -68,14 +71,14 @@ export function Frame({ title, intro, stage, stageHeight = stage ? 'middle' : 'l
           ) : <Brand className="bg-paper/95 px-3 shadow-clay" />}
         </div>
       </div>
-      <main className={cx('relative flex min-w-0 flex-1 flex-col bg-cream', !pinned && 'max-lg:-mt-5 max-lg:rounded-t-xl')}>
+      <Body className={cx('relative flex min-w-0 flex-1 flex-col bg-cream', !pinned && 'max-lg:-mt-5 max-lg:rounded-t-xl')}>
         <div className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center px-5 pt-5 sm:px-8 lg:pt-10">
           <div key={key} className={cx('animate-rise [animation-duration:240ms]', footer ? 'pb-4' : 'pb-8')}>
-            <div className="mb-5">
+            {shell ? <div className="mb-5">
               <p className="mb-2 text-sm font-bold text-moss-800">{labels[phase - 1]} · Step {phase} of {labels.length}</p>
               <div className="flex gap-1.5" aria-hidden="true">{labels.map((label, index) =>
                 <span key={label} className={cx('h-1 flex-1 rounded-full', index < phase ? 'bg-moss-600' : 'bg-ink/10')} />)}</div>
-            </div>
+            </div> : <p className="mb-2 text-sm font-bold text-moss-800">New intent</p>}
             <h1 ref={heading} tabIndex={-1} className="display text-[clamp(1.625rem,7.5vw,2rem)] text-moss-900 outline-none sm:text-[2.5rem] lg:text-[2.75rem]">{title}</h1>
             {intro && <div className="mt-3 leading-snug text-bark">{intro}</div>}
             {children && <div className="mt-4">{children}</div>}
@@ -86,7 +89,7 @@ export function Frame({ title, intro, stage, stageHeight = stage ? 'middle' : 'l
             <div className="mx-auto w-full max-w-xl px-5 sm:px-8 lg:pb-3">{footer}</div>
           </div>
         )}
-      </main>
+      </Body>
     </div>
   )
 }
