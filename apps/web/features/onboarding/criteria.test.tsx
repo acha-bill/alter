@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import type { Me } from '@/lib/me'
 import { IntentCriteria } from './criteria'
@@ -63,11 +63,27 @@ it('asks for clarification before showing any matching criteria', async () => {
   expect(saveGoal).not.toHaveBeenCalled()
 })
 
+it('explains compatibility in the main panel before the questions and restores it after editing', () => {
+  setup('dating')
+  const panel = within(screen.getByRole('main'))
+  const heading = panel.getByRole('heading', { level: 1, name: 'What matters in a match?' })
+  const intro = panel.getByText(/goes both ways/)
+  const question = 'What kind of relationship are you looking for?'
+  expect(intro).toBeVisible()
+  expect(intro).toHaveTextContent('Compatibility goes both ways. Your agent checks whether their answers fit what you want and yours fit what they want.')
+  expect(heading).toAppearBefore(intro)
+  expect(intro).toAppearBefore(button(question))
+  expect(screen.getByText('Tell me your answer and what you’d accept. I’ll check both privately.')).toBeVisible()
+  fireEvent.click(button(question))
+  expect(panel.queryByText(/goes both ways/)).toBeNull()
+  fireEvent.click(button('Long-term'))
+  fireEvent.click(button('Done with this question'))
+  expect(panel.getByText(/goes both ways/)).toAppearBefore(button(question))
+})
+
 it('can continue with a goal alone without assigning answers or a tone', async () => {
   const { next } = setup('dating')
-  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('What matters in a match?')
   expect(screen.queryByRole('heading', { name: 'What matters to you?' })).toBeNull()
-  expect(screen.getByText(/use every answer to check the fit both ways. Your answers stay private/)).toBeVisible()
   expect(button('What kind of relationship are you looking for?')).toBeVisible()
   expect(screen.queryByText('Choose a personality')).toBeNull()
   fireEvent.click(button('Meet my agent'))

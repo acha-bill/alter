@@ -64,8 +64,11 @@ export function IntentCriteria({ fromReview = false }: { fromReview?: boolean })
   const editingQuestion = ready && open !== null
   const title = ready ? 'What matters in a match?' : showing ? 'Let’s clarify your goal' : 'What’s your goal?'
   const prompt = ready
-    ? 'I’ll use every answer to check the fit both ways. Your answers stay private.'
+    ? 'Tell me your answer and what you’d accept. I’ll check both privately.'
     : showing ? 'A little more detail will help me pick the right questions.' : 'I can help you find a date, a co-founder or a new friend.'
+  const intro = !showing
+    ? <>An <strong>intent</strong> tells your agent who to look for. You can create several, each with its own matching criteria.</>
+    : ready && !editingQuestion && <><strong>Compatibility</strong> goes both ways. Your agent checks whether their answers fit what you want and yours fit what they want.</>
   const change = (next: string) => {
     parse.reset()
     save.reset()
@@ -81,7 +84,7 @@ export function IntentCriteria({ fromReview = false }: { fromReview?: boolean })
       } : undefined}
       part={ready ? 'questions' : showing ? 'clarify' : 'goal'}
       stage={<GuideStage compact says={prompt} />}
-      intro={!showing && <>An <strong>intent</strong> tells your agent who to look for. You can create several, each with its own matching criteria.</>}
+      intro={intro}
       footer={!editingQuestion && <div className="space-y-2">
         <SaveProblem message={save.error ? errorMessage(save.error) : parse.error ? errorMessage(parse.error) : undefined} />
         {incomplete && <p className="text-sm font-bold text-clay-700">Finish or remove incomplete questions to continue.</p>}
@@ -98,8 +101,8 @@ export function IntentCriteria({ fromReview = false }: { fromReview?: boolean })
         </>}
       </div>}
     >
-      {showing ? <div className="space-y-5">
-        {!editingQuestion && <div className="flex items-center gap-3 border-b border-ink/15 pb-4">
+      {showing ? <div className="space-y-3">
+        {!editingQuestion && <div className="flex items-center gap-3 border-b border-ink/15 pb-3">
           <p className="min-w-0 flex-1 leading-snug text-bark [overflow-wrap:anywhere]">{value?.objective || state.text}</p>
           <button type="button" className="min-h-11 shrink-0 text-sm font-bold text-moss-800 underline underline-offset-4" disabled={busy}
             onClick={() => change(state.text || value?.objective || '')}>Change goal</button>

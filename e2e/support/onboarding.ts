@@ -1,5 +1,9 @@
 import { expect, type Page } from '@playwright/test'
 
+export function compatibilityIntro(page: Page) {
+  return page.getByRole('main').getByText('Compatibility goes both ways. Your agent checks whether their answers fit what you want and yours fit what they want.', { exact: true })
+}
+
 export async function showQuestions(page: Page, goal: { example: string } | { text: string }) {
   const heading = page.getByRole('heading', { level: 1 })
   await expect(heading).toHaveText('What’s your goal?')
@@ -12,6 +16,7 @@ export async function showQuestions(page: Page, goal: { example: string } | { te
   await page.getByRole('button', { name: 'Show matching questions', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Change goal', exact: true })).toBeVisible()
   await expect(heading).toHaveText('What matters in a match?')
+  await expect(compatibilityIntro(page)).toBeVisible()
   await expect(heading).toBeVisible()
   await expect(page.getByText(/Step\s+2\s+of\s+4/)).toBeVisible()
   await expect(page.getByRole('heading', { name: 'What matters to you?' })).toHaveCount(0)

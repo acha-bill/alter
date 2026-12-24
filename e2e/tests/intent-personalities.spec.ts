@@ -2,7 +2,7 @@ import { expect, test } from '../support/fixtures'
 import { enter, apiFor, expectNoSidewaysScroll } from '../support/me'
 import { enter as enterExample } from '../support/discover'
 import { expectAccessible } from '../support/axe'
-import { reviewPlan, showQuestions } from '../support/onboarding'
+import { compatibilityIntro, reviewPlan, showQuestions } from '../support/onboarding'
 
 test.use({ trace: 'off', screenshot: 'off' })
 
@@ -31,12 +31,13 @@ for (const scenario of scenarios) {
     await screen('Tell me about yourself')
     await click('Continue')
     await showQuestions(page, { example: scenario.idea })
-    await expect(page.getByText(/use every answer to check the fit both ways. Your answers stay private/i)).toBeVisible()
+    await expect(page.getByText('Tell me your answer and what you’d accept. I’ll check both privately.')).toBeVisible()
     await expect(page.getByRole('button', { name: scenario.absent })).toHaveCount(0)
     await click(scenario.question)
     const advance = page.getByRole('button', { name: 'Meet my agent' })
     const done = page.getByRole('button', { name: 'Done with this question' })
     await expect(advance).toBeHidden()
+    await expect(compatibilityIntro(page)).toBeHidden()
     await expect(done).toBeDisabled()
     await click(scenario.answer)
     await expect(page.getByText('Preferred · No follow-up', { exact: true })).toBeVisible()
@@ -73,6 +74,7 @@ for (const scenario of scenarios) {
     await expect(page.getByRole('button', { name: 'Edit personality' })).toHaveCount(0)
     await click('Edit intent')
     await screen('What matters in a match?')
+    await expect(compatibilityIntro(page)).toBeVisible()
     await expect(page.getByText(scenario.question, { exact: true })).toBeVisible()
     await click(scenario.question)
     await expect(page.getByRole('button', { name: 'Save and review' })).toBeHidden()
