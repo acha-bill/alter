@@ -1,0 +1,47 @@
+name: Deploy release to Railway
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: github.repository == 'acha-bill/alter' && !github.event.release.prerelease && !github.event.release.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    environment:
+      name: production
+      url: https://sayhiforme.com
+    concurrency:
+      group: railway-production
+      cancel-in-progress: false
+    steps:
+      - name: Check out the exact release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Check rollout behavior without credentials
+        run: bash scripts/test-railway-release.sh
+
+      - name: Install verified Railway CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/railwayapp/cli/releases/download/v5.71.0/railway-v5.71.0-x86_64-unknown-linux-gnu.tar.gz \
+            --output railway.tar.gz
+          echo '856dde75501fc1088065e5d980141ddc2340be81cfcef5ece8cd0e947ff9d709  railway.tar.gz' | sha256sum --check
+          mkdir -p railway-bin
+          tar -xzf railway.tar.gz -C railway-bin railway
+          echo "$RUNNER_TEMP/railway-bin" >> "$GITHUB_PATH"
+
+      - name: Build, deploy and verify the four app services
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: bash scripts/deploy-railway.sh

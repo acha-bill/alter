@@ -4,6 +4,16 @@
 
 The production site is [Say Hi For Me](https://sayhiforme.com). Cloudflare is the public entry point. The Railway project is `sayhiforme`. Supabase handles identity. The project IDs, internal Go module, binary name and local Compose project stay stable across display name changes.
 
+## Publish a release
+
+Choose a tested commit on `master` that includes [the release workflow](../.github/workflows/release.yml). [Publish a GitHub release](https://github.com/acha-bill/alter/releases/new) with a tag such as `v1.0.0`. Pushes, tags alone, drafts and prereleases skip production.
+
+[GitHub Actions](https://github.com/acha-bill/alter/actions/workflows/release.yml) checks out the tagged commit and sends each build directory to Railway. Railway builds the Dockerfiles and rolls out api, worker, web and gateway in order. Each deployment must succeed before the next starts. No Docker Hub push is needed. Postgres, the bucket and the Cloudflare tunnel stay in place. The final checks cover site health, production settings and anonymous access through Cloudflare.
+
+If a step fails, earlier services may already be live. Check the deployment IDs in the run summary and the corresponding Railway logs before retrying. A rerun starts again with api. Run `bash scripts/test-railway-release.sh` locally to simulate the rollout without network access or credentials.
+
+Only tags can use the GitHub `production` environment. To rotate access, create a Railway project token scoped to `sayhiforme` production, replace the environment secret `RAILWAY_TOKEN` in GitHub, then revoke the old token. Application secrets stay on Railway.
+
 ## What only the owner can do
 
 - Open and pay for the Railway, Supabase, Resend, Stripe and OpenAI accounts. Turn on two-step sign-in for each one.
