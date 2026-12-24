@@ -117,6 +117,9 @@ Goal: the complete product, running end to end with `docker compose up --build`.
 | [x] V51 | V50 | Enable the free transactional sender in production. | Verify DNS, a restricted sending key, one approved delivery, and the production email option. |
 | [x] V52 | V51 | Offer one notification action at arrival. Use immediate email if push is unavailable or declined. | Verify permission outcomes, opt-outs, quiet hours and that accepted push suppresses backup email. |
 | [x] V53 | V52 | Send one welcome after setup and use branded HTML for app and account emails. | Check both onboarding paths, duplicate protection, private content, template rendering, sign-up and recovery. |
+| [x] V54 | V53 | Isolated administration console, operator access and audit log. | Verify identity, permissions, audit and private routing. |
+| [x] V55 | V54 | Configure silent World residents through the console. | Verify seeding, rendering, controls and exclusion from social activity. |
+| [x] V56 | V54 | Administer members, moderation, notifications and service health. | Verify actions and reporting against synthetic data. |
 
 ## Needs from the user
 
@@ -201,5 +204,8 @@ Nothing here blocks local building. Each item is needed only before real people 
 | V51 | Verified | Cloudflare DNS verifies the dedicated Resend sender. The key is limited to sending from that domain and stored only on api and worker. Resend reported the single approved test delivered. The web app exposes email preferences. Tracking is off. |
 | V52 | Verified locally | One notification action opens the World after the browser decision. Tested device registration and removal, no repeated prompt, quiet hours, unsubscribes, suppressed duplicates, and delivery to Mailpit after denial. All 266 web tests and 20 focused phone and desktop checks passed. No release. |
 | V53 | Verified locally | Google and password signups share the same first-completion hook. Both onboarding paths delivered one HTML and plain-text welcome to Mailpit. Verified hidden fallback content, duplicate suppression, 10 Auth templates, 38 browser checks, 7 smoke checks and 266 web tests. Chat privacy passed after removing an optional HTML meta tag. The database timing check passed in isolation. Hosted Auth templates and production remain unchanged. |
+| V54 | Verified | Provisioned first verified operator once. Both private services passed Railway readiness. Cloudflare Access redirected anonymous console and API requests. The member site returned 404. Synthetic signed sessions exercised the production grants. Live owner MFA enrollment remains personal. |
+| V55 | Verified | Ten resident configurations, revision and visibility checks, 88 World tests, and real browser save, pause, reload and audit checks against a disposable database. Deployed member API and web from the isolated branch. |
+| V56 | Verified | Restricted-role service tests and member protection regressions passed. Five UI tests, 14 phone and desktop checks and 12 offline release cases passed. No live delivery or member mutation used for testing. |
 
 The earlier three-screen prototype and its evidence are preserved in commit `b0bf897`.

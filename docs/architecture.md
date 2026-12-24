@@ -4,6 +4,12 @@
 
 One command runs the complete product: `docker compose up --build`, then open http://localhost:8088.
 
+## Administration
+
+The [console](administration.md) has its own web build, Go entry point and [private contract](../contracts/admin.md). Cloudflare Access and the tunnel protect its hostname. A restricted PostgreSQL role checks the verified profile grant on every request. Member sessions and moderation privileges cannot enter the console. Operator mutations and their audit records commit together. Only the offline setup job receives migration credentials.
+
+The member World receives a projection of active scenery through the existing read endpoint. It omits administrative names and notes. The renderer uses deterministic public routes and UTC timing. Scenery never joins a social table, conversation, introduction, presence count, notification or inference job.
+
 ## Services
 
 | Service | Role | Local host port |
