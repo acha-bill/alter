@@ -6,7 +6,7 @@ import type { Me } from '@/lib/me'
 import { IntentCriteria } from './criteria'
 import { FlowContext } from './flow'
 import { ShellContext } from './frame'
-import { saveGoal } from './goal'
+import { parseGoal, saveGoal } from './goal'
 import type { Draft } from './intention'
 
 vi.mock('./flow', async importOriginal => ({
@@ -40,16 +40,34 @@ function setup(category?: string) {
 
 it('explains separate matching profiles and lets a member decide later', async () => {
   const { next } = setup()
-  expect(screen.getByText(/one intent can be active at a time/)).toHaveTextContent('each with its own matching profile')
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('What’s your goal?')
+  expect(screen.getByText(/You can create several, each with its own matching criteria/)).toBeVisible()
+  expect(screen.getByText('Free accounts can run one intent at a time.')).toBeVisible()
   expect(button('Show matching questions')).toBeDisabled()
   fireEvent.click(button('Decide later'))
   await waitFor(() => expect(next).toHaveBeenCalledWith('look'))
   expect(saveGoal).not.toHaveBeenCalled()
 })
 
+it('asks for clarification before showing any matching criteria', async () => {
+  vi.mocked(parseGoal).mockResolvedValueOnce({
+    part: 'review', text: 'Someone to build with', draft: {}, understood: false,
+    question: { field: 'category', text: 'What would you like to build?', choices: [{ label: 'A business', value: 'entrepreneurship' }] },
+  })
+  setup()
+  fireEvent.change(screen.getByRole('textbox', { name: 'Tell me in your own words' }), { target: { value: 'Someone to build with' } })
+  fireEvent.click(button('Show matching questions'))
+  expect(await screen.findByRole('heading', { level: 1, name: 'Let’s clarify your goal' })).toBeVisible()
+  expect(button('A business')).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Meet my agent' })).toBeNull()
+  expect(saveGoal).not.toHaveBeenCalled()
+})
+
 it('can continue with a goal alone without assigning answers or a tone', async () => {
   const { next } = setup('dating')
-  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Who would be a good match?')
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('What matters in a match?')
+  expect(screen.queryByRole('heading', { name: 'What matters to you?' })).toBeNull()
+  expect(screen.getByText(/use every answer to check the fit both ways. Your answers stay private/)).toBeVisible()
   expect(button('What kind of relationship are you looking for?')).toBeVisible()
   expect(screen.queryByText('Choose a personality')).toBeNull()
   fireEvent.click(button('Meet my agent'))
@@ -59,16 +77,23 @@ it('can continue with a goal alone without assigning answers or a tone', async (
 
 it('supports complementary roles and resets follow-up permission on edits', () => {
   const { patch } = setup('entrepreneurship')
-  const proceed = button('Meet my agent')
+  const done = () => button('Done with this question')
   expect(screen.queryByText(/kind of relationship/)).toBeNull()
   const question = 'Which part of the business would you lead?'
   fireEvent.click(button(question))
-  expect(proceed).toBeDisabled()
+  expect(screen.queryByRole('button', { name: 'Meet my agent' })).toBeNull()
+  expect(done()).toBeDisabled()
   fireEvent.click(button('Engineering'))
+  expect(screen.getByText('Preferred · No follow-up')).toBeVisible()
+  expect(screen.queryByRole('radio', { name: 'Required' })).toBeNull()
+  const settings = screen.getByRole('button', { name: /Match settings/ })
+  fireEvent.click(settings)
+  expect(screen.getByRole('radio', { name: 'Keep private' })).toBeChecked()
   fireEvent.click(screen.getByRole('radio', { name: 'Required' }))
-  expect(proceed).toBeDisabled()
+  expect(done()).toBeDisabled()
   fireEvent.click(screen.getByRole('checkbox', { name: 'Sales' }))
-  expect(proceed).toBeEnabled()
+  expect(done()).toBeEnabled()
+  expect(screen.queryByRole('button', { name: 'Meet my agent' })).toBeNull()
   expect(patch).toHaveBeenLastCalledWith(expect.objectContaining({
     match_questions: [{ question, answer: 'Engineering', acceptable: ['Sales'], required: true, ask: false }],
   }))
@@ -77,6 +102,21 @@ it('supports complementary roles and resets follow-up permission on edits', () =
   fireEvent.click(button('Edit question'))
   fireEvent.change(screen.getByRole('textbox', { name: 'Your question' }), { target: { value: 'What role do you prefer?' } })
   expect(ask).not.toBeChecked()
+})
+
+it('restores the next action when a question is closed, removed or completed', () => {
+  setup('dating')
+  const question = 'What kind of relationship are you looking for?'
+  fireEvent.click(button(question))
+  fireEvent.click(button(question))
+  expect(button('Meet my agent')).toBeDisabled()
+  fireEvent.click(button(question))
+  fireEvent.click(button('Remove question 1'))
+  expect(button('Meet my agent')).toBeEnabled()
+  fireEvent.click(button(question))
+  fireEvent.click(button('Long-term'))
+  fireEvent.click(button('Done with this question'))
+  expect(button('Meet my agent')).toBeEnabled()
 })
 
 it('protects pending saves against extra clicks and edits', async () => {

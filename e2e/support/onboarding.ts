@@ -1,15 +1,20 @@
 import { expect, type Page } from '@playwright/test'
 
 export async function showQuestions(page: Page, goal: { example: string } | { text: string }) {
-  const heading = page.getByRole('heading', { level: 1, name: 'Who would be a good match?' })
+  const heading = page.getByRole('heading', { level: 1 })
+  await expect(heading).toHaveText('What’s your goal?')
   await expect(heading).toBeVisible()
+  await expect(page.getByText(/Step\s+2\s+of\s+4/)).toBeVisible()
   const input = page.getByLabel('Tell me in your own words')
   if ('text' in goal) await input.fill(goal.text)
   else await page.getByRole('button', { name: goal.example, exact: true }).click()
   await expect(input).not.toHaveValue('')
   await page.getByRole('button', { name: 'Show matching questions', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Change goal', exact: true })).toBeVisible()
+  await expect(heading).toHaveText('What matters in a match?')
   await expect(heading).toBeVisible()
+  await expect(page.getByText(/Step\s+2\s+of\s+4/)).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'What matters to you?' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Choose a personality' })).toHaveCount(0)
 }
 

@@ -57,10 +57,10 @@ export function OnboardingStage({ avatar, accent, motion, alt, aside = 'left', s
   )
 }
 
-export function GuideStage({ says, opening }: { says: ReactNode; opening?: boolean }) {
+export function GuideStage({ says, opening, compact }: { says: ReactNode; opening?: boolean; compact?: boolean }) {
   const motion = useMoment(says, opening ? 'greet' : 'talk', 1800)
   return (
-    <OnboardingStage avatar="moss" accent="default" motion={motion} alt="Pip, your guide" opening={opening}>
+    <OnboardingStage className={compact ? styles.compact : undefined} avatar="moss" accent="default" motion={motion} alt="Pip, your guide" opening={opening}>
       <Words name={opening ? undefined : 'Pip'}>{says}</Words>
     </OnboardingStage>
   )

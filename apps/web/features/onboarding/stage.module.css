@@ -56,6 +56,18 @@
   margin-bottom: clamp(1rem, 6svh, 3.5rem);
 }
 
+@media (width < 64rem) {
+  @container (width >= 18rem) {
+    .compact {
+      padding-top: max(3.25rem, calc(env(safe-area-inset-top) + 3rem));
+      padding-bottom: 2rem;
+    }
+
+    .compact .slot { flex-basis: 38%; }
+    .compact .speech { margin-bottom: 0; }
+  }
+}
+
 /* Large text needs the whole row. Let both rows grow with the content. */
 @container (width < 18rem) {
   .stage {

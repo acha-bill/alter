@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { Button, TextArea } from '@/components'
 import { useDraft } from '@/features/agent/draft'
@@ -13,35 +14,18 @@ import { MatchQuestionsEditor } from '@/features/intentions/approach-editor'
 import { GuideStage } from './agent-stage'
 import { Frame } from './frame'
 
-const guidance: Record<string, string> = {
-  dating: 'Would you want a date who’s looking for the same kind of relationship?',
-  entrepreneurship: 'You might want a co-founder whose strengths complement yours.',
-  professional_networking: 'What could you and a new contact offer each other?',
-  mentorship: 'What would make a mentoring session worth your time?',
-  friendship: 'Would you rather meet a friend one on one or in a group?',
-  sports: 'Would you enjoy playing with someone more competitive?',
-  travel: 'A travel partner can love the same city and want a different pace.',
-  entertainment: 'What would you both look forward to doing on a night out?',
-  community: 'What kind of gathering would help you feel at home?',
-  learning: 'How would you like to practise together?',
-  parenthood: 'What would make it easy to meet another parent?',
-  creative_collaboration: 'What kind of project would you want to take on together?',
-  fitness: 'How often would you want to train with a partner?',
-  volunteering: 'Is this a one-off event or a regular commitment?',
-  shared_activities: 'What would make an outing work for both of you?',
-}
-
 const openings = [
-  ['Make friends', 'Find a friend to explore local cafés and go for a walk on Saturday mornings', 'friendship'],
-  ['Find a relationship', 'Find someone interested in a serious relationship', 'dating'],
-  ['Learn together', 'Find someone to practise Spanish with online after work', 'learning'],
-  ['Build something', 'Meet a co-founder who wants to build an app for independent artists', 'entrepreneurship'],
-  ['Find a mentor', 'Find a product design mentor who can give me feedback on my portfolio', 'mentorship'],
+  ['Friends', 'Find a friend to explore local cafés and go for a walk on Saturday mornings', 'friendship'],
+  ['Dating', 'Find someone interested in a serious relationship', 'dating'],
+  ['Learning', 'Find someone to practise Spanish with online after work', 'learning'],
+  ['Co-founders', 'Meet a co-founder who wants to build an app for independent artists', 'entrepreneurship'],
+  ['Mentors', 'Find a product design mentor who can give me feedback on my portfolio', 'mentorship'],
 ] as const
 
 export function IntentCriteria({ fromReview = false }: { fromReview?: boolean }) {
   const { me, goal, writeGoal, go } = useFlow()
   const keep = useKeepMe()
+  const [open, setOpen] = useState<number | null>(null)
   // A review edit survives a reload, but cannot change the plan until saved.
   const [editing, setEditing] = useDraft<Draft>(`${me.id}.review-edit`)
   const [revision, revise] = useDraft<string>(`${me.id}.goal-edit${fromReview ? '.review' : ''}`)
@@ -77,9 +61,11 @@ export function IntentCriteria({ fromReview = false }: { fromReview?: boolean })
   })
   const busy = parse.isPending || save.isPending
   const incomplete = ready && needsReview(value)
+  const editingQuestion = ready && open !== null
+  const title = ready ? 'What matters in a match?' : showing ? 'Let’s clarify your goal' : 'What’s your goal?'
   const prompt = ready
-    ? guidance[value.category!] ?? 'Which details would make a first meeting worthwhile?'
-    : 'You might want a date who shares your interests and a co-founder who brings different skills.'
+    ? 'I’ll use every answer to check the fit both ways. Your answers stay private.'
+    : showing ? 'A little more detail will help me pick the right questions.' : 'I can help you find a date, a co-founder or a new friend.'
   const change = (next: string) => {
     parse.reset()
     save.reset()
@@ -87,22 +73,19 @@ export function IntentCriteria({ fromReview = false }: { fromReview?: boolean })
   }
 
   return (
-    <Frame title="Who would be a good match?" inlineFooter
-      onBack={fromReview ? () => {
+    <Frame title={title} stageHeight="compact" inlineFooter
+      onBack={editingQuestion ? () => setOpen(null) : fromReview ? () => {
         setEditing(null)
         revise(null)
         go('intention')
       } : undefined}
       part={ready ? 'questions' : showing ? 'clarify' : 'goal'}
-      stage={<GuideStage says={prompt} />}
-      intro={ready
-        ? 'Each intent has its own matching profile. You can set different criteria for each one.'
-        : <>An <strong>intent</strong> is a goal for your agent. You can create several, each with its own matching profile and criteria.{me.plan === 'free' && ' On Free, one intent can be active at a time.'}</>}
-      footer={<div className="space-y-2">
+      stage={<GuideStage compact says={prompt} />}
+      intro={!showing && <>An <strong>intent</strong> tells your agent who to look for. You can create several, each with its own matching criteria.</>}
+      footer={!editingQuestion && <div className="space-y-2">
         <SaveProblem message={save.error ? errorMessage(save.error) : parse.error ? errorMessage(parse.error) : undefined} />
         {incomplete && <p className="text-sm font-bold text-clay-700">Finish or remove incomplete questions to continue.</p>}
         {ready ? <>
-          {!value.match_questions?.length && <p className="text-sm text-bark">You can continue with just your goal and add questions later.</p>}
           <Button size="lg" block busy={busy} busyLabel="Saving" disabled={incomplete} onClick={() => save.mutate(false)}>
             {fromReview ? 'Save and review' : 'Meet my agent'}
           </Button>
@@ -116,16 +99,14 @@ export function IntentCriteria({ fromReview = false }: { fromReview?: boolean })
       </div>}
     >
       {showing ? <div className="space-y-5">
-        <div className="rounded-lg bg-moss-100 px-4 py-3 text-moss-900">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="font-bold">Your intent</h2>
-            <Button variant="quiet" className="-mr-3" disabled={busy} onClick={() => change(state.text || value?.objective || '')}>Change goal</Button>
-          </div>
-          <p className="leading-snug [overflow-wrap:anywhere]">{value?.objective || state.text}</p>
-        </div>
+        {!editingQuestion && <div className="flex items-center gap-3 border-b border-ink/15 pb-4">
+          <p className="min-w-0 flex-1 leading-snug text-bark [overflow-wrap:anywhere]">{value?.objective || state.text}</p>
+          <button type="button" className="min-h-11 shrink-0 text-sm font-bold text-moss-800 underline underline-offset-4" disabled={busy}
+            onClick={() => change(state.text || value?.objective || '')}>Change goal</button>
+        </div>}
         {ready ? <fieldset className="min-w-0" disabled={busy}>
           <legend className="sr-only">Private match questions</legend>
-          <MatchQuestionsEditor value={value} guided onChange={match_questions => {
+          <MatchQuestionsEditor value={value} guided={{ open, setOpen }} onChange={match_questions => {
             save.reset()
             update({ ...state, draft: { ...value, match_questions } })
           }} />
@@ -134,16 +115,17 @@ export function IntentCriteria({ fromReview = false }: { fromReview?: boolean })
           : <p>Try a more specific goal so I can suggest relevant questions.</p>}
       </div> : <fieldset className="min-w-0 space-y-4" disabled={busy}>
         <legend className="sr-only">Describe your intent</legend>
-        <TextArea label="Tell me in your own words" rows={3} maxLength={1000} value={text}
-          placeholder="I’d love to meet someone for a Saturday walk and coffee." onChange={event => change(event.target.value)} />
+        <TextArea label="Tell me in your own words" rows={2} maxLength={1000} value={text}
+          placeholder="I’d like a tennis partner for weekends." onChange={event => change(event.target.value)} />
         <div>
-          <p className="mb-2 font-bold text-bark">Or start with an example</p>
-          <div className="flex flex-wrap gap-2.5">
+          <p className="mb-2 font-bold text-bark">Try an example</p>
+          <div className="flex flex-wrap gap-2">
             {openings.map(([label, idea]) => <button key={label} type="button" aria-pressed={text === idea}
-              className="min-h-12 rounded-full bg-paper px-4 py-2 font-bold shadow-clay ring-1 ring-ink/15 hover:bg-moss-100 aria-pressed:bg-moss-700 aria-pressed:text-paper"
+              className="min-h-11 rounded-full bg-paper px-3.5 py-2 text-[0.9375rem] font-bold ring-1 ring-ink/15 hover:bg-moss-100 aria-pressed:bg-moss-700 aria-pressed:text-paper"
               onClick={() => change(idea)}>{label}</button>)}
           </div>
         </div>
+        {me.plan === 'free' && <p className="text-sm text-bark">Free accounts can run one intent at a time.</p>}
         {!!value?.match_questions?.length && <p className="text-sm text-bark">Switching to a different kind of connection starts a fresh set of questions.</p>}
       </fieldset>}
     </Frame>

@@ -17,7 +17,7 @@ type Props = {
   /** Pip guides the member until they choose their own agent. */
   stage?: ReactNode
   /** How much of a phone the picture takes. */
-  stageHeight?: 'low' | 'middle' | 'high'
+  stageHeight?: 'compact' | 'low' | 'middle' | 'high'
   /** Keeps the picture in view on a phone while the choices scroll. */
   pinned?: boolean
   /** Changes whenever the panel becomes a different screen, so it is announced and starts at the top. */
@@ -54,7 +54,7 @@ export function Frame({ title, intro, stage, stageHeight = stage ? 'middle' : 'l
       <div
         className={cx(
           'relative shrink-0 lg:sticky lg:top-0 lg:min-h-dvh lg:self-start',
-          { low: 'min-h-[clamp(232px,36svh,368px)]', middle: 'min-h-[clamp(248px,38svh,384px)]', high: 'min-h-[clamp(264px,43svh,456px)]' }[stageHeight],
+          { compact: 'min-h-[clamp(200px,26svh,252px)]', low: 'min-h-[clamp(232px,36svh,368px)]', middle: 'min-h-[clamp(248px,38svh,384px)]', high: 'min-h-[clamp(264px,43svh,456px)]' }[stageHeight],
           pinned && screen !== 'name' && '@min-[22rem]:[@media(min-height:48rem)_and_(max-width:63.99rem)]:sticky max-lg:top-0 max-lg:z-20',
         )}
       >

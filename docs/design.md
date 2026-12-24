@@ -24,6 +24,8 @@ A member can add a short headline for introductions and groups, interests, avail
 
 Explain that an intent is a goal with its own matching profile. Members can save several. Free allows one active intent at a time. Let the member describe a goal, edit an example or decide later. Show their goal alongside relevant questions and offer a way to write their own. A co-founder might bring complementary skills. A date might want the same kind of relationship.
 
+Keep Step 2 focused on the current action. Ask “What’s your goal?” while the member describes an intent and “What matters in a match?” when they choose questions. Keep the goal available to edit. Open one question at a time, with a single action to finish it. Show whether the answer is preferred or required and whether follow-up is allowed under Match settings.
+
 Separate the member’s answer from the answers they would accept in someone else. Explain how preferred answers affect ranking and required answers affect introductions. Every saved answer counts privately. If an answer is missing, the member can permit a follow-up. Only the question may be shared. Show a short summary after each question.
 
 ### Meet the agent
