@@ -80,6 +80,7 @@ func (s *Service) Routes(r httpx.Router) {
 }
 
 func (s *Service) Workers(w *river.Workers) {
+	river.AddWorker(w, river.WorkFunc(s.welcome))
 	river.AddWorker(w, river.WorkFunc(s.push))
 	river.AddWorker(w, river.WorkFunc(s.email))
 	river.AddWorker(w, river.WorkFunc(s.digest))

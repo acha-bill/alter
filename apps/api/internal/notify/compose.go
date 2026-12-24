@@ -29,6 +29,23 @@ type emailView struct {
 	SettingsURL, StopURL    string
 }
 
+// composeWelcome is independent of onboarding progress. A member may have an
+// active search, a draft, or no intent yet when this message reaches them.
+func (s *Service) composeWelcome(r recipient) (Email, error) {
+	return s.renderEmail(r, "Welcome to Say Hi For Me", emailView{
+		Preview: "Your agent can make the first introduction. You decide who to meet.",
+		Heading: "Welcome to your World",
+		Intro:   "Maybe you’d like a friend for Sunday coffee or a co-founder for your next project. Your agent can start the conversation for you.",
+		Items: []emailItem{
+			{Title: "Set or refine your intent", Body: "An intent tells your agent who you’d like to meet and what matters to you."},
+			{Title: "Let your agent say hi", Body: "Once you start a search, your agent talks to other agents and suggests introductions based on what you have in common."},
+			{Title: "Choose who to meet", Body: "A private chat opens only if you both say yes."},
+		},
+		Button: "Open my World", ButtonURL: s.Config.PublicURL + "/world",
+		Why: "You received this welcome email because you created a Say Hi For Me account.",
+	})
+}
+
 // compose writes the email. With hidden content it names nobody and nothing, and
 // its link does not say what kind of thing is waiting.
 func (s *Service) compose(r recipient, items []pending, digest bool) (Email, error) {
@@ -36,8 +53,7 @@ func (s *Service) compose(r recipient, items []pending, digest bool) (Email, err
 	inbox := base + "/notifications"
 	v := emailView{
 		Button: "Open Say Hi For Me", ButtonURL: inbox,
-		Why:         "Say Hi For Me sends email when a notification can’t reach your devices.",
-		SettingsURL: base + "/settings/notifications", StopURL: base + "/unsubscribe/" + r.Token.String(),
+		Why: "You received this email because none of your devices could receive a notification from Say Hi For Me.",
 	}
 	updates := "1 update"
 	if len(items) != 1 {
@@ -48,13 +64,12 @@ func (s *Service) compose(r recipient, items []pending, digest bool) (Email, err
 	case digest:
 		subject = "Your daily summary: " + updates
 		v.Heading = "Your daily summary"
-		v.Intro = "Here is what is waiting for you on Say Hi For Me."
-		if r.HideContent {
-			v.Intro = "You have " + updates + " waiting on Say Hi For Me."
-		}
+		v.Intro = "You have " + updates + " waiting in your inbox."
+		v.Button = "Open my inbox"
 	case r.HideContent:
 		v.Heading = "You have an update"
-		v.Intro = "Something new is waiting for you on Say Hi For Me."
+		v.Intro = "Open your inbox to see what’s new."
+		v.Button = "Open my inbox"
 	default:
 		v.Heading = items[0].Title
 		v.Intro = items[0].Body
@@ -65,7 +80,7 @@ func (s *Service) compose(r recipient, items []pending, digest bool) (Email, err
 	}
 	v.Preview = v.Intro
 	if r.HideContent {
-		v.Intro += " We leave the details out of email because your settings keep them private."
+		v.Intro += " Your settings keep the details out of email."
 	} else if !digest && items[0].Sensitive {
 		v.Preview = "Open Say Hi For Me to read it."
 	} else if digest {
@@ -76,6 +91,13 @@ func (s *Service) compose(r recipient, items []pending, digest bool) (Email, err
 			v.Items = append(v.Items, emailItem{Title: fmt.Sprintf("And %d more on Say Hi For Me", more), URL: inbox})
 		}
 	}
+	return s.renderEmail(r, subject, v)
+}
+
+func (s *Service) renderEmail(r recipient, subject string, v emailView) (Email, error) {
+	base := s.Config.PublicURL
+	v.SettingsURL = base + "/settings/notifications"
+	v.StopURL = base + "/unsubscribe/" + r.Token.String()
 	var h, t bytes.Buffer
 	if err := htmlEmail.Execute(&h, v); err != nil {
 		return Email{}, err

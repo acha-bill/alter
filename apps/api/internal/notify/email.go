@@ -33,9 +33,10 @@ type digestArgs struct {
 
 func (digestArgs) Kind() string { return "notify.digest" }
 
-func (s *Service) queueEmail(ctx context.Context, tx pgx.Tx, profile, id uuid.UUID, kind string, now time.Time) error {
+// emailSettings returns disabled preferences if the member cannot receive email.
+func (s *Service) emailSettings(ctx context.Context, tx pgx.Tx, profile uuid.UUID) (Preferences, *time.Location, error) {
 	if s.Config.Email.Disabled {
-		return nil
+		return Preferences{}, nil, nil
 	}
 	var tz string
 	var needsPreferences bool
@@ -45,19 +46,24 @@ func (s *Service) queueEmail(ctx context.Context, tx pgx.Tx, profile, id uuid.UU
 		WHERE p.id = $1 AND NOT p.synthetic AND p.email_verified_at IS NOT NULL
 			AND p.suspended_at IS NULL AND p.deleted_at IS NULL`, profile).Scan(&tz, &needsPreferences)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
+		return Preferences{}, nil, nil
 	}
 	if err != nil {
-		return err
+		return Preferences{}, nil, err
 	}
 	if needsPreferences {
-		// The first fallback needs a stable unsubscribe token. A concurrent settings change wins.
+		// The first email needs a stable unsubscribe token. A concurrent settings change wins.
 		if _, err := tx.Exec(ctx, `INSERT INTO notification_preferences (profile_id) VALUES ($1)
 			ON CONFLICT (profile_id) DO NOTHING`, profile); err != nil {
-			return err
+			return Preferences{}, nil, err
 		}
 	}
 	p, err := loadPreferences(ctx, tx, profile)
+	return p, zone(tz), err
+}
+
+func (s *Service) queueEmail(ctx context.Context, tx pgx.Tx, profile, id uuid.UUID, kind string, now time.Time) error {
+	p, loc, err := s.emailSettings(ctx, tx, profile)
 	if err != nil || !p.EmailEnabled || slices.Contains(p.MutedKinds, kind) {
 		return err
 	}
@@ -65,9 +71,9 @@ func (s *Service) queueEmail(ctx context.Context, tx pgx.Tx, profile, id uuid.UU
 		return err
 	}
 	if p.EmailMode == "summary" {
-		return s.queueDigest(ctx, tx, profile, p.nextDigest(now, zone(tz)))
+		return s.queueDigest(ctx, tx, profile, p.nextDigest(now, loc))
 	}
-	_, err = s.Jobs.InsertTx(ctx, tx, emailArgs{id}, &river.InsertOpts{ScheduledAt: p.afterQuiet(now, zone(tz)), MaxAttempts: emailAttempts})
+	_, err = s.Jobs.InsertTx(ctx, tx, emailArgs{id}, &river.InsertOpts{ScheduledAt: p.afterQuiet(now, loc), MaxAttempts: emailAttempts})
 	return err
 }
 

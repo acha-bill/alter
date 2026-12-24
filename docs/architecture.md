@@ -16,13 +16,14 @@ One command runs the complete product: `docker compose up --build`, then open ht
 | `db` | Official PostgreSQL 17 with PostGIS added, because the PostGIS image has no Apple silicon build | 127.0.0.1:55432 |
 | `auth` | `supabase/gotrue`, the same server Supabase Auth hosts. Stores only credentials, in schema `auth` | internal |
 | `storage` | MinIO built from its last release, standing in for Railway Buckets. Local use only | internal |
+| `auth-templates` | Serves the local account email templates to GoTrue on a private network. | internal |
 | `mail` | Mailpit. Catches every local email | 127.0.0.1:8026 |
 
 Ports 3000, 3127, 3306, 3307, 5000 and 7000 are in use on the development machine. Do not bind them. Do not touch containers outside the `alter` compose project.
 
 In production, Cloudflare proxies `sayhiforme.com` and `www.sayhiforme.com` to a private Railway gateway through an outbound Cloudflare Tunnel. The gateway redirects www to the canonical host. It routes browser Auth calls, signed uploads and downloads, REST, WebSockets and web pages. Railway services have no public domains. See [operations](operations.md) for routing and deployment.
 
-Supabase manages credentials. Railway runs PostGIS, the private file bucket, API, worker, web, gateway and tunnel connector. Notifications stay in the app. The Google callback removes the one-use code from browser history before loading Turnstile. The API validates the signed Supabase JWT and the Turnstile response before recording a session ID. Both REST and WebSocket access check that ID before creating or loading a member. A refreshed token with the same session ID retains access.
+Supabase manages credentials. Railway runs PostGIS, the private file bucket, API, worker, web, gateway and tunnel connector. Notifications stay in the inbox. The worker tries registered devices first and falls back to email when none accepts the alert. The first completed onboarding transaction also queues a single welcome email for eligible members. The Google callback removes the one-use code from browser history before loading Turnstile. The API validates the signed Supabase JWT and the Turnstile response before recording a session ID. Both REST and WebSocket access check that ID before creating or loading a member. A refreshed token with the same session ID retains access.
 
 In Compose, `PUBLIC_AUTH_URL` selects a hosted Auth origin for the browser, API and worker together. The browser uses a publishable key and scopes sessions to the project host. The API derives the issuer, signing key URL and admin endpoint from the origin. A hosted project cannot use the local signing secret. Google sign-in uses a tab-scoped PKCE verifier and the same Supabase session as password sign-in. The Google client secret stays in Supabase. The project owns credentials. Profiles, messages and agent data stay in Say Hi For Me’s own PostgreSQL database.
 

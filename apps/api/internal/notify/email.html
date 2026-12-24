@@ -5,37 +5,61 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
 <meta name="supported-color-schemes" content="light">
-<title>{{.Heading}}</title>
+<title>Say Hi For Me</title>
+<style>
+  @media only screen and (max-width:480px) {
+    .frame { padding:16px 10px !important; }
+    .content { padding:24px 20px !important; }
+    .heading { font-size:27px !important; line-height:33px !important; }
+    .action { width:100% !important; }
+    .footer a { display:block !important; padding:7px 0 !important; }
+  }
+</style>
 </head>
-<body style="margin:0;padding:0;background-color:#f8efdc;color:#222b1c;font-family:'Atkinson Hyperlegible Next','Atkinson Hyperlegible',Verdana,Arial,sans-serif;">
-<div style="display:none;max-height:0;overflow:hidden;">{{.Preview}}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f8efdc;">
-<tr><td align="center" style="padding:32px 16px;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
-<tr><td style="padding:0 8px 20px;font-family:'Cooper Black',Georgia,serif;font-size:28px;line-height:1.2;color:#3f522b;">Say Hi For Me</td></tr>
-<tr><td style="background-color:#fffaef;border:1px solid #ebdfc4;border-top:6px solid #526837;border-radius:22px;padding:32px 28px;">
-<h1 style="margin:0 0 14px;font-size:24px;line-height:1.3;font-weight:700;color:#222b1c;">{{.Heading}}</h1>
-<p style="margin:0 0 24px;font-size:17px;line-height:1.6;color:#222b1c;">{{.Intro}}</p>
+<body style="margin:0;padding:0;background-color:#f8efdc;color:#222b1c;font-family:'Atkinson Hyperlegible Next',Arial,sans-serif;">
+<div aria-hidden="true" style="display:none;max-height:0;overflow:hidden;mso-hide:all;">{{.Preview}}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f8efdc">
+<tr><td align="center" class="frame" style="padding:32px 16px;">
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px;table-layout:fixed;">
+<tr><td align="center" style="padding:0 0 20px;font-family:'Cooper Black',Georgia,serif;font-size:27px;line-height:34px;font-weight:bold;color:#3f522b;">Say Hi For Me</td></tr>
+<tr><td bgcolor="#fffaef" style="border:1px solid #ebdfc4;border-radius:22px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="table-layout:fixed;">
+<tr><td>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" aria-hidden="true">
+<tr>
+<td width="55%" bgcolor="#526837" height="8" style="border-radius:22px 0 0 0;font-size:0;line-height:0;">&nbsp;</td>
+<td width="25%" bgcolor="#e8b04a" height="8" style="font-size:0;line-height:0;">&nbsp;</td>
+<td width="20%" bgcolor="#b05a3e" height="8" style="border-radius:0 22px 0 0;font-size:0;line-height:0;">&nbsp;</td>
+</tr>
+</table>
+</td></tr>
+<tr><td class="content" style="padding:32px 36px 36px;font-family:'Atkinson Hyperlegible Next',Arial,sans-serif;overflow-wrap:anywhere;word-break:break-word;">
+<h1 class="heading" style="margin:0 0 12px;font-family:'Cooper Black',Georgia,serif;font-size:32px;line-height:39px;font-weight:bold;color:#222b1c;">{{.Heading}}</h1>
+{{- if .Intro}}
+<p style="margin:0 0 24px;font-size:17px;line-height:26px;color:#222b1c;">{{.Intro}}</p>
+{{- end}}
 {{- if .Items}}
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="table-layout:fixed;">
 {{- range .Items}}
-<tr><td style="padding:16px 0;border-top:1px solid #ebdfc4;">
-<a href="{{.URL}}" style="font-size:17px;line-height:1.4;font-weight:700;color:#97472e;text-decoration:underline;">{{.Title}}</a>
+<tr><td style="padding:16px 0 20px;border-top:1px solid #ebdfc4;font-family:'Atkinson Hyperlegible Next',Arial,sans-serif;overflow-wrap:anywhere;word-break:break-word;">
+<h2 style="margin:0;font-size:18px;line-height:24px;font-weight:bold;color:#3f522b;">{{if .URL}}<a href="{{.URL}}" style="color:#97472e;text-decoration:underline;">{{.Title}}</a>{{else}}{{.Title}}{{end}}</h2>
 {{- if .Body}}
-<p style="margin:6px 0 0;font-size:16px;line-height:1.55;color:#55593f;">{{.Body}}</p>
+<p style="margin:4px 0 0;font-size:16px;line-height:24px;color:#55593f;">{{.Body}}</p>
 {{- end}}
 </td></tr>
 {{- end}}
 </table>
 {{- end}}
-<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="background-color:#97472e;border-radius:999px;">
-<a href="{{.ButtonURL}}" style="display:inline-block;padding:15px 30px;font-size:17px;line-height:1.2;font-weight:700;color:#ffffff;text-decoration:none;">{{.Button}}</a>
+<table role="presentation" class="action" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="#97472e" style="border-radius:999px;mso-padding-alt:15px 26px;">
+<a href="{{.ButtonURL}}" style="display:block;padding:15px 26px;font-family:'Atkinson Hyperlegible Next',Arial,sans-serif;font-size:17px;line-height:22px;font-weight:bold;color:#ffffff;text-decoration:none;">{{.Button}}</a>
 </td></tr></table>
 </td></tr>
-<tr><td style="padding:22px 8px 0;font-size:14px;line-height:1.6;color:#55593f;">
-{{.Why}}<br>
-<a href="{{.SettingsURL}}" style="color:#3f522b;text-decoration:underline;">Change what we send</a> &nbsp;·&nbsp;
-<a href="{{.StopURL}}" style="color:#3f522b;text-decoration:underline;">Stop all emails</a>
+</table>
+</td></tr>
+<tr><td align="center" class="footer" style="padding:20px 10px 0;font-family:'Atkinson Hyperlegible Next',Arial,sans-serif;font-size:14px;line-height:21px;color:#55593f;">
+<p style="margin:0 0 6px;">{{.Why}}</p>
+<a href="{{.SettingsURL}}" style="display:inline-block;padding:6px 10px;color:#3f522b;text-decoration:underline;">Notification settings</a>
+<a href="{{.StopURL}}" style="display:inline-block;padding:6px 10px;color:#3f522b;text-decoration:underline;">Unsubscribe from notification emails</a>
 </td></tr>
 </table>
 </td></tr>

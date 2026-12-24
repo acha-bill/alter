@@ -27,6 +27,8 @@ type Service struct {
 	Plan func(ctx context.Context, q db.Querier, profile uuid.UUID) (string, error)
 	// Note keeps a fact the member gave as a memory. An empty body forgets it.
 	Note func(ctx context.Context, tx pgx.Tx, profile uuid.UUID, category, key, body string) error
+	// Welcome queues the welcome email in the first completed setup transaction.
+	Welcome func(ctx context.Context, tx pgx.Tx, profile uuid.UUID) error
 	// Seen counts a visit, which GET /v1/me stands for. Optional.
 	Seen func(ctx context.Context, q db.Querier, profile uuid.UUID) error
 }

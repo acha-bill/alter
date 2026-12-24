@@ -189,9 +189,17 @@ After that, Supabase allows 30 emails an hour. Raise the limit before you invite
 
 Say Hi For Me's tables are not in Supabase. A Supabase backup holds only sign-ins.
 
+### Account email templates
+
+The local Auth service reads the HTML in [infra/auth/templates](../infra/auth/templates) from its private template server. Run `go test infra/auth/templates_test.go` from the repo root to check links, codes and subjects. Mailpit captures local deliveries.
+
+Hosted Supabase Auth manages its own templates separately from Railway. For a hosted rollout, check [custom SMTP requirements](https://supabase.com/changelog/46599-changes-to-email-template-customisation-on-free-tier) first. Use the [Auth email template editor](https://supabase.com/docs/guides/auth/auth-email-templates) to install the corresponding HTML files and subjects from `compose.yaml`. Confirm signup, recovery, email change, magic link, invite and reauthentication each use the matching template. Security notices for password, email and linked identity changes have separate switches. Test confirmation and password recovery with a controlled address. Keep click tracking off so it cannot rewrite single-use links.
+
 ## Background notifications
 
 Set the same `WEB_PUSH_PUBLIC_KEY`, `WEB_PUSH_PRIVATE_KEY` and `WEB_PUSH_SUBJECT` on api and worker. Generate a P-256 VAPID pair for each environment. Use unpadded base64url, a 65-byte uncompressed public key, a 32-byte private key and an HTTPS contact URL. Keep the private key out of web, images and logs. Rotating it requires members to reconnect their browsers.
+
+When onboarding first finishes, the worker sends one welcome email to the verified member, including members who signed in with Google or skipped their first search. It respects email opt-outs and quiet hours. Completing setup again does not send another welcome. There is no backfill. The welcome, immediate alerts and daily summaries use the same HTML and plain-text layouts. All count toward the sender quota.
 
 At the end of onboarding, **Enable notifications** requests browser permission on supported devices. Members can also register devices from Notifications or Settings → Notifications. On iOS, first add the site to the Home Screen and launch it there. A generic alert opens the signed-in inbox. API responses and private content stay out of the offline cache. Signing out removes the corresponding device registrations.
 
@@ -201,7 +209,7 @@ For [Cloudflare Email Sending](https://developers.cloudflare.com/email-service/p
 
 ## Resend
 
-Production uses Resend Free for backup notifications. Its [transactional quota](https://resend.com/docs/knowledge-base/account-quotas-and-limits) is 100 emails per UTC day and 3,000 per month. Monitor usage before inviting more members. The inbox and Web Push remain available if the provider refuses mail.
+Production uses Resend Free for welcome emails and backup notifications. Its [transactional quota](https://resend.com/docs/knowledge-base/account-quotas-and-limits) is 100 emails per UTC day and 3,000 per month. Monitor usage before inviting more members. The inbox and Web Push remain available if the provider refuses mail.
 
 1. Keep `notify.sayhiforme.com` verified. Cloudflare hosts the DKIM, return-path and DMARC records. Keep the mail CNAMEs DNS-only.
 2. Leave open and click tracking off.

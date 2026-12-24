@@ -1,14 +1,21 @@
-{{.Heading}}
+Say Hi For Me
 
+{{.Heading}}
+{{if .Intro}}
 {{.Intro}}
-{{range .Items}}
+{{end}}{{range .Items}}
 * {{.Title}}{{if .Body}}
-  {{.Body}}{{end}}
-  {{.URL}}
+  {{.Body}}{{end}}{{if .URL}}
+  {{.URL}}{{end}}
 {{end}}
-{{.Button}}: {{.ButtonURL}}
+{{.Button}}
+{{.ButtonURL}}
 
 --
 {{.Why}}
-Change what we send: {{.SettingsURL}}
-Stop all emails: {{.StopURL}}
+
+Notification settings
+{{.SettingsURL}}
+
+Unsubscribe from notification emails
+{{.StopURL}}

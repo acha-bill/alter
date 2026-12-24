@@ -77,8 +77,14 @@ func (s *Service) completeStep(ctx context.Context, r *http.Request) (any, error
 				return httpx.Conflict("step_not_ready", need.message)
 			}
 		}
-		_, err := tx.Exec(ctx, `UPDATE profiles SET onboarding_step = $2, updated_at = $3 WHERE id = $1`,
-			me.ID, steps[current+1], s.Clock())
-		return err
+		next := steps[current+1]
+		if _, err := tx.Exec(ctx, `UPDATE profiles SET onboarding_step = $2, updated_at = $3 WHERE id = $1`,
+			me.ID, next, s.Clock()); err != nil {
+			return err
+		}
+		if next == "done" && s.Welcome != nil {
+			return s.Welcome(ctx, tx, me.ID)
+		}
+		return nil
 	})
 }

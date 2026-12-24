@@ -138,8 +138,27 @@ services:
       db: {condition: service_healthy}
     restart: "no"
 
+  # GoTrue fetches template bodies over HTTP. Only auth shares this network.
+  auth-templates:
+    image: busybox:1.37.0
+    command: [httpd, -f, -p, "8080", -h, /srv]
+    user: "65534:65534"
+    networks: [auth-mail]
+    volumes: ["./infra/auth/templates:/srv:ro"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/confirmation.html"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    mem_limit: 16m
+
   auth:
     image: supabase/gotrue:v2.186.0
+    networks: [default, auth-mail]
     environment:
       GOTRUE_API_HOST: 0.0.0.0
       GOTRUE_API_PORT: 9999
@@ -167,6 +186,30 @@ services:
       GOTRUE_MAILER_URLPATHS_RECOVERY: /auth/v1/verify
       GOTRUE_MAILER_URLPATHS_INVITE: /auth/v1/verify
       GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE: /auth/v1/verify
+      GOTRUE_MAILER_TEMPLATES_CONFIRMATION: http://auth-templates:8080/confirmation.html
+      GOTRUE_MAILER_TEMPLATES_RECOVERY: http://auth-templates:8080/recovery.html
+      GOTRUE_MAILER_TEMPLATES_EMAIL_CHANGE: http://auth-templates:8080/email_change.html
+      GOTRUE_MAILER_TEMPLATES_INVITE: http://auth-templates:8080/invite.html
+      GOTRUE_MAILER_TEMPLATES_MAGIC_LINK: http://auth-templates:8080/magic_link.html
+      GOTRUE_MAILER_TEMPLATES_REAUTHENTICATION: http://auth-templates:8080/reauthentication.html
+      GOTRUE_MAILER_SUBJECTS_CONFIRMATION: Confirm your email for Say Hi For Me
+      GOTRUE_MAILER_SUBJECTS_RECOVERY: Reset your Say Hi For Me password
+      GOTRUE_MAILER_SUBJECTS_EMAIL_CHANGE: Confirm your email change for Say Hi For Me
+      GOTRUE_MAILER_SUBJECTS_INVITE: You’re invited to Say Hi For Me
+      GOTRUE_MAILER_SUBJECTS_MAGIC_LINK: Your Say Hi For Me sign-in link
+      GOTRUE_MAILER_SUBJECTS_REAUTHENTICATION: Your Say Hi For Me verification code
+      GOTRUE_MAILER_NOTIFICATIONS_PASSWORD_CHANGED_ENABLED: "true"
+      GOTRUE_MAILER_NOTIFICATIONS_EMAIL_CHANGED_ENABLED: "true"
+      GOTRUE_MAILER_NOTIFICATIONS_IDENTITY_LINKED_ENABLED: "true"
+      GOTRUE_MAILER_NOTIFICATIONS_IDENTITY_UNLINKED_ENABLED: "true"
+      GOTRUE_MAILER_TEMPLATES_PASSWORD_CHANGED_NOTIFICATION: http://auth-templates:8080/password_changed_notification.html
+      GOTRUE_MAILER_TEMPLATES_EMAIL_CHANGED_NOTIFICATION: http://auth-templates:8080/email_changed_notification.html
+      GOTRUE_MAILER_TEMPLATES_IDENTITY_LINKED_NOTIFICATION: http://auth-templates:8080/identity_linked_notification.html
+      GOTRUE_MAILER_TEMPLATES_IDENTITY_UNLINKED_NOTIFICATION: http://auth-templates:8080/identity_unlinked_notification.html
+      GOTRUE_MAILER_SUBJECTS_PASSWORD_CHANGED_NOTIFICATION: Your Say Hi For Me password changed
+      GOTRUE_MAILER_SUBJECTS_EMAIL_CHANGED_NOTIFICATION: Your Say Hi For Me email changed
+      GOTRUE_MAILER_SUBJECTS_IDENTITY_LINKED_NOTIFICATION: A sign-in method was added to Say Hi For Me
+      GOTRUE_MAILER_SUBJECTS_IDENTITY_UNLINKED_NOTIFICATION: A sign-in method was removed from Say Hi For Me
       GOTRUE_PASSWORD_MIN_LENGTH: 10
       GOTRUE_SMTP_HOST: mail
       GOTRUE_SMTP_PORT: 1025
@@ -177,6 +220,7 @@ services:
     depends_on:
       migrate: {condition: service_completed_successfully}
       mail: {condition: service_healthy}
+      auth-templates: {condition: service_healthy}
     healthcheck:
       test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:9999/health"]
       interval: 5s
@@ -237,6 +281,10 @@ services:
       retries: 10
     restart: unless-stopped
     mem_limit: 64m
+
+networks:
+  auth-mail:
+    internal: true
 
 volumes:
   db-data:

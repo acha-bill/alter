@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expectAccessible } from '../support/axe'
 import { expect, test } from '../support/fixtures'
-import { expectPrivateNotification } from '../support/mail'
+import { expectAppMail } from '../support/mail'
 import { apiFor, enter, expectNoSidewaysScroll, shot } from '../support/me'
 import { reviewPlan, showQuestions } from '../support/onboarding'
 
@@ -25,7 +25,7 @@ async function giveName(page: Page, name = 'Sam') {
 
 test('from a new account to the first search', async ({ page }) => {
   test.setTimeout(150_000)
-  await enter(page)
+  const member = await enter(page)
 
   await heading(page, 'What should I call you?')
   await expect(page.getByText(/Hi, I’m Pip/)).toBeVisible()
@@ -110,6 +110,7 @@ test('from a new account to the first search', async ({ page }) => {
   await check(page, '19-arrival')
   await tap(page, 'Enable notifications')
   await expect(page).toHaveURL(/\/world$/)
+  await expectAppMail(page.request, member.email, 'welcome')
   await page.goto('/settings/profile')
   await expect(page.getByLabel('One line about you')).toHaveValue(headline)
   await page.goto('/settings/sharing')
@@ -180,7 +181,8 @@ test('skipping everything still leads to an agent', async ({ page }) => {
   expect((await api('GET', '/v1/intentions')).items).toEqual([])
   const reminder = 'Private test reminder'
   await api('POST', '/v1/reminders', { body: reminder, due_at: new Date(Date.now() + 3000).toISOString() })
-  await expectPrivateNotification(page.request, member.email, reminder)
+  await expectAppMail(page.request, member.email, 'welcome')
+  await expectAppMail(page.request, member.email, 'notification', reminder)
   await page.goto('/notifications')
   await expect(page.getByRole('heading', { level: 1, name: 'Notifications' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Enable notifications' })).toHaveCount(0)

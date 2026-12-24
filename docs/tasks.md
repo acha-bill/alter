@@ -116,6 +116,7 @@ Goal: the complete product, running end to end with `docker compose up --build`.
 | [x] V50 | V49 | Offer private push alerts for background updates and fall back to opted-in email. | Exercise device consent and removal, quiet hours, provider failures, privacy and the PWA worker. |
 | [x] V51 | V50 | Enable the free transactional sender in production. | Verify DNS, a restricted sending key, one approved delivery, and the production email option. |
 | [x] V52 | V51 | Offer one notification action at arrival. Use immediate email if push is unavailable or declined. | Verify permission outcomes, opt-outs, quiet hours and that accepted push suppresses backup email. |
+| [x] V53 | V52 | Send one welcome after setup and use branded HTML for app and account emails. | Check both onboarding paths, duplicate protection, private content, template rendering, sign-up and recovery. |
 
 ## Needs from the user
 
@@ -199,5 +200,6 @@ Nothing here blocks local building. Each item is needed only before real people 
 | V50 | Verified | [v0.1.1](https://github.com/acha-bill/alter/actions/runs/51634980007) deployed all four services. A synthetic account in an isolated database and a real River job delivered an encrypted alert to a fresh Chrome profile on the live site. No duplicate email was queued. Six browser checks, 250 web tests and 31 Go packages passed. Account exports exclude device credentials. Deletion removes them immediately. |
 | V51 | Verified | Cloudflare DNS verifies the dedicated Resend sender. The key is limited to sending from that domain and stored only on api and worker. Resend reported the single approved test delivered. The web app exposes email preferences. Tracking is off. |
 | V52 | Verified locally | One notification action opens the World after the browser decision. Tested device registration and removal, no repeated prompt, quiet hours, unsubscribes, suppressed duplicates, and delivery to Mailpit after denial. All 266 web tests and 20 focused phone and desktop checks passed. No release. |
+| V53 | Verified locally | Google and password signups share the same first-completion hook. Both onboarding paths delivered one HTML and plain-text welcome to Mailpit. Verified hidden fallback content, duplicate suppression, 10 Auth templates, 38 browser checks, 7 smoke checks and 266 web tests. Chat privacy passed after removing an optional HTML meta tag. The database timing check passed in isolation. Hosted Auth templates and production remain unchanged. |
 
 The earlier three-screen prototype and its evidence are preserved in commit `b0bf897`.

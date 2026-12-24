@@ -36,6 +36,7 @@ func Modules(d platform.Deps) []platform.Module {
 	notices := notify.New(d)
 	bills := billing.New(d, plans, events, notices)
 	people, memories, agents, accounts := member(d, cat, plans, bills, events)
+	people.Welcome = notices.QueueWelcome
 	chats := chat.New(d, people, events)
 	groups := group.New(d, cat, people, chats, notices, events)
 	activities := plan.New(d, cat, chats, notices, memories, engine, events)

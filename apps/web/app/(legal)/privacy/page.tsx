@@ -26,6 +26,7 @@ export default function Page() {
         <p>If you <Link className="link" href="/terms#community-guidelines">report a problem</Link>, moderators can review what you submit. The report doesn’t show your name to the moderator, but the details you write could identify you.</p>
       </Clause>
       <Clause title="Notifications">
+        <p>When you finish setting up your agent, we send a welcome email with tips for getting started.</p>
         <p>If you allow notifications on a device, we store the delivery address and encryption keys your browser provides. Your browser’s notification service delivers an alert that leaves out names, messages and match details. Open your inbox to see the update.</p>
         <p>If none of your devices can receive a notification, we use Cloudflare or Resend to email you instead. Email backup is on by default. You can hide details in these emails, pause alerts during quiet hours or turn off email backup in <Link className="link" href="/settings/notifications">Notifications</Link>.</p>
       </Clause>

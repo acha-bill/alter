@@ -6,6 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 check_go() {
+  go test infra/auth/templates_test.go
   docker compose up -d --wait db
   (
     cd apps/api
