@@ -9,7 +9,7 @@ import { AgentChats } from '@/features/world/conversations'
 import { PLACES } from '@/features/world/copy'
 import { useWorldConversations } from '@/features/world/use-world'
 import { useMe } from '@/lib/me'
-import { nextLook } from '@/features/intentions/words'
+import { moment, nextLook } from '@/features/intentions/words'
 import { useDiscoveries, type View } from './api'
 import { DiscoveryList } from './discovery-card'
 import { allowanceSentence, usedUp, views } from './words'
@@ -41,13 +41,17 @@ function Chats() {
 function AgentChatsLink() {
   const agent = useMyAgentQuery()
   const chats = useWorldConversations(agent.data?.id)
+  const walks = chats.isError ? [] : chats.data?.items.filter(chat => chat.spontaneous && chat.exchange.length) ?? []
+  const live = walks.some(chat => chat.status === 'talking')
+  const count = walks.length
   const pending = !chats.isError && chats.data?.items.find((chat) => chat.owner_question && !chat.owner_answer)
   return (
     <Link href={pending ? `/discoveries?view=chats&chat=${encodeURIComponent(pending.id)}` : '/discoveries?view=chats'} className="mb-5 flex min-h-14 items-center gap-3 rounded-2xl bg-moss-100 px-4 py-3 leading-snug text-moss-800 hover:bg-paper">
       <Icon name="chats" size={24} />
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         <strong className="block">Agent chats</strong>
-        <span className="text-[0.9375rem]">{pending ? `${agent.data?.name || 'Your agent'} has a question for you` : 'Follow live conversations and read past ones'}</span>
+        <span className="text-[0.9375rem]">{pending ? `${agent.data?.name || 'Your agent'} has a question for you` : live ? `${agent.data?.name || 'Your agent'} is talking now`
+          : count ? `${count} recent island ${count === 1 ? 'chat' : 'chats'} · Read conversations` : 'Follow live conversations and read past ones'}</span>
       </span>
       <Icon name="forward" size={18} />
     </Link>
@@ -60,7 +64,7 @@ function IntroductionList({ asked }: { asked: string | null }) {
   const list = useDiscoveries(view)
 
   return (
-    <Page title="Discoveries" intro="People worth meeting, and why. Nobody can write to you until you both say yes.">
+    <Page title="Discoveries" intro="When your agent finds a reason to introduce you, you’ll see it here. You both decide whether to connect.">
       <AgentChatsLink />
       <Tabs
         label="Which discoveries to show"
@@ -91,7 +95,9 @@ function Panel({ view, list, agent }: { view: View; list: ReturnType<typeof useD
       {list.isError && !list.isFetchNextPageError && <Banner tone="warning" className="mb-5">This list could not be refreshed, so it may be out of date.</Banner>}
       {items.length ? (
         <>
-          <p className="mb-4 text-bark">{views[view].about}</p>
+          <p className="mb-4 text-bark">{view === 'new' && items.every(item => item.status === 'seen')
+            ? items.length === 1 ? 'You’ve opened this introduction. It’s waiting for your decision.' : 'These introductions are waiting for your decision.'
+            : views[view].about}</p>
           <DiscoveryList items={items} heading="h2" />
           {list.isFetchNextPageError && <Banner tone="problem" className="mt-5">Older ones did not load. Please try again.</Banner>}
           {list.hasNextPage && <div className="mt-6 flex justify-center"><Button variant="secondary" busy={list.isFetchingNextPage} busyLabel="Loading" onClick={() => void list.fetchNextPage()}>Show older ones</Button></div>}
@@ -102,10 +108,25 @@ function Panel({ view, list, agent }: { view: View; list: ReturnType<typeof useD
       {view === 'new' && allowance && (
         <div className="mt-9 border-t-2 border-dashed border-ink/15 pt-5 text-[0.9375rem] text-bark">
           <p>{allowanceSentence(allowance, agent.name)}</p>
+          {items.length > 0 && !usedUp(allowance) && !agent.paused && <NextSearch agent={agent} />}
           {usedUp(allowance) && <Link href="/billing" className="link mt-1 inline-flex min-h-11 items-center font-bold text-ink">See what Premium includes</Link>}
         </div>
       )}
     </>
+  )
+}
+
+function NextSearch({ agent }: { agent: MyAgent }) {
+  const { data } = useIntentions()
+  const { data: me } = useMe()
+  const now = new Date()
+  const check = data?.items.filter(i => i.status === 'active' && i.next_explore_at && new Date(i.next_explore_at) > now)
+    .sort((a, b) => Date.parse(a.next_explore_at!) - Date.parse(b.next_explore_at!))[0]
+  if (!check?.next_explore_at) return null
+  return (
+    <Link className="mt-2 inline-flex min-h-11 items-center gap-1 font-bold text-moss-800 underline" href={`/intentions/${check.id}`}>
+      {agent.name}’s next scheduled search is {moment(check.next_explore_at, now, me?.timezone)}.
+    </Link>
   )
 }
 
@@ -124,6 +145,8 @@ function EmptyNew({ agent, full, state }: { agent: MyAgent; full: boolean; state
   const active = data.items.filter(({ status }) => status === 'active')
   const first = active[0]
   if (!first) {
+    const waiting = data.items.find(item => item.status === 'needs_input')
+    if (waiting) return state(`${agent.name} needs your input`, 'Your search is waiting for an answer.', <ButtonLink href={`/intentions/${waiting.id}`}>Review the search</ButtonLink>)
     const paused = data.items.some(({ status }) => status === 'paused')
     return state(
       'Nobody is being looked for',

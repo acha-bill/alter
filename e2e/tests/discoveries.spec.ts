@@ -11,6 +11,21 @@ async function check(page: Page, name: string) {
 }
 const at = (d: Record<string, unknown>) => `/discoveries/${d.id as string}`
 
+test('a seen introduction stays available alongside the next search', async ({ page }) => {
+  await enter(page, { intentions: [intention(1)], discoveries: [discovery(10, 0, { status: 'seen' })] })
+  await page.goto('/discoveries')
+  await expect(page.getByRole('tab', { name: 'For you 1' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByText(/You’ve opened this introduction/)).toBeVisible()
+  await expect(page.getByRole('link', { name: /next scheduled search/ })).toHaveAttribute('href', /intentions\//)
+})
+
+test('a search waiting for input links to the existing request', async ({ page }) => {
+  const search = intention(1, { status: 'needs_input' })
+  await enter(page, { intentions: [search], discoveries: [] })
+  await page.goto('/discoveries')
+  await expect(page.getByRole('link', { name: 'Review the search' })).toHaveAttribute('href', `/intentions/${search.id}`)
+})
+
 test('four views with counts, and the way back to each', async ({ page }) => {
   const incoming = discovery(12, 1, { direction: 'incoming', category: 'creative_collaboration', headline: 'An illustrator who wants to make a children’s book' })
   await enter(page, {
@@ -18,11 +33,11 @@ test('four views with counts, and the way back to each', async ({ page }) => {
     discoveries: [discovery(10), discovery(11, 2, { status: 'accepted', category: 'mentorship', headline: 'Someone who changed careers into data work and enjoys explaining it' }), incoming, discovery(13, 1, { status: 'closed' }), discovery(14, 0, { status: 'connected' })],
   })
   await page.goto('/discoveries')
-  await expect(page.getByRole('tab', { name: 'New 2' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('tab', { name: 'For you 2' })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByText('Milo has brought you 1 of the 3 people your plan includes this month.')).toBeVisible()
   await expect(page.getByText('Test member').first()).toBeVisible()
   await check(page, 'discoveries-new')
-  await page.getByRole('tab', { name: 'New 2' }).focus()
+  await page.getByRole('tab', { name: 'For you 2' }).focus()
   await page.keyboard.press('ArrowRight')
   await expect(page.getByText('New. Their agent found you')).toBeVisible()
   await check(page, 'discoveries-incoming')

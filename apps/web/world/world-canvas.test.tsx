@@ -41,6 +41,14 @@ it('centres the agent and lets the owner inspect all 45 destinations between the
   expect(frame.scrollLeft).toBeCloseTo(art.width * parseFloat(visitor.style.left) / 100 - 390 / 2)
   visitor.click()
   expect(props.onNeighbourTap).toHaveBeenCalledWith('visitor-1')
+  const pair = [
+    { ...walkers[0]!, conversation: 'private-content', speaking: true },
+    { id: 'visitor-2', district: 'cafe', look: look('Pip'), conversation: 'private-content' },
+  ]
+  rerender(<WorldCanvas {...props} world={world({}, { walkers: pair })} />)
+  const chat = screen.getByRole('button', { name: 'Rue (Test member), chatting' })
+  expect(chat.querySelector('[data-chat-marker]')).toBeVisible()
+  expect(frame.querySelectorAll('[data-chat-marker]')).toHaveLength(1)
   const crowd = Array.from({ length: 25 }, (_, i) => ({ id: `v-${i}`, district: 'cafe', look: look(`Agent ${i}`) }))
   rerender(<WorldCanvas {...props} world={world({}, { walkers: crowd })} />)
   expect(screen.queryByRole('button', { name: 'Agent 24' })).not.toBeInTheDocument()

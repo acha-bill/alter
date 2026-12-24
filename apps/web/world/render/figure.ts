@@ -5,20 +5,18 @@ import type { Atlas, Textures } from './textures'
 // Keep the shortest characters readable on the whole island. At street
 // level all figures retain their drawn proportions and natural stride.
 export function figureScale(height: number, zoom: number, highlighted: boolean) {
-  return Math.max(1, (highlighted ? 31 : 23) / (height * zoom))
+  return Math.max(1, (highlighted ? 35 : 26) / (height * zoom))
 }
 
 // These sprites share their source and batch together. A constant-width
 // rim stays crisp at different zooms without a filter pass per character.
-const rim = Array.from({ length: 8 }, (_, i) => {
+const rim = (radius: number, tint: number) => Array.from({ length: 8 }, (_, i) => {
   const angle = i * Math.PI / 4
-  return { x: Math.cos(angle), y: Math.sin(angle), tint: 0xfffdf0 }
+  return { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius, tint }
 })
 const offsets = [
-  { x: -1.08, y: 0.88, tint: 0x123e40 },
-  { x: 0, y: 1.66, tint: 0x123e40 },
-  { x: 1.08, y: 0.88, tint: 0x123e40 },
-  ...rim,
+  ...rim(1.46, 0x102f39),
+  ...rim(1, 0xffffff),
 ]
 
 /** One character with its shadow. The container sits where the feet touch the ground. */
@@ -80,7 +78,7 @@ export class Figure {
     if (!still && (view.motion === 'idle' || view.motion === 'rest')) this.body.scale.y *= 1 + Math.sin(view.time * 1.9) * 0.008
     const mask = atlas.silhouettes.get(this.body.texture)!
     const screenScale = zoom * this.container.scale.x
-    const radius = Math.max(1.35, Math.min(3.25, this.height * screenScale * 0.028)) / screenScale
+    const radius = Math.max(2.1, Math.min(4.6, this.height * screenScale * 0.042)) / screenScale
     for (let i = 0; i < this.outline.length; i++) {
       const sprite = this.outline[i]!
       const offset = offsets[i]!

@@ -548,16 +548,20 @@ export class Stage {
     const seen = visible(camera, view)
 
     const mix = this.night ? night : 0
-    this.renderer.background.color = blend(art.day.water, art.night?.water ?? art.day.water, mix, tint)
-    this.ground.tint = tint
+    // Keep the paper-white edge neutral, even in the blue night palette.
+    // Reduce contrast in the backdrop while keeping the figures well lit.
+    const scenery = blend('#edeeef', '#f1f4f7', mix, tint)
+    const light = [16, 8, 0].reduce((rgb, shift) => (rgb << 8) | Math.round(255 * 0.72 + ((character >> shift) & 255) * 0.28), 0)
+    this.renderer.background.color = blend(art.day.water, art.night?.water ?? art.day.water, mix, scenery)
+    this.ground.tint = scenery
     // Day stays underneath until the night picture has arrived.
     this.show(this.day, mix < 1 || !this.night?.ready, 1, seen)
     if (this.night) this.show(this.night, mix > 0, mix, seen)
     for (const cover of this.covers) {
-      cover.day.tint = tint
+      cover.day.tint = scenery
       cover.day.visible = cover.day.texture.width > 1 && (mix < 1 || !cover.night)
       if (!cover.night) continue
-      cover.night.tint = tint
+      cover.night.tint = scenery
       cover.night.alpha = mix
       cover.night.visible = cover.night.texture.width > 1 && mix > 0
     }
@@ -580,7 +584,7 @@ export class Stage {
       figure.container.visible = actor.kind !== 'walker' || (actor.x > seen.x - pad && actor.x < seen.x + seen.width + pad && actor.y > seen.y - pad && actor.y < seen.y + seen.height + pad)
       if (!figure.container.visible) continue
       figure.container.scale.set(scale)
-      figure.update(actor, this.options.still, camera.zoom, highlighted ? this.selection : this.shadow, highlighted, character)
+      figure.update(actor, this.options.still, camera.zoom, highlighted ? this.selection : this.shadow, highlighted, light)
       // At island scale, enlarged silhouettes can overlap. Keep the
       // selected walker and the member's own agent in the foreground.
       if (highlighted && scale > 1) figure.container.zIndex = art.height + (actor.id === this.selectedWalker ? 2 : 1)
@@ -591,7 +595,7 @@ export class Stage {
       this.people.delete(id)
     }
 
-    this.water?.update(this.options.still ? 0 : this.time % 1000, mix, tint)
+    this.water?.update(this.options.still ? 0 : this.time % 1000, mix, scenery)
     this.ambient?.update(dt, seen, mix)
     this.placeLabels(actors)
   }
@@ -671,7 +675,8 @@ export class Stage {
       const feet = toScreen(camera, view, actor)
       const height = figure.height * camera.zoom * figure.container.scale.y
       const width = figure.width * camera.zoom * figure.container.scale.x
-      if (overview && !lead) {
+      const chat = actor.conversation && actor.speaking
+      if (overview && !lead && !chat) {
         faces.push({ x: feet.x - 4, y: feet.y - height * 0.75, width: 8, height: 7 })
         continue
       }
@@ -679,12 +684,12 @@ export class Stage {
       const label = this.labels.get(actor.id)
       // In the narrow strip above a short phone’s controls, give the ten
       // neighbourhoods priority over name tags. The figure remains tappable.
-      if (compact && this.focused !== actor.id) continue
+      if (!chat && compact && this.focused !== actor.id) continue
       // Let the silhouettes carry the middle zoom. Names return on closer
       // inspection, on keyboard focus, or when locating a specific walker.
-      if (!lead && height < 37 && actor.id !== this.selectedWalker && actor.id !== this.focused) continue
+      if (!lead && !chat && height < 37 && actor.id !== this.selectedWalker && actor.id !== this.focused) continue
       const speaking = label?.element.dataset.speaking === 'true'
-      if (label) boxes.push({ id: actor.id, x: feet.x, y: feet.y - height - (speaking ? 9 : 3), width: label.width, height: label.height, priority: speaking ? 95 : actor.kind === 'agent' ? 90 : lead ? 80 : 5 })
+      if (label) boxes.push({ id: actor.id, x: feet.x, y: feet.y - height - (chat ? 5 : speaking ? 9 : 3), width: label.width, height: label.height, priority: chat ? 96 : speaking ? 95 : actor.kind === 'agent' ? 90 : lead ? 80 : 5 })
     }
     for (const group of overview ? this.areas : []) {
       const label = this.labels.get(group.id)

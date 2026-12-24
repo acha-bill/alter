@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { look, world } from '@/world/core/fixture'
-import { WalkerFinder, WalkerSheet } from './walkers'
+import { WalkerFinder, WalkerSheet, WatchChat } from './walkers'
 
 const visitors = [
   { id: 'manual', look: { ...look('Scout'), test_member: true }, cohort: true, district: 'cafe' },
@@ -37,4 +37,19 @@ it('clears a walker’s previous position when they leave the map', () => {
   rerender(view(false))
   expect(screen.getByText(/left the public map/)).toBeVisible()
   expect(screen.queryByText('Coffee Shop')).not.toBeInTheDocument()
+})
+
+it('cycles through distinct active conversations and removes ended groups', () => {
+  const show = vi.fn()
+  const pair = visitors.map((w, i) => ({ ...w, district: 'cafe', conversation: 'a', speaking: i === 0 }))
+  const trio = ['Bee', 'Pip', 'Rue'].map((id, i) => ({ id, look: look(id), district: 'pier', conversation: 'b', speaking: i === 1 }))
+  const { rerender } = render(<WatchChat walkers={[...pair, ...trio]} onShow={show} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Watch live chats (2)' }))
+  expect(show).toHaveBeenLastCalledWith('manual', 'cafe')
+  fireEvent.click(screen.getByRole('button', { name: 'Next live chat (2)' }))
+  expect(show).toHaveBeenLastCalledWith('Pip', 'pier')
+  rerender(<WatchChat walkers={pair} onShow={show} />)
+  expect(screen.getByRole('button', { name: 'Watch a live chat' })).toBeVisible()
+  rerender(<WatchChat walkers={pair.slice(0, 1)} onShow={show} />)
+  expect(screen.queryByRole('button')).toBeNull()
 })

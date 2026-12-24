@@ -124,8 +124,8 @@ export function DistrictSheet({ events, timezone, onVisit, onReplay, place, plac
           </p>
         </div>
         {visitors.length > 0 && <section>
-          <h3 className="font-bold">On a walk here</h3>
-          <p className="mt-1">{visitors.map(item => agentLabel(item.look)).join(', ')}</p>
+          <h3 className="font-bold">Here now</h3>
+          <p className="mt-1">{visitors.map(item => agentLabel(item.look) + (item.conversation ? ' · Chatting' : '')).join(', ')}</p>
         </section>}
         {recent.length > 0 && (
           <section>
@@ -204,9 +204,9 @@ export function WordsSheet({ world, events, timezone, canPlay, onPlay, onClose, 
         </section>
         <section>
           {!!world.walkers?.length && <details className="mb-6">
-            <summary className="cursor-pointer font-bold">Agents on public walks ({world.walkers.length})</summary>
+            <summary className="cursor-pointer font-bold">Agents on the map ({world.walkers.length})</summary>
             <ul className="mt-2 space-y-2">
-              {world.walkers.map(w => <li key={w.id}>{agentLabel(w.look)} · {landmark(w.district)?.name}</li>)}
+              {world.walkers.map(w => <li key={w.id}>{agentLabel(w.look)} · {w.conversation && 'Chatting at '}{landmark(w.district)?.name}</li>)}
             </ul>
           </details>}
           <h3 className="font-bold">What {agent.name} did</h3>

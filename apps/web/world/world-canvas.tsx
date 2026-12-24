@@ -157,7 +157,7 @@ function LiveWorld({ map, onFail, showSpeech = true, art, world, events, places,
 
   const labels = useMemo(() => labelsFor(world, places, map, stage?.visibleNeighbours(world.neighbours) ?? []), [world, places, map, stage])
   const turn = showSpeech ? liveTurn(world) : undefined
-  const names = labels.map((label) => `${label.id}:${label.text}`).join('|')
+  const names = labels.map((label) => `${label.id}:${label.look}:${label.text}`).join('|')
   useEffect(() => {
     if (!stage) return
     // Fonts, phone rotation and wrapping long names can all change the
@@ -227,7 +227,7 @@ function LiveWorld({ map, onFail, showSpeech = true, art, world, events, places,
   )
 }
 
-type Label = { id: string; text: string; spoken: string; target: Target; look: 'agent' | 'partner' | 'neighbour' | 'here' | 'place' | 'neighbourhood' }
+type Label = { id: string; text: string; spoken: string; target: Target; look: 'agent' | 'partner' | 'neighbour' | 'here' | 'place' | 'neighbourhood' | 'chat' }
 
 function labelsFor(world: World, places: WorldCanvasProps['places'], map: WorldArt, neighbours: World['neighbours']): Label[] {
   const { agent, activity } = world
@@ -245,21 +245,38 @@ function labelsFor(world: World, places: WorldCanvasProps['places'], map: WorldA
       target: { kind: 'district', id: place.id },
       look: place.id === district ? 'here' : 'place',
     })),
-    ...publicWalkers(world, map).map(({ id, district, look }): Label => ({
-      id, text: look.test_member ? `${look.name} · Test` : look.name, spoken: `${agentLabel(look)}, ${places.find((place) => place.id === district)?.name ?? 'on the island'}`,
-      target: { kind: 'walker', id }, look: 'neighbour',
+    ...publicWalkers(world, map).map(({ id, district, look, conversation, speaking }): Label => ({
+      id, text: look.test_member ? `${look.name} · Test` : look.name,
+      spoken: `${agentLabel(look)}, ${conversation ? 'chatting at ' : ''}${places.find((place) => place.id === district)?.name ?? 'on the island'}`,
+      target: { kind: 'walker', id }, look: conversation && speaking ? 'chat' : 'neighbour',
     })),
     ...neighbours.map(({ connection_id: id, look }): Label => ({ id, text: agentLabel(look), spoken: `${agentLabel(look)}, agent of someone you are connected with`, target: { kind: 'neighbour', id }, look: 'neighbour' })),
   ]
 }
 
 const looks: Record<Label['look'], string> = {
+  chat: '',
   agent: 'bg-clay-500 text-paper',
   partner: 'bg-moss-800 text-paper',
   neighbour: 'bg-ink/90 text-paper',
   here: 'bg-paper text-ink ring-2 ring-clay-500',
   place: 'bg-paper/95 text-ink ring-1 ring-ink/15',
   neighbourhood: 'bg-moss-800 text-paper ring-1 ring-paper/90',
+}
+
+/** A tail points to the last speaker. The dots are decorative and reveal no words. */
+function ChatBubble() {
+  return (
+    <span data-chat-marker="" aria-hidden="true" className="relative block h-8 w-10 drop-shadow-[0_2px_2px_#102f3966]">
+      <svg viewBox="0 0 40 32" fill="none" className="absolute inset-0 size-full" strokeLinejoin="round" strokeWidth="2">
+        <path d="M16 3h13a9 9 0 0 1 9 9v3a9 9 0 0 1-5 8l1 5-8-5H16Z" fill="#ffd06e" stroke="#143d40" />
+        <path d="M12 2h10a11 11 0 0 1 0 22h-1l-7 6 1-6h-3a11 11 0 0 1 0-22Z" fill="#fbfffb" stroke="#143d40" />
+      </svg>
+      <span className="absolute top-[11px] left-[9px] flex gap-0.5">
+        {[0, 1, 2].map(dot => <span key={dot} className="size-1 rounded-full bg-[#075e60] motion-safe:animate-bounce" style={{ animationDelay: `${dot * 140}ms` }} />)}
+      </span>
+    </span>
+  )
 }
 
 function MapLabel({ id, text, spoken, look, target, ref, line, ...events }: Label & { line?: string; ref: Ref<HTMLButtonElement>; onClick: () => void; onFocus: (event: React.FocusEvent<HTMLButtonElement>) => void; onBlur: () => void }) {
@@ -276,7 +293,9 @@ function MapLabel({ id, text, spoken, look, target, ref, line, ...events }: Labe
       // The button keeps its size when it shrinks to a dot, so measuring it is always right.
       className="group absolute top-0 left-0 grid min-h-6 min-w-6 place-items-center rounded-full outline-none before:absolute before:top-1/2 before:left-1/2 before:size-full before:min-h-11 before:min-w-11 before:-translate-1/2 not-data-[state=shown]:pointer-events-none not-data-[state=shown]:before:hidden"
     >
-      {line ? (
+      {look === 'chat' ? (
+        <span className="invisible group-data-[state=shown]:visible group-focus-visible:outline-2 group-focus-visible:outline-ink"><ChatBubble /></span>
+      ) : line ? (
         <span className="relative block w-[min(68vw,17rem)] rounded-2xl bg-paper px-3.5 py-2 text-left text-[0.9375rem] leading-snug text-ink opacity-0 shadow-lift ring-1 ring-ink/10 transition-opacity group-data-[state=shown]:opacity-100 group-focus-visible:outline-3 group-focus-visible:outline-ink">
           <span aria-hidden="true" className="absolute -bottom-1.5 left-(--tail) size-3 -translate-x-1/2 rotate-45 rounded-br-sm bg-paper" />
           <strong className={cx('block truncate text-sm', look === 'agent' ? 'text-clay-600' : 'text-moss-700')}>{text}</strong>
@@ -352,10 +371,10 @@ function WorldPicture({ art, map, world, places, insets = noInsets, className, r
             {turn ? <span className="block w-[min(66vw,16rem)] py-2 text-left leading-snug"><span className="block truncate">{turn.name}</span><span className="line-clamp-3 font-normal [overflow-wrap:anywhere]">{turn.line}</span><span className="sr-only">Read chat</span></span> : `${agent.name} is here`}
           </button>
         )}
-        {walkers.map(({ id, x, y, look, portrait }) => (
-          <button key={id} type="button" data-kind="walker" data-label={id} aria-haspopup="dialog" aria-label={agentLabel(look)} onClick={() => onNeighbourTap(id)} style={at(x, y)} className={cx('absolute grid size-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-paper shadow-[0_2px_4px_#10373999] ring-2 ring-paper', selected === id && 'z-20 outline-3 outline-moss-800')}>
+        {walkers.map(({ id, x, y, look, portrait, conversation, speaking }) => (
+          <button key={id} type="button" data-kind="walker" data-label={id} aria-haspopup="dialog" aria-label={agentLabel(look) + (conversation ? ', chatting' : '')} onClick={() => onNeighbourTap(id)} style={at(x, y)} className={cx('absolute grid size-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-paper shadow-[0_2px_4px_#10373999] ring-2 ring-paper', selected === id && 'z-20 outline-3 outline-moss-800')}>
             {portrait ? <img src={portrait.src} alt="" width={40} height={40} className="rounded-full" /> : look.name.slice(0, 1)}
-            {selected === id ? <span className="absolute bottom-full mb-1 w-max rounded-full bg-ink px-2 py-1 text-sm font-bold text-paper">{agentLabel(look)}</span> : look.test_member && <span className="absolute -bottom-1 rounded-full bg-ink px-1 text-xs font-bold text-paper">Test</span>}
+            {conversation && speaking ? <span className="absolute bottom-full"><ChatBubble /></span> : selected === id ? <span className="absolute bottom-full mb-1 w-max rounded-full bg-ink px-2 py-1 text-sm font-bold text-paper">{agentLabel(look)}</span> : look.test_member && <span className="absolute -bottom-1 rounded-full bg-ink px-1 text-xs font-bold text-paper">Test</span>}
           </button>
         ))}
         {places.map((place) => {

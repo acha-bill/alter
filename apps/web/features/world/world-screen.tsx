@@ -6,7 +6,7 @@ import { errorMessage } from '@/lib/api/errors'
 import { useArt } from '@/lib/art'
 import { useMe } from '@/lib/me'
 import { buildReplay, companions, eventsAfter, liveTurn, noInsets, summarise, WorldCanvas, type Insets, type Replay, type World, type WorldEvent, type WorldHandle } from '@/world'
-import { WalkerSheet } from './walkers'
+import { WalkerSheet, WatchChat } from './walkers'
 import { ConversationsSheet, WorldInfoSheet } from './conversations'
 import { activityTitle, isOut, isStrolling, PLACES, when } from './copy'
 import { ActivitySheet, DistrictSheet, FindPlaceSheet, NeighbourSheet, WordsSheet } from './sheets'
@@ -98,10 +98,14 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
   const place = open?.kind === 'district' ? places.find((item) => item.id === open.id) : undefined
 
   const unavailable = stale || !online
-  const showWalker = !unavailable && mode !== 'loading' && !playing ? (id: string, district: string) => {
+  // Public presence is only meaningful on a connected, live map.
+  const mapWorld = useMemo(() => unavailable || playing ? { ...world, walkers: [] } : world, [unavailable, playing, world])
+  const canWatch = !unavailable && mode !== 'loading' && !playing
+  const focusWalker = (id: string, district: string) => {
     close()
     map.current?.lookAtWalker(id, district)
-  } : undefined
+  }
+  const showWalker = canWatch ? focusWalker : undefined
   const turn = !unavailable && !playing && following ? liveTurn(world) : undefined
   const readChat = () => setOpen({ kind: 'conversations', id: activity.encounter_id })
   const details = () => activity.encounter_id ? readChat() : setOpen({ kind: 'activity' })
@@ -155,7 +159,7 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
           <WorldCanvas
             ref={map}
             art={art.data}
-            world={world}
+            world={mapWorld}
             events={history}
             places={places}
             insets={insets}
@@ -189,6 +193,7 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
             <Icon name="chats" size={20} /> Agent chats
           </button>
         </div>
+        {canWatch && <WatchChat walkers={mapWorld.walkers ?? []} onShow={focusWalker} />}
         {(stale || !online) && (
           <Banner tone="warning" className="max-w-xl shadow-lift" action={online ? <Button variant="secondary" onClick={onRetry}>Check again</Button> : undefined}>
             {online ? 'This may be out of date. Alter did not answer the last time we checked.' : `You are offline. The map shows ${agent.name}’s last position and updates when you reconnect.`}
@@ -217,7 +222,7 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
       {open?.kind === 'activity' && <ActivitySheet onTalks={readChat} world={world} intention={intention} onClose={close} onShow={show} onWords={() => setOpen({ kind: 'words' })} />}
       {open?.kind === 'words' && (
         <WordsSheet
-          world={world}
+          world={mapWorld}
           events={history}
           loading={events.isPending}
           timezone={me?.timezone}
@@ -226,8 +231,8 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
           onClose={close}
         />
       )}
-      {place && <DistrictSheet events={history} timezone={me?.timezone} onVisit={visit} onReplay={mode === 'live' && !playing ? (event) => play(buildReplay([event], history)) : undefined} place={place} places={places} world={world} onClose={close} onShow={show} />}
-      {open?.kind === 'walker' && <WalkerSheet walker={unavailable ? undefined : walker} stale={unavailable} onClose={close} onShow={showWalker} />}
+      {place && <DistrictSheet events={history} timezone={me?.timezone} onVisit={visit} onReplay={mode === 'live' && !playing ? (event) => play(buildReplay([event], history)) : undefined} place={place} places={places} world={mapWorld} onClose={close} onShow={show} />}
+      {open?.kind === 'walker' && <WalkerSheet walkers={mapWorld.walkers} walker={unavailable ? undefined : walker} stale={unavailable} onClose={close} onShow={showWalker} />}
       {neighbour && <NeighbourSheet look={neighbour.look} agentName={agent.name} onClose={close} />}
     </div>
   )

@@ -47,7 +47,7 @@ export function allowanceSentence(allowance: Allowance, agent: string): string {
 }
 
 export const views: Record<View, { label: string; about: string }> = {
-  new: { label: 'New', about: 'People your agent went looking for.' },
+  new: { label: 'For you', about: 'Introductions your agent brought you.' },
   incoming: { label: 'Incoming', about: 'People whose agents found you.' },
   saved: { label: 'Saved', about: 'Kept for later. Nothing happens with these until you decide.' },
   history: { label: 'History', about: 'Introductions that are settled.' },

@@ -8,8 +8,8 @@ import type { Atlas, Textures } from './textures'
 it('keeps short and tall characters visible at island zoom and life-size up close', () => {
   for (const height of [95, 138]) {
     const zoom = 0.045
-    expect(figureScale(height, zoom, false) * height * zoom).toBeCloseTo(23)
-    expect(figureScale(height, zoom, true) * height * zoom).toBeCloseTo(31)
+    expect(figureScale(height, zoom, false) * height * zoom).toBeCloseTo(26)
+    expect(figureScale(height, zoom, true) * height * zoom).toBeCloseTo(35)
     expect(figureScale(height, 0.6, true)).toBe(1)
     expect(figureScale(height, 1.2, false)).toBe(1)
   }
@@ -37,7 +37,8 @@ it('matches the rim to each frame and facing direction, including reduced motion
   const body = sprites.at(-1)!
   const edges = sprites.slice(1, -1)
   expect(sprites[0]!.texture).toBe(ring)
-  expect(edges.length).toBeGreaterThan(0)
+  expect(new Set(edges.map(edge => edge.tint))).toEqual(new Set([0x102f39, 0xffffff]))
+  expect(edges.filter(edge => edge.tint === 0xffffff).every(edge => Math.hypot(edge.x, edge.y) * 0.5 >= 2)).toBe(true)
   expect(body.texture).toBe(frames[1])
   expect(body.scale.x).toBeLessThan(0)
   expect(edges.every(sprite => sprite.texture === masks[1] && sprite.scale.x === body.scale.x && sprite.tint !== body.tint)).toBe(true)

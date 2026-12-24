@@ -17,7 +17,9 @@ export const useWorldState = () =>
     queryFn: ({ signal }) => call(api.GET('/v1/world', { signal })),
     gcTime: 0,
     staleTime: 0,
-    refetchInterval: (query) => query.state.data?.activity.encounter_id ? 4_000 : 25_000,
+    // Short conversations can finish between ordinary walk refreshes.
+    // React Query suspends polling while the page is hidden.
+    refetchInterval: (query) => query.state.data?.activity.encounter_id || query.state.data?.walkers?.some(w => w.conversation) ? 2_500 : 5_000,
   })
 
 // Discoveries uses this same query to point to a pending private decision.
