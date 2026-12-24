@@ -8,11 +8,14 @@ x-app-env: &app-env
   TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
   PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8088}
   DATABASE_URL: ${DATABASE_URL:-postgres://alter:dev-only-db@db:5432/alter?sslmode=disable}
-  SUPABASE_JWT_SECRET: ${SUPABASE_JWT_SECRET-dev-only-jwt-secret-never-use-outside-this-machine}
+  # One project origin configures browser sign-in and API verification together.
+  PUBLIC_AUTH_URL: ${PUBLIC_AUTH_URL:-}
+  LOCAL_AUTH_ADMIN_URL: http://auth:9999
+  SUPABASE_JWT_SECRET: ${SUPABASE_JWT_SECRET:-}
   SUPABASE_JWKS_URL: ${SUPABASE_JWKS_URL:-}
-  SUPABASE_JWT_ISSUER: ${SUPABASE_JWT_ISSUER:-http://localhost:8088/auth/v1}
+  SUPABASE_JWT_ISSUER: ${SUPABASE_JWT_ISSUER:-}
   SUPABASE_JWT_AUDIENCE: ${SUPABASE_JWT_AUDIENCE:-authenticated}
-  SUPABASE_ADMIN_URL: ${SUPABASE_ADMIN_URL:-http://auth:9999}
+  SUPABASE_ADMIN_URL: ${SUPABASE_ADMIN_URL:-}
   SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
   HASH_KEY: ${HASH_KEY:-dev-only-hash-key-never-use-outside-this-machine}
   S3_ENDPOINT: ${S3_ENDPOINT:-http://storage:9000}
@@ -143,7 +146,7 @@ services:
       GOTRUE_DB_DATABASE_URL: ${AUTH_DATABASE_URL:-postgres://supabase_auth_admin:dev-only-auth-db@db:5432/alter?sslmode=disable&search_path=auth}
       GOTRUE_DB_MAX_POOL_SIZE: 10
       GOTRUE_JWT_SECRET: ${SUPABASE_JWT_SECRET:-dev-only-jwt-secret-never-use-outside-this-machine}
-      GOTRUE_JWT_ISSUER: ${SUPABASE_JWT_ISSUER:-http://localhost:8088/auth/v1}
+      GOTRUE_JWT_ISSUER: ${PUBLIC_URL:-http://localhost:8088}/auth/v1
       GOTRUE_JWT_AUD: ${SUPABASE_JWT_AUDIENCE:-authenticated}
       GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
       GOTRUE_JWT_ADMIN_ROLES: service_role

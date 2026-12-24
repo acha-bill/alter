@@ -22,6 +22,8 @@ Ports 3000, 3127, 3306, 3307, 5000 and 7000 are in use on the development machin
 
 In hosted environments Supabase replaces `auth`, Railway PostgreSQL replaces `db`, Railway Buckets replaces `storage` and Resend replaces `mail`. Only environment variables change.
 
+In Compose, `PUBLIC_AUTH_URL` selects a hosted Auth origin for the browser, API and worker together. The browser uses a publishable key and scopes sessions to the project host. The API derives the issuer, signing key URL and admin endpoint from the origin. A hosted project cannot use the local signing secret. Google sign-in uses a tab-scoped PKCE verifier and the same Supabase session as password sign-in. The Google client secret stays in Supabase. The project owns credentials. Profiles, messages and agent data stay in Alter’s own PostgreSQL database.
+
 ## Repository layout and ownership
 
 ```

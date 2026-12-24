@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"maps"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -192,13 +193,18 @@ func TestJWKS(t *testing.T) {
 	t.Cleanup(server.Close)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	service, err := auth.New(ctx, config.Auth{JWKSURL: server.URL, Issuer: "iss", Audience: "authenticated"}, pool, time.Now)
+	const issuer = "https://project.supabase.co/auth/v1"
+	service, err := auth.New(ctx, config.Auth{JWKSURL: server.URL, Issuer: issuer, Audience: "authenticated"}, pool, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	mint := func(method jwt.SigningMethod, kid string, key any) string {
-		token := jwt.NewWithClaims(method, jwt.MapClaims{"sub": uuid.NewString(), "email": "a@example.test", "role": "authenticated",
-			"iss": "iss", "aud": "authenticated", "exp": time.Now().Add(time.Hour).Unix()})
+	mint := func(method jwt.SigningMethod, kid string, key any, extra ...jwt.MapClaims) string {
+		claims := jwt.MapClaims{"sub": uuid.NewString(), "email": "a@example.test", "role": "authenticated",
+			"iss": issuer, "aud": "authenticated", "exp": time.Now().Add(time.Hour).Unix()}
+		for _, values := range extra {
+			maps.Copy(claims, values)
+		}
+		token := jwt.NewWithClaims(method, claims)
 		token.Header["kid"] = kid
 		s, err := token.SignedString(key)
 		if err != nil {
@@ -213,6 +219,42 @@ func TestJWKS(t *testing.T) {
 			t.Errorf("%s was refused: %v", name, err)
 		}
 	}
+	t.Run("Google sessions use the Supabase identity", func(t *testing.T) {
+		subject := uuid.NewString()
+		google := jwt.MapClaims{
+			"sub": subject, "email": "Maya@example.test",
+			"app_metadata": map[string]any{"provider": "google", "providers": []string{"google", "email"}},
+			// Editable metadata must never identify a caller or bypass onboarding.
+			"user_metadata": map[string]any{"sub": "1234", "email": "other@example.test", "email_verified": true,
+				"role": "moderator", "first_name": "Other", "onboarding_step": "done"},
+		}
+		login := func(values jwt.MapClaims) (auth.Caller, error) {
+			c, _, err := service.Authenticate(ctx, mint(jwt.SigningMethodES256, "ec", ec, values))
+			return c, err
+		}
+		member, err := login(google)
+		if err != nil || member.Subject != subject || member.Email != "maya@example.test" ||
+			member.Role != "member" || member.FirstName != "" || member.OnboardingStep != "eligibility" {
+			t.Fatal("expected a new ordinary profile for the Supabase subject")
+		}
+		var verified bool
+		if err := pool.QueryRow(ctx, "SELECT email_verified_at IS NOT NULL FROM profiles WHERE id=$1", member.ID).Scan(&verified); err != nil || !verified {
+			t.Fatal("the confirmed Supabase email was not recorded")
+		}
+		linked, err := login(jwt.MapClaims{"sub": subject, "email": google["email"], "app_metadata": map[string]string{"provider": "email"}})
+		if err != nil || linked.ID != member.ID {
+			t.Fatal("a linked email login should resume the same profile")
+		}
+		google["sub"] = uuid.NewString()
+		other, err := login(google)
+		if err != nil || other.ID == member.ID {
+			t.Fatal("different Supabase subjects must not merge on the basis of email")
+		}
+		google["email"] = ""
+		if _, err := login(google); !errors.Is(err, auth.ErrUnauthenticated) {
+			t.Fatal("editable Google metadata must not replace a missing email claim")
+		}
+	})
 	// The classic confusion attack: HMAC keyed with the published public key.
 	der, _ := x509.MarshalPKIXPublicKey(crypto.PublicKey(&rs.PublicKey))
 	public := pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der})

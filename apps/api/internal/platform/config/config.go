@@ -169,6 +169,30 @@ func From(getenv func(string) string) (Config, error) {
 		return b
 	}
 
+	// The browser and API must use the same project. An explicit endpoint
+	// from an older deployment may agree with the project but never override it.
+	project := get("PUBLIC_AUTH_URL")
+	if project != "" {
+		u, err := url.Parse(project)
+		if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil ||
+			strings.TrimSuffix(project, "/") != "https://"+u.Host {
+			fail("PUBLIC_AUTH_URL must be an HTTPS origin without credentials, path, query or fragment")
+		}
+	}
+	authEndpoint := func(key, suffix, fallback string) string {
+		if project == "" {
+			if fallback == "" {
+				return get(key)
+			}
+			return required(key, fallback)
+		}
+		target := strings.TrimSuffix(project, "/") + "/auth/v1" + suffix
+		if explicit := get(key); explicit != "" && strings.TrimSuffix(explicit, "/") != target {
+			fail("%s must match PUBLIC_AUTH_URL", key)
+		}
+		return target
+	}
+	const localAuth = "http://localhost:8088/auth/v1"
 	c := Config{
 		Env:         env,
 		PublicURL:   strings.TrimRight(required("PUBLIC_URL", "http://localhost:8088"), "/"),
@@ -176,10 +200,10 @@ func From(getenv func(string) string) (Config, error) {
 		LogLevel:    optional("LOG_LEVEL", "info"),
 		Auth: Auth{
 			JWTSecret:      get("SUPABASE_JWT_SECRET"),
-			JWKSURL:        get("SUPABASE_JWKS_URL"),
-			Issuer:         required("SUPABASE_JWT_ISSUER", "http://localhost:8088/auth/v1"),
+			JWKSURL:        authEndpoint("SUPABASE_JWKS_URL", "/.well-known/jwks.json", ""),
+			Issuer:         authEndpoint("SUPABASE_JWT_ISSUER", "", localAuth),
 			Audience:       optional("SUPABASE_JWT_AUDIENCE", "authenticated"),
-			AdminURL:       strings.TrimRight(required("SUPABASE_ADMIN_URL", "http://localhost:8088/auth/v1"), "/"),
+			AdminURL:       strings.TrimRight(authEndpoint("SUPABASE_ADMIN_URL", "", optional("LOCAL_AUTH_ADMIN_URL", localAuth)), "/"),
 			ServiceRoleKey: get("SUPABASE_SERVICE_ROLE_KEY"),
 			HashKey:        required("HASH_KEY", DevHashKey),
 		},
@@ -251,11 +275,20 @@ func From(getenv func(string) string) (Config, error) {
 		}
 	}
 
+	if c.Auth.JWKSURL != "" && c.Auth.JWTSecret != "" {
+		fail("SUPABASE_JWT_SECRET must be empty when verifying Supabase signing keys")
+	}
+	if key := c.Auth.ServiceRoleKey; c.Auth.JWKSURL != "" && (strings.Contains(key, devMarker) || strings.HasPrefix(key, "sb_publishable_")) {
+		fail("SUPABASE_SERVICE_ROLE_KEY must be a server key for the hosted project")
+	}
+	if project != "" && c.Auth.Audience != "authenticated" {
+		fail("SUPABASE_JWT_AUDIENCE must be authenticated with PUBLIC_AUTH_URL")
+	}
 	if local {
 		if c.Auth.JWTSecret == "" && c.Auth.JWKSURL == "" {
 			c.Auth.JWTSecret = DevJWTSecret
 		}
-		if c.Auth.ServiceRoleKey == "" && c.Auth.JWTSecret != "" {
+		if c.Auth.ServiceRoleKey == "" && c.Auth.JWTSecret != "" && c.Auth.JWKSURL == "" {
 			c.Auth.ServiceRoleKey = devServiceRoleKey(c.Auth)
 		}
 		if c.Email.ResendAPIKey == "" && c.Email.SMTPAddr == "" {

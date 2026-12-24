@@ -1,6 +1,6 @@
 # Alter web
 
-Next.js App Router, React, strict TypeScript and Tailwind 4. The gateway serves this app, the API (`/v1`), the auth server (`/auth/v1`) and files from one origin.
+Next.js App Router, React, strict TypeScript and Tailwind 4. The local gateway serves this app, the API (`/v1`), Supabase Auth (`/auth/v1`) and files from one origin. With a hosted project the browser talks directly to Supabase for authentication.
 
 ## Run it
 
@@ -20,11 +20,15 @@ Read when the server runs, never at build time, so one image serves every enviro
 | Variable | Meaning |
 |---|---|
 | `APP_ENV` | `development`, `staging` or `production`. Anything else counts as production. |
-| `PUBLIC_AUTH_URL` | Origin that serves `/auth/v1`. Empty means this origin. |
-| `PUBLIC_AUTH_ANON_KEY` | Supabase publishable key. |
+| `PUBLIC_AUTH_URL` | HTTPS project origin such as `https://PROJECT.supabase.co`. In development, leave empty for local Auth. |
+| `PUBLIC_AUTH_ANON_KEY` | Supabase publishable key or legacy `anon` key. Required with a hosted project. Never use a secret or service role key. |
 | `PUBLIC_FILES_URL` | Origin of member photos, added to the content security policy. Empty means this origin. |
 | `BILLING_ENABLED` | `true` shows billing. |
 | `TEST_MEMBERS` | `true` marks simulated members. Ignored in production. |
+
+Staging and production require both Auth settings. If hosted credentials are missing or invalid, `/config.json` returns 503. The browser stores each hosted project’s session separately. Switching to a new project requires signing in again. See [Supabase setup](../../docs/operations.md#supabase) for email callbacks and server configuration.
+
+Both account screens offer Google through Supabase. The browser checks the project’s public Auth settings when the member chooses Google. A disabled provider leaves email sign-in available. Google returns to Supabase at `https://PROJECT.supabase.co/auth/v1/callback`. Supabase then redirects to Alter at `/auth/confirm?flow=google`. The tab that started the flow exchanges the one-time code using PKCE. Email confirmation and password reset can still be completed on another device.
 
 ## Add a feature
 

@@ -81,9 +81,7 @@ It is built from [infra/gateway](../infra/gateway): `Dockerfile` and `Caddyfile.
 | `PUBLIC_URL` | The address members open. `https`, no path. |
 | `DATABASE_URL` | Railway Postgres, as a reference to its `DATABASE_URL`, which is private. With a public address, production refuses to start unless it has `sslmode=require`, `verify-ca` or `verify-full`. |
 | `HASH_KEY` | You make it: `openssl rand -hex 32`. At least 32 characters. Keep it in the password manager and do not change it. See [Changing secrets](#changing-secrets). |
-| `SUPABASE_JWKS_URL` | `https://PROJECT.supabase.co/auth/v1/.well-known/jwks.json` |
-| `SUPABASE_JWT_ISSUER` | `https://PROJECT.supabase.co/auth/v1` |
-| `SUPABASE_ADMIN_URL` | `https://PROJECT.supabase.co/auth/v1` |
+| `PUBLIC_AUTH_URL` | Use the same HTTPS project origin as the web service. The API derives the issuer, signing keys and admin endpoint from it. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase, API Keys, secret key. It can delete any sign-in. |
 | `S3_ENDPOINT` | The bucket's `ENDPOINT`. |
 | `S3_REGION` | The bucket's `REGION`, usually `auto`. Without it the API assumes `us-east-1`. |
@@ -97,7 +95,7 @@ It is built from [infra/gateway](../infra/gateway): `Dockerfile` and `Caddyfile.
 
 | Variable | Default and meaning |
 |---|---|
-| `SUPABASE_JWT_SECRET` | Only for an old Supabase project without signing keys. At least 32 characters. Leave it empty when you use `SUPABASE_JWKS_URL`. |
+| `SUPABASE_JWT_SECRET` | Leave empty for hosted signing keys. A standalone legacy API may use a shared secret of at least 32 characters with explicit `SUPABASE_JWT_ISSUER` and `SUPABASE_ADMIN_URL` instead of `PUBLIC_AUTH_URL` and `SUPABASE_JWKS_URL`. |
 | `SUPABASE_JWT_AUDIENCE` | `authenticated`. Do not change it. |
 | `S3_PUBLIC_URL` | The address in photo links. Defaults to `S3_ENDPOINT`. |
 | `S3_URL_STYLE` | `path`. Set `virtual` when the bucket's Credentials tab says virtual-hosted. Leave the bucket name out of `S3_ENDPOINT` in both cases. |
@@ -153,17 +151,28 @@ These values are public. Never put a secret here.
 
 ## Supabase
 
-Do this in both projects.
+Use separate projects for development, staging and production. For hosted Auth with the local Compose stack, the Site URL is `http://localhost:8088` and the redirect entry is `http://localhost:8088/auth/confirm**`. The browser receives only the project origin and publishable key. A server-only `SUPABASE_SERVICE_ROLE_KEY` is needed to erase the sign-in when a member deletes their account. In development, sign-in can run without it and erasure retries until it is provided. Staging and production require it at startup.
+
+Apply these settings to each project.
 
 1. **Email confirmation must stay on.** The API treats the address in a sign-in token as confirmed. If you turn this off, anyone can sign up with somebody else's address.
-2. Turn off phone sign-in and anonymous sign-in. Leave other sign-in providers off.
+2. Keep email and password enabled. Enable Google once its OAuth client is configured. Leave phone, anonymous sign-in and unused providers off.
 3. Keep the confirmation of email changes from both the old and the new address.
 4. Set the shortest password to 10 characters.
 5. Site URL: your `PUBLIC_URL`.
-6. Redirect URLs: allow `PUBLIC_URL/auth/confirm**`. The app adds `?flow=signup` or `?flow=recovery`. Do not allow local addresses in production.
-7. Signing keys: use an ES256 key. Open the address in `SUPABASE_JWKS_URL`. It must list at least one key.
+6. Redirect URLs: allow `PUBLIC_URL/auth/confirm**`. The app adds `?flow=signup`, `?flow=recovery` or `?flow=google`. Do not allow local addresses in production.
+7. Signing keys: use an ES256 key. Open `https://PROJECT.supabase.co/auth/v1/.well-known/jwks.json`. It must list at least one key.
 8. Keep access tokens at one hour.
 9. Set up your own email sender. The built-in one sends about 2 messages an hour, and only to your team.
+
+### Google sign-in
+
+1. In the [Google Auth Platform](https://console.cloud.google.com/auth/clients), create a Web application client for this environment. Set the JavaScript origin to the Alter site origin, for example `http://localhost:8088` during development. Set the authorized redirect URI to the **Supabase** callback `https://PROJECT.supabase.co/auth/v1/callback`.
+2. In Supabase Authentication → Sign In / Providers → Google, enter the client ID and client secret and enable the provider. Keep the secret in Supabase. Leave nonce verification on. Use the basic OpenID, email and profile scopes.
+3. Check the Alter return URL in the Supabase redirect list above. The app starts a PKCE flow, exchanges the code in the same browser tab and uses the Supabase session for API calls. A new member goes through onboarding. After a cancelled login the member can try again or choose email.
+4. Check both signup and sign-in. If Google is still disabled in Supabase, Alter keeps email available and explains that Google is unavailable. See the [Supabase Google guide](https://supabase.com/docs/guides/auth/social-sign-in/auth-google).
+
+### Custom SMTP
 
 | Custom SMTP field | Value |
 |---|---|

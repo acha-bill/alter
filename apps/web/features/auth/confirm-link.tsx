@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { Button, ButtonLink, Loading, TextField, useToast } from '@/components'
 import { authClient } from '@/lib/auth/client'
+import { finishGoogleSignIn } from '@/lib/auth/google'
 import { openEmailLink, parseEmailLink, type LinkKind } from '@/lib/auth/link'
 import { useSession } from '@/lib/auth/session'
 import { pendingEmail } from './form'
@@ -11,9 +12,9 @@ import { AuthFrame } from './frame'
 import { sendConfirmation } from './resend'
 import { emailProblem } from './validate'
 
-type Outcome = { state: 'working' } | { state: 'missing' } | { state: 'unreachable' } | { state: 'expired'; kind: LinkKind }
+type Outcome = { state: 'working' } | { state: 'google-failed' } | { state: 'missing' } | { state: 'unreachable' } | { state: 'expired'; kind: LinkKind }
 
-/** Every email link lands here. It either works, or explains exactly how to get one that does. */
+/** Email links and Google callbacks share the allowlisted confirmation route. */
 export function ConfirmLink() {
   const router = useRouter()
   const toast = useToast()
@@ -25,11 +26,19 @@ export function ConfirmLink() {
     // A link works once, so a repeated effect must not spend it twice.
     if (started.current) return
     started.current = true
-    const link = parseEmailLink(new URL(window.location.href))
+    const url = new URL(window.location.href)
     // Take tokens and errors out of the address bar and this history entry.
     const clean = () => window.history.replaceState(window.history.state, '', '/auth/confirm')
 
     async function run(): Promise<Outcome | null> {
+      if (url.searchParams.get('flow') === 'google') {
+        clean()
+        const next = await finishGoogleSignIn(url).catch(() => null)
+        if (!next) return { state: 'google-failed' }
+        router.replace(next)
+        return null
+      }
+      const link = parseEmailLink(url)
       if (link.type === 'none') return { state: 'missing' }
       if (link.type === 'failed') {
         clean()
@@ -56,6 +65,13 @@ export function ConfirmLink() {
 
   if (outcome.state === 'working') {
     return <AuthFrame title="Opening your link" says="Just checking it is really you."><Loading label="Checking your link" /></AuthFrame>
+  }
+  if (outcome.state === 'google-failed') {
+    return (
+      <AuthFrame title="Google sign-in didn’t finish" says="Try Google again in this tab, or sign in with your email.">
+        <ButtonLink block href="/sign-in">Back to sign in</ButtonLink>
+      </AuthFrame>
+    )
   }
   if (outcome.state === 'unreachable') {
     return (

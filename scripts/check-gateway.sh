@@ -46,7 +46,7 @@ docker run --rm --network "$id-inside" "${api_env[@]}" alter-api migrate >"$work
 # The services answer to the names they have on Railway, so the file is tested unchanged.
 docker run -d --name "$id-api" --network "$id-inside" --network-alias api.railway.internal "${api_env[@]}" alter-api api >/dev/null
 docker run -d --name "$id-web" --network "$id-inside" --network-alias web.railway.internal --memory 512m \
-  -e APP_ENV=production -e PUBLIC_AUTH_URL=https://project.supabase.example -e PORT=3000 alter-web >/dev/null
+  -e APP_ENV=production -e PUBLIC_AUTH_URL=https://project.supabase.example -e PUBLIC_AUTH_ANON_KEY=sb_publishable_synthetic_gateway_fixture -e PORT=3000 alter-web >/dev/null
 docker create --name "$id-gateway" --network "$id-inside" -e PORT=9000 "$id" >/dev/null
 docker network connect --alias gateway "$id-edge" "$id-gateway"
 docker start "$id-gateway" >/dev/null
@@ -112,6 +112,11 @@ const steps = {
       assert.equal(r.headers.get('server'), null, `Server on ${path}`)
     }
     assert.equal(page.status, 200)
+    const config = await get('/config.json')
+    assert.equal(config.status, 200)
+    assert.equal(JSON.parse(config.text).auth_url, 'https://project.supabase.example')
+    assert.equal(JSON.parse(config.text).auth_anon_key, 'sb_publishable_synthetic_gateway_fixture')
+    assert.match(page.headers.get('content-security-policy'), /https:\/\/project\.supabase\.example/)
     assert.match(page.headers.get('content-security-policy'), /wss:\/\/alter\.example.*upgrade-insecure-requests/)
   },
   async socket() {

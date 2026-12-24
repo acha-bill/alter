@@ -1,6 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { GET } from '@/app/config.json/route'
 import { publicConfig } from './config'
 import { contentSecurityPolicy } from './csp'
+
+const hosted = { PUBLIC_AUTH_URL: 'https://project.supabase.co', PUBLIC_AUTH_ANON_KEY: 'sb_publishable_test_fixture' }
+const legacy = (role: string) => `eyJhbGciOiJIUzI1NiJ9.${btoa(JSON.stringify({ role })).replace(/=+$/, '')}.fixture`
+
+afterEach(() => vi.unstubAllEnvs())
 
 describe('public config', () => {
   it('publishes only the listed values', () => {
@@ -9,7 +15,28 @@ describe('public config', () => {
     expect(config).toMatchObject({ environment: 'development', test_members: true, billing_enabled: false, auth_url: '' })
   })
   it('treats an unknown environment as production and hides test members there', () => {
-    expect(publicConfig({ APP_ENV: 'prod', TEST_MEMBERS: 'true' })).toMatchObject({ environment: 'production', test_members: false })
+    expect(publicConfig({ ...hosted, APP_ENV: 'prod', TEST_MEMBERS: 'true' })).toMatchObject({ environment: 'production', test_members: false })
+  })
+  it('allows a hosted origin and a modern or legacy public key', () => {
+    for (const key of [hosted.PUBLIC_AUTH_ANON_KEY, legacy('anon')]) {
+      expect(publicConfig({ PUBLIC_AUTH_URL: hosted.PUBLIC_AUTH_URL + '/', PUBLIC_AUTH_ANON_KEY: key }))
+        .toMatchObject({ auth_url: hosted.PUBLIC_AUTH_URL, auth_anon_key: key })
+    }
+  })
+  it('requires a real Auth origin outside local development', () => {
+    for (const url of ['', 'invalid', 'http://project.supabase.co', 'https://example.org/auth/v1', 'https://user:password@example.org']) {
+      expect(() => publicConfig({ ...hosted, PUBLIC_AUTH_URL: url })).toThrow('PUBLIC_AUTH_URL')
+    }
+  })
+  it('does not return private or invalid credentials from the config route', async () => {
+    vi.stubEnv('APP_ENV', 'development')
+    vi.stubEnv('PUBLIC_AUTH_URL', hosted.PUBLIC_AUTH_URL)
+    for (const key of ['', 'sb_secret_private', 'invalid', 'invalid.invalid.invalid', legacy('service_role'), legacy('authenticated')]) {
+      vi.stubEnv('PUBLIC_AUTH_ANON_KEY', key)
+      const response = GET()
+      expect(response.status).toBe(503)
+      expect(await response.json()).toEqual({ error: 'Sign-in is not configured.' })
+    }
   })
 })
 

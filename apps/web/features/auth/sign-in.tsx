@@ -7,6 +7,7 @@ import { Banner, TextField } from '@/components'
 import { safePath } from '@/lib/auth/link'
 import { AuthForm, useAuthForm, useLeaveWhenSignedIn } from './form'
 import { AuthFrame } from './frame'
+import { GoogleButton } from './google-button'
 import { ResendButton } from './resend'
 import { emailProblem } from './validate'
 
@@ -30,6 +31,7 @@ export function SignIn({ next, reason }: { next?: string; reason?: string }) {
   return (
     <AuthFrame title="Welcome back" intro={<>New here? <Link href="/sign-up" className="link font-bold text-ink">Create an account</Link></>} says="There you are. Sign in and see what happened while you were away.">
       {notice && !state.failure && <Banner tone={notice.tone} className="mb-5">{notice.text}</Banner>}
+      <GoogleButton next={to} disabled={state.busy} />
       <AuthForm
         formRef={form}
         state={state}

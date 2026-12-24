@@ -11,12 +11,36 @@ export type PublicConfig = {
 
 type Env = Record<string, string | undefined>
 
+export function appEnvironment(env: Env): PublicConfig['environment'] {
+  return env.APP_ENV === 'development' || env.APP_ENV === 'staging' ? env.APP_ENV : 'production'
+}
+
+// Only a publishable key or the old anon role belongs in a browser. This
+// checks the key type to prevent disclosure. Supabase authenticates it.
+function isPublicKey(key: string) {
+  if (/^sb_publishable_[a-zA-Z0-9_-]+$/.test(key)) return true
+  const jwt = /^[A-Za-z0-9_-]+\.([A-Za-z0-9_-]+)\.[A-Za-z0-9_-]+$/.exec(key)
+  if (!jwt) return false
+  try {
+    return JSON.parse(atob(jwt[1]!.replace(/-/g, '+').replace(/_/g, '/')))?.role === 'anon'
+  } catch {
+    return false
+  }
+}
+
 export function publicConfig(env: Env): PublicConfig {
-  const environment = env.APP_ENV === 'development' || env.APP_ENV === 'staging' ? env.APP_ENV : 'production'
+  const environment = appEnvironment(env)
+  const authUrl = env.PUBLIC_AUTH_URL?.trim().replace(/\/+$/, '') ?? ''
+  const key = env.PUBLIC_AUTH_ANON_KEY?.trim() ?? ''
+  if (authUrl || environment !== 'development') {
+    const url = URL.parse(authUrl)
+    if (!url || url.protocol !== 'https:' || url.origin !== authUrl) throw new Error('Invalid PUBLIC_AUTH_URL')
+    if (!isPublicKey(key)) throw new Error('Invalid PUBLIC_AUTH_ANON_KEY')
+  }
   return {
-    auth_url: (env.PUBLIC_AUTH_URL ?? '').replace(/\/+$/, ''),
+    auth_url: authUrl,
     // The local auth server ignores this key, but the Supabase client insists on one.
-    auth_anon_key: env.PUBLIC_AUTH_ANON_KEY || 'local-development',
+    auth_anon_key: authUrl ? key : 'local-development',
     billing_enabled: env.BILLING_ENABLED === 'true',
     test_members: environment !== 'production' && env.TEST_MEMBERS === 'true',
     environment,

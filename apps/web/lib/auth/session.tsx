@@ -3,7 +3,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { useQueryClient } from '@tanstack/react-query'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { authClient } from './client'
+import { authClient, clearStoredSession } from './client'
 
 type State =
   | { status: 'loading'; session: null }
@@ -63,7 +63,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const { error } = await client.auth.signOut({ scope: 'local' })
     // With no connection the server cannot be told, but this device must still forget the session.
     if (error) {
-      window.localStorage.removeItem('alter.session')
+      await clearStoredSession()
       setState({ status: 'signed_out', session: null })
     }
     queries.clear()

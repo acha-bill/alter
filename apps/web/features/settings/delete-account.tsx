@@ -2,6 +2,7 @@
 
 import { Button, ButtonLink, ConfirmAction } from '@/components'
 import { api, call } from '@/lib/api/client'
+import { clearStoredSession } from '@/lib/auth/client'
 import { errorMessage } from '@/lib/api/errors'
 import type { Me } from '@/lib/me'
 import { Part } from './sections'
@@ -20,7 +21,7 @@ async function deleteAccount() {
   }
   // Not the ordinary sign-out: that page says the agent keeps working. Loading a new page
   // also drops everything this tab still remembers.
-  window.localStorage.removeItem('alter.session')
+  await clearStoredSession()
   window.location.replace('/account-deleted')
   await new Promise(() => {})
 }

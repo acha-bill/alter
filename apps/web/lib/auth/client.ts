@@ -3,6 +3,16 @@ import { loadConfig } from '@/lib/config'
 
 let pending: Promise<SupabaseClient> | undefined
 
+/** Keep the original local key. A different issuer must never receive its refresh token. */
+export function sessionKey(authUrl: string) {
+  return authUrl ? `alter.session:${new URL(authUrl).host}` : 'alter.session'
+}
+
+export async function clearStoredSession() {
+  const config = await loadConfig()
+  window.localStorage.removeItem(sessionKey(config.auth_url))
+}
+
 /**
  * Supabase is used for Auth only. Email links are handled by /auth/confirm, so the
  * client never reads the URL by itself. The implicit flow lets someone register on a
@@ -18,7 +28,7 @@ export function authClient(): Promise<SupabaseClient> {
           detectSessionInUrl: false,
           persistSession: true,
           autoRefreshToken: true,
-          storageKey: 'alter.session',
+          storageKey: sessionKey(config.auth_url),
         },
       }),
     )

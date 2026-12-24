@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { TextField } from '@/components'
 import { AuthForm, pendingEmail, useAuthForm, useLeaveWhenSignedIn } from './form'
 import { AuthFrame } from './frame'
+import { GoogleButton } from './google-button'
 import { confirmUrl } from './resend'
 import { emailProblem, PASSWORD_LENGTH, passwordProblem } from './validate'
 
@@ -26,8 +27,9 @@ export function SignUp() {
     <AuthFrame
       title="Create your account"
       intro={<>Already have one? <Link href="/sign-in" className="link font-bold text-ink">Sign in</Link></>}
-      says="Hi, I’m Pip. Confirm your email and we’ll plan who to meet."
+      says="Hi, I’m Pip. Create your account and we’ll plan who to meet."
     >
+      <GoogleButton disabled={state.busy} />
       <AuthForm formRef={form} state={state} submit="Create account" busyLabel="Creating your account" next="We will email you a link. Open it to confirm the address is yours.">
         <TextField label="Email" type="email" name="email" autoComplete="email" inputMode="email" value={email} onChange={(event) => setEmail(event.target.value)} error={state.problems.email} />
         <TextField label="Password" type="password" name="password" autoComplete="new-password" hint={`At least ${PASSWORD_LENGTH} characters. A few unrelated words work well.`} value={password} onChange={(event) => setPassword(event.target.value)} error={state.problems.password} />

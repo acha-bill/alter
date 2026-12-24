@@ -103,6 +103,8 @@ Goal: the complete product, running end to end with `docker compose up --build`.
 | [x] V37 | V36 | Show the returning agent and an example discovery below the home page island request. | Verify the Sunday café story, switching interests, optional first message, keyboard access and responsive layout. |
 | [x] V38 | V37 | Keep one Messages inbox. Remove plan and reminder controls from chats. Retire new blocks while retaining reporting and previous blocks. | Verify legacy chat links, message delivery, chat details, report submission, contact closure, group invitations, privacy enforcement and old block management. |
 | [x] V39 | V38 | Align home status, limit World in words to personal activity, make Talk the way to add interests and context, and share intent setup with onboarding. | Verify home after a discovery, private World responses, Talk and Interests, sharing controls, in-app goal entry and review, drafts, activation, limits and accessible mobile and desktop layouts. |
+| [x] V40 | V39 | Connect Alter to hosted Supabase Auth with email and Google, isolate each project’s sessions and keep local development available. | Verify project settings, signing keys, configuration safety, local email flows, Google callbacks and hosted sign-in wiring. |
+| [ ] V41 | V40 | Enable the Google provider and local callback in hosted Supabase. | Check Google authorization, Supabase redirect settings and return to Alter. |
 
 ## Needs from the user
 
@@ -112,7 +114,9 @@ Nothing here blocks local building. Each item is needed only before real people 
 |---|---|
 | Production `HASH_KEY` | Generate once, store securely and share across API, worker and restores to preserve blocks |
 | Production OpenAI credentials, model and budget | Local OpenAI inference was verified separately. A fresh install uses built-in rules until configured. Disclosure checks apply in both modes |
-| Supabase project and Railway access for hosting | Public deployment |
+| Separate production Supabase project and Railway access | Public deployment |
+| Google Cloud and Supabase dashboard sign-in | Configure the OAuth client and approved redirects for the development project |
+| Server-only Supabase secret key | Delete hosted sign-ins after account erasure |
 | Resend account and sending domain | Real email |
 | Stripe account | Payments. Test mode works without live activation |
 | Person who handles safety reports | The queue needs an owner before invitations |
@@ -178,5 +182,6 @@ Nothing here blocks local building. Each item is needed only before real people 
 | V37 | Verified locally | Added a homecoming scene under the island map. Each of the ten requests has a labelled sample discovery, a reason to meet and an optional first message preview. No real member data or introductions are involved. Web and end-to-end type checks, lint, 227 web tests, 42 public browser cases and two phone and desktop walkthroughs of all ten examples passed. Rebuilt the local web service. |
 | V38 | Verified locally | Chats now shows Messages alone. Group invitations and group management have a separate page. Removed plan and reminder controls and queries from conversations. Reports leave contact intact. New blocks cannot be created through the interface or API. Historical blocks remain enforced and can be removed in Settings. Verified Go vet and five affected Go suites, web and browser type checks, lint, 217 web tests, 48 focused browser cases, an overlapping 18-case rerun with real discoveries, and the three-account journey. Local API, worker and web rebuilt and healthy. |
 | V39 | Verified locally | Home status now agrees with the map after a discovery. World history shows only the member’s agent. The World API omits platform totals and model details, and personal activity reports exclude inference costs. Talk saves interests and context without changing an open search. Interests replaces Memories. Sharing controls and saved details remain in Settings. New intents and Talk drafts use the onboarding goal and compatibility screens. Go vet and tests for world, agentstats, account, llm, agentchat, memory and intention passed. Web lint, both typechecks, 219 web tests, phone and desktop Agent, World, intent and discovery suites, selected onboarding flows and 22 combined browser checks passed. Rebuilt and checked the local web, API and worker. |
+| V40 | Verified locally and connected | Hosted Supabase Auth uses the project’s public signing keys. Sessions are isolated by project. Google uses PKCE and the email flow keeps its current links. API auth, profile and config tests, Go vet, production gateway checks, TypeScript, lint, 227 web tests, 18 local email tests and 12 simulated Google browser cases passed. Verified the hosted project’s public settings, signing keys, API startup, CORS and browser origin. Live OAuth configuration is V41. |
 
 The earlier three-screen prototype and its evidence are preserved in commit `b0bf897`.

@@ -34,6 +34,90 @@ func TestProductionAcceptsCompleteSettings(t *testing.T) {
 	}
 }
 
+func TestSupabaseProject(t *testing.T) {
+	const origin = "https://x.supabase.co"
+	const issuer = origin + "/auth/v1"
+	for _, mode := range []string{Development, Test, Staging, Production} {
+		t.Run(mode, func(t *testing.T) {
+			m := production()
+			m["APP_ENV"] = mode
+			m["PUBLIC_AUTH_URL"] = origin + "/"
+			m["LOCAL_AUTH_ADMIN_URL"] = "http://auth:9999"
+			// Matching explicit values remain valid during an upgrade.
+			if _, err := From(env(m)); err != nil {
+				t.Fatal(err)
+			}
+			for _, name := range []string{"SUPABASE_JWT_ISSUER", "SUPABASE_ADMIN_URL", "SUPABASE_JWKS_URL"} {
+				delete(m, name)
+			}
+			m["SUPABASE_SERVICE_ROLE_KEY"] = ""
+			if mode == Staging || mode == Production {
+				if _, err := From(env(m)); err == nil || !strings.Contains(err.Error(), "SUPABASE_SERVICE_ROLE_KEY") {
+					t.Fatal("a hosted deployment still needs credentials to erase sign-ins")
+				}
+				m["SUPABASE_SERVICE_ROLE_KEY"] = "sb_secret_test"
+			}
+			cfg, err := From(env(m))
+			if err != nil {
+				t.Fatal(err)
+			}
+			a := cfg.Auth
+			if a.Issuer != issuer || a.AdminURL != issuer || a.JWKSURL != issuer+"/.well-known/jwks.json" ||
+				a.Audience != "authenticated" || a.JWTSecret != "" || a.ServiceRoleKey != m["SUPABASE_SERVICE_ROLE_KEY"] {
+				t.Fatal("incorrect hosted auth settings or leaked standalone defaults")
+			}
+		})
+	}
+}
+
+func TestSupabaseProjectRefusals(t *testing.T) {
+	for _, tc := range []struct{ key, value string }{
+		{"PUBLIC_AUTH_URL", "http://x.supabase.co"},
+		{"PUBLIC_AUTH_URL", "https://user:password@x.supabase.co"},
+		{"PUBLIC_AUTH_URL", "https://x.supabase.co/auth/v1"},
+		{"PUBLIC_AUTH_URL", "https://x.supabase.co/?query"},
+		{"PUBLIC_AUTH_URL", "https://x.supabase.co#fragment"},
+		{"PUBLIC_AUTH_URL", "https://:443"},
+		{"SUPABASE_JWT_ISSUER", "https://other.supabase.co/auth/v1"},
+		{"SUPABASE_ADMIN_URL", "http://auth:9999"},
+		{"SUPABASE_JWKS_URL", "https://other.supabase.co/auth/v1/.well-known/jwks.json"},
+		{"SUPABASE_JWT_AUDIENCE", "other-audience"},
+		{"SUPABASE_JWT_SECRET", DevJWTSecret},
+		{"SUPABASE_JWT_SECRET", strings.Repeat("s", 32)},
+		{"SUPABASE_SERVICE_ROLE_KEY", "sb_publishable_test"},
+		{"SUPABASE_SERVICE_ROLE_KEY", "dev-only-placeholder"},
+	} {
+		t.Run(tc.key, func(t *testing.T) {
+			m := map[string]string{"APP_ENV": Development, "PUBLIC_AUTH_URL": "https://x.supabase.co"}
+			m[tc.key] = tc.value
+			_, err := From(env(m))
+			if err == nil || !strings.Contains(err.Error(), tc.key) || strings.Contains(err.Error(), tc.value) {
+				t.Fatalf("expected a value-free configuration error naming %s", tc.key)
+			}
+		})
+	}
+}
+
+func TestStandaloneSupabaseAuth(t *testing.T) {
+	m := map[string]string{"APP_ENV": Development, "LOCAL_AUTH_ADMIN_URL": "http://auth:9999"}
+	c, err := From(env(m))
+	if err != nil || c.Auth.AdminURL != m["LOCAL_AUTH_ADMIN_URL"] || c.Auth.JWTSecret != DevJWTSecret || c.Auth.ServiceRoleKey == "" {
+		t.Fatal("local GoTrue defaults did not work")
+	}
+	m["SUPABASE_JWKS_URL"] = "https://x.supabase.co/auth/v1/.well-known/jwks.json"
+	m["SUPABASE_JWT_SECRET"] = DevJWTSecret
+	if _, err := From(env(m)); err == nil || !strings.Contains(err.Error(), "SUPABASE_JWT_SECRET") {
+		t.Fatal("explicit JWKS settings must not allow the local JWT secret")
+	}
+	m = production()
+	delete(m, "SUPABASE_JWKS_URL")
+	m["SUPABASE_JWT_SECRET"] = strings.Repeat("s", 32)
+	c, err = From(env(m))
+	if err != nil || c.Auth.JWTSecret != m["SUPABASE_JWT_SECRET"] || c.Auth.JWKSURL != "" {
+		t.Fatal("legacy standalone JWT settings did not work")
+	}
+}
+
 func TestRefusals(t *testing.T) {
 	for name, tc := range map[string]struct {
 		key, value, want string
