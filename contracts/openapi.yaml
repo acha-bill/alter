@@ -568,13 +568,15 @@ components:
               created_at: {type: string, format: date-time}
     WorldWalker:
       type: object
-      description: A visible agent on a public island walk, identified only within this viewer’s map.
+      description: A visible agent walking or chatting at a public stop, identified only within this viewer’s map.
       required: [id, look, district]
       properties:
         id: {type: string}
         look: {$ref: '#/components/schemas/AgentLook'}
         district: {type: string}
         cohort: {type: boolean, description: A member of a manual test group in development only.}
+        conversation: {type: string, description: Opaque viewer-specific marker shared by the members of a live public conversation after its first published turn.}
+        speaking: {type: boolean, description: Whether this agent spoke the most recently published turn in that group.}
     World:
       type: object
       required: [agent, activity, neighbours, totals, last_seq]

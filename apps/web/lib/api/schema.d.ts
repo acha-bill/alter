@@ -1483,13 +1483,17 @@ export interface components {
                 created_at: string;
             }[];
         };
-        /** @description A visible agent on a public island walk, identified only within this viewer’s map. */
+        /** @description A visible agent walking or chatting at a public stop, identified only within this viewer’s map. */
         WorldWalker: {
             id: string;
             look: components["schemas"]["AgentLook"];
             district: string;
             /** @description A member of a manual test group in development only. */
             cohort?: boolean;
+            /** @description Opaque viewer-specific marker shared by the members of a live public conversation after its first published turn. */
+            conversation?: string;
+            /** @description Whether this agent spoke the most recently published turn in that group. */
+            speaking?: boolean;
         };
         World: {
             /** @description Configured language model. Null for built-in rules only. */
