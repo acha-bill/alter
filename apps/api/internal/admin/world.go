@@ -9,9 +9,10 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"alter/internal/platform/db"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"alter/internal/platform/db"
 )
 
 type settings struct {
@@ -136,6 +137,9 @@ func (s *server) changeWorld(w http.ResponseWriter, r *http.Request) {
 	}
 	err := db.Tx(r.Context(), s.pool, func(tx pgx.Tx) error {
 		ctx := r.Context()
+		if err := lockOperator(ctx, tx, Actor(r)); err != nil {
+			return err
+		}
 		var old settings
 		if err := tx.QueryRow(ctx, `SELECT config FROM admin_world WHERE revision=$1 FOR UPDATE`, body.Revision).Scan(&old); err != nil {
 			return err

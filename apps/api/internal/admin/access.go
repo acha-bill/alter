@@ -8,10 +8,11 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"alter/internal/platform/db"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"alter/internal/platform/db"
 )
 
 const grantSQL = `INSERT INTO admin_grants(profile_id,identity_hash)
@@ -58,6 +59,16 @@ func (s *server) admins(w http.ResponseWriter, r *http.Request) {
 	}
 	respond(w, 200, object{"items": items})
 }
+
+// Keep the actor grant locked until the write and audit record commit.
+func lockOperator(ctx context.Context, tx pgx.Tx, actor uuid.UUID) error {
+	var one int
+	return tx.QueryRow(ctx, `SELECT 1 FROM admin_grants g JOIN profiles p ON p.id=g.profile_id
+ WHERE g.profile_id=$1 AND g.revoked_at IS NULL AND NOT p.synthetic AND p.deleted_at IS NULL
+ AND p.suspended_at IS NULL AND p.email_verified_at IS NOT NULL
+ AND g.identity_hash=sha256(convert_to(p.auth_subject||':'||lower(p.email),'UTF8')) FOR SHARE OF g`, actor).Scan(&one)
+}
+
 func (s *server) grant(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		ProfileID uuid.UUID `json:"profile_id"`
@@ -87,12 +98,8 @@ func (s *server) grant(w http.ResponseWriter, r *http.Request) {
 		if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(728212)"); err != nil {
 			return err
 		}
-		var live bool
-		if err := tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM admin_grants WHERE profile_id=$1 AND revoked_at IS NULL)", actor).Scan(&live); err != nil {
+		if err := lockOperator(ctx, tx, actor); err != nil {
 			return err
-		}
-		if !live {
-			return pgx.ErrNoRows
 		}
 		var row uuid.UUID
 		if err := tx.QueryRow(ctx, `SELECT id FROM profiles WHERE id=$1 AND NOT synthetic AND deleted_at IS NULL
@@ -135,7 +142,7 @@ func (s *server) history(w http.ResponseWriter, r *http.Request) {
 		failure(w, err)
 		return
 	}
-	rows, err := s.pool.Query(ctx, `SELECT a.id::text,coalesce(nullif(p.first_name,''),'Former administrator') AS actor,a.action,a.target,a.details,a.created_at
+	rows, err := s.pool.Query(ctx, `SELECT a.id::text,coalesce(nullif(p.first_name,''),CASE WHEN p.id IS NULL THEN 'Former administrator' ELSE 'Administrator '||left(p.id::text,8) END) AS actor,a.action,a.target,a.details,a.created_at
  FROM admin_audit a LEFT JOIN profiles p ON p.id=a.actor_id ORDER BY a.id DESC LIMIT 30 OFFSET $1`, (page-1)*30)
 	if err != nil {
 		failure(w, err)

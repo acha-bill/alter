@@ -535,6 +535,28 @@ export function Admins({ me }: { me: Session }) {
   )
 }
 type Entry = { id: string; actor: string; action: string; target: string; details: unknown; created_at: string }
+function auditRows(details: unknown): [string, string][] {
+  if (!details || typeof details !== 'object') return []
+  const {before, after, ...other} = details as Record<string, unknown>
+  function display(value: unknown): string {
+    if (typeof value === 'boolean') return value ? 'Yes' : 'No'
+    if (Array.isArray(value)) return value.map(display).join(', ')
+    if (value && typeof value === 'object')
+      return Object.entries(value).map(([k,v]) => words(k) + ' ' + display(v)).join(' · ')
+    return value == null || value === '' ? '—' : String(value)
+  }
+  const previous = (before ?? {}) as Record<string, unknown>
+  const current = (after ?? {}) as Record<string, unknown>
+  const rows: [string,string][] = Object.entries(other).map(([k,v]) => [words(k),display(v)])
+  for (const k of new Set([...Object.keys(previous), ...Object.keys(current)])) {
+    const from = display(previous[k])
+    const to = display(current[k])
+    if (before && after && k !== 'name' && from === to) continue
+    rows.push([words(k), before && after && from !== to ? from + ' → ' + to : after ? to : from])
+  }
+  return rows
+}
+
 export function Audit() {
   const [page, setPage] = useState(1)
   const entries = useRead<{ items: Entry[]; page: number; total: number }>('/audit?page=' + page)
@@ -559,15 +581,11 @@ export function Audit() {
                   </summary>
                   <Data
                     rows={[
+                      ...auditRows(item.details),
                       ['Target', item.target || '—'],
                       ['Entry', item.id],
                     ]}
                   />
-                  {item.details != null && (
-                    <pre>
-                      {typeof item.details === 'string' ? item.details : JSON.stringify(item.details, null, 2)}
-                    </pre>
-                  )}
                 </details>
               ))}
               <Pagination total={data.total} offset={(page - 1) * 30} limit={30} go={(v) => setPage(v / 30 + 1)} />
