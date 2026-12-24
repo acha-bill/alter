@@ -105,6 +105,9 @@ Goal: the complete product, running end to end with `docker compose up --build`.
 | [x] V39 | V38 | Align home status, limit World in words to personal activity, make Talk the way to add interests and context, and share intent setup with onboarding. | Verify home after a discovery, private World responses, Talk and Interests, sharing controls, in-app goal entry and review, drafts, activation, limits and accessible mobile and desktop layouts. |
 | [x] V40 | V39 | Connect Alter to hosted Supabase Auth with email and Google, isolate each project’s sessions and keep local development available. | Verify project settings, signing keys, configuration safety, local email flows, Google callbacks and hosted sign-in wiring. |
 | [x] V41 | V40 | Enable the Google provider and local callback in hosted Supabase. | Check Google authorization, Supabase redirect settings and return to Alter. |
+| [x] V42 | V41 | Replace unfinished notices and hide unavailable checkout and email actions. | Check the web build, auth and settings, in-app delivery, Go suites and lint. |
+| [ ] V43 | V42 | Complete the Railway rollout on the chosen domain. | Resolve the API and worker Docker cache issue. Check migrations, service health, uploads, gateway and private access. |
+| [ ] V44 | V43 | Publish Google sign-in for the chosen brand. | Replace the provisional URLs, confirm the production audience and sign in through the public address. |
 
 ## Needs from the user
 
@@ -112,15 +115,11 @@ Nothing here blocks local building. Each item is needed only before real people 
 
 | Item | Why |
 |---|---|
-| Production `HASH_KEY` | Generate once, store securely and share across API, worker and restores to preserve blocks |
-| Production OpenAI credentials, model and budget | Local OpenAI inference was verified separately. A fresh install uses built-in rules until configured. Disclosure checks apply in both modes |
-| Separate production Supabase project and Railway access | Public deployment |
-| Server-only Supabase secret key | Delete hosted sign-ins after account erasure |
-| Resend account and sending domain | Real email |
+| Name and domain | Public launch is on hold while the owner chooses the name and domain. No domain was purchased. |
+| Verified email sender and SMTP | Optional for Google-only sign-in and in-app notifications. Needed to turn on email. |
 | Stripe account | Payments. Test mode works without live activation |
 | Person who handles safety reports | The queue needs an owner before invitations |
-| Legal review of terms, privacy and retention | Drafts are marked as drafts |
-| Product name and success targets | "Alter" is the working name |
+| Legal review of terms, privacy and retention | Public notices describe product behavior. Legal review remains unverified. |
 
 ## Run log
 
@@ -183,5 +182,8 @@ Nothing here blocks local building. Each item is needed only before real people 
 | V39 | Verified locally | Home status now agrees with the map after a discovery. World history shows only the member’s agent. The World API omits platform totals and model details, and personal activity reports exclude inference costs. Talk saves interests and context without changing an open search. Interests replaces Memories. Sharing controls and saved details remain in Settings. New intents and Talk drafts use the onboarding goal and compatibility screens. Go vet and tests for world, agentstats, account, llm, agentchat, memory and intention passed. Web lint, both typechecks, 219 web tests, phone and desktop Agent, World, intent and discovery suites, selected onboarding flows and 22 combined browser checks passed. Rebuilt and checked the local web, API and worker. |
 | V40 | Verified locally and connected | Hosted Supabase Auth uses the project’s public signing keys. Sessions are isolated by project. Google uses PKCE and the email flow keeps its current links. API auth, profile and config tests, Go vet, production gateway checks, TypeScript, lint, 227 web tests, 18 local email tests and 12 simulated Google browser cases passed. Verified the hosted project’s public settings, signing keys, API startup, CORS and browser origin. Live OAuth configuration is V41. |
 | V41 | Verified live in Chrome | Configured the Supabase site URL and confirmation route for localhost, secure email changes and the ten-character password minimum. Created the Google web client in a separate project with billing left off. Enabled Google in Supabase and kept Google’s audience in testing. A real Google login returned through Supabase to Alter onboarding. Reload preserved the session with no callback parameters. Verified the Google identity in Supabase and the live provider flags. All 12 simulated Google browser cases and 23 focused web auth tests passed. |
+| V42 | Verified | Updated the public notices, plan limits and availability of email, Google and payment controls. All 232 web tests, lint, web build, web and e2e type checks, Go tests and vet passed. The targeted settings and intent checks passed on desktop and phone with mocked data. |
+| V43 | Partial, public rollout paused | Railway PostGIS with persistent storage and the private web service are running. Signed storage PUT, GET, HEAD, scoped CORS and anonymous denial passed. Runtime secrets are server-side. Both Go images failed at the Dockerfile cache mount because Railway requires an explicit cache ID. No gateway deployment. |
+| V44 | Pending domain choice | Google is still in Testing. Branding, the Google client origin and Supabase redirect settings include the provisional Railway URL. Replace it with the chosen address and update storage CORS and PUBLIC_URL before publishing. Localhost remains allowlisted. |
 
 The earlier three-screen prototype and its evidence are preserved in commit `b0bf897`.
