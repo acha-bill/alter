@@ -29,7 +29,6 @@ type parse struct {
 	level     string
 	selfLevel string
 	recur     string
-	priority  int
 	autonomy  string
 	expires   *time.Time
 	month     string
@@ -382,12 +381,9 @@ func (p *parse) readRecurrence() {
 		p.recur = "one_time"
 	}
 	p.take("once a week", "twice a week", "every week", "each week", "times a week", "one off", "just once", "only once", "one time")
-	if p.take("top priority", "high priority", "urgent", "urgently", "asap", "as soon as possible", "most important", "really important") {
-		p.priority = 3
-	}
-	if p.take("low priority", "no rush", "no hurry", "not urgent", "when you get a chance") {
-		p.priority = 1
-	}
+	// Ignore urgency so it cannot become a topic or a condition on a match.
+	p.take("top priority", "high priority", "low priority", "not urgent", "urgent", "urgently", "asap", "as soon as possible",
+		"most important", "really important", "no rush", "no hurry", "when you get a chance")
 	if p.take("only strong matches", "be picky", "be selective", "be very selective", "only great matches") {
 		p.autonomy = "selective"
 	}

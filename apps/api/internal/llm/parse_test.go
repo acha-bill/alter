@@ -70,9 +70,6 @@ func describe(r ParseResult) map[string]string {
 	if d.GroupSize != nil {
 		m["size"] = fmt.Sprint(*d.GroupSize)
 	}
-	if d.Priority != nil {
-		m["prio"] = fmt.Sprint(*d.Priority)
-	}
 	if d.RemoteOK != nil {
 		m["online"] = fmt.Sprint(*d.RemoteOK)
 	}
@@ -119,6 +116,14 @@ func contract(t *testing.T, c *Catalog, text string, r ParseResult) {
 		if q.Text == "" || q.Field == "" || q.Choices == nil {
 			t.Errorf("%q: malformed question %+v", text, q)
 		}
+	}
+}
+
+func TestUrgencyDoesNotChangeMatchingCriteria(t *testing.T) {
+	r := NewRules(testCatalog(t))
+	for _, phrase := range []string{"high priority", "low priority", "top priority", "ASAP", "as soon as possible", "not urgent", "no hurry", "no rush"} {
+		text := "Find a tennis partner, " + phrase
+		check(t, text, parseWith(t, r, text, nil), "cat=sports topics=tennis must= pref= no=")
 	}
 }
 
@@ -263,7 +268,7 @@ var sentences = []struct{ text, want string }{
 	{"I'm a single dad looking for other single parents", "cat=parenthood topics=single_parents"},
 	{"other new mums with babies for coffee on weekday mornings", "cat=parenthood slots=wd-m"},
 	{"playdates for toddlers on saturdays", "cat=parenthood slots=sat-m+sat-a+sat-e"},
-	{"high priority: find a babysitting swap with other parents", "cat=parenthood prio=3"},
+	{"high priority: find a babysitting swap with other parents", "cat=parenthood"},
 	{"talk to parents of teenagers online", "cat=parenthood topics=teenagers online=true"},
 	// Creative collaboration
 	{"Find a photographer in Toronto who can shoot on Sundays", "cat=creative_collaboration topics=photography slots=sun-m+sun-a+sun-e"},
@@ -299,7 +304,7 @@ var sentences = []struct{ text, want string }{
 	{"tennis, anywhere in the world, remote", "km=20000 online=true"},
 	{"tennis partner within 15", "ask=max_distance_km km="},
 	{"tennis partner within a 30 minute drive", "ask=max_distance_km km="},
-	{"tennis partner, surprise me, no rush", "auto=exploratory prio=1 no="},
+	{"tennis partner, surprise me, no rush", "auto=exploratory no="},
 	{"tennis evenings on weekdays and Saturday mornings", "slots=wd-e+sat-m"},
 	{"tennis Saturday mornings or Sunday afternoons", "slots=sat-m+sun-a"},
 	{"tennis partner who speaks Yoruba", "topics=tennis must=speaks_yoruba"},

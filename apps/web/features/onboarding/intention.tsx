@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Banner, Button, ChoiceGroup, cx, ErrorState, Loading, Segmented, Skeleton, TextArea } from '@/components'
+import { Banner, Button, ChoiceGroup, cx, ErrorState, Loading, Skeleton, TextArea } from '@/components'
 import { useAgent, type Catalog } from '@/features/agent/data'
 import type { IntentionInput } from '@/features/agent/draft-summary'
 import { ApproachSummary } from '@/features/intentions/approach-editor'
@@ -13,7 +13,7 @@ import { sentence } from '@/features/memories/copy'
 import { api, call, type Schemas } from '@/lib/api/client'
 import { errorMessage } from '@/lib/api/errors'
 import { keys } from '@/lib/api/keys'
-import { parseGoal, saveGoal } from './goal'
+import { editable, parseGoal, saveGoal } from './goal'
 import { AgentStage } from './agent-stage'
 import { finishStep, useFlow } from './flow'
 import { Frame } from './frame'
@@ -31,11 +31,6 @@ export type Draft = {
   id?: string
 }
 export type Started = { objective: string; district?: string }
-
-/** Only what the member's words decide. The rest of a saved search is bookkeeping. */
-export function editable({ category, objective, description, mode, group_size, topics, level, remote_ok, max_distance_km, availability, requirements, preferences, exclusions, priority, recurrence, autonomy, expires_at, match_questions }: IntentionInput): IntentionInput {
-  return { category, objective, description, mode, group_size, topics, level, remote_ok, max_distance_km, availability, requirements, preferences, exclusions, priority, recurrence, autonomy, expires_at, match_questions }
-}
 
 export function FirstIntention({ catalog, onStarted }: { catalog: Catalog; onStarted: (started: Started) => void }) {
   const { me, go, goal: held, writeGoal: setDraft } = useFlow()
@@ -142,9 +137,6 @@ export function FirstIntention({ catalog, onStarted }: { catalog: Catalog; onSta
         </section>}
         {complete && <section className="space-y-3">
           <ApproachSummary value={draft} onboarding />
-          <Segmented label="Priority for this search" value={String(draft.priority ?? 2)}
-            onChange={value => setDraft({ ...state, draft: { ...draft, priority: Number(value) } })}
-            options={[{ value: '1', label: 'Low' }, { value: '2', label: 'Normal' }, { value: '3', label: 'High' }]} />
           <Button variant="secondary" onClick={() => go('criteria', true)}>Edit intent</Button>
         </section>}
         {complete && <div className="flex flex-wrap gap-x-2">

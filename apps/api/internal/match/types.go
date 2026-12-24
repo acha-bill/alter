@@ -24,7 +24,6 @@ type Want struct {
 	ProfileID      uuid.UUID
 	PersonalityID  string
 	MatchQuestions []Question `json:"-"`
-	Priority       int
 	Category       string
 	Objective      string // the member's own words: only for their own screen
 	Description    string // the same

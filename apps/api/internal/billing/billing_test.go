@@ -295,8 +295,9 @@ func TestDowngradeKeepsEverything(t *testing.T) {
 	ids := make([]uuid.UUID, 4)
 	for i := range ids {
 		ids[i] = uuid.New()
-		w.Exec(t, `INSERT INTO intentions (id, profile_id, category, objective, status, priority) VALUES ($1, $2, 'sports', 'Play', 'active', $3)`,
-			ids[i], maya.ID, min(i+1, 3)-i/3)
+		w.Exec(t, `INSERT INTO intentions (id, profile_id, category, objective, status, updated_at, activated_at)
+			VALUES ($1, $2, 'sports', 'Play', 'active', $3, $4)`,
+			ids[i], maya.ID, now.Add(-4*time.Hour), now.Add(time.Duration(i-3)*time.Hour))
 	}
 	a, b := maya.ID, noah.ID
 	if a.String() > b.String() {
@@ -324,8 +325,8 @@ func TestDowngradeKeepsEverything(t *testing.T) {
 	w.event(t, "evt_3_"+cus, "customer.subscription.deleted", cus, now)
 	w.WorkJobs(t)
 	w.plan(t, maya, "free")
-	if n := w.count(t, `SELECT count(*) FROM intentions WHERE status = 'active' AND id = $1`, ids[2]); n != 1 {
-		t.Error("the highest priority was not kept")
+	if n := w.count(t, `SELECT count(*) FROM intentions WHERE status = 'active' AND id = $1`, ids[3]); n != 1 {
+		t.Error("the most recently activated intention was not kept")
 	}
 	if n := w.count(t, `SELECT count(*) FROM intentions WHERE status = 'paused' AND status_reason <> ''`); n != 3 {
 		t.Error("paused:", n)
@@ -335,11 +336,11 @@ func TestDowngradeKeepsEverything(t *testing.T) {
 		t.Error("something else changed:", n)
 	}
 	var title, body string
-	if err := w.Deps.DB.QueryRow(ctx, `SELECT title, body FROM notifications WHERE title = 'Premium has ended'`).Scan(&title, &body); err != nil || !strings.Contains(body, "paused 3") {
+	if err := w.Deps.DB.QueryRow(ctx, `SELECT title, body FROM notifications WHERE title = 'Premium has ended'`).Scan(&title, &body); err != nil || !strings.Contains(body, "paused 3") || !strings.Contains(body, "most recently updated or activated") {
 		t.Error(err, body)
 	}
 	// The member swaps: pause the one that stayed, start another.
-	w.Exec(t, `UPDATE intentions SET status = 'paused' WHERE id = $1`, ids[2])
+	w.Exec(t, `UPDATE intentions SET status = 'paused' WHERE id = $1`, ids[3])
 	if err := db.Tx(ctx, w.Deps.DB, func(tx pgx.Tx) error {
 		return w.plans.Consume(ctx, tx, maya.ID, entitlement.Intention, ids[0].String())
 	}); err != nil {

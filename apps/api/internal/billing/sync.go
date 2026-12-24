@@ -240,7 +240,7 @@ func (s *Service) settle(ctx context.Context, tx pgx.Tx, profile uuid.UUID, befo
 		DedupeKey: fmt.Sprintf("billing/ended/%d", now.Unix())}
 	if len(paused) > 0 {
 		n.Link = "/intentions"
-		n.Body += fmt.Sprintf(" We kept your highest-priority intention active and paused %d. To choose a different one, pause it and start the one you want.", len(paused))
+		n.Body += fmt.Sprintf(" The intention you most recently updated or activated stays active. We paused %d. To switch, pause your active intention and start the one you want.", len(paused))
 	}
 	return s.notify.Send(ctx, tx, profile, n)
 }

@@ -249,15 +249,16 @@ func TestPremiumDependsOnStatusAndTime(t *testing.T) {
 	}
 }
 
-func TestEnforceKeepsTheMostImportant(t *testing.T) {
+func TestEnforceKeepsMostRecentlyUpdatedIgnoringLegacyPriority(t *testing.T) {
 	t.Parallel()
 	e := testkit.New(t)
 	s := entitlement.New(e.Deps)
 	me := e.Member(t, "Maya").ID
 	now := e.Clock.Now()
-	intention(t, e, me, "active", 1, now)
+	keep := intention(t, e, me, "active", 1, now.Add(-3*time.Hour))
+	e.Exec(t, `UPDATE intentions SET updated_at=$1 WHERE id=$2`, now, keep)
 	intention(t, e, me, "active", 3, now.Add(-2*time.Hour))
-	keep := intention(t, e, me, "active", 3, now.Add(-time.Hour))
+	intention(t, e, me, "active", 3, now.Add(-time.Hour))
 	intention(t, e, me, "completed", 3, now)
 	if over, err := s.Overfull(ctx, 10); err != nil || len(over) != 1 {
 		t.Fatal(over, err)

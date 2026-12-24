@@ -31,8 +31,8 @@ func TestIntentApproachLifecycle(t *testing.T) {
 			t.Fatalf("outsider %s status %d", method, r.Status)
 		}
 	}
-	updated := testkit.Call[intention.Intention](t, e.Env, me, "PATCH", path, body{"priority": 3}, 200)
-	if updated.Priority != 3 || updated.PersonalityID != d.PersonalityID || !reflect.DeepEqual(updated.MatchQuestions, d.MatchQuestions) {
+	updated := testkit.Call[intention.Intention](t, e.Env, me, "PATCH", path, body{"autonomy": "selective"}, 200)
+	if updated.Autonomy == nil || *updated.Autonomy != "selective" || updated.PersonalityID != d.PersonalityID || !reflect.DeepEqual(updated.MatchQuestions, d.MatchQuestions) {
 		t.Fatal("unrelated edit reset criteria")
 	}
 	// Editing a different intent must not overwrite the first one.
@@ -43,7 +43,7 @@ func TestIntentApproachLifecycle(t *testing.T) {
 	act(t, e, me, d, "activate", 200)
 	act(t, e, me, date, "activate", 200)
 	w, active, err := match.LoadWant(context.Background(), e.Deps.DB, d.ID, e.Clock.Now())
-	if err != nil || !active || w.Priority != 3 || w.PersonalityID != "dry_wit" || !reflect.DeepEqual(w.MatchQuestions, d.MatchQuestions) {
+	if err != nil || !active || w.PersonalityID != "dry_wit" || !reflect.DeepEqual(w.MatchQuestions, d.MatchQuestions) {
 		t.Fatal("worker did not load chosen settings")
 	}
 	got := testkit.Call[intention.Intention](t, e.Env, me, "PATCH", path, body{"match_questions": []match.Question{}, "personality_id": "practical_planner"}, 200)
@@ -199,7 +199,7 @@ func TestLegacyQuestionNeedsCompletionBeforeActivation(t *testing.T) {
 	}
 	// A prior deployment may already have activated such a search.
 	e.Exec(t, `UPDATE intentions SET status='active' WHERE id=$1`, d.ID)
-	original := testkit.Call[intention.Intention](t, e.Env, me, "PATCH", path, body{"priority": 1}, 200)
+	original := testkit.Call[intention.Intention](t, e.Env, me, "PATCH", path, body{"remote_ok": true}, 200)
 	if !reflect.DeepEqual(original.MatchQuestions, []match.Question{q}) {
 		t.Fatal("unrelated edit invented an answer or accepted preference")
 	}

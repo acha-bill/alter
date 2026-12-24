@@ -219,11 +219,11 @@ func LoadWant(ctx context.Context, q db.Querier, id uuid.UUID, now time.Time) (w
 	err = q.QueryRow(ctx, `
 		SELECT i.id, i.profile_id, i.category, i.objective, i.description, i.mode, i.topics, COALESCE(i.level, ''), i.remote_ok,
 		       i.max_distance_km, i.availability, i.requirements, i.preferences, i.exclusions, i.recurrence,
-		       COALESCE(i.autonomy, a.autonomy, 'balanced')::text, i.personality_id, i.match_questions, i.priority,
+		       COALESCE(i.autonomy, a.autonomy, 'balanced')::text, i.personality_id, i.match_questions,
 		       i.status = 'active' AND (i.expires_at IS NULL OR i.expires_at > $2)
 		FROM intentions i LEFT JOIN agents a ON a.profile_id = i.profile_id WHERE i.id = $1`, id, now).
 		Scan(&w.ID, &w.ProfileID, &w.Category, &w.Objective, &w.Description, &w.Mode, &w.Topics, &w.Level, &w.RemoteOK,
-			&w.MaxDistanceKM, &w.Availability, &req, &pref, &excl, &w.Recurrence, &w.Autonomy, &w.PersonalityID, &w.MatchQuestions, &w.Priority, &active)
+			&w.MaxDistanceKM, &w.Availability, &req, &pref, &excl, &w.Recurrence, &w.Autonomy, &w.PersonalityID, &w.MatchQuestions, &active)
 	if err != nil {
 		return w, false, err
 	}

@@ -2,12 +2,11 @@ import type { Schemas } from '@/lib/api/client'
 import type { IntentionInput } from './api'
 
 export type MatchQuestion = Schemas['MatchQuestion']
-export type Approach = Pick<IntentionInput, 'match_questions' | 'priority'>
+export type Approach = Pick<IntentionInput, 'match_questions'>
 
 export function approachFor(draft: IntentionInput): Required<Approach> {
   return {
     match_questions: draft.match_questions ?? [],
-    priority: draft.priority ?? 2,
   }
 }
 

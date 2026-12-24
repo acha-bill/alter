@@ -36,7 +36,7 @@ The platform should support additional categories without fundamentally redesign
 
 ### Private compatibility
 
-Each intention has its own matching profile, priority and up to eight matching questions. Members can start with a free-form goal, use suggested questions or write their own. Suggestions become criteria only when the member adds them. Free supports one active intention at a time. Premium supports ten by default.
+All active intentions have equal priority. Each has its own matching profile and up to eight matching questions. Members can start with a free-form goal, use suggested questions or write their own. Suggestions become criteria only when the member adds them. Free supports one active intention at a time. Premium supports ten by default.
 
 Require a personal answer and one or more acceptable answers for every question a member adds, unless they explicitly choose “Any answer is fine” alongside their personal answer. Compare each member’s acceptable answers with the other member’s own answers in both directions. A person accepting any answer imposes no preference, never needs a follow-up and can still satisfy the other person’s criteria. Two people looking for a business partner might each want the other to lead a different part of the company. Preferred answers affect the ranking. A required mismatch rules out that pair, and an unknown required answer holds the introduction. Never infer an answer from a transcript.
 
@@ -84,7 +84,6 @@ Each intention may contain:
 | Preferences | Desirable characteristics |
 | Requirements | Mandatory compatibility conditions |
 | Exclusions | Conditions that disqualify an opportunity |
-| Priority | Relative importance |
 | Duration | How long the agent should pursue it |
 | Recurrence | One-time or recurring objective |
 | Disclosure rules | Information permitted for this intention |
@@ -119,7 +118,6 @@ Users can:
 
 - Create intentions.
 - Edit requirements.
-- Change priority.
 - Pause exploration.
 - Resume exploration.
 - Cancel an intention.

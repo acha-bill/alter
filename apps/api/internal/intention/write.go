@@ -97,7 +97,7 @@ type input struct {
 	Requirements   field[[]match.Term] `json:"requirements"`
 	Preferences    field[[]match.Term] `json:"preferences"`
 	Exclusions     field[[]match.Term] `json:"exclusions"`
-	Priority       field[int]          `json:"priority"`
+	LegacyPriority *int                `json:"priority"` // Older clients still send this. Never persist it.
 	Recurrence     field[string]       `json:"recurrence"`
 	Autonomy       field[string]       `json:"autonomy"`
 	ExpiresAt      field[time.Time]    `json:"expires_at"`
@@ -141,7 +141,7 @@ func (in input) apply(i *Intention) error {
 		put(&i.PersonalityID, in.PersonalityID), put((*questionList)(&i.MatchQuestions), in.MatchQuestions),
 		put(&i.Mode, in.Mode), put(&i.Topics, in.Topics), put(&i.RemoteOK, in.RemoteOK), put(&i.MaxDistanceKM, in.MaxDistanceKM),
 		put(&i.Availability, in.Availability), put(&i.Requirements, in.Requirements), put(&i.Preferences, in.Preferences),
-		put(&i.Exclusions, in.Exclusions), put(&i.Priority, in.Priority), put(&i.Recurrence, in.Recurrence)} {
+		put(&i.Exclusions, in.Exclusions), put(&i.Recurrence, in.Recurrence)} {
 		if err != nil {
 			return err
 		}
@@ -208,9 +208,6 @@ func (s *Service) check(ctx context.Context, i *Intention) error {
 		if !match.ValidSlot(a) {
 			return httpx.Invalid("Choose times from the list.")
 		}
-	}
-	if i.Priority < 1 || i.Priority > 3 {
-		return httpx.Invalid("Choose a priority from 1 to 3.")
 	}
 	if i.Recurrence != "one_time" && i.Recurrence != "recurring" {
 		return httpx.Invalid("Choose once or regularly.")
@@ -379,7 +376,7 @@ func (s *Service) create(ctx context.Context, r *http.Request) (any, error) {
 }
 
 func blank() Intention {
-	return Intention{Mode: "one_to_one", Topics: []string{}, MaxDistanceKM: 25, Availability: []string{}, Priority: 2, Recurrence: "one_time"}
+	return Intention{Mode: "one_to_one", Topics: []string{}, MaxDistanceKM: 25, Availability: []string{}, Recurrence: "one_time"}
 }
 
 // maxOpen keeps drafts and searches to a number a person can look through.
@@ -405,7 +402,7 @@ func (s *Service) insert(ctx context.Context, tx pgx.Tx, me uuid.UUID, i Intenti
 	}
 	i.ID = uuid.New()
 	if _, err := tx.Exec(ctx, `INSERT INTO intentions (id, profile_id, created_at, updated_at, category, objective, description, mode, group_size, topics, level,
-			remote_ok, max_distance_km, availability, requirements, preferences, exclusions, priority, recurrence, autonomy, expires_at, personality_id, match_questions)
+			remote_ok, max_distance_km, availability, requirements, preferences, exclusions, recurrence, autonomy, expires_at, personality_id, match_questions)
 		VALUES ($1, $2, $3, $3, `+values+`)`, append([]any{i.ID, me, s.Clock()}, i.args()...)...); err != nil {
 		return i, err
 	}
@@ -418,11 +415,11 @@ func (s *Service) insert(ctx context.Context, tx pgx.Tx, me uuid.UUID, i Intenti
 	return s.One(ctx, tx, me, i.ID)
 }
 
-const values = `$4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19::text::autonomy, $20, $21, $22`
+const values = `$4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18::text::autonomy, $19, $20, $21`
 
 func (i Intention) args() []any {
 	return []any{i.Category, i.Objective, i.Description, i.Mode, i.GroupSize, i.Topics, i.Level, i.RemoteOK, i.MaxDistanceKM, i.Availability,
-		i.Requirements, i.Preferences, i.Exclusions, i.Priority, i.Recurrence, i.Autonomy, i.ExpiresAt, i.PersonalityID, i.MatchQuestions}
+		i.Requirements, i.Preferences, i.Exclusions, i.Recurrence, i.Autonomy, i.ExpiresAt, i.PersonalityID, i.MatchQuestions}
 }
 
 // Draft stores what the agent understood as a draft. It never starts a search.
@@ -440,9 +437,6 @@ func (s *Service) Draft(ctx context.Context, tx pgx.Tx, me uuid.UUID, id *uuid.U
 	}
 	if d.MaxDistanceKM != nil {
 		i.MaxDistanceKM = *d.MaxDistanceKM
-	}
-	if d.Priority != nil {
-		i.Priority = *d.Priority
 	}
 	if d.Level != "" {
 		i.Level = &d.Level
@@ -487,7 +481,7 @@ func (i Intention) Prior() llm.Draft {
 		return out
 	}
 	d := llm.Draft{Category: i.Category, Objective: i.Objective, Description: i.Description, Mode: i.Mode, GroupSize: i.GroupSize,
-		MaxDistanceKM: &i.MaxDistanceKM, RemoteOK: &i.RemoteOK, Priority: &i.Priority, Recurrence: i.Recurrence, ExpiresAt: i.ExpiresAt,
+		MaxDistanceKM: &i.MaxDistanceKM, RemoteOK: &i.RemoteOK, Recurrence: i.Recurrence, ExpiresAt: i.ExpiresAt,
 		Requirements: conv(i.Requirements), Preferences: conv(i.Preferences), Exclusions: conv(i.Exclusions)}
 	if len(i.Topics) > 0 {
 		d.Topics = i.Topics
@@ -506,7 +500,7 @@ func (i Intention) Prior() llm.Draft {
 
 func (s *Service) store(ctx context.Context, tx pgx.Tx, me, id uuid.UUID, i Intention, only string) (Intention, error) {
 	tag, err := tx.Exec(ctx, `UPDATE intentions SET updated_at = $3, (category, objective, description, mode, group_size, topics, level, remote_ok,
-			max_distance_km, availability, requirements, preferences, exclusions, priority, recurrence, autonomy, expires_at, personality_id, match_questions) = (`+values+`)
+			max_distance_km, availability, requirements, preferences, exclusions, recurrence, autonomy, expires_at, personality_id, match_questions) = (`+values+`)
 		WHERE id = $1 AND profile_id = $2 `+only, append([]any{id, me, s.Clock()}, i.args()...)...)
 	if err != nil {
 		return i, err
@@ -545,6 +539,12 @@ func (s *Service) update(ctx context.Context, r *http.Request) (any, error) {
 		}
 		if final(i.Status) {
 			return httpx.Conflict("intention_ended", "This intention has ended. Create a new one instead.")
+		}
+		// A retired field alone must not restart a running search.
+		in.LegacyPriority = nil
+		if in == (input{}) {
+			out = i
+			return nil
 		}
 		before := i.Category
 		if err := in.apply(&i); err != nil {

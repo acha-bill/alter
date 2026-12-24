@@ -255,7 +255,7 @@ function Running({ intention, agent }: { intention: Intention; agent: MyAgent })
           <ButtonLink variant="secondary" href={`/intentions/${intention.id}/edit`} next="You can change who I look for, where and when.">Change the details</ButtonLink>
         </div>
       )}
-      <Section title="Matching criteria"><ApproachSummary value={intention} /></Section>
+      {!!intention.match_questions?.length && <Section title="Matching criteria"><ApproachSummary value={intention} /></Section>}
       <History id={intention.id} over={over} />
       <Section title={over ? 'Who I looked for' : active ? 'Who I am looking for' : 'Who you asked me to find'}><Criteria intention={intention} agent={agent} /></Section>
       {over ? (

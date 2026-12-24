@@ -115,7 +115,6 @@ type Intention struct {
 	Requirements   []match.Term     `json:"requirements"`
 	Preferences    []match.Term     `json:"preferences"`
 	Exclusions     []match.Term     `json:"exclusions"`
-	Priority       int              `json:"priority"`
 	Recurrence     string           `json:"recurrence"`
 	Autonomy       *string          `json:"autonomy"`
 	ExpiresAt      *time.Time       `json:"expires_at"`
@@ -129,7 +128,7 @@ type Intention struct {
 var notFound = httpx.NotFound("We could not find that intention.")
 
 const columns = `SELECT i.id, i.category, i.objective, i.description, i.mode, i.group_size, i.topics, i.level, i.remote_ok, i.max_distance_km,
-	i.availability, i.requirements, i.preferences, i.exclusions, i.priority, i.recurrence, i.autonomy::text, i.expires_at, i.status::text,
+	i.availability, i.requirements, i.preferences, i.exclusions, i.recurrence, i.autonomy::text, i.expires_at, i.status::text,
 	i.status_reason, i.last_explored_at, i.created_at, i.personality_id, i.match_questions,
 	COALESCE((e.refs->>'considered')::int, 0), COALESCE(e.refs->>'note', ''),
 	(SELECT count(*) FROM investigations v WHERE v.seeker_intention_id = i.id AND v.state IN ('open', 'waiting_approval')),
@@ -141,7 +140,7 @@ func scan(row pgx.CollectableRow) (Intention, error) {
 	var i Intention
 	var req, pre, exc []byte
 	err := row.Scan(&i.ID, &i.Category, &i.Objective, &i.Description, &i.Mode, &i.GroupSize, &i.Topics, &i.Level, &i.RemoteOK, &i.MaxDistanceKM,
-		&i.Availability, &req, &pre, &exc, &i.Priority, &i.Recurrence, &i.Autonomy, &i.ExpiresAt, &i.Status, &i.StatusReason,
+		&i.Availability, &req, &pre, &exc, &i.Recurrence, &i.Autonomy, &i.ExpiresAt, &i.Status, &i.StatusReason,
 		&i.LastExploredAt, &i.CreatedAt, &i.PersonalityID, &i.MatchQuestions, &i.Progress.Considered, &i.Progress.Note, &i.Progress.Investigating, &i.Progress.Discoveries)
 	if err != nil {
 		return i, err
@@ -181,7 +180,7 @@ func plainStatus(i Intention) string {
 // All lists a member's intentions, active ones first.
 func (s *Service) All(ctx context.Context, q db.Querier, me uuid.UUID) ([]Intention, error) {
 	rows, err := q.Query(ctx, columns+`WHERE i.profile_id = $1 ORDER BY array_position(ARRAY['active', 'needs_input', 'paused', 'draft'], i.status::text) NULLS LAST,
-		i.priority DESC, i.created_at DESC, i.id LIMIT 200`, me)
+		i.created_at DESC, i.id LIMIT 200`, me)
 	if err != nil {
 		return nil, err
 	}
@@ -250,8 +249,11 @@ type parsedDraft struct {
 
 func (s *Service) parse(ctx context.Context, r *http.Request) (any, error) {
 	in, err := httpx.Decode[struct {
-		Text  string       `json:"text"`
-		Draft *parsedDraft `json:"draft"`
+		Text  string `json:"text"`
+		Draft *struct {
+			parsedDraft
+			LegacyPriority *int `json:"priority"` // Ignore drafts from older clients.
+		} `json:"draft"`
 	}](r)
 	if err != nil {
 		return nil, err

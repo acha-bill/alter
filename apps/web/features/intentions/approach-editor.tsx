@@ -12,17 +12,10 @@ export function ApproachEditor({ value, onChange, disabled }: {
   onChange: (value: Required<Approach>) => void
   disabled?: boolean
 }) {
-  const approach = approachFor(value)
   return (
     <fieldset disabled={disabled} className="min-w-0 space-y-5 border-t border-ink/15 pt-5 [overflow-wrap:anywhere]">
       <legend className="sr-only">Matching criteria</legend>
-      <MatchQuestionsEditor value={value} onChange={next => onChange({ ...approach, match_questions: next })} />
-      <div>
-        <p className="mb-2 font-bold">Priority for this search</p>
-        <Segmented label="Priority for this search" value={String(approach.priority)} onChange={next => onChange({ ...approach, priority: Number(next) })}
-          options={[{ value: '1', label: 'Low' }, { value: '2', label: 'Normal' }, { value: '3', label: 'High' }]} />
-        <p className="mt-2 text-sm text-bark">When more than one intention fits, I’ll favour the one with higher priority.</p>
-      </div>
+      <MatchQuestionsEditor value={value} onChange={next => onChange({ match_questions: next })} />
     </fieldset>
   )
 }
@@ -246,11 +239,11 @@ function AnswerSummary({ item, onboarding }: { item: MatchQuestion; onboarding: 
 }
 
 export function ApproachSummary({ value, onboarding = false }: { value: IntentionInput; onboarding?: boolean }) {
-  const { match_questions, priority } = approachFor(value)
+  const { match_questions } = approachFor(value)
+  if (!match_questions.length) return null
   return (
     <div className="space-y-3 rounded-lg bg-moss-100 p-4 [overflow-wrap:anywhere]">
-      <p className="font-bold">{['Low', 'Normal', 'High'][priority - 1]} priority</p>
-      {match_questions.map(item => <div key={item.question} className="border-t border-ink/15 pt-3">
+      {match_questions.map(item => <div key={item.question} className="border-t border-ink/15 pt-3 first:border-0 first:pt-0">
         <p className="font-bold">{item.question}</p>
         <AnswerSummary item={item} onboarding={onboarding} />
       </div>)}

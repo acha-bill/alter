@@ -144,6 +144,9 @@ test('any answer is an explicit preference that survives review and can be repla
   await expect(page.getByText('Any answer is fine', { exact: true })).toBeVisible()
   await click('Meet my agent')
   await reviewPlan(page)
+  await expect(page.getByRole('button', { name: 'Edit intent' })).toBeVisible()
+  await expect(page.getByRole('radio', { name: /^(Low|Normal|High)$/ })).toHaveCount(0)
+  await expect(page.getByText(/^(Low|Normal|High) priority$/)).toHaveCount(0)
   await expect(page.getByText('Any answer is fine', { exact: true })).toBeVisible()
   await click('Look online instead')
   await click('Send Pip out')
@@ -153,6 +156,7 @@ test('any answer is an explicit preference that survives review and can be repla
   const { items } = await api('GET', '/v1/intentions') as { items: { id: string; match_questions: Check[] }[] }
   expect(items).toHaveLength(1)
   const intent = items[0]!
+  expect('priority' in intent).toBe(false)
   const q = intent.match_questions[0]
   expect(q?.question === relationship && q.answer === 'Long-term' && q.accept_any === true &&
     q.acceptable.length === 0 && !q.required && !q.ask).toBe(true)
@@ -160,6 +164,7 @@ test('any answer is an explicit preference that survives review and can be repla
   await page.goto(`/intentions/${intent.id}/edit`)
   await click(relationship)
   await expect(any).toBeChecked()
+  await expect(page.getByText('Priority for this search')).toHaveCount(0)
   await any.uncheck()
   await expect(specific).not.toBeChecked()
   const save = page.getByRole('button', { name: 'Save changes' })

@@ -5,11 +5,12 @@ import { parseGoal, saveGoal } from './goal'
 const { post, patch } = vi.hoisted(() => ({ post: vi.fn(), patch: vi.fn() }))
 vi.mock('@/lib/api/client', () => ({ api: { POST: post, PATCH: patch }, call: (request: unknown) => request }))
 
+const legacySettings = { priority: 3, personality_id: 'quiet_observer' }
 const saved: Draft = {
   id: 'draft', part: 'review', text: 'Find a tennis partner',
   draft: {
-    objective: 'Find a tennis partner', category: 'sports', priority: 3, level: 'advanced', topics: ['tennis'],
-    personality_id: 'quiet_observer',
+    objective: 'Find a tennis partner', category: 'sports', level: 'advanced', topics: ['tennis'],
+    ...legacySettings,
     match_questions: [{ question: 'How often do you play?', answer: 'Weekly', acceptable: ['Weekly'], required: true, ask: true }],
   },
 }
@@ -22,7 +23,16 @@ it('refines a goal without sending private checks or legacy tone to the parser',
   expect(prior).not.toHaveProperty('match_questions')
   expect(prior).not.toHaveProperty('personality_id')
   expect(next.draft?.match_questions).toEqual(saved.draft?.match_questions)
-  expect(next.draft?.priority).toBe(3)
+  expect(prior).not.toHaveProperty('priority')
+  expect(next.draft).not.toHaveProperty('priority')
+})
+
+it('drops obsolete priority from older session drafts on save', async () => {
+  patch.mockResolvedValueOnce({ id: saved.id })
+  const next = await saveGoal(saved)
+  expect(patch.mock.lastCall?.[1].body).not.toHaveProperty('priority')
+  expect(next.draft).not.toHaveProperty('priority')
+  expect(next.draft?.match_questions).toEqual(saved.draft?.match_questions)
 })
 
 it('replaces the same draft without carrying old topics, constraints or permission into a different goal', async () => {
@@ -33,7 +43,7 @@ it('replaces the same draft without carrying old topics, constraints or permissi
   expect(patch).toHaveBeenCalledWith('/v1/intentions/{id}', {
     params: { path: { id: 'draft' } },
     body: expect.objectContaining({
-      category: 'mentorship', priority: 2, match_questions: [], topics: [], level: null,
+      category: 'mentorship', match_questions: [], topics: [], level: null,
       preferences: [], requirements: [], exclusions: [], group_size: null,
     }),
   })

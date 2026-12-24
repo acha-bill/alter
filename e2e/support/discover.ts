@@ -15,7 +15,7 @@ const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOSt
 export function intention(n: number, over: Json = {}): Json {
   return {
     id: id(n), category: 'sports', objective: 'Find a beginner tennis partner', description: '', mode: 'one_to_one', group_size: null, topics: ['tennis'], level: 'beginner', remote_ok: false,
-    max_distance_km: 25, availability: ['sat_morning'], requirements: [], preferences: [{ label: 'Plays for fun', topic: null }], exclusions: [], priority: 2, recurrence: 'recurring', autonomy: null, expires_at: null,
+    max_distance_km: 25, availability: ['sat_morning'], requirements: [], preferences: [{ label: 'Plays for fun', topic: null }], exclusions: [], recurrence: 'recurring', autonomy: null, expires_at: null,
     status: 'active', status_reason: null, last_explored_at: ago(200), created_at: ago(3000),
     progress: { considered: 4, investigating: 1, discoveries: 1, note: 'Most people looking for this are free at other times. More times would help.' }, ...over,
   }

@@ -358,9 +358,6 @@ func (r *Rules) apply(p *parse, d *Draft, fresh bool, pending *Question) *Questi
 	if p.recur != "" {
 		d.Recurrence = p.recur
 	}
-	if p.priority > 0 {
-		d.Priority = &p.priority
-	}
 	if p.autonomy != "" {
 		d.Autonomy = p.autonomy
 	}

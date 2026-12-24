@@ -27,7 +27,7 @@ func (s *Service) changes(ctx context.Context) error {
 			AND EXISTS (SELECT 1 FROM memories m WHERE m.profile_id=p.id AND m.visibility='shareable'
 			AND m.category IN ('interests','background','objectives','experiences')),
 			ARRAY(SELECT i.id FROM intentions i WHERE i.profile_id=p.id AND i.status='active'
-				AND (i.expires_at IS NULL OR i.expires_at>$1) ORDER BY i.priority DESC,i.id)
+				AND (i.expires_at IS NULL OR i.expires_at>$1) ORDER BY i.id)
 		FROM changed d JOIN profiles p ON p.id=d.profile_id JOIN agents a ON a.profile_id=p.id
 		LEFT JOIN discovery_controls c ON c.profile_id=p.id
 		WHERE p.onboarding_step='done' AND p.deleted_at IS NULL AND p.suspended_at IS NULL
@@ -101,7 +101,7 @@ func (s *Service) crossPaths(ctx context.Context, stops map[string][]walker, arr
 		AND (EXISTS (SELECT 1 FROM intentions j WHERE j.profile_id=x.peer AND j.status='active' AND j.category=i.category)
 		OR EXISTS (SELECT 1 FROM memories m WHERE m.profile_id=x.peer AND m.visibility IN ('matching','shareable','ask')
 			AND split_part(m.key,'.',2)=ANY(i.topics)))
-		ORDER BY i.priority DESC,i.id`, owners, peers, s.Clock())
+		ORDER BY i.id`, owners, peers, s.Clock())
 	if err != nil {
 		return err
 	}

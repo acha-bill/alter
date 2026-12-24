@@ -121,7 +121,7 @@ test('the list tells the truth about every state', async ({ page }) => {
   const world = await enter(page, {
     capacity: 10,
     intentions: [
-      intention(1),
+      intention(1, { priority: 3 }), // Retired value from an older response.
       intention(2, { status: 'needs_input', status_reason: 'Which city in Japan are you visiting?', category: 'travel', objective: 'Meet people travelling to Japan in spring' }),
       intention(3, { status: 'draft', category: 'learning', objective: 'Find someone to practise French with', progress: none }),
       intention(4, { status: 'paused', category: 'volunteering', objective: 'Join a group that plants trees', progress: { ...none, considered: 1 } }),
@@ -133,6 +133,7 @@ test('the list tells the truth about every state', async ({ page }) => {
   await expect(page.getByText('I have compared 4 people with what you asked for. I am asking 1 agent about the details now. This has led to 1 introduction in your Discoveries.')).toBeVisible()
   await expect(page.getByText('Which city in Japan are you visiting?')).toBeVisible()
   await expect(page.getByText('Time ran out. Nobody found.')).toBeVisible()
+  await expect(page.getByText('High priority')).toHaveCount(0)
   await check(page, 'intentions-list')
   // A finished search arrives as a World event. The numbers follow without a reload.
   world.intentions[0]!.progress = { considered: 7, investigating: 0, discoveries: 0, note: 'Nobody else fits yet.' }

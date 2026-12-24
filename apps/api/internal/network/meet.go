@@ -243,7 +243,7 @@ func (s *Service) reserve(ctx context.Context, d catalog.District, party []walke
 				break
 			}
 		}
-		// A completed high-priority conversation must not crowd out
+		// A completed conversation must not crowd out
 		// another compatible purpose that these two have yet to explore.
 		for _, selected := range ranked {
 			joined, err = s.reservePurpose(ctx, tx, d.ID, ids, now, selected)

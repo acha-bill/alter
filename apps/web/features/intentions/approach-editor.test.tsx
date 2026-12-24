@@ -24,17 +24,24 @@ function open(initial: IntentionInput) {
 }
 
 it('suggests questions for each goal without inventing answers or selecting a voice', () => {
-  expect(approachFor({ category: 'dating' })).toEqual({ match_questions: [], priority: 2 })
-  expect(approachFor({ category: 'sports', personality_id: 'quiet_observer' })).toEqual({ match_questions: [], priority: 2 })
+  expect(approachFor({ category: 'dating' })).toEqual({ match_questions: [] })
+  expect(approachFor({ category: 'sports', personality_id: 'quiet_observer' })).toEqual({ match_questions: [] })
   expect(suggestions('dating')[0]).not.toEqual(suggestions('entrepreneurship')[0])
   expect(suggestions('general').length).toBeGreaterThan(0)
+})
+
+it('ignores retired search priority when displaying and saving an existing intent', () => {
+  const legacy = { category: 'sports', priority: 3 }
+  const { container } = render(<ApproachSummary value={legacy} />)
+  expect(container).toBeEmptyDOMElement()
+  expect(cleanApproach(legacy)).toEqual({ match_questions: [] })
 })
 
 it('uses every answer and keeps follow-up permission independent from the matching criteria', () => {
   const current = open({ category: 'dating', objective: 'A relationship' })
   expect(screen.queryByText(/Playful Sidekick|See all personalities/)).not.toBeInTheDocument()
   expect(screen.getByText(/use every answer/)).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('radio', { name: 'High' }))
+  expect(screen.queryByText('Priority for this search')).not.toBeInTheDocument()
   const question = screen.getByRole('button', { name: 'What kind of relationship are you looking for?' })
   expect(question.textContent).toBe('What kind of relationship are you looking for?')
   expect(question).toHaveAccessibleDescription('Casual · Open to either · Long-term')
@@ -46,7 +53,7 @@ it('uses every answer and keeps follow-up permission independent from the matchi
   expect(needsReview(current())).toBe(true)
   fireEvent.click(screen.getByRole('checkbox', { name: 'Open to either' }))
   expect(needsReview(current())).toBe(false)
-  expect(current()).toMatchObject({ category: 'dating', priority: 3,
+  expect(current()).toMatchObject({ category: 'dating',
     match_questions: [{ answer: 'Long-term', acceptable: ['Open to either'], required: true, ask: false }] })
   expect(screen.getByRole('radio', { name: 'Keep private' })).toBeChecked()
   const original = current().match_questions?.[0]

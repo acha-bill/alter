@@ -176,8 +176,6 @@ func (s *Service) comparePurpose(ctx context.Context, tx pgx.Tx, ref, other inte
 			g.label += " · " + strings.Join(labels, ", ")
 		}
 		out.goals[r.Owner] = g
-		// An explicit priority helps distinguish similarly compatible pairs.
-		out.rank += 0.08 * float64(w.Priority)
 	}
 	bind(a, ref, res.A)
 	if b != nil {

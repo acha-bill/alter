@@ -30,7 +30,7 @@ Questions are optional. Once someone chooses a question, require their own answe
 
 ### Meet the agent
 
-Choose an appearance and name. Review the goal, matching criteria, priority and sharing controls. Members who decide later can finish without starting a search.
+Choose an appearance and name. Review the goal, matching criteria and sharing controls. Members who decide later can finish without starting a search.
 
 ### Sharing
 

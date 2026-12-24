@@ -1,12 +1,18 @@
 import { api, call } from '@/lib/api/client'
+import type { IntentionInput } from '@/features/intentions/api'
 import { cleanApproach } from '@/features/intentions/approach'
 import type { Draft } from './intention'
+
+/** Only what the member's words decide. The rest of a saved search is bookkeeping. */
+export function editable({ category, objective, description, mode, group_size, topics, level, remote_ok, max_distance_km, availability, requirements, preferences, exclusions, recurrence, autonomy, expires_at, match_questions }: IntentionInput): IntentionInput {
+  return { category, objective, description, mode, group_size, topics, level, remote_ok, max_distance_km, availability, requirements, preferences, exclusions, recurrence, autonomy, expires_at, match_questions }
+}
 
 // Drafts are private and do not use an active intention slot. The same ID is
 // patched after each completed screen, including retries after a lost step.
 export async function saveGoal(goal: Draft): Promise<Draft> {
   if (!goal.draft?.category || !goal.draft.objective) return goal
-  const body = { ...goal.draft, personality_id: undefined, ...cleanApproach(goal.draft) }
+  const body = { ...editable(goal.draft), ...cleanApproach(goal.draft) }
   // The parser returns a complete plan but omits empty fields. PATCH would
   // otherwise leave the old goal's terms and constraints on the saved draft.
   const saved = goal.id
@@ -27,7 +33,7 @@ export async function saveGoal(goal: Draft): Promise<Draft> {
 export async function parseGoal(state: Draft, text: string, refining: boolean): Promise<Draft> {
   const previous = state.draft
   const prior = refining && previous
-    ? { ...previous, personality_id: undefined, match_questions: undefined }
+    ? { ...editable(previous), match_questions: undefined }
     : state.category ? { category: state.category } : undefined
   const { draft, question, understood } = await call(api.POST('/v1/intentions/parse', {
     body: { text, ...(prior && { draft: prior }) },
@@ -37,8 +43,7 @@ export async function parseGoal(state: Draft, text: string, refining: boolean): 
     id: state.id, text: refining ? draft.objective || state.text : text,
     category: draft.category, part: 'review', question, understood,
     draft: {
-      ...draft, personality_id: undefined,
-      priority: same ? previous.priority ?? draft.priority : draft.priority,
+      ...editable(draft),
       match_questions: same ? previous.match_questions ?? [] : [],
     },
   }

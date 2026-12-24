@@ -237,6 +237,41 @@ func TestRetiredPlanScheduleDoesNotOverrideCurrentProgress(t *testing.T) {
 	}
 }
 
+func TestRetiredPriorityIsIgnored(t *testing.T) {
+	e := networktest.New(t)
+	m := e.Person(t, "Ana")
+	const path = "/v1/intentions"
+	legacy := body{"category": "sports", "objective": "Find a tennis partner", "topics": []string{"tennis"}, "priority": 3}
+	parsed := testkit.Call[struct{ Draft body }](t, e.Env, m, "POST", path+"/parse", body{"text": "Saturday mornings", "draft": legacy}, 200)
+	created := testkit.Call[body](t, e.Env, m, "POST", path, legacy, 201)
+	id := created["id"].(string)
+	if e.Count(t, `SELECT count(*) FROM intentions WHERE id=$1 AND priority=2`, id) != 1 {
+		t.Fatal("legacy priority was stored on creation")
+	}
+	// An older row with a higher historical value must not outrank a newer draft.
+	e.Exec(t, `UPDATE intentions SET priority=3 WHERE id=$1`, id)
+	e.Clock.Advance(time.Minute)
+	newer := draft(t, e, m, tennis)
+	updated := testkit.Call[body](t, e.Env, m, "PATCH", path+"/"+id, body{"priority": 1, "remote_ok": true}, 200)
+	if updated["remote_ok"] != true || e.Count(t, `SELECT count(*) FROM intentions WHERE id=$1 AND priority=3`, id) != 1 {
+		t.Fatal("legacy priority interfered with the edit")
+	}
+	e.Clock.Advance(time.Minute)
+	ignored := testkit.Call[body](t, e.Env, m, "PATCH", path+"/"+id, body{"priority": 2}, 200)
+	if e.Count(t, `SELECT count(*) FROM intentions WHERE id=$1 AND updated_at < $2`, id, e.Clock.Now().Add(-time.Second)) != 1 {
+		t.Fatal("retired field caused an update")
+	}
+	list := testkit.Call[struct{ Items []body }](t, e.Env, m, "GET", path, nil, 200)
+	if len(list.Items) != 2 || list.Items[0]["id"] != newer.ID.String() {
+		t.Fatal("old priority changed the order of drafts")
+	}
+	for _, result := range []body{parsed.Draft, created, updated, ignored, list.Items[1]} {
+		if _, ok := result["priority"]; ok {
+			t.Fatal("retired field returned to the client")
+		}
+	}
+}
+
 func TestParse(t *testing.T) {
 	e := networktest.New(t)
 	m := e.Person(t, "Ana")

@@ -19,12 +19,15 @@ func TestIslandIntentBinding(t *testing.T) {
 	e, a, b := islandPair(t)
 	e.Exec(t, `INSERT INTO subscriptions(profile_id,status) SELECT id,'active' FROM profiles`)
 	for _, who := range []testkit.Member{a, b} {
-		e.Want(t, who, match.Want{Category: "dating", Topics: []string{"cooking"}, Priority: 1, PersonalityID: "playful_sidekick"})
+		e.Want(t, who, match.Want{Category: "dating", Topics: []string{"cooking"}, PersonalityID: "playful_sidekick"})
 	}
 	q := match.Question{Question: "What is your favourite opening?", Answer: uuid.NewString(), Acceptable: []string{uuid.NewString()}, Ask: true, Required: true}
 	private := match.Question{Question: "Who taught you to play?", Answer: uuid.NewString()}
-	ida := e.Want(t, a, match.Want{Category: "sports", Topics: []string{"tennis"}, Priority: 3, PersonalityID: "quiet_observer", MatchQuestions: []match.Question{q, private}})
-	idb := e.Want(t, b, match.Want{Category: "sports", Topics: []string{"tennis"}, Priority: 3, PersonalityID: "straight_shooter"})
+	ida := e.Want(t, a, match.Want{Category: "sports", Topics: []string{"tennis"}, Availability: []string{"sat_morning"}, PersonalityID: "quiet_observer", MatchQuestions: []match.Question{q, private}})
+	idb := e.Want(t, b, match.Want{Category: "sports", Topics: []string{"tennis"}, Availability: []string{"sat_morning"}, PersonalityID: "straight_shooter"})
+	// Both people have time for tennis on Saturday. That stronger fit wins
+	// even if their old clients ranked dating above sports.
+	e.Exec(t, `UPDATE intentions SET priority=CASE WHEN category='dating' THEN 3 ELSE 1 END`)
 	e.Clock.Advance(16 * time.Minute)
 	id := prepareWalk(t, e)
 	finishWalk(t, e, id)
@@ -50,7 +53,7 @@ func TestIslandIntentBinding(t *testing.T) {
 	if e.Count(t, `SELECT count(*) FROM island_seats WHERE match_followup IS NOT NULL`) != 1 || e.Count(t, `SELECT count(*) FROM island_seats WHERE profile_id=$1 AND match_followup=$2`, b.ID, q.Question) != 1 || e.Count(t, `SELECT count(*) FROM notifications WHERE profile_id=$1 AND kind='clarification'`, b.ID) != 1 || e.Count(t, `SELECT count(*) FROM investigations`) != 0 {
 		t.Fatal("required unknown was not privately referred to the correct member")
 	}
-	// A fresh lower-priority context can stand on its own. Never recall
+	// A fresh compatible context can stand on its own. Never recall
 	// a previous meeting with this pair into a different purpose.
 	e.Clock.Advance(time.Hour)
 	e.Network.Island = fixedStop("pier")

@@ -108,10 +108,9 @@ function Card({ intention, agent }: { intention: Intention; agent: MyAgent }) {
         <div className="min-w-0 flex-1">
           <p className="text-[0.9375rem] text-bark">{category?.label ?? 'Intention'}</p>
           <h3 className="display text-[1.5rem] sm:text-[1.75rem]">{intention.objective}</h3>
-          <p className="mt-2 flex flex-wrap items-center gap-2 text-sm font-bold text-moss-800">
-            {count > 0 && <span className="rounded-full bg-moss-100 px-3 py-1">{count} match {count === 1 ? 'question' : 'questions'}</span>}
-            {intention.priority === 3 && <span className="text-clay-700">High priority</span>}
-          </p>
+          {count > 0 && <p className="mt-2 inline-block rounded-full bg-moss-100 px-3 py-1 text-sm font-bold text-moss-800">
+            {count} match {count === 1 ? 'question' : 'questions'}
+          </p>}
         </div>
       </div>
       <AgentSays agent={agent} className="mt-5 [&_div]:shadow-none [&_div_div]:bg-moss-50 [&_div_div>span]:bg-moss-50">

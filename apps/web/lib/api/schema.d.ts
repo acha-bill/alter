@@ -1459,8 +1459,6 @@ export interface components {
             requirements?: components["schemas"]["Term"][];
             preferences?: components["schemas"]["Term"][];
             exclusions?: components["schemas"]["Term"][];
-            /** @description 1 low, 2 normal, 3 high */
-            priority?: number;
             /** @enum {unknown} */
             recurrence?: "one_time" | "recurring";
             autonomy?: components["schemas"]["Autonomy"] | null;

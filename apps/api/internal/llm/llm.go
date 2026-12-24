@@ -89,7 +89,6 @@ type Draft struct {
 	Requirements  []Term     `json:"requirements,omitzero"`
 	Preferences   []Term     `json:"preferences,omitzero"`
 	Exclusions    []Term     `json:"exclusions,omitzero"`
-	Priority      *int       `json:"priority,omitempty"` // 1 low, 2 normal, 3 high
 	Recurrence    string     `json:"recurrence,omitempty"`
 	Autonomy      string     `json:"autonomy,omitempty"`
 	ExpiresAt     *time.Time `json:"expires_at,omitempty"`

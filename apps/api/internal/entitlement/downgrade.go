@@ -13,7 +13,7 @@ import (
 const PausedByPlan = "Paused because your plan has fewer active intentions."
 
 // Enforce pauses the active intentions that no longer fit the plan and returns them.
-// It keeps the highest priority, then the most recently used. Nothing is deleted, and
+// It keeps the most recently updated or activated. Nothing is deleted, and
 // the member can swap by pausing the one that stayed and starting another.
 // Chats, connections, memories and customisation are never touched.
 func (s *Service) Enforce(ctx context.Context, tx pgx.Tx, profile uuid.UUID) ([]uuid.UUID, error) {
@@ -28,7 +28,7 @@ func (s *Service) Enforce(ctx context.Context, tx pgx.Tx, profile uuid.UUID) ([]
 		UPDATE intentions SET status = 'paused', status_reason = $3, updated_at = $4
 		WHERE status = 'active' AND id IN (
 			SELECT id FROM intentions WHERE profile_id = $1 AND status = 'active'
-			ORDER BY priority DESC, GREATEST(updated_at, activated_at) DESC, id
+			ORDER BY GREATEST(updated_at, activated_at) DESC, id
 			OFFSET $2)
 		RETURNING id`, profile, s.policy.cap(plan, Intention), PausedByPlan, s.Clock())
 	if err != nil {

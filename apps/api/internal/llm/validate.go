@@ -47,9 +47,6 @@ func (c *Catalog) cleanDraft(d Draft, now time.Time) Draft {
 	if d.MaxDistanceKM != nil && (*d.MaxDistanceKM < 1 || *d.MaxDistanceKM > maxDistance) {
 		d.MaxDistanceKM = nil
 	}
-	if d.Priority != nil && (*d.Priority < 1 || *d.Priority > 3) {
-		d.Priority = nil
-	}
 	if d.Availability != nil {
 		if d.Availability = orderSlots(d.Availability); d.Availability == nil {
 			d.Availability = []string{}

@@ -25,7 +25,7 @@ function setup(category?: string, saved?: MatchQuestion[]) {
   vi.mocked(saveGoal).mockClear()
   function Screen() {
     const [goal, update] = useState<Draft | undefined>(category ? {
-      part: 'review', text: 'My goal', draft: { category, objective: 'My goal', priority: 3, ...(saved && { match_questions: saved }) },
+      part: 'review', text: 'My goal', draft: { category, objective: 'My goal', ...(saved && { match_questions: saved }) },
     } : undefined)
     return <FlowContext value={{ me: { id: 'member', plan: 'free' } as Me, goal, go: next, writeGoal: value => {
       patch(value?.draft)
@@ -92,7 +92,7 @@ it('can continue with a goal alone without assigning answers or a tone', async (
   expect(screen.queryByText('Choose a personality')).toBeNull()
   fireEvent.click(button('Meet my agent'))
   await waitFor(() => expect(next).toHaveBeenCalledWith('look'))
-  expect(vi.mocked(saveGoal).mock.calls[0]?.[0].draft).toEqual({ category: 'dating', objective: 'My goal', priority: 3 })
+  expect(vi.mocked(saveGoal).mock.calls[0]?.[0].draft).toEqual({ category: 'dating', objective: 'My goal' })
 })
 
 it('allows the agent to clarify a suggested question but keeps edited wording private', () => {
