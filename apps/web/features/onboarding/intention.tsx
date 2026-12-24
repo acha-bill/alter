@@ -2,19 +2,20 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Banner, Button, ChoiceGroup, cx, ErrorState, Loading, Skeleton, TextArea } from '@/components'
+import { Banner, Button, ChoiceGroup, cx, ErrorState, Loading, Segmented, Skeleton, TextArea } from '@/components'
 import { useAgent, type Catalog } from '@/features/agent/data'
 import { useDraft } from '@/features/agent/draft'
 import type { IntentionInput } from '@/features/agent/draft-summary'
-import { ApproachEditor } from '@/features/intentions/approach-editor'
-import { cleanApproach, needsReview } from '@/features/intentions/approach'
+import { ApproachSummary } from '@/features/intentions/approach-editor'
+import { needsReview } from '@/features/intentions/approach'
 import { SaveProblem } from '@/features/agent/look-panels'
 import { startIntention } from '@/features/agent/start-intention'
 import { sentence } from '@/features/memories/copy'
 import { api, call, type Schemas } from '@/lib/api/client'
-import { errorMessage, isApiError } from '@/lib/api/errors'
+import { errorMessage } from '@/lib/api/errors'
 import { keys } from '@/lib/api/keys'
-import { AgentStage } from './agent-stage'
+import { saveGoal } from './goal'
+import { AgentStage, GuideStage } from './agent-stage'
 import { finishStep, useFlow } from './flow'
 import { Frame } from './frame'
 import { describePlan, districtName } from './plan'
@@ -22,7 +23,7 @@ import { openings } from './basics'
 
 type Question = Schemas['ParsedIntention']['question']
 export type Draft = {
-  part: 'choose' | 'describe' | 'review'
+  part: 'skip' | 'choose' | 'describe' | 'review'
   category?: string
   text: string
   draft?: IntentionInput
@@ -38,18 +39,18 @@ export function editable({ category, objective, description, mode, group_size, t
   return { category, objective, description, mode, group_size, topics, level, remote_ok, max_distance_km, availability, requirements, preferences, exclusions, priority, recurrence, autonomy, expires_at, personality_id, match_questions }
 }
 
-export function FirstIntention({ catalog, onStarted }: { catalog: Catalog; onStarted: (started: Started) => void }) {
-  const { me, go } = useFlow()
+export function FirstIntention({ catalog, onStarted, clarify = false }: { catalog: Catalog; onStarted: (started: Started) => void; clarify?: boolean }) {
+  const { me, go, goal: held, writeGoal: setDraft } = useFlow()
   const { data: agent } = useAgent()
   const client = useQueryClient()
   const list = useQuery({ queryKey: [...keys.intentions, 'onboarding'], queryFn: ({ signal }) => call(api.GET('/v1/intentions', { signal })) })
   const [editing, setEditing] = useState(false)
-  const [held, setDraft] = useDraft<Draft>(`${me.id}.intention`)
-  const name = agent?.name ?? 'your agent'
+  const [, clearVoice] = useDraft<unknown>(`${me.id}.voice`)
+  const name = agent?.name ?? 'Pip'
   // A search saved on another device, or before a reload, is picked up again.
   const saved = list.data?.items.find(({ status }) => status === 'draft')
   const running = list.data?.items.find(({ status }) => status === 'active' || status === 'needs_input' || status === 'paused')
-  const state: Draft = held ?? (saved ? { part: 'review', text: '', draft: editable(saved), id: saved.id, understood: true } : { part: 'choose', text: '' })
+  const state: Draft = held ?? (saved ? { part: 'review', text: '', draft: editable(saved), id: saved.id, understood: true } : { part: clarify ? 'choose' : 'skip', text: '' })
   const category = catalog.categories.find(({ id }) => id === (state.draft?.category ?? state.category))
 
   const parse = useMutation({
@@ -66,25 +67,21 @@ export function FirstIntention({ catalog, onStarted }: { catalog: Catalog; onSta
         ? { ...draft, personality_id: previous.personality_id, match_questions: previous.match_questions, priority: previous.priority }
         : draft
       setDraft({ ...state, part: 'review', draft: next, question, understood })
+      if (!clarify && previous?.category !== draft.category) go('criteria')
     },
   })
   const done = async (started: Started) => {
-    await finishStep('intention')
+    await finishStep('intention', !started.objective)
+    clearVoice(null)
     setDraft(null)
     onStarted(started)
   }
   const start = useMutation({
     mutationFn: async () => {
-      const body = { ...state.draft!, ...cleanApproach(state.draft!) }
-      let id = state.id
-      if (id) await call(api.PATCH('/v1/intentions/{id}', { params: { path: { id } }, body })).catch((error: unknown) => {
-        // Already started by the try before this one.
-        if (!isApiError(error) || error.status !== 409) throw error
-      })
-      else {
-        id = (await call(api.POST('/v1/intentions', { body }))).id
-        setDraft({ ...state, id })
-      }
+      if (state.part === 'skip') return done({ objective: '' })
+      const saved = await saveGoal(state)
+      setDraft(saved)
+      const id = saved.id!
       const started = await startIntention(id)
       await done({ objective: started.objective ?? '', district: category?.district })
     },
@@ -96,9 +93,10 @@ export function FirstIntention({ catalog, onStarted }: { catalog: Catalog; onSta
   const planIntro = category?.sensitive
     ? 'I’ll look privately for someone who’s also seeking a relationship. How does this sound?'
     : `I’d head to ${districtName(district?.name)} first. How does this sound?`
-  const stage = <AgentStage says={state.part === 'review' && category ? planIntro : 'Who would you like me to look for on the map?'} />
+  const Stage = clarify ? GuideStage : AgentStage
+  const stage = <Stage says={state.part === 'review' && category ? planIntro : 'Who would you like me to look for on the map?'} />
   if (list.isError && !list.data) return <Frame title="Your first search" stage={stage}><ErrorState error={list.error} onRetry={() => void list.refetch()} /></Frame>
-  if (!list.data || !agent) return <Frame title="Your first search" stage={stage}><Loading label="Loading" className="space-y-3"><Skeleton className="h-28" /><Skeleton className="h-28" /></Loading></Frame>
+  if (!list.data || (!clarify && !agent)) return <Frame title="Your first search" stage={stage}><Loading label="Loading" className="space-y-3"><Skeleton className="h-28" /><Skeleton className="h-28" /></Loading></Frame>
 
   if (running) {
     return (
@@ -116,6 +114,20 @@ export function FirstIntention({ catalog, onStarted }: { catalog: Catalog; onSta
     )
   }
 
+  if (state.part === 'skip') return (
+    <Frame title="Your agent is ready" inlineFooter stage={<AgentStage says="You can give me a goal whenever you’re ready." />}
+      footer={<div className="space-y-3">
+        <SaveProblem message={start.error ? errorMessage(start.error) : undefined} />
+        <Button size="lg" block busy={start.isPending} busyLabel="Finishing" onClick={() => start.mutate()}>Finish without a search</Button>
+      </div>}>
+      <p>{name} won’t start a search yet. You can add your first intention in Discoveries.</p>
+      <div className="mt-5 flex flex-wrap gap-2">
+        <Button variant="secondary" onClick={() => go('welcome')}>Choose a goal now</Button>
+        <Button variant="quiet" onClick={() => go('privacy')}>Change what I share</Button>
+      </div>
+    </Frame>
+  )
+
   if (state.part !== 'review') {
     const back = () => { parse.reset(); go('about') }
     const submit = () => parse.mutate(state.text.trim())
@@ -127,7 +139,7 @@ export function FirstIntention({ catalog, onStarted }: { catalog: Catalog; onSta
           footer={
             <div className="space-y-3">
               <SaveProblem message={parse.error ? errorMessage(parse.error) : undefined} />
-              <Button type="submit" size="lg" block busy={parse.isPending} busyLabel={`${name} is reading`} disabled={!state.text.trim()}>Show me the plan</Button>
+              <Button type="submit" size="lg" block busy={parse.isPending} busyLabel={`${name} is reading`} disabled={!state.text.trim()}>Find matching questions</Button>
             </div>
           }
         >
@@ -152,7 +164,7 @@ export function FirstIntention({ catalog, onStarted }: { catalog: Catalog; onSta
   return (
     <Frame
       part="review" inlineFooter title={complete ? 'Here’s my plan' : 'One more thing'} stage={stage}
-      onBack={() => { parse.reset(); start.reset(); setDraft({ ...state, part: 'describe', category: state.category ?? draft.category, text: state.text || draft.description || draft.objective || '' }) }}
+      onBack={complete ? undefined : () => go('welcome')}
       footer={complete && !needsCity ? (
         <div className="space-y-3">
           {invalid && <SaveProblem message="Check your match questions before starting." />}
@@ -171,14 +183,22 @@ export function FirstIntention({ catalog, onStarted }: { catalog: Catalog; onSta
           <Button block onClick={() => go('place')}>Choose my city</Button>
           <Button block variant="secondary" onClick={() => setDraft({ ...state, draft: { ...draft, remote_ok: true, max_distance_km: undefined } })}>Look online instead</Button>
         </section>}
+        {complete && <section className="space-y-3">
+          <ApproachSummary value={draft} />
+          <Segmented label="Priority for this search" value={String(draft.priority ?? 2)}
+            onChange={value => setDraft({ ...state, draft: { ...draft, priority: Number(value) } })}
+            options={[{ value: '1', label: 'Low' }, { value: '2', label: 'Normal' }, { value: '3', label: 'High' }]} />
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => go('criteria', true)}>Edit match questions</Button>
+            <Button variant="secondary" onClick={() => go('voice', true)}>Edit personality</Button>
+          </div>
+        </section>}
         {complete && <div className="flex flex-wrap gap-x-2">
           <Button variant="secondary" aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? 'Close changes' : 'Change the plan'}</Button>
           <Button variant="quiet" onClick={() => go('privacy')}>Change what I share</Button>
         </div>}
         {question && (!complete || editing) && <Ask key={question.text} question={question} busy={parse.isPending} optional={complete} onAnswer={(value) => parse.mutate(value)} />}
         {complete && editing && <Refine key={draft.description} name={name} busy={parse.isPending} onChange={(value) => parse.mutate(value)} />}
-        {complete && <ApproachEditor value={draft} disabled={parse.isPending || start.isPending}
-          onChange={approach => setDraft({ ...state, draft: { ...draft, ...approach } })} />}
       </div>
     </Frame>
   )

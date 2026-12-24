@@ -77,6 +77,12 @@ Owners implement these first, with exactly these names, so other domains can com
 
 `internal/llm` defines a general `Engine` and a separate `TurnWriter` for live speech. Only the OpenAI provider implements live speech in the application. `openai` is used when `OPENAI_API_KEY` is set. `rules` is deterministic, needs no key and is the default for local use and tests. Go validates every structured result and enforces permissions, limits and disclosure regardless of implementation. A model never chooses recipients, reads undisclosed memories or triggers a side effect directly.
 
+## Intent-first onboarding
+
+The API advances through eligibility, about, criteria, voice, agent, privacy, intention and done. Each completion is idempotent. The UI groups these checkpoints into six stages. Members who choose to decide later bypass the two search-specific screens and explicitly submit `skip_intention` at the final checkpoint. Creating an agent remains required. No onboarding endpoint requires a global personality result. Migration 0018 moves people still on the old questionnaire or agent picker to the profile step without changing any saved results.
+
+Onboarding saves an ordinary private intention draft. Completed screens update its ID in place, and the final confirmation activates it under the normal plan limit. The browser keeps incomplete edits in session storage scoped to the member. The two scenario answers select an editable catalog personality for this intention. Only the selected personality ID is saved on the server. Private chat continues to use the agent's own voice.
+
 ## Agent runtime and statistics
 
 River runs the worker independently of HTTP requests, owner sockets and browser activity. The `agent.tick` job renews `agent_runtime` every 20 seconds for each onboarded, unpaused agent with an active account. The World counts only eligible, visible agents. Private agents can remain active. A pause transaction retires the lease and any island chat underway. Two workers cannot credit the same observed time twice. Intervals of 75 seconds or longer start a new session without credit for the gap. No API call to the model is needed to keep an agent running.

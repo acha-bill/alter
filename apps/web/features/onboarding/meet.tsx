@@ -3,11 +3,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Button } from '@/components'
-import { useAgent, usePersonality, type Catalog } from '@/features/agent/data'
+import { useAgent, type Catalog } from '@/features/agent/data'
 import { useDraft } from '@/features/agent/draft'
 import { OnboardingStage } from './agent-stage'
-import { avatarFor, lookFrom, nameProblem, startingLook, tidyName, wearing, type Look } from '@/features/agent/look'
-import { LookPanel, NamePanel, PersonalityPanel, SaveProblem, useVoice, VoiceBubble } from '@/features/agent/look-panels'
+import { lookFrom, nameProblem, startingLook, tidyName, type Look } from '@/features/agent/look'
+import { LookPanel, NamePanel, SaveProblem, useVoice, VoiceBubble } from '@/features/agent/look-panels'
 import { useMoment } from '@/features/agent/puppet'
 import { api, call } from '@/lib/api/client'
 import { errorMessage } from '@/lib/api/errors'
@@ -15,33 +15,31 @@ import { keys } from '@/lib/api/keys'
 import { finishStep, useFlow, useKeepMe } from './flow'
 import { Frame } from './frame'
 
-type Part = 'personality' | 'look' | 'name'
-type Draft = Look & { picked?: boolean }
+type Part = 'look' | 'name'
 
-/** Three short screens over one draft: how it talks, how it looks, what it is called. */
+/** Appearance and name belong to the agent. Each search keeps its own voice. */
 export function Meet({ part, catalog }: { part: Part; catalog: Catalog }) {
-  const { me, go } = useFlow()
+  const { me, go, goal } = useFlow()
   const client = useQueryClient()
   const keep = useKeepMe()
   const { data: agent } = useAgent()
-  const { data: result } = usePersonality()
-  const [draft, setDraft] = useDraft<Draft>(`${me.id}.look`)
+  const [draft, setDraft] = useDraft<Look>(`${me.id}.look`)
   const [tried, setTried] = useState(false)
-  const recommendations = result?.recommendations ?? []
-  const look: Draft = draft ?? (agent ? { ...lookFrom(agent, catalog), picked: true } : startingLook(recommendations[0]?.personality_id ?? catalog.personalities[0]!.id, catalog))
+  const look: Look = draft ?? (agent ? lookFrom(agent, catalog) : { ...startingLook('warm_encourager', catalog), name: 'Pip' })
   const voice = useVoice(look, catalog)
-  const motion = useMoment(`${part}/${look.avatar_id}/${look.personality_id}`, part === 'personality' ? 'talk' : 'greet', 2600)
+  const motion = useMoment(`${part}/${look.avatar_id}/${look.personality_id}`, 'greet', 2600)
 
   const save = useMutation({
     mutationFn: async () => {
       const { avatar_id, accent, accessory, personality_id } = look
       client.setQueryData(keys.agent, await call(api.PUT('/v1/agent', { body: { name: tidyName(look.name), avatar_id, accent, accessory, personality_id } })))
-      return finishStep('agent')
+      await finishStep('agent')
+      return finishStep('privacy')
     },
     onSuccess: (next) => {
       setDraft(null)
       keep(next)
-      go('about')
+      go('intention')
     },
   })
 
@@ -57,30 +55,15 @@ export function Meet({ part, catalog }: { part: Part; catalog: Catalog }) {
     </OnboardingStage>
   )
 
-  if (part === 'personality') {
-    return (
-      <Frame
-        title="Meet your agent"
-        intro={result?.enough_information ? 'Start with how it talks to you. The first one fits your answers best.' : 'Start with how it talks to you.'}
-        stage={stage} stageHeight="high" pinned
-        footer={<Button size="lg" block onClick={() => { setDraft(look); go('look') }}>Choose {catalog.personalities.find(({ id }) => id === look.personality_id)?.name}</Button>}
-      >
-        <PersonalityPanel
-          look={look} onChange={setDraft} catalog={catalog} recommendations={recommendations}
-          keepLook={(personality_id) => (look.picked ? { ...look, personality_id } : { ...look, ...wearing(avatarFor(personality_id, catalog), catalog), personality_id })}
-        />
-      </Frame>
-    )
-  }
   if (part === 'look') {
     return (
       <Frame
-        title="Choose its look"
-        intro={look.picked ? undefined : 'We paired this look with the personality you chose. It is only a suggestion.'}
+        title="Meet your agent"
+        intro="Choose an appearance for your agent. You can change it later."
         stage={stage} stageHeight="high" pinned
-        footer={<Button size="lg" block onClick={() => { setDraft({ ...look, picked: true }); go('name') }}>Keep this look</Button>}
+        footer={<Button size="lg" block onClick={() => { setDraft(look); go('name') }}>Keep this look</Button>}
       >
-        <LookPanel look={look} onChange={(next) => setDraft({ ...next, picked: true })} catalog={catalog} />
+        <LookPanel look={look} onChange={setDraft} catalog={catalog} />
       </Frame>
     )
   }
@@ -88,13 +71,13 @@ export function Meet({ part, catalog }: { part: Part; catalog: Catalog }) {
     <form noValidate onSubmit={(event) => { event.preventDefault(); submit() }}>
       <Frame
         title="What will you call it?"
-        intro="Pick a name you’d like to see when you open the map."
+        intro="This is how your agent will greet you in private. Each intention keeps its own conversation style."
         stage={stage} stageHeight="high" pinned
         footer={
           <div className="space-y-3">
             <SaveProblem message={save.error ? errorMessage(save.error) : undefined} />
-            <Button type="submit" size="lg" block busy={save.isPending} busyLabel="Bringing your agent home">
-              {problem ? 'Create my agent' : `Create ${tidyName(look.name)}`}
+            <Button type="submit" size="lg" block busy={save.isPending} busyLabel="Saving your agent">
+              {goal?.part === 'skip' ? 'Review my agent' : 'Review my plan'}
             </Button>
           </div>
         }

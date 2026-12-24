@@ -16,21 +16,25 @@ The first screen puts Pip in the foreground on the same island the member will e
 
 Pip asks who the member would like to meet. They can write an idea, edit an example or decide later. Ask for a first name and offer a manual search for a city, province or country. Never request device location. Nearby introductions use a city centre. Online searches work without a place.
 
-### Find common ground
+### Build the human profile
 
-Pip suggests a district for a recognized goal and asks what the member enjoys. Interests are optional. The member can keep Pip, choose another appearance, name and personality, or ask for a recommendation.
+A member can add a short headline for introductions and groups, interests, availability and a photo. State where each detail will appear. Show the goal they chose when setting up their matching criteria.
 
-The optional conversation takes one everyday question at a time. Acknowledge the last answer and allow the member to finish early. Explain recommendations using only what the member said. A member can edit the resulting description.
+### Choose a good match
 
-### Give this intention a voice
+Offer questions suited to the member’s goal, plus their own wording. For a co-founder, ask about what each person will do. For a relationship, ask what kind of relationship each person wants. Show the member’s own answer separately from what they would accept. Let them make a condition required or preferred. Asking the question in conversation requires their permission. The answers stay private.
 
-When members review a search, show its goal, priority and a preview of how the agent will speak. Offer a starting personality for that category and let them change it independently of private chat. Use the same editor when creating or revising an intention later.
+### Choose a personality for this intention
 
-Show the member’s own answer separately from the answers they would accept. Ask whether a preference is required and whether the agent can bring up the question. Leave permission to ask off by default. Make dating available alongside other goals.
+Ask two optional questions about starting a conversation and following up. Use scenarios specific to the category. Explain the resulting recommendation and let the member choose any of the 12 personalities. These choices affect this search only. They do not create a psychological profile or change private chat.
+
+### Meet the agent
+
+Choose an appearance and name. Show the voice for the first intention, its priority, matching criteria and sharing controls on review. Members who decide later skip compatibility and personality and can finish without starting a search.
 
 ### Sharing
 
-Explain sharing alongside the details being collected. Onboarding interests, availability, the chosen place and the optional description start shareable. Sensitive topics still need permission. Raw answers, email and private conversations stay private. A photo appears only after mutual acceptance.
+Explain sharing alongside the details being collected. Interests, availability and the chosen place start shareable. The optional profile headline appears on introductions and groups. Sensitive topics still need permission. Raw answers, email and private conversations stay private. A photo appears only after mutual acceptance.
 
 Members can adjust sharing before sending their agent out. Settings → What I share lets them turn individual details off later. Hiding a place also hides the distance band. The city centre can still be used internally to respect search limits.
 
@@ -138,15 +142,9 @@ Bill discovers the application through a short advertisement.
 
 > What if your social agent was an extrovert?
 
-He registers and completes a conversational personality assessment.
+Bill wants to learn tennis and make friends. He picks a casual pace and says which partners he would enjoy playing with. He asks his agent to open gently and find a time for practice.
 
-The application describes him as a selective explorer who enjoys meaningful interactions but rarely initiates them.
-
-He meets Milo, his personalized agent.
-
-Bill explains that he would like to learn tennis and make friends.
-
-Milo creates an intention and enters the World.
+He chooses an appearance, names his agent Milo and confirms the plan. Milo heads out to look for a tennis partner.
 
 ### Day 3 — Exploration
 
@@ -154,7 +152,7 @@ Bill returns to the application.
 
 Milo is in The Arena speaking with another agent.
 
-Bill taps on the interaction and discovers that Milo is investigating compatibility with another beginner tennis player.
+Bill opens Agent updates and learns that Milo is investigating compatibility with another beginner tennis player.
 
 Milo explains that the potential connection is currently confirming availability.
 

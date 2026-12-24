@@ -2,7 +2,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
-import { Banner, Button, ChoiceGroup, ErrorState, Icon, Loading, Skeleton } from '@/components'
+import { Banner, Button, ChoiceGroup, ErrorState, Icon, Loading, Skeleton, TextArea } from '@/components'
 import { useDraft } from '@/features/agent/draft'
 import { SaveProblem } from '@/features/agent/look-panels'
 import { SLOTS } from '@/features/memories/copy'
@@ -10,10 +10,11 @@ import { addMemory, removeMemory, useMemories } from '@/features/memories/data'
 import { api, call } from '@/lib/api/client'
 import { errorMessage, isApiError } from '@/lib/api/errors'
 import { keys } from '@/lib/api/keys'
-import { AgentStage } from './agent-stage'
+import { GuideStage } from './agent-stage'
 import { Chips } from './chips'
 import { changesFor, chosenFrom, INTERESTS, isDislike } from './facts'
 import { finishStep, useFlow, useKeepMe } from './flow'
+import { saveGoal } from './goal'
 import { Frame } from './frame'
 import { uploadPhoto } from './photo'
 
@@ -43,28 +44,39 @@ export function useDetails() {
   return { now, setDraft, save, memories }
 }
 
-export async function readyForPlan() {
-  await finishStep('about')
-  return finishStep('privacy')
-}
-
 export function About() {
-  const { me, go } = useFlow()
+  const { me, go, goal, writeGoal } = useFlow()
+  const [bio, writeBio] = useDraft<string>(`${me.id}.headline`)
+  const headline = bio ?? me.headline
   const keep = useKeepMe()
   const [photo, setPhoto] = useState(false)
   const { now, setDraft, save, memories } = useDetails()
   const finish = useMutation({
-    mutationFn: async () => { await save(); return readyForPlan() },
-    onSuccess: next => { keep(next); go('intention') },
+    mutationFn: async () => {
+      if (headline.trim() !== me.headline) {
+        keep(await call(api.PATCH('/v1/me', { body: { headline: headline.trim() } })))
+      }
+      await save()
+      if (goal?.draft?.category && goal.draft.objective && !goal.id) writeGoal(await saveGoal(goal))
+      const profile = await finishStep('about')
+      if (goal?.part !== 'skip') return profile
+      await finishStep('criteria')
+      return finishStep('voice')
+    },
+    onSuccess: next => {
+      writeBio(null)
+      keep(next)
+      go(goal?.part === 'skip' ? 'look' : 'criteria')
+    },
   })
-  const stage = <AgentStage says={now.interests.some(isDislike) ? "I’ll keep what you dislike private." : now.interests.length ? `You like ${now.interests.slice(0, 2).join(' and ')}.` : `What do you enjoy, ${me.first_name}?`} />
-  if (memories.isError && !memories.data) return <Frame title="What could you connect over?" stage={stage}><ErrorState error={memories.error} onRetry={() => void memories.refetch()} /></Frame>
-  if (!memories.data) return <Frame title="What could you connect over?" stage={stage}><Loading label="Loading what your agent knows" className="space-y-3"><Skeleton className="h-24" /><Skeleton className="h-24" /></Loading></Frame>
+  const stage = <GuideStage says={now.interests.some(isDislike) ? "I’ll keep what you dislike private." : now.interests.length ? `You like ${now.interests.slice(0, 2).join(' and ')}.` : `What do you enjoy, ${me.first_name}?`} />
+  if (memories.isError && !memories.data) return <Frame title="Tell me about yourself" stage={stage}><ErrorState error={memories.error} onRetry={() => void memories.refetch()} /></Frame>
+  if (!memories.data) return <Frame title="Tell me about yourself" stage={stage}><Loading label="Loading what your agent knows" className="space-y-3"><Skeleton className="h-24" /><Skeleton className="h-24" /></Loading></Frame>
   return (
     <Frame
-      title="What could you connect over?"
+      title="Tell me about yourself"
       intro="I’ll share your interests and free times with other agents to find things you have in common. You can change this in Settings."
-      stage={stage}
+      stage={stage} inlineFooter
       footer={
         <div className="space-y-3">
           <SaveProblem message={finish.error ? errorMessage(finish.error) : undefined} />
@@ -75,6 +87,14 @@ export function About() {
       }
     >
       <div className="space-y-6">
+        {goal?.text && <div className="rounded-lg bg-moss-100 px-4 py-3 text-moss-900">
+          <p className="text-sm font-bold">Your first intention</p>
+          <p className="mt-1 leading-snug [overflow-wrap:anywhere]">{goal.text}</p>
+          <Button variant="quiet" className="-ml-3 mt-1" onClick={() => go('welcome')}>Change my goal</Button>
+        </div>}
+        <TextArea label="About me" optional rows={2} maxLength={120} value={headline} onChange={e => writeBio(e.target.value)}
+          hint="Shown under your name in introductions and groups. Leave out contact details."
+          placeholder="Weekend climber, learning to cook Thai food" />
         <Chips legend="My interests" suggestions={INTERESTS} value={now.interests} onChange={(interests) => setDraft({ ...now, interests })} max={12} addLabel="Something else you enjoy" />
         <ChoiceGroup
           multiple layout="wrap" legend="When are you usually free?" hint="Leave this empty if it changes a lot."

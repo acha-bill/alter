@@ -11,13 +11,14 @@ The following decisions require further design, technical or commercial explorat
 | Product name | Undecided |
 | Brand identity | Undecided |
 | Character options | 12 avatars and 12 personalities, chosen independently. Start with Pip or choose another personality, appearance and name. Each intention has its own editable personality. |
+| First search | Start with a goal, then set up the human profile, private criteria and the voice for that goal. Choose appearance and name before review. A member can also finish without starting a search. |
 | Character generation | Higgsfield, soft 3D illustrated style. Sprite sheets instead of video to control cost |
 | World visual direction | High-resolution isometric 2D artwork, no pixel art |
 | Final district names | Working concepts established |
 | Geographic representation | Personalized shared environment |
 | Agent discovery visibility | Permission-controlled |
 | Location | Optional city, province or country from the directory. Manual search only. No device location request. Distance uses public city centres |
-| Onboarding sharing | Share chosen place, interests, availability and optional personality description by default. Keep sensitive topics ask-first and honor existing choices. Individual switches in Settings |
+| Onboarding sharing | Share chosen place, interests and availability by default. The optional headline appears on introductions and groups. Private match answers stay with their owner. Keep sensitive topics ask-first and honor existing choices. Individual switches in Settings |
 | Minimum user age | 18 under the terms. No birth date or age verification in onboarding |
 | Verification requirements | Verified email. No age verification or age ranges on profiles |
 | Free conversation limits | 100 messages to the agent per month, adjustable by configuration |

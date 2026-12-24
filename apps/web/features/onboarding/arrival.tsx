@@ -44,8 +44,8 @@ export function Arrival({ started, catalog }: { started: Started; catalog: Catal
         )}
       </div>
       <div className="mx-auto w-full max-w-xl animate-sheet rounded-t-xl bg-cream px-5 pt-7 pb-8 shadow-lift sm:px-8 lg:mx-0 lg:w-[92%] lg:rounded-xl lg:p-9">
-        <h1 ref={heading} tabIndex={-1} className="display text-[2.125rem] outline-none sm:text-[2.75rem]">{name} is out in the World</h1>
-        <p className="mt-3 text-[1.1875rem] leading-snug">I’m starting at {place}. I’ll let you know when I find someone you might like to meet.</p>
+        <h1 ref={heading} tabIndex={-1} className="display text-[2.125rem] outline-none sm:text-[2.75rem]">{name} {started.objective ? 'is out in the World' : 'is ready'}</h1>
+        <p className="mt-3 text-[1.1875rem] leading-snug">{started.objective ? `I’m starting at ${place}. I’ll let you know when I find someone you might like to meet.` : 'You can set up your first intention whenever you’re ready.'}</p>
         <Button size="lg" block className="mt-6" onClick={() => { void client.invalidateQueries({ queryKey: keys.me }); router.replace('/world') }}>Open the World</Button>
       </div>
     </main>

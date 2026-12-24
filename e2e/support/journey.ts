@@ -1,3 +1,4 @@
+import { keepApproach, reviewPlan } from './onboarding'
 import type { Browser, BrowserContext, Page, TestInfo, WebSocketRoute } from '@playwright/test'
 import { expectAccessible } from './axe'
 import { expect } from './fixtures'
@@ -106,37 +107,21 @@ export async function meetAgent(someone: Someone, { interest, hears, search }: S
   someone.member = await register(page)
 
   await heading(page, /Who would you like to meet/)
-  await tap(page, 'Decide later')
+  await page.getByLabel('Tell me in your own words').fill(search)
+  await tap(page, 'Continue with this idea')
   await heading(page, 'What should I call you?')
   await page.getByLabel('First name').fill(name)
   await page.getByLabel(/City, province or country/).fill('Reykjavik')
   await tap(page, 'Reykjavík, Capital Region, Iceland')
   await tap(page, 'Continue')
-  await heading(page, 'What could you talk about for hours?')
-  await tap(page, 'Sure, ask away')
-  await answerQuestions(page)
-  await tap(page, 'See my result')
-  await expect(page.getByRole('heading', { name: 'What stood out to me' })).toBeVisible()
-  await tap(page, 'Meet your agent')
-
-  await heading(page, 'Meet your agent')
-  await tap(page, /^Choose /)
-  await heading(page, 'Choose its look')
-  await tap(page, 'Keep this look')
-  await heading(page, 'What will you call it?')
-  await page.getByLabel('Your agent’s name').fill(agent)
-  await tap(page, `Create ${agent}`)
-
-  await heading(page, 'What could you connect over?')
+  await heading(page, 'Tell me about yourself')
   await page.getByLabel(/Something else you enjoy/).fill(interest)
   await page.keyboard.press('Enter')
   await expect(page.getByRole('checkbox', { name: interest })).toBeChecked()
   await page.getByRole('checkbox', { name: 'Saturday mornings' }).check()
   await tap(page, 'Continue')
-  await heading(page, `What should ${agent} look for first?`)
-  await page.getByLabel(new RegExp(`What should ${agent} look for`)).fill(search)
-  await tap(page, 'Show me the plan')
-  await heading(page, 'Here’s my plan')
+  await keepApproach(page)
+  await reviewPlan(page, agent)
   await tap(page, 'Change what I share')
 
   await heading(page, `What may ${agent} say about you?`)
@@ -147,19 +132,6 @@ export async function meetAgent(someone: Someone, { interest, hears, search }: S
   await tap(page, 'Keep these settings')
 
   await heading(page, 'Here’s my plan')
-}
-
-async function answerQuestions(page: Page) {
-  const last = page.getByRole('heading', { name: 'That was the last question' })
-  const left = page.getByText(/questions? left|Last question/)
-  for (let i = 0; i < 15; i++) {
-    await expect(last.or(left)).toBeVisible()
-    if (await last.isVisible()) return
-    const before = await page.getByRole('heading', { level: 1 }).textContent()
-    await page.locator('main li button').first().click()
-    await expect(page.getByRole('heading', { level: 1 })).not.toHaveText(before!)
-  }
-  throw new Error('The personality check never reached its last question')
 }
 
 /** The last tap of onboarding. From here on the agent is searching. */

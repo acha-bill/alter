@@ -5,7 +5,6 @@ import { useState } from 'react'
 import { Button, TextArea, TextField } from '@/components'
 import { CityPicker } from './city'
 import { SaveProblem } from '@/features/agent/look-panels'
-import type { Draft } from './intention'
 import { useDraft } from '@/features/agent/draft'
 import { api, call } from '@/lib/api/client'
 import { errorMessage } from '@/lib/api/errors'
@@ -21,13 +20,13 @@ export const openings = [
 ] as const
 
 export function Welcome() {
-  const { me, go } = useFlow()
-  const [goal, write] = useDraft<Draft>(`${me.id}.intention`)
+  const { go, goal, writeGoal: write } = useFlow()
   const text = goal?.text ?? ''
-  const change = (value: string) => write(value ? { part: 'describe', text: value, category: openings.find(([, idea]) => idea === value)?.[2] } : null)
+  const change = (value: string) => write({ id: goal?.id, part: 'describe', text: value, category: openings.find(([, idea]) => idea === value)?.[2] })
   return (
     <Frame title="Who would you like to meet?" stageHeight="high" inlineFooter
-      footer={<Button size="lg" block onClick={() => { if (!text.trim()) change(''); go('you') }}>
+      intro="This is your first intention. Next, you’ll decide who fits and how your agent should approach them."
+      footer={<Button size="lg" block onClick={() => { if (!text.trim()) write({ part: 'skip', text: '', id: goal?.id }); go('you') }}>
         {text.trim() ? 'Continue with this idea' : 'Decide later'}
       </Button>}
     >
@@ -46,11 +45,10 @@ export function Welcome() {
 }
 
 export function You() {
-  const { me, go } = useFlow()
+  const { me, go, goal, writeGoal: write } = useFlow()
   const keep = useKeepMe()
   const [draft, setDraft] = useDraft<{ name: string; place?: string }>(`${me.id}.you`)
   const [tried, setTried] = useState(false)
-  const [goal, write] = useDraft<Draft>(`${me.id}.intention`)
   const confirmed = me.onboarding_step !== 'eligibility'
   const name = draft?.name ?? me.first_name
   const place = draft?.place ?? me.area_label
@@ -65,14 +63,14 @@ export function You() {
       } }))
     },
     onSuccess: async (next) => {
-      if (goal?.part === 'describe' && goal.text.trim() && !goal.id) {
-        // A failed interpretation leaves the original sentence editable at review.
+      if (goal?.part === 'describe' && goal.text.trim()) {
+        // A failed interpretation leaves the original sentence editable before matching.
         const plan = await call(api.POST('/v1/intentions/parse', { body: { text: goal.text.trim(), ...(goal.category && { draft: { category: goal.category } }) } })).catch(() => null)
         if (plan) write({ ...goal, ...plan, part: 'review' })
       }
       setDraft(null)
       keep(next)
-      go('check')
+      go('about')
     },
   })
 
@@ -106,7 +104,7 @@ export function Place() {
     mutationFn: () => call(api.PATCH('/v1/me', { body: { area_label: area } })),
     onSuccess: (next) => {
       keep(next)
-      go(me.onboarding_step === 'intention' ? 'intention' : me.onboarding_step === 'personality' ? 'check' : 'about')
+      go(me.onboarding_step === 'intention' ? 'intention' : 'about')
     },
   })
   return (

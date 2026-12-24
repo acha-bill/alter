@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expectAccessible } from '../support/axe'
 import { expect, test } from '../support/fixtures'
-import { expectNoSidewaysScroll, settle, shot } from '../support/me'
+import { addLegacyResult, expectNoSidewaysScroll, settle, shot } from '../support/me'
 
 const tab = (page: Page, name: string | RegExp) => page.getByRole('tab', { name })
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name })
@@ -161,7 +161,7 @@ test('change the look, personality and name, with a preview first', async ({ pag
 })
 
 test('memories: check, search, add, correct, share, hear and forget', async ({ page }) => {
-  await settle(page)
+  await addLegacyResult(await settle(page))
   // What the personality check worked out is waiting to be confirmed.
   await page.goto('/agent?tab=memories')
   await expect(page.getByRole('heading', { name: 'Is this right?' })).toBeVisible()
@@ -210,6 +210,16 @@ test('memories: check, search, add, correct, share, hear and forget', async ({ p
   await page.reload()
   await expect(page.getByText('Enjoys tennis')).toBeVisible()
   await expect(page.getByText(/bread/)).toHaveCount(0)
+
+  // Existing summaries still have an independent sharing preference.
+  await page.goto('/settings/sharing')
+  const summary = page.getByRole('switch', { name: 'Share my description' })
+  await expect(summary).toBeChecked()
+  await summary.click()
+  await expect(summary).not.toBeChecked()
+  await expect(summary).not.toHaveAttribute('aria-busy', 'true')
+  await page.reload()
+  await expect(summary).not.toBeChecked()
 })
 
 test('requests show exactly what is shared, and wait for an answer', async ({ page }) => {

@@ -42,6 +42,22 @@ export async function settle(page: Page, place = 'Mississauga, Ontario, Canada')
   const api = await apiFor(page)
   await api('POST', '/v1/me/eligibility', { first_name: 'Sam' })
   await api('PATCH', '/v1/me', { area_label: place, timezone: 'America/Toronto', languages: ['English'] })
+  await api('POST', '/v1/memories', { category: 'interests', body: 'Enjoys tennis' })
+  await api('POST', '/v1/memories', { category: 'availability', body: 'Free on Saturday mornings' })
+  await api('POST', '/v1/me/onboarding', { step: 'about' })
+  await api('POST', '/v1/me/onboarding', { step: 'criteria' })
+  await api('POST', '/v1/me/onboarding', { step: 'voice' })
+  await api('PUT', '/v1/agent', { name: 'Pip', avatar_id: 'fold', personality_id: 'dry_wit' })
+  await api('POST', '/v1/me/onboarding', { step: 'agent' })
+  await api('POST', '/v1/me/onboarding', { step: 'privacy' })
+  const { id } = await api('POST', '/v1/intentions', { category: 'sports', objective: 'Find a relaxed tennis partner', topics: ['tennis'] })
+  await api('POST', `/v1/intentions/${id}/activate`)
+  await api('POST', '/v1/me/onboarding', { step: 'intention' })
+  return api
+}
+
+/** Recreate an older member's unconfirmed memories for the legacy review flow. */
+export async function addLegacyResult(api: Call) {
   const answers: { question: string; choice: string | null }[] = []
   for (;;) {
     const { question } = (await api('POST', '/v1/personality/next', { answers })) as { question: { id: string; choices: { id: string }[] } | null }
@@ -49,15 +65,4 @@ export async function settle(page: Page, place = 'Mississauga, Ontario, Canada')
     answers.push({ question: question.id, choice: question.choices[0]!.id })
   }
   await api('PUT', '/v1/personality', { answers })
-  await api('POST', '/v1/me/onboarding', { step: 'personality' })
-  await api('PUT', '/v1/agent', { name: 'Pip', avatar_id: 'fold', personality_id: 'dry_wit' })
-  await api('POST', '/v1/me/onboarding', { step: 'agent' })
-  await api('POST', '/v1/memories', { category: 'interests', body: 'Enjoys tennis' })
-  await api('POST', '/v1/memories', { category: 'availability', body: 'Free on Saturday mornings' })
-  await api('POST', '/v1/me/onboarding', { step: 'about' })
-  await api('POST', '/v1/me/onboarding', { step: 'privacy' })
-  const { id } = await api('POST', '/v1/intentions', { category: 'sports', objective: 'Find a relaxed tennis partner', topics: ['tennis'] })
-  await api('POST', `/v1/intentions/${id}/activate`)
-  await api('POST', '/v1/me/onboarding', { step: 'intention' })
-  return api
 }

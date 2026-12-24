@@ -201,11 +201,11 @@ async function newcomer(page: Page, city = 'Toronto'): Promise<{ name: string; s
   const step = (name: string) => send('POST', '/me/onboarding', { step: name })
   await send('POST', '/me/eligibility', { first_name: name })
   await send('PATCH', '/me', { area_label: `${city}, Ontario, Canada`, timezone: 'America/Toronto' })
-  await send('PUT', '/personality', { answers: [] })
-  await step('personality')
+  await step('about')
+  await step('criteria')
+  await step('voice')
   await send('PUT', '/agent', { name: 'Fern', avatar_id: 'moss', personality_id: 'dry_wit' })
   await step('agent')
-  await step('about')
   await step('privacy')
   // Setup ends with a first search. It is finished again, because the free plan has one place.
   const first = await send('POST', '/intentions', { category: 'volunteering', objective: 'Help at a tree planting day' })
@@ -222,9 +222,14 @@ async function describeSearch(page: Page, words: string, kind?: string) {
   await page.goto('/intentions/new')
   await page.getByLabel('In your own words').fill(words)
   await page.getByRole('button', { name: 'Continue' }).click()
-  if (kind) await page.getByRole('button', { name: kind, exact: true }).click()
   const go = page.getByRole('button', { name: 'Send my agent out' })
   const skip = page.getByRole('button', { name: /^Skip the questions/ })
+  // The parser may already know the category and go straight to the next question.
+  if (kind) {
+    const pick = page.getByRole('button', { name: kind, exact: true })
+    await expect(pick.or(go).or(skip).first()).toBeVisible()
+    if (await pick.isVisible()) await pick.click()
+  }
   await expect(go.or(skip)).toBeVisible()
   if (await skip.isVisible()) await skip.click()
   await expect(go).toBeVisible()

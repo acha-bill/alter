@@ -1,40 +1,37 @@
 import { describe, expect, it } from 'vitest'
 import type { Memory } from '@/features/memories/copy'
-import { questionsLeft } from './check'
 import { changesFor, chosenFrom, interestBody } from './facts'
 import { fit } from './photo'
 import { describePlan } from './plan'
 import { currentScreen, previousScreen, resolveScreen } from './steps'
 
-const at = (onboarding_step: 'eligibility' | 'personality' | 'agent' | 'about' | 'privacy' | 'intention', area_label = '') => ({ me: { onboarding_step, area_label, has_location: false }, hasResult: false })
 const memory = (id: string, category: Memory['category'], body: string) => ({ id, category, body }) as Memory
 
-describe('which screen someone is on', () => {
-  it('follows what the server has saved', () => {
-    expect(currentScreen(at('eligibility'))).toBe('welcome')
-    expect(currentScreen(at('personality'))).toBe('check')
-    expect(currentScreen(at('personality', 'Port Credit'))).toBe('check')
-    expect(previousScreen('place', 'about')).toBe('about')
-    expect(currentScreen({ ...at('personality', 'Port Credit'), hasResult: true })).toBe('result')
-    expect(currentScreen(at('intention'))).toBe('intention')
+describe('intent-first onboarding', () => {
+  it('takes new and returning members to the right step', () => {
+    expect(currentScreen('eligibility')).toBe('welcome')
+    expect(currentScreen('about')).toBe('about')
+    expect(currentScreen('criteria')).toBe('criteria')
+    expect(currentScreen('voice')).toBe('voice')
+    expect(currentScreen('agent')).toBe('look')
+    expect(currentScreen('intention')).toBe('intention')
   })
-  it('never lets the address run ahead, and ignores nonsense', () => {
-    expect(resolveScreen('privacy', at('agent'))).toBe('personality')
-    expect(resolveScreen('nonsense', at('about'))).toBe('about')
-    expect(resolveScreen(null, at('about'))).toBe('about')
+  it('resolves stale quiz links without reopening an assessment', () => {
+    for (const url of ['check', 'result', 'personality', 'nonsense', '__proto__', null]) {
+      expect(resolveScreen(url, 'about', false)).toBe('about')
+    }
   })
-  it('allows going back to correct something', () => {
-    expect(resolveScreen('about', at('privacy'))).toBe('about')
-    expect(previousScreen('privacy', 'privacy')).toBe('about')
-    expect(previousScreen('welcome', 'eligibility')).toBeNull()
+  it('cannot skip the current checkpoint by changing the URL', () => {
+    expect(resolveScreen('voice', 'criteria', false)).toBe('criteria')
+    expect(resolveScreen('privacy', 'agent', true)).toBe('look')
+    expect(resolveScreen('intention', 'eligibility', false)).toBe('welcome')
   })
-})
-
-describe('questions left', () => {
-  it('is honest about being an estimate', () => {
-    expect(questionsLeft(0, 8)).toMatch(/^About 8/)
-    expect(questionsLeft(7, 8)).toBe('Last question')
-    expect(questionsLeft(9, 8)).toBe('Last question')
+  it('allows edits and skips goal-specific screens for people who chose to decide later', () => {
+    expect(resolveScreen('voice', 'intention', false)).toBe('voice')
+    expect(previousScreen('look', false, 'agent')).toBe('voice')
+    expect(previousScreen('look', true, 'agent')).toBe('about')
+    expect(previousScreen('place', false, 'about')).toBe('about')
+    expect(previousScreen('welcome', false, 'eligibility')).toBeNull()
   })
 })
 
