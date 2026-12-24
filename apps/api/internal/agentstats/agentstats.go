@@ -20,6 +20,10 @@ import (
 	"alter/internal/world"
 )
 
+// MemberMetricSQL limits both the activity report and its export to personal
+// activity. Inference accounting is tracked separately.
+const MemberMetricSQL = `metric NOT IN ('model_requests','model_successes','input_tokens','output_tokens','model_cost_micros','island_requests')`
+
 type Service struct{ platform.Deps }
 
 func New(d platform.Deps) *Service { return &Service{d} }
@@ -111,7 +115,9 @@ func (s *Service) stats(ctx context.Context, r *http.Request) (any, error) {
 	}
 	// Older activity is folded into one row per metric on the server.
 	rows, err := s.DB.Query(ctx, `SELECT GREATEST(day-$2::date,-1),metric,sum(amount)::bigint
-		FROM agent_daily_stats($1) WHERE day<=$3::date GROUP BY 1,2`, me, start, now)
+		FROM agent_daily_stats($1) WHERE day<=$3::date
+		AND `+MemberMetricSQL+`
+		GROUP BY 1,2`, me, start, now)
 	if err != nil {
 		return nil, err
 	}

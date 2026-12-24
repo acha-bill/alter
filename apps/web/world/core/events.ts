@@ -5,6 +5,13 @@ export type World = Schemas['World']
 export type WorldEvent = Schemas['WorldEvent']
 export type AgentLook = Schemas['AgentLook']
 
+// Earlier servers called an agent already home with a discovery “returning”.
+// Use one location for animation, the static map and the member's controls.
+export function whereabouts({ activity }: World): string {
+  if (activity.state === 'home' || activity.state === 'paused' || activity.state === 'returning') return 'home'
+  return activity.district ?? 'plaza'
+}
+
 /** Keep the live map and its static alternative on the same public stops. */
 export function publicWalkers(world: World, map: WorldArt) {
   const places = new Set(map.districts.map(({ id }) => id))

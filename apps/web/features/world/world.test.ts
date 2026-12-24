@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { activityTitle, findPlaces, landmark, isOut, isStrolling, PLACES, whatHappensAt, whereabouts, when } from './copy'
+import { activityTitle, findPlaces, landmark, isOut, isStrolling, PLACES, whatHappensAt, when } from './copy'
 import { historyStart, lastSeen, markSeen } from './visits'
-import type { World } from '@/world'
+import { whereabouts, type World } from '@/world/core/events'
 
 const DAY = 24 * 3_600_000
 const world = (activity: Partial<World['activity']>) =>
@@ -17,6 +17,13 @@ describe('what the World says', () => {
     for (const state of ['home', 'paused', 'returning'] as const) expect(whereabouts(world({ state, district: 'gym' }))).toBe('home')
     expect(whereabouts(world({ state: 'exploring', district: 'gym' }))).toBe('gym')
     expect(isOut(world({ state: 'paused' }))).toBe(false)
+    expect(isOut(world({ state: 'exploring', district: 'gym' }))).toBe(true)
+    for (const state of ['home', 'returning'] as const) {
+      const arrived = world({ state, district: 'home', text: 'Milo is at home with a discovery for you.' })
+      expect(isOut(arrived)).toBe(false)
+      expect(activityTitle(arrived)).toBe('Milo is at home')
+    }
+    expect(whatHappensAt(landmark('home')!, 'Milo')).not.toMatch(/memor/i)
   })
 
   it('gives each destination a single label, neighbourhood and purpose', () => {

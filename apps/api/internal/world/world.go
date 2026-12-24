@@ -136,17 +136,18 @@ type look struct {
 }
 
 type activity struct {
-	Speaker     *int          `json:"speaker,omitempty"`
-	EncounterID *uuid.UUID    `json:"encounter_id,omitempty"`
-	Companions  []look        `json:"companions,omitempty"`
-	Meetings    int           `json:"meetings,omitempty"`
-	Phase       string        `json:"phase,omitempty"`
-	State       string        `json:"state"`
-	District    *string       `json:"district"`
-	Text        string        `json:"text"`
-	IntentionID *uuid.UUID    `json:"intention_id"`
-	Partner     *look         `json:"partner"`
-	Checks      []match.Check `json:"checks"`
+	HasDiscovery bool          `json:"has_discovery,omitempty"`
+	Speaker      *int          `json:"speaker,omitempty"`
+	EncounterID  *uuid.UUID    `json:"encounter_id,omitempty"`
+	Companions   []look        `json:"companions,omitempty"`
+	Meetings     int           `json:"meetings,omitempty"`
+	Phase        string        `json:"phase,omitempty"`
+	State        string        `json:"state"`
+	District     *string       `json:"district"`
+	Text         string        `json:"text"`
+	IntentionID  *uuid.UUID    `json:"intention_id"`
+	Partner      *look         `json:"partner"`
+	Checks       []match.Check `json:"checks"`
 }
 
 type neighbour struct {
@@ -156,12 +157,12 @@ type neighbour struct {
 
 const (
 	// AgentHeartbeatTTL allows three missed 20-second worker ticks before
-	// the agent drops out of the World count.
+	// the agent drops off the public map.
 	AgentHeartbeatTTL = 75 * time.Second
-	// tooFew is the smallest crowd that is counted out loud.
+	// tooFew is the privacy floor for showing public walkers.
 	tooFew = 10
 	// lately is how long after a search an agent is shown out exploring, and how
-	// long after bringing something back it is shown returning.
+	// long a recent discovery keeps it at home.
 	lately = 15 * time.Minute
 )
 
@@ -192,8 +193,10 @@ func (s *Service) Whereabouts(ctx context.Context) (string, error) {
 	switch at.State {
 	case "paused":
 		return "I'm resting at home until you send me out again.", nil
-	case "returning":
-		return "I'm back home with a discovery for you.", nil
+	case "home":
+		if at.HasDiscovery {
+			return "I'm back home with a discovery for you.", nil
+		}
 	}
 	d, ok := s.cat.District(*at.District)
 	if !ok || d.ID == catalog.HomeDistrict {
@@ -236,17 +239,7 @@ func (s *Service) world(ctx context.Context, _ *http.Request) (any, error) {
 		Activity   activity    `json:"activity"`
 		Neighbours []neighbour `json:"neighbours"`
 		Walkers    []walker    `json:"walkers"`
-		Totals     struct {
-			ExploringNow *int `json:"exploring_now"`
-			OnlineNow    *int `json:"online_now"`
-			TestOnline   *int `json:"test_online,omitempty"`
-			CohortOnline *int `json:"cohort_online,omitempty"`
-		} `json:"totals"`
-		LastSeq int64   `json:"last_seq"`
-		Model   *string `json:"model"`
-	}
-	if s.Config.OpenAI.APIKey != "" {
-		out.Model = &s.Config.OpenAI.Model
+		LastSeq    int64       `json:"last_seq"`
 	}
 	var err error
 	out.Agent, out.Activity, err = s.current(ctx)
@@ -259,36 +252,21 @@ func (s *Service) world(ctx context.Context, _ *http.Request) (any, error) {
 	if out.Neighbours, err = s.neighbours(ctx, me); err != nil {
 		return nil, err
 	}
-	var n int
-	// Dating is left out of the count, and small counts are not shown at all.
-	if err := s.DB.QueryRow(ctx, `SELECT count(DISTINCT i.profile_id) FROM intentions i JOIN profiles p ON p.id = i.profile_id JOIN agents a ON a.profile_id = p.id
-		WHERE i.status = 'active' AND i.last_explored_at > $1 AND i.category <> 'dating' AND a.paused_at IS NULL
-		  AND p.deleted_at IS NULL AND p.suspended_at IS NULL AND p.discoverable AND NOT is_blocked($2,p.id)
-		  AND (CASE WHEN $3::bool THEN p.email NOT LIKE 'e2e-%@alter.test' ELSE NOT p.synthetic END)`,
-		s.Clock().Add(-24*time.Hour), me, s.Config.Env == config.Development).Scan(&n); err != nil {
-		return nil, err
-	}
-	if n >= tooFew {
-		out.Totals.ExploringNow = &n
-	}
-	// Each agent has one worker heartbeat, regardless of connected devices.
-	// Check eligibility again so a pause or block takes effect immediately.
+	// Check only whether the privacy floor is met. Never send population counts
+	// or model information to a member's browser.
 	now := s.Clock()
-	var online, testOnline, cohortOnline int
-	if err := s.DB.QueryRow(ctx, `SELECT count(*) FILTER (WHERE NOT p.synthetic), count(*) FILTER (WHERE p.synthetic), count(*) FILTER (WHERE p.test_cohort IS NOT NULL)
-		FROM agent_runtime r JOIN agents a ON a.id = r.agent_id JOIN profiles p ON p.id = a.profile_id
-		WHERE r.last_tick > $1 AND p.onboarding_step = 'done' AND p.discoverable
-		  AND p.suspended_at IS NULL AND p.deleted_at IS NULL AND a.paused_at IS NULL
-		  AND NOT is_blocked($2, p.id)`, now.Add(-AgentHeartbeatTTL), me).Scan(&online, &testOnline, &cohortOnline); err != nil {
-		return nil, err
+	visible := s.Config.Env == config.Development
+	if !visible {
+		err = s.DB.QueryRow(ctx, `SELECT EXISTS (
+			SELECT 1 FROM agent_runtime r JOIN agents a ON a.id = r.agent_id JOIN profiles p ON p.id = a.profile_id
+			WHERE r.last_tick > $1 AND p.onboarding_step = 'done' AND p.discoverable AND NOT p.synthetic
+			  AND p.suspended_at IS NULL AND p.deleted_at IS NULL AND a.paused_at IS NULL
+			  AND NOT is_blocked($2, p.id) OFFSET $3)`, now.Add(-AgentHeartbeatTTL), me, tooFew-1).Scan(&visible)
+		if err != nil {
+			return nil, err
+		}
 	}
-	if s.Config.Env == config.Development {
-		online += testOnline
-		out.Totals.TestOnline = &testOnline
-		out.Totals.CohortOnline = &cohortOnline
-	}
-	if online >= tooFew || s.Config.Env == config.Development {
-		out.Totals.OnlineNow = &online
+	if visible {
 		if out.Walkers, err = s.walkers(ctx, me, now); err != nil {
 			return nil, err
 		}
@@ -356,7 +334,7 @@ func (s *Service) activity(ctx context.Context, me uuid.UUID, a agent, zone stri
 	err = s.DB.QueryRow(ctx, `SELECT intention_id FROM discoveries WHERE profile_id = $1 AND status = 'new' AND created_at > $2
 		ORDER BY created_at DESC, id LIMIT 1`, me, since).Scan(&at.IntentionID)
 	if err == nil {
-		at.State, at.Text = "returning", name+" is back with someone to tell you about."
+		at.HasDiscovery, at.Text = true, name+" is at home with a discovery for you."
 		return at, nil
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {

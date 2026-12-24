@@ -4,8 +4,8 @@ import { useState } from 'react'
 import { Avatar, Banner, Button, ButtonLink, cx, EmptyState, Icon, Sheet, SpeechBubble, TestMemberBadge, useToast } from '@/components'
 import { errorMessage } from '@/lib/api/errors'
 import type { Schemas } from '@/lib/api/client'
-import { agentLabel, companions, type AgentLook, type World, type WorldEvent } from '@/world'
-import { activityTitle, checkWords, findPlaces, inSentence, isOut, isStrolling, landmark, whatHappensAt, whereabouts, when, type Place } from './copy'
+import { agentLabel, companions, whereabouts, type AgentLook, type World, type WorldEvent } from '@/world'
+import { activityTitle, checkWords, findPlaces, inSentence, isOut, isStrolling, landmark, whatHappensAt, when, type Place } from './copy'
 import { useAskForUpdate, useIntentionAction } from './use-world'
 
 type Intention = Schemas['Intention']
@@ -19,7 +19,7 @@ export function ActivitySheet({ onTalks, world, intention, onClose, onShow, onWo
   const change = useIntentionAction()
   const toast = useToast()
   const { name } = agent
-  const working = !activity.encounter_id && isOut(world) && !isStrolling(world) && activity.state !== 'returning'
+  const working = !activity.encounter_id && isOut(world) && !isStrolling(world)
 
   function stop(id: string) {
     change.mutate({ id, action: 'pause' }, {
@@ -90,7 +90,6 @@ export function ActivitySheet({ onTalks, world, intention, onClose, onShow, onWo
           ) : (
             <>
               <ButtonLink block replace href="/agent">Talk to {name}</ButtonLink>
-              <ButtonLink block replace variant="secondary" href="/agent?tab=memories">Review {name}’s memories</ButtonLink>
               <ButtonLink block replace variant="secondary" href="/intentions">See your intentions</ButtonLink>
             </>
           )}
@@ -120,7 +119,7 @@ export function DistrictSheet({ events, timezone, onVisit, onReplay, place, plac
         <div className="flex items-center gap-4 rounded-lg bg-paper px-4 py-3.5 shadow-clay">
           <Avatar avatar={agent.avatar_id} accent={agent.accent} crop="portrait" size={56} />
           <p className="min-w-0 leading-snug">
-            {here === place.id || !elsewhere || activity.state === 'returning' ? activity.text : `${name} is at ${inSentence(elsewhere)} right now.`}
+            {here === place.id || !elsewhere ? activity.text : `${name} is at ${inSentence(elsewhere)} right now.`}
           </p>
         </div>
         {visitors.length > 0 && <section>
@@ -147,7 +146,6 @@ export function DistrictSheet({ events, timezone, onVisit, onReplay, place, plac
           {place.id === 'home' ? (
             <>
               <ButtonLink block replace href="/agent">Talk to {name}</ButtonLink>
-              <ButtonLink block replace variant="secondary" href="/agent?tab=memories">Review {name}’s memories</ButtonLink>
               <ButtonLink block replace variant="secondary" href="/intentions">See your intentions</ButtonLink>
             </>
           ) : (
@@ -182,55 +180,34 @@ export function NeighbourSheet({ look, agentName, onClose }: { look: AgentLook; 
   )
 }
 
-/** Everything the map shows, as text. */
-export function WordsSheet({ world, events, timezone, canPlay, onPlay, onClose, loading }: { world: World; events: readonly WorldEvent[]; timezone?: string; canPlay: boolean; onPlay: () => void; onClose: () => void; loading: boolean }) {
-  const { agent, activity, neighbours, totals } = world
+/** Only the member’s own activity history belongs in this sheet. */
+export function WordsSheet({ agent, events, timezone, canPlay, onPlay, onClose, loading }: { agent: World['agent']; events: readonly WorldEvent[]; timezone?: string; canPlay: boolean; onPlay: () => void; onClose: () => void; loading: boolean }) {
   const newest = [...events].reverse().slice(0, 60)
   const now = new Date()
   return (
     <Sheet open onClose={onClose} title="Your World in words">
-      <div className="space-y-7">
-        <section>
-          <h3 className="font-bold">Now</h3>
-          <p className="mt-1">{activity.text}</p>
-          {activity.partner && <p className="mt-1">{activityTitle(world)}. {companions(activity).some((look) => look.test_member) && <TestMemberBadge />}</p>}
-        </section>
-        <section>
-          <h3 className="font-bold">Agents you’re connected to</h3>
-          <p className="mt-1">
-            {neighbours.length ? `${neighbours.map((item) => agentLabel(item.look)).join(', ')}. They belong to people you are connected with.` : 'Nobody yet. Agents of people you connect with will appear here.'}
-          </p>
-          {totals.exploring_now !== null && <p className="mt-1">{totals.exploring_now} agents went out in the whole World in the last day.</p>}
-        </section>
-        <section>
-          {!!world.walkers?.length && <details className="mb-6">
-            <summary className="cursor-pointer font-bold">Agents on the map ({world.walkers.length})</summary>
-            <ul className="mt-2 space-y-2">
-              {world.walkers.map(w => <li key={w.id}>{agentLabel(w.look)} · {landmark(w.district)?.name}</li>)}
-            </ul>
-          </details>}
-          <h3 className="font-bold">What {agent.name} did</h3>
-          {newest.length > 0 ? (
-            <>
-              {canPlay && (
-                <div className="mt-3"><Button variant="secondary" onClick={onPlay} next={`${agent.name} acts out the latest moments below. You can stop at any time.`}>Watch it on the map</Button></div>
-              )}
-              <ol className="mt-4 space-y-4 border-l-2 border-dashed border-clay-400 pl-5">
-                {newest.map((event) => (
-                  <li key={event.id}>
-                    <time dateTime={event.created_at} className="block text-[0.9375rem] text-bark">{when(event.created_at, timezone, now)}</time>
-                    {event.text}
-                  </li>
-                ))}
-              </ol>
-            </>
-          ) : loading ? (
-            <p role="status" className="mt-1">Reading what happened</p>
-          ) : (
-            <EmptyState title="Nothing yet" className="py-4">When {agent.name} starts looking for something, each step is written down here.</EmptyState>
-          )}
-        </section>
-      </div>
+      <section>
+        <h3 className="font-bold">What {agent.name} did</h3>
+        {newest.length > 0 ? (
+          <>
+            {canPlay && (
+              <div className="mt-3"><Button variant="secondary" onClick={onPlay} next={`${agent.name} acts out the latest moments below. You can stop at any time.`}>Watch it on the map</Button></div>
+            )}
+            <ol className="mt-4 space-y-4 border-l-2 border-dashed border-clay-400 pl-5">
+              {newest.map((event) => (
+                <li key={event.id}>
+                  <time dateTime={event.created_at} className="block text-[0.9375rem] text-bark">{when(event.created_at, timezone, now)}</time>
+                  {event.text}
+                </li>
+              ))}
+            </ol>
+          </>
+        ) : loading ? (
+          <p role="status" className="mt-1">Reading what happened</p>
+        ) : (
+          <EmptyState title="Nothing yet" className="py-4">When {agent.name} starts looking for something, each step is written down here.</EmptyState>
+        )}
+      </section>
     </Sheet>
   )
 }

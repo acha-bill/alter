@@ -126,6 +126,10 @@ func TestIslandChatDiscoveryLinks(t *testing.T) {
 		VALUES ($1,'serendipitous','community',$2,$3,'pair','ready')`, v, ana.ID, ben.ID)
 	e.Exec(t, `INSERT INTO discoveries (id,profile_id,other_id,investigation_id,direction,headline,message)
 		VALUES ($1,$2,$3,$4,'outgoing','Test',gen_random_uuid()::text)`, card, ana.ID, ben.ID, v)
+	home := testkit.Call[state](t, e.Env, ana, "GET", "/v1/world", nil, 200).Activity
+	if !home.HasDiscovery || home.District == nil || *home.District != "home" || home.State != "home" || home.Text != "Anabot is at home with a discovery for you." {
+		t.Fatal("a delivered discovery should show the agent at home")
+	}
 	e.Exec(t, `INSERT INTO island_encounters (live,id,district,category,state,started_at,updated_at,next_at,expires_at,investigation_id)
 		VALUES (true,$1,'park','community','closed',now(),now(),now(),now(),$2)`, id, v)
 	e.Exec(t, `INSERT INTO island_seats (encounter_id,profile_id,seat,active) VALUES ($1,$2,0,false), ($1,$3,1,false)`, id, ana.ID, ben.ID)

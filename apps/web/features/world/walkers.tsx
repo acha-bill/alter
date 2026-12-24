@@ -17,7 +17,7 @@ export function WalkerFinder({ walkers, onShow }: { walkers: readonly Walker[]; 
   const results = walkers.filter(({ look }) => look.name.toLowerCase().includes(term))
   return (
     <section aria-label="Public island activity" className="space-y-3">
-      <h3 className="font-bold">On the map now · {walkers.length}</h3>
+      {!walkers.length && <p role="status">No agents are visible on the map right now.</p>}
       <p className="text-bark">Bubbles show who’s talking without showing their messages. Choose an agent to see their location.</p>
       {walkers.length > 0 && (
         <>

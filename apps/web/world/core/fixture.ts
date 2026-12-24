@@ -15,7 +15,6 @@ export function world(activity: Partial<World['activity']> = {}, rest: Partial<W
     agent: { ...look('Milo'), id: 'a1', personality_id: 'p', home_theme: 'default', autonomy: 'balanced', paused: false } as unknown as World['agent'],
     activity: { state: 'home', text: 'Milo is at home.', district: null, intention_id: null, partner: null, checks: [], ...activity },
     neighbours: [],
-    totals: { exploring_now: null },
     last_seq: 0,
     ...rest,
   }

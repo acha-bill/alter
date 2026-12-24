@@ -1,6 +1,6 @@
 import type { AvatarMotion, Point } from '@/lib/art'
 import type { Occluder, WorldArt } from './art'
-import { companions, publicWalkers, type AgentLook, type World, type WorldEvent } from './events'
+import { companions, publicWalkers, whereabouts, type AgentLook, type World, type WorldEvent } from './events'
 import { along, buildGraph, findPath, nearestNode, smooth, toRoute, type Graph, type Route } from './graph'
 import type { Replay } from './replay'
 
@@ -314,9 +314,7 @@ export class Director {
 
   /** Where the state itself puts the agent. */
   private pose(): Spot {
-    const { state, district } = this.world!.activity
-    const home = state === 'home' || state === 'paused' || state === 'returning'
-    return this.spot(home ? 'home' : (district ?? 'plaza'))
+    return this.spot(whereabouts(this.world!))
   }
 
   /** Where a partner stands: next to the agent, on whichever side has more path under it. */

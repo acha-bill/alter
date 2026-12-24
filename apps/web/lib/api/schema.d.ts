@@ -547,7 +547,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Current state for the caller only: agent, activity, visible connected agents and privacy-safe totals. */
+        /** @description Current state for the caller only: agent, activity, visible connected agents and a bounded sample of public walkers. */
         get: operations["getWorld"];
         put?: never;
         post?: never;
@@ -1335,7 +1335,7 @@ export interface components {
             id: string;
             paused: boolean;
         };
-        /** @description Numeric counters keyed by metric. Missing counters are zero. Model cost is in millionths of a US dollar. */
+        /** @description Personal activity counters keyed by metric. Missing counters are zero. */
         AgentCounts: {
             [key: string]: number;
         };
@@ -1594,10 +1594,9 @@ export interface components {
             speaking?: boolean;
         };
         World: {
-            /** @description Configured language model. Null for built-in rules only. */
-            model?: string | null;
             agent: components["schemas"]["Agent"];
             activity: {
+                has_discovery?: boolean;
                 /** Format: uuid */
                 encounter_id?: string;
                 companions?: components["schemas"]["AgentLook"][];
@@ -1621,16 +1620,6 @@ export interface components {
                 connection_id: string;
                 look: components["schemas"]["AgentLook"];
             }[];
-            totals: {
-                /** @description Agents that went out in the last 24 hours. Null when too few to report. */
-                exploring_now: number | null;
-                /** @description Visible agents with a current worker heartbeat even when their owners are away. Null below the privacy threshold in production. */
-                online_now?: number | null;
-                /** @description Development only. Test agents included in online_now. */
-                test_online?: number;
-                /** @description Development only. Test agents in manual groups included in test_online. */
-                cohort_online?: number;
-            };
             /** Format: int64 */
             last_seq: number;
         };

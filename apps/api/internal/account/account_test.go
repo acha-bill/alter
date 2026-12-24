@@ -148,7 +148,7 @@ func live(t *testing.T, e *testkit.Env, s *services, m, other testkit.Member) {
 		`INSERT INTO world_events (profile_id, kind, dedupe_key, text) VALUES ($1, 'paused', 'k', 'mine-event')`,
 		`INSERT INTO usage_counters VALUES ($1, 'exploration', '2026-01-01', 1)`,
 		`INSERT INTO usage_receipts VALUES ($1, 'exploration', 'r')`,
-		`INSERT INTO inference_usage (profile_id, purpose, model, input_tokens, output_tokens, cost_micros, ok) VALUES ($1, 'chat', 'rules', 1, 1, 0, true)`,
+		`INSERT INTO inference_usage (profile_id, purpose, model, input_tokens, output_tokens, cost_micros, ok) VALUES ($1, 'chat', 'rules', 1, 1, 7, true)`,
 		`INSERT INTO analytics_events (profile_id, name) VALUES ($1, 'app_opened')`,
 	} {
 		e.Exec(t, q, m.ID)
@@ -489,6 +489,9 @@ func TestExportIsCompleteAndPrivate(t *testing.T) {
 	var sections map[string]json.RawMessage
 	if err := json.Unmarshal(res.Body, &sections); err != nil {
 		t.Fatal(err)
+	}
+	if strings.Contains(string(sections["agent_statistics"]), "model_cost_micros") {
+		t.Fatal("the activity export includes internal model costs")
 	}
 	for name, body := range sections {
 		if string(body) == "[]" {

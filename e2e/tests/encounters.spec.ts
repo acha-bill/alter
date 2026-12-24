@@ -25,7 +25,7 @@ test('Completed transcripts open in Agent updates while the map stays wordless',
   await page.route('**/v1/me', route => route.fulfill({ json: { first_name: 'Sam', timezone: 'UTC', discoverable: true, plan: 'free', role: 'member', onboarding_step: 'done', unread: { discoveries: 0, chats: 0, notifications: 0, approvals: 0 } } }))
   await page.route('**/v1/agent', route => route.fulfill({ json: agent }))
   await page.route('**/v1/world', route => route.fulfill({ json: {
-    agent, neighbours: [], last_seq: 0, totals: { exploring_now: null },
+    agent, neighbours: [], last_seq: 0,
     activity: { state: 'investigating', encounter_id: 'walk', phase: 'talking', partner,
       district: 'cafe', companions: [partner, guest], speaker: 0, line: stale, text: 'Fern stopped to chat.' },
   } }))

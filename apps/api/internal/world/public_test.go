@@ -25,11 +25,6 @@ type publicMap struct {
 		}
 		Cohort bool
 	}
-	Totals struct {
-		Online *int `json:"online_now"`
-		Tests  *int `json:"test_online"`
-		Cohort *int `json:"cohort_online"`
-	}
 }
 
 func publicIsland(t *testing.T) (*testkit.Env, *world.Service) {
@@ -71,7 +66,7 @@ func TestPublicIslandShowsRealStopsWithoutConnections(t *testing.T) {
 		return testkit.Call[publicMap](t, e, m, "GET", "/v1/world", nil, 200)
 	}
 	x := at(me)
-	if len(x.Walkers) != 1 || x.Totals.Online == nil || *x.Totals.Online != 1 || x.Totals.Tests == nil || *x.Totals.Tests != 1 || x.Totals.Cohort == nil || *x.Totals.Cohort != 1 {
+	if len(x.Walkers) != 1 {
 		t.Fatal("no connections should still show the one public test agent")
 	}
 	w := x.Walkers[0]
@@ -163,8 +158,8 @@ func TestPublicIslandBoundsAndPrioritizesTestGroup(t *testing.T) {
 	e.Exec(t, `INSERT INTO agents(profile_id,name,avatar_id,personality_id) SELECT id,first_name,'moss','warm_encourager' FROM profiles WHERE id<>$1`, me.ID)
 	e.Exec(t, `INSERT INTO agent_runtime(agent_id,started_at,last_tick) SELECT id,$1,$1 FROM agents`, now)
 	x := testkit.Call[publicMap](t, e, me, "GET", "/v1/world", nil, 200)
-	if len(x.Walkers) != 80 || x.Totals.Online == nil || *x.Totals.Online != 201 || *x.Totals.Tests != 200 || *x.Totals.Cohort != 25 {
-		t.Fatal("the full online count and bounded visible sample must be independent")
+	if len(x.Walkers) != 80 {
+		t.Fatal("the visible sample should be bounded")
 	}
 	var expected []uuid.UUID
 	if err := s.DB.QueryRow(context.Background(), `SELECT array_agg(a.id) FROM agents a JOIN profiles p ON p.id=a.profile_id WHERE p.test_cohort IS NOT NULL`).Scan(&expected); err != nil {
@@ -180,22 +175,6 @@ func TestPublicIslandBoundsAndPrioritizesTestGroup(t *testing.T) {
 		if !w.Look.TestMember || w.Cohort != (i < public) {
 			t.Fatal("manual cohort was dropped or not labelled")
 		}
-	}
-}
-
-func TestDevelopmentSearchCountExcludesAbandonedBrowserFixtures(t *testing.T) {
-	e, _ := publicIsland(t)
-	me := e.MemberWithAgent(t, "Ana", "Pip")
-	e.Exec(t, `INSERT INTO profiles(auth_subject,email,first_name,onboarding_step,synthetic,test_cohort)
-	SELECT 'testwalk-'||i, CASE WHEN i<=10 THEN 'member-'||i ELSE 'e2e-'||i END || '@alter.test', 'Test', 'done',i<=10,
-	CASE WHEN i<=10 THEN gen_random_uuid() END FROM generate_series(1,14) i`)
-	e.Exec(t, `INSERT INTO agents(profile_id,name,avatar_id,personality_id)
-	  SELECT id,'Pip','moss','warm_encourager' FROM profiles WHERE auth_subject LIKE 'testwalk-%'`)
-	e.Exec(t, `INSERT INTO intentions(profile_id,category,objective,status,last_explored_at)
-	  SELECT id,'friendship','Sample','active',now() FROM profiles WHERE auth_subject LIKE 'testwalk-%'`)
-	count := testkit.Call[state](t, e, me, "GET", "/v1/world", nil, 200).Totals.ExploringNow
-	if count == nil || *count != 10 {
-		t.Fatal("expected the manual test group only")
 	}
 }
 

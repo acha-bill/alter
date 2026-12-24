@@ -325,6 +325,15 @@ describe('director', () => {
     expect(director.views().every((view) => view.motion === 'idle')).toBe(true)
   })
 
+  it('keeps the agent at home when a legacy discovery refreshes to the current home state', () => {
+    const director = new Director(art)
+    director.setWorld(world({ state: 'returning', district: 'cafe' }))
+    expect(at(director, 'home')).toBeLessThan(1)
+    director.setWorld(world({ state: 'home', district: 'home' }))
+    run(director, 2)
+    expect(at(director, 'home')).toBeLessThan(1)
+  })
+
   it('rests at home when paused', () => {
     const director = new Director(art)
     director.setWorld(world({ state: 'exploring', district: 'cafe' }))

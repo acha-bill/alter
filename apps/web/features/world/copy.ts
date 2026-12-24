@@ -1,4 +1,4 @@
-import type { World } from '@/world'
+import { whereabouts, type World } from '@/world/core/events'
 
 import redirects from '@/lib/district-redirects.json'
 import landmarks from './places.json'
@@ -27,7 +27,7 @@ export function findPlaces(query: string) {
 }
 
 export function whatHappensAt(place: Place, name: string) {
-  if (place.id === 'home') return `This is where ${name} lives. Talk in private, review memories or give ${name} a rest.`
+  if (place.id === 'home') return `This is where ${name} lives. Talk in private or give ${name} a rest.`
   const description = landmark(place.id)?.description
   return description?.replace('Your agent comes here to look for', () => name + ' can look for') ?? `${name} comes here for ${place.purpose.toLowerCase()}.`
 }
@@ -35,11 +35,6 @@ export function whatHappensAt(place: Place, name: string) {
 export const isStrolling = ({ activity }: World) => activity.state === 'exploring' && !activity.intention_id
 
 export const inSentence = (place: Place) => (place.id === 'home' ? 'home' : place.name)
-
-/** District the agent is in now. */
-export function whereabouts({ activity }: World): string {
-  return activity.state === 'home' || activity.state === 'paused' || activity.state === 'returning' ? 'home' : (activity.district ?? 'plaza')
-}
 
 export function activityTitle(world: World): string {
   const { agent, activity } = world
@@ -56,8 +51,6 @@ export function activityTitle(world: World): string {
       return partner ? `${agent.name} is waiting to hear from ${partner}` : `${agent.name} is waiting for an answer`
     case 'exploring':
       return isStrolling(world) && activity.text ? activity.text.replace(/\.$/, '') : `${agent.name} is looking around`
-    case 'returning':
-      return `${agent.name} is on the way home`
     case 'paused':
       return `${agent.name} is resting`
     default:
@@ -65,7 +58,7 @@ export function activityTitle(world: World): string {
   }
 }
 
-export const isOut = (world: World) => ['exploring', 'investigating', 'waiting', 'returning'].includes(world.activity.state)
+export const isOut = (world: World) => whereabouts(world) !== 'home'
 
 export const checkWords = { met: 'Fits', unmet: 'Does not fit', unknown: 'Not known yet' } as const
 

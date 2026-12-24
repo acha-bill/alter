@@ -7,7 +7,7 @@ import { parseWorldArt, type Rect, type WorldArt } from './core/art'
 import { noInsets, type Insets } from './core/camera'
 import { daylightAt, hourIn } from './core/daylight'
 import { Director } from './core/director'
-import { agentLabel, companions, publicWalkers, type World, type WorldEvent } from './core/events'
+import { agentLabel, companions, publicWalkers, whereabouts, type World, type WorldEvent } from './core/events'
 import { neighbourhoods } from './core/neighbourhoods'
 import type { Replay } from './core/replay'
 import type { Stage, StageStats, Target } from './render/stage'
@@ -236,7 +236,7 @@ function currentSpeaker(activity: World['activity']) {
 function labelsFor(world: World, places: WorldCanvasProps['places'], map: WorldArt, neighbours: World['neighbours']): Label[] {
   const { agent, activity } = world
   const speaker = currentSpeaker(activity)
-  const district = activity.state === 'home' || activity.state === 'paused' ? 'home' : activity.district
+  const district = whereabouts(world)
   return [
     { id: 'agent', text: agent.name, spoken: `${agent.name}, your agent`, target: { kind: 'agent' }, look: speaker === 'agent' ? 'chat' : 'agent' },
     ...companions(activity).map((partner, index): Label => ({ id: index === 0 ? 'partner' : 'companion', text: agentLabel(partner), spoken: `${agentLabel(partner)}, the agent ${agent.name} is ${activity.state === 'waiting' ? 'waiting to hear from' : 'talking to'}`, target: { kind: 'partner' }, look: speaker === (index === 0 ? 'partner' : 'companion') ? 'chat' : 'partner' })),
@@ -327,7 +327,7 @@ function WorldPicture({ art, map, world, places, insets = noInsets, className, r
   }, [art, map, world, selected])
   const at = (x: number, y: number) => ({ left: `${(x / map!.width) * 100}%`, top: `${(y / map!.height) * 100}%` })
   const { agent, activity } = world
-  const district = activity.state === 'home' || activity.state === 'paused' || activity.state === 'returning' ? 'home' : (activity.district ?? 'plaza')
+  const district = whereabouts(world)
   const here = map?.districts.find((item) => item.id === district)
   const scrollToPoint = useCallback((spot: { x: number; y: number }) => {
     const element = frame.current

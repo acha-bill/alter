@@ -1,13 +1,13 @@
 'use client'
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { Avatar, Banner, Button, ButtonLink, ConfirmAction, cx, ErrorState, Loading, TestMemberBadge, useOnline } from '@/components'
+import { Avatar, Banner, Button, ButtonLink, ConfirmAction, cx, ErrorState, Loading, Sheet, TestMemberBadge, useOnline } from '@/components'
 import { errorMessage } from '@/lib/api/errors'
 import { useArt } from '@/lib/art'
 import { useMe } from '@/lib/me'
 import { buildReplay, companions, eventsAfter, noInsets, summarise, WorldCanvas, type Insets, type Replay, type World, type WorldEvent, type WorldHandle } from '@/world'
-import { WalkerSheet } from './walkers'
-import { AgentUpdatesSheet, WorldInfoSheet } from './conversations'
+import { WalkerFinder, WalkerSheet } from './walkers'
+import { AgentUpdatesSheet } from './conversations'
 import { activityTitle, isOut, isStrolling, PLACES, when } from './copy'
 import { ActivitySheet, DistrictSheet, FindPlaceSheet, NeighbourSheet, WordsSheet } from './sheets'
 import { useIntentionList, usePause, usePlaces, useResume, useWorldEvents, useWorldState } from './use-world'
@@ -29,7 +29,7 @@ export function WorldScreen() {
   )
 }
 
-type Open = { kind: 'info' | 'find' } | { kind: 'conversations' } | { kind: 'activity' } | { kind: 'words' } | { kind: 'district'; id: string } | { kind: 'neighbour' | 'walker'; id: string } | null
+type Open = { kind: 'walkers' | 'find' } | { kind: 'conversations' } | { kind: 'activity' } | { kind: 'words' } | { kind: 'district'; id: string } | { kind: 'neighbour' | 'walker'; id: string } | null
 type Playing = { index: number; total: number; event: WorldEvent } | null
 
 const RECENT = 12
@@ -92,7 +92,7 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
     map.current?.lookAt(district)
   } : undefined
   const intention = intentions.data?.items.find((item) => item.id === activity.intention_id)
-  const nothingToDo = activity.state === 'home' && !activity.intention_id && intentions.isSuccess && !intentions.data.items.some((item) => ['active', 'paused', 'needs_input'].includes(item.status))
+  const nothingToDo = activity.state === 'home' && !activity.has_discovery && !activity.intention_id && intentions.isSuccess && !intentions.data.items.some((item) => ['active', 'paused', 'needs_input'].includes(item.status))
   const neighbour = open?.kind === 'neighbour' ? world.neighbours.find((item) => item.connection_id === open.id) : undefined
   const walker = open?.kind === 'walker' ? world.walkers?.find(item => item.id === open.id) : undefined
   const place = open?.kind === 'district' ? places.find((item) => item.id === open.id) : undefined
@@ -128,7 +128,6 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
     card = <StatusCard world={world} nothingToDo={nothingToDo} onDetails={details} />
   }
 
-  const count = world.totals.online_now
   const navigation = (
     <button
       type="button"
@@ -180,12 +179,9 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
       </div>
 
       <div ref={top} className="pointer-events-none absolute inset-x-0 top-0 grid justify-items-center gap-2 px-3 pt-(--shell-top) lg:pt-4 [&>*]:pointer-events-auto">
-        <div className="flex max-w-full flex-wrap items-center justify-center gap-2 rounded-[1.75rem] bg-paper/95 p-1 text-[0.9375rem] font-bold shadow-lift ring-1 ring-ink/10 backdrop-blur-sm">
-          <button type="button" className="flex min-h-11 items-center justify-center gap-2 rounded-full px-3 hover:bg-oat" onClick={() => setOpen({ kind: 'info' })}>
-            <span aria-hidden="true" className={cx('size-2.5 shrink-0 rounded-full', !unavailable && count ? 'bg-moss-600 ring-4 ring-moss-100' : 'bg-bark/50')} />
-            {unavailable || count === undefined ? 'World stats' : count === null ? 'Under 10 online' : `${count.toLocaleString()} online`}
-          </button>
-        </div>
+        {canShowWalker && !!world.walkers?.length && (
+          <Button variant="secondary" icon="agent" onClick={() => setOpen({ kind: 'walkers' })}>Find an agent</Button>
+        )}
         {(stale || !online) && (
           <Banner tone="warning" className="max-w-xl shadow-lift" action={online ? <Button variant="secondary" onClick={onRetry}>Check again</Button> : undefined}>
             {online ? 'This may be out of date. Alter did not answer the last time we checked.' : `You are offline. The map shows ${agent.name}’s last position and updates when you reconnect.`}
@@ -209,12 +205,16 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
       </div>
 
       {open?.kind === 'find' && <FindPlaceSheet onVisit={(id) => { close(); map.current?.lookAt(id) }} onClose={close} />}
-      {open?.kind === 'info' && <WorldInfoSheet world={world} stale={unavailable} onShow={showWalker} onClose={close} />}
+      {open?.kind === 'walkers' && (
+        <Sheet open title="Find an agent" onClose={close}>
+          {canShowWalker ? <WalkerFinder walkers={world.walkers ?? []} onShow={focusWalker} /> : <p role="status">Reconnect to see agents on the map.</p>}
+        </Sheet>
+      )}
       {open?.kind === 'conversations' && <AgentUpdatesSheet agent={agent} places={places} timezone={me?.timezone} onShow={visit} onClose={close} />}
       {open?.kind === 'activity' && <ActivitySheet onTalks={() => setOpen({ kind: 'conversations' })} world={world} intention={intention} onClose={close} onShow={show} onWords={() => setOpen({ kind: 'words' })} />}
       {open?.kind === 'words' && (
         <WordsSheet
-          world={mapWorld}
+          agent={agent}
           events={history}
           loading={events.isPending}
           timezone={me?.timezone}
@@ -238,14 +238,14 @@ function StatusCard({ world, nothingToDo, onDetails }: { world: World; nothingTo
   const out = isOut(world)
   const paused = activity.state === 'paused'
   const place = PLACES.find((p) => p.id === activity.district)
-  const title = nothingToDo ? `Who should ${name} look for?` : activityTitle(world)
+  const title = nothingToDo ? `Who should ${name} look for?` : activity.has_discovery ? activity.text : activityTitle(world)
   return (
     <>
       <div className="flex items-center gap-3">
         <Avatar avatar={agent.avatar_id} accent={agent.accent} crop="portrait" size={52} />
         <div className="min-w-0 flex-1 leading-snug [overflow-wrap:anywhere]">
           {companions(activity).some((look) => look.test_member) && <TestMemberBadge />}
-          {place && out && activity.state !== 'returning' && <p className="text-sm font-bold text-moss-700">{place.name}</p>}
+          {place && out && <p className="text-sm font-bold text-moss-700">{place.name}</p>}
           <p className="font-bold">{title}</p>
         </div>
       </div>

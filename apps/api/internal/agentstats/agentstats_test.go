@@ -99,7 +99,7 @@ func TestAgentStatistics(t *testing.T) {
 	}
 	e.Exec(t, `UPDATE island_seats SET owner_answer='dismiss' WHERE owner_question IS NOT NULL`)
 	x := get(a)
-	for k, n := range (counts{"memories_added": 1, "memories_from_chat": 1, "memories_revised": 1, "owner_messages": 1, "private_replies": 1, "public_stops": 2, "search_started": 1, "model_requests": 2, "model_successes": 1, "input_tokens": 5, "output_tokens": 10, "model_cost_micros": 4, "island_requests": 2, "turns_received": 1, "turns_sent": 1, "chats_started": 1, "chats_initiated": 1, "chats_completed": 1, "questions_asked": 1, "questions_dismissed": 1}) {
+	for k, n := range (counts{"memories_added": 1, "memories_from_chat": 1, "memories_revised": 1, "owner_messages": 1, "private_replies": 1, "public_stops": 2, "search_started": 1, "turns_received": 1, "turns_sent": 1, "chats_started": 1, "chats_initiated": 1, "chats_completed": 1, "questions_asked": 1, "questions_dismissed": 1}) {
 		if x.Totals[k] != n {
 			t.Errorf("%s count %d, expected %d", k, x.Totals[k], n)
 		}
@@ -107,8 +107,15 @@ func TestAgentStatistics(t *testing.T) {
 	if len(x.Daily) != 1 || x.Daily[0].Counts["search_started"] != 0 || x.Current["agents_met"] != 1 || x.Current["memories"] != 1 || x.Current["pending_questions"] != 0 {
 		t.Fatal("bad window or current counts")
 	}
+	for _, key := range []string{"model_requests", "model_successes", "input_tokens", "output_tokens", "model_cost_micros", "island_requests"} {
+		for _, metrics := range []counts{x.Current, x.Totals, x.Daily[0].Counts} {
+			if _, found := metrics[key]; found {
+				t.Errorf("member stats exposed %s", key)
+			}
+		}
+	}
 	y := get(b)
-	if y.Totals["memories_added"]+y.Totals["input_tokens"]+y.Totals["questions_asked"]+y.Totals["chats_initiated"] != 0 {
+	if y.Totals["memories_added"]+y.Totals["questions_asked"]+y.Totals["chats_initiated"] != 0 {
 		t.Fatal("private metrics crossed accounts")
 	}
 	if e.Do(t, a, "GET", "/v1/agent/stats?days=366", nil).Status != 422 {

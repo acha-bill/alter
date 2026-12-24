@@ -1110,7 +1110,7 @@
       "name": "Agent Homes",
       "neighbourhood": "Residential & Travel",
       "purpose": "Private conversations and rest",
-      "description": "Talk to your agent in private, review memories or give it time to rest.",
+      "description": "Talk to your agent in private or give it time to rest.",
       "scene": "A cottage with a garden gate",
       "owner_only": false,
       "example": "What have you learned about me so far?",
