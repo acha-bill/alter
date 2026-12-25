@@ -49,8 +49,11 @@ test('the homepage leads to the island and keeps the chosen agent in view after 
   for (const width of [900, 320]) {
     await page.setViewportSize({ width, height: 844 })
     // Only up and down. The row of agents has to keep the chosen one in view by itself.
-    await page.getByRole('button', { name: 'Next agent' }).evaluate((button) => window.scrollBy({ top: button.getBoundingClientRect().top - 600, behavior: 'instant' }))
-    await expect(chosen).toBeInViewport({ ratio: 0.99999 })
+    // The page above can still change height after a rotation, so scroll again until it holds.
+    await expect(async () => {
+      await page.getByRole('button', { name: 'Next agent' }).evaluate((button) => window.scrollBy({ top: button.getBoundingClientRect().top - 600, behavior: 'instant' }))
+      await expect(chosen).toBeInViewport({ ratio: 0.99999, timeout: 1000 })
+    }).toPass({ timeout: 15_000 })
   }
 })
 
