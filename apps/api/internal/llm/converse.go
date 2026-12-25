@@ -359,7 +359,7 @@ func (r *Rules) route(in ConverseInput, text string, v opener, noRemember bool, 
 	}
 	if in.OpenDraft != nil && (!question || editAskRE.MatchString(text)) {
 		if yesRE.MatchString(text) {
-			return ConverseResult{Reply: say(v.ack, "Choose Finish intent setup on the draft to review your goal and compatibility questions. I'll wait for you to start the search.")}
+			return ConverseResult{Reply: say(v.ack, "Choose \"Set up this goal\" on the draft to check the details and what matters to you. I'll wait for you to start the search.")}
 		}
 		if out, ok := r.draft(in, editText(text), in.OpenDraft, v); ok {
 			return out
@@ -552,7 +552,7 @@ func (r *Rules) progress(in ConverseInput, v opener) ConverseResult {
 			continue
 		}
 		if len(lines) == 3 {
-			lines = append(lines, "Your other searches are on the Intentions page.")
+			lines = append(lines, "Your other searches are on the Goals page.")
 			break
 		}
 		lines = append(lines, intentionLine(x))

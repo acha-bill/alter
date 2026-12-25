@@ -13,7 +13,7 @@ const destinations: Destination[] = [
   { href: '/agent', label: 'Agent', icon: 'agent', count: (unread) => unread.approvals, unit: 'waiting for your answer' },
   { href: '/discoveries', label: 'Discoveries', icon: 'discoveries', count: (unread) => unread.discoveries, unit: 'new' },
   { href: '/chats', label: 'Chats', icon: 'chats', also: ['/groups'], count: (unread) => unread.chats, unit: 'unread' },
-  { href: '/intentions', label: 'Intentions', icon: 'intentions' },
+  { href: '/intentions', label: 'Goals', icon: 'intentions' },
 ]
 const notifications: Destination = { href: '/notifications', label: 'Notifications', icon: 'bell', count: (unread) => unread.notifications, unit: 'unread' }
 const settings: Destination = { href: '/settings', label: 'Settings', icon: 'settings', also: ['/billing', '/moderation'] }

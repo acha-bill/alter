@@ -2,6 +2,7 @@ import { expect, test } from '../support/fixtures'
 import { newestLink } from '../support/mail'
 import { signUp } from '../support/member'
 import { mockUpdates } from '../support/updates'
+import { openCard } from '../support/world'
 
 test.use({ trace: 'off', screenshot: 'off' })
 
@@ -67,8 +68,10 @@ test('Completed transcripts open in Agent updates while the map stays wordless',
   await expect(bubble).toHaveText('')
   await expect(page.getByRole('button', { name: /Agent chats|Read chat|Watch.*live chat/i })).toHaveCount(0)
   const history = page.getByRole('list', { name: 'Conversation history' })
-  const past = page.getByRole('button', { name: /Sol.*Pip/ })
+  // The status card names them too, and it is the only other button here that opens and closes.
+  const past = page.getByRole('button', { name: /Sol.*Pip/ }).filter({ hasNotText: /(Show|Hide) details/ })
   await expect(page.getByText(stale)).toHaveCount(0)
+  await openCard(page)
   await page.getByRole('button', { name: /^See (progress|details)$/ }).click()
   await page.getByRole('button', { name: 'See Fern’s updates' }).click()
   await past.click()

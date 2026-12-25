@@ -46,7 +46,7 @@ type walker struct {
 // model call every tick. Successful conversations never spend a quota.
 const walkersSQL = `SELECT p.id,a.id,a.personality_id,p.timezone,COALESCE(c.social_mode,'balanced'),
  COALESCE(c.serendipity_categories,'{}'),COALESCE(c.excluded_categories,'{}'),COALESCE(c.excluded_topics,'{}'),p.synthetic AND p.test_cohort IS NULL,
- p.discoverable AND p.location IS NOT NULL AND a.autonomy<>'selective'
+ p.discoverable AND (p.location IS NOT NULL OR p.wide_area IS TRUE) AND a.autonomy<>'selective'
  AND COALESCE(c.spontaneous_enabled,true) AND COALESCE(c.serendipity_enabled,true)
  AND (EXISTS (SELECT 1 FROM intentions i WHERE i.profile_id=p.id AND i.status='active' AND (i.expires_at IS NULL OR i.expires_at>$1))
    OR EXISTS (SELECT 1 FROM memories m WHERE m.profile_id=p.id AND m.category='interests' AND m.visibility='shareable'
@@ -217,7 +217,8 @@ func (s *Service) reserve(ctx context.Context, d catalog.District, party []walke
   WHERE p.id=ANY($1) AND q.id=ANY($1) AND (wp.stops[1] IS DISTINCT FROM $2 OR wq.stops[1] IS DISTINCT FROM $2
   OR is_blocked(p.id,q.id)
   OR (p.synthetic AND q.synthetic AND (p.test_cohort IS NULL OR p.test_cohort IS DISTINCT FROM q.test_cohort))
-  OR ST_DWithin(p.location,q.location,1000.0*LEAST(COALESCE(pc.max_distance_km,25),COALESCE(qc.max_distance_km,25))) IS NOT TRUE
+  OR (ST_DWithin(p.location,q.location,1000.0*LEAST(COALESCE(pc.max_distance_km,25),COALESCE(qc.max_distance_km,25)))
+   OR areas_overlap(p.area_label,p.wide_area,q.area_label,q.wide_area)) IS NOT TRUE
   OR EXISTS (SELECT 1 FROM connections WHERE a_id=p.id AND b_id=q.id AND ended_at IS NOT NULL)
   OR EXISTS (SELECT 1 FROM investigations v WHERE (v.seeker_id,v.candidate_id) IN ((p.id,q.id),(q.id,p.id))
      AND (v.closed_reason='contact_ended' OR (v.state='closed' AND v.closed_reason IS DISTINCT FROM 'stopped')))

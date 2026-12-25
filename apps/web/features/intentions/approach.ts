@@ -36,7 +36,28 @@ export function suggestions(category?: string): Idea[] {
   return ideas[category ?? ''] ?? ideas.general!
 }
 
-export const newQuestion = (question = ''): MatchQuestion => ({ question, answer: '', acceptable: [], required: false, ask: false })
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
+/**
+ * The answers to tap for a question, read from its wording alone. Both people are offered the same ones, because
+ * answers are compared word for word. Nothing here comes from what either of them answered.
+ * An open question has none and is answered in words.
+ */
+export function answersFor(question: string): string[] {
+  const known = Object.values(ideas).flat().find(([idea]) => same(idea, question))
+  if (known) return known.slice(1)
+  const text = question.trim().replace(/[\s?!.]+$/, '')
+  if (/^how often\b/i.test(text)) return ['Often', 'Sometimes', 'Rarely', 'Never']
+  if (/^how (?!much\b|many\b|long\b|far\b|old\b|tall\b|soon\b|close\b)\S+ (?:are|is) \S/i.test(text)) return ['Very', 'Somewhat', 'Not at all']
+  const listed = /^(?:do|would) you (?:prefer|rather)(?: to)? (.+)$/i.exec(text) ?? /^are you (?:more (?:of )?)?(.+)$/i.exec(text)
+  const either = listed?.[1]!.split(/\s*,\s*(?:or\s+)?|\s+or\s+/i).filter(Boolean).map(capital) ?? []
+  // “Are you free on weekends or not?” is still a yes or a no, and so is anything too long to be an answer.
+  if (either.length > 1 && either.length <= 5 && / or /i.test(text) && either.every(part => part.split(/\s+/).length <= 4 && !/^not?\b/i.test(part))) return either
+  return /^(?:do|does|did|are|is|was|were|have|has|had|can|could|will|would|should) \S/i.test(text) ? ['Yes', 'No'] : []
+}
+
+export const newQuestion = (question = ''): MatchQuestion => ({ question, answer: '', acceptable: [], required: false, ask: true })
 
 // Keep this in sync with match.Question.AnswerKnown. An unknown answer
 // cannot be compared with the other person's preferences.
@@ -66,6 +87,22 @@ export function questionError(item: MatchQuestion, questions: MatchQuestion[]) {
   if (new Set(answers).size !== answers.length) return 'Use each answer only once.'
 }
 
+/** A question is there to be asked. Some were saved when members could keep one to themselves, and those stay that way until they say otherwise. */
+export const keptPrivate = (item: MatchQuestion) => !item.ask && !item.accept_any && !item.answer_only
+
+export const ASKS = 'I’ll ask this before I introduce you to anyone, unless I already know their answer. Your answers stay private.'
+
+/** What the strict choice decides. It never decides whether the question is asked. */
+export const matchNote = (must: boolean) => must
+  ? 'I ask either way. If their answer doesn’t match, or they skip it, I won’t introduce you.'
+  : 'I ask either way. If their answer doesn’t match, I can still introduce you.'
+export const ANY_NOTE = 'I still ask. Their answer won’t rule anyone out.'
+
+/** What the agent says beside an open question. */
+export const questionPrompt = (item?: MatchQuestion) => item?.ask || item?.accept_any
+  ? ASKS
+  : 'Tell me your answer and what you’d accept. I’ll check both privately.'
+
 export function needsReview(value: Approach) {
   const questions = value.match_questions ?? []
   return questions.some(q => questionError(q, questions))
@@ -74,6 +111,6 @@ export function needsReview(value: Approach) {
 export function cleanApproach(draft: IntentionInput): Required<Approach> {
   const approach = approachFor(draft)
   return { ...approach, match_questions: approach.match_questions.map(q => ({
-    ...q, ask: !q.accept_any && q.ask, question: q.question.trim(), answer: q.answer.trim(), acceptable: q.acceptable.map(a => a.trim()).filter(Boolean),
+    ...q, ask: q.ask || !!q.accept_any, question: q.question.trim(), answer: q.answer.trim(), acceptable: q.acceptable.map(a => a.trim()).filter(Boolean),
   })) }
 }

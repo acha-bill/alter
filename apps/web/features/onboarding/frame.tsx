@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react'
 import { Brand, cx, Icon } from '@/components'
 import { GuideStage } from './agent-stage'
-import { phases, type ScreenId } from './steps'
+import { phaseNames, phases, type ScreenId } from './steps'
 
 type Shell = { screen: ScreenId; back: (() => void) | null }
 export const ShellContext = createContext<Shell | null>(null)
@@ -39,7 +39,6 @@ export function Frame({ title, intro, stage, stageHeight = stage ? 'middle' : 'l
   const Body = shell ? 'main' : 'div'
   const goBack = onBack ?? shell?.back
   const heading = useRef<HTMLHeadingElement>(null)
-  const labels = ['About you', 'Your intent', 'Your agent', 'Review']
   const phase = phases[screen]
   const key = `${shell ? screen : 'new'}/${part ?? ''}`
 
@@ -58,7 +57,7 @@ export function Frame({ title, intro, stage, stageHeight = stage ? 'middle' : 'l
         className={cx(
           'relative shrink-0 lg:sticky lg:top-0 lg:min-h-dvh lg:self-start',
           { compact: 'min-h-[clamp(200px,26svh,252px)]', low: 'min-h-[clamp(232px,36svh,368px)]', middle: 'min-h-[clamp(248px,38svh,384px)]', high: 'min-h-[clamp(264px,43svh,456px)]' }[stageHeight],
-          pinned && screen !== 'name' && '@min-[22rem]:[@media(min-height:48rem)_and_(max-width:63.99rem)]:sticky max-lg:top-0 max-lg:z-20',
+          pinned && '@min-[22rem]:[@media(min-height:48rem)_and_(max-width:63.99rem)]:sticky max-lg:top-0 max-lg:z-20',
         )}
       >
         {stage ?? <GuideStage opening={screen === 'you'} says={guideLine(screen)} />}
@@ -72,13 +71,13 @@ export function Frame({ title, intro, stage, stageHeight = stage ? 'middle' : 'l
         </div>
       </div>
       <Body className={cx('relative flex min-w-0 flex-1 flex-col bg-cream', !pinned && 'max-lg:-mt-5 max-lg:rounded-t-xl')}>
-        <div className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center px-5 pt-5 sm:px-8 lg:pt-10">
+        <div className="mx-auto flex w-full max-w-xl flex-1 flex-col px-5 pt-5 sm:px-8 lg:justify-center lg:pt-10">
           <div key={key} className={cx('animate-rise [animation-duration:240ms]', footer ? 'pb-4' : 'pb-8')}>
             {shell ? <div className="mb-5">
-              <p className="mb-2 text-sm font-bold text-moss-800">{labels[phase - 1]} · Step {phase} of {labels.length}</p>
-              <div className="flex gap-1.5" aria-hidden="true">{labels.map((label, index) =>
+              <p className="mb-2 text-sm font-bold text-moss-800">{phaseNames[phase - 1]} · Step {phase} of {phaseNames.length}</p>
+              <div className="flex gap-1.5" aria-hidden="true">{phaseNames.map((label, index) =>
                 <span key={label} className={cx('h-1 flex-1 rounded-full', index < phase ? 'bg-moss-600' : 'bg-ink/10')} />)}</div>
-            </div> : <p className="mb-2 text-sm font-bold text-moss-800">New intent</p>}
+            </div> : <p className="mb-2 text-sm font-bold text-moss-800">New goal</p>}
             <h1 ref={heading} tabIndex={-1} className="display text-[clamp(1.625rem,7.5vw,2rem)] text-moss-900 outline-none sm:text-[2.5rem] lg:text-[2.75rem]">{title}</h1>
             {intro && <div className="mt-3 leading-snug text-bark">{intro}</div>}
             {children && <div className="mt-4">{children}</div>}
@@ -96,7 +95,7 @@ export function Frame({ title, intro, stage, stageHeight = stage ? 'middle' : 'l
 
 function guideLine(screen: ScreenId) {
   switch (screen) {
-    case 'you': return 'Hi, I’m Pip. I’ll explore this map to find people you’d like to meet.'
+    case 'you': return 'Hi, I’m Pip. I meet other people’s agents here, so you only meet people who fit.'
     case 'place': return 'I can look for people near you, too.'
     default: return 'Let’s see where to start.'
   }

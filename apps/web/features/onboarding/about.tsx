@@ -2,10 +2,9 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
-import { Banner, Button, ChoiceGroup, ErrorState, Icon, Loading, Skeleton, TextArea } from '@/components'
+import { Banner, Button, ErrorState, Icon, Loading, Skeleton, TextArea } from '@/components'
 import { useDraft } from '@/features/agent/draft'
 import { SaveProblem } from '@/features/agent/look-panels'
-import { SLOTS } from '@/features/memories/copy'
 import { addMemory, removeMemory, useMemories } from '@/features/memories/data'
 import { api, call } from '@/lib/api/client'
 import { errorMessage, isApiError } from '@/lib/api/errors'
@@ -13,11 +12,11 @@ import { keys } from '@/lib/api/keys'
 import { GuideStage } from './agent-stage'
 import { Chips } from './chips'
 import { changesFor, chosenFrom, INTERESTS, isDislike } from './facts'
-import { finishStep, useFlow, useKeepMe } from './flow'
+import { useFlow, useKeepMe } from './flow'
 import { Frame } from './frame'
 import { uploadPhoto } from './photo'
 
-type Draft = { interests: string[]; times: string[] }
+type Draft = { interests: string[] }
 
 export function useDetails() {
   const { me } = useFlow()
@@ -43,6 +42,7 @@ export function useDetails() {
   return { now, setDraft, save, memories }
 }
 
+/** Optional extras, opened from the plan. Nothing here is needed to start looking. */
 export function About() {
   const { me, go } = useFlow()
   const [bio, writeBio] = useDraft<string>(`${me.id}.headline`)
@@ -56,12 +56,10 @@ export function About() {
         keep(await call(api.PATCH('/v1/me', { body: { headline: headline.trim() } })))
       }
       await save()
-      return finishStep('about')
     },
-    onSuccess: next => {
+    onSuccess: () => {
       writeBio(null)
-      keep(next)
-      go('criteria')
+      go('intention')
     },
   })
   const stage = <GuideStage says={now.interests.some(isDislike) ? "I’ll keep what you dislike private." : now.interests.length ? `You like ${now.interests.slice(0, 2).join(' and ')}.` : `What do you enjoy, ${me.first_name}?`} />
@@ -70,13 +68,13 @@ export function About() {
   return (
     <Frame
       title="Tell me about yourself"
-      intro="I’ll share your interests and free times with other agents to find things you have in common. You can change this in Settings."
+      intro="All of this is optional. I’ll share your interests with other agents to find things you have in common. You can change this in Settings."
       stage={stage} inlineFooter
       footer={
         <div className="space-y-3">
           <SaveProblem message={finish.error ? errorMessage(finish.error) : undefined} />
           <Button size="lg" block busy={finish.isPending} busyLabel="Saving" onClick={() => finish.mutate()}>
-            Continue
+            Save and see the plan
           </Button>
         </div>
       }
@@ -85,12 +83,7 @@ export function About() {
         <TextArea label="About me" optional rows={2} maxLength={120} value={headline} onChange={e => writeBio(e.target.value)}
           hint="Shown under your name in introductions and groups. Leave out contact details."
           placeholder="Weekend climber, learning to cook Thai food" />
-        <Chips legend="My interests" suggestions={INTERESTS} value={now.interests} onChange={(interests) => setDraft({ ...now, interests })} max={12} addLabel="Something else you enjoy" />
-        <ChoiceGroup
-          multiple layout="wrap" legend="When are you usually free?" hint="Leave this empty if it changes a lot."
-          value={now.times} onChange={(times) => setDraft({ ...now, times })} options={SLOTS.map(({ label }) => ({ value: label, label }))}
-        />
-        <Button variant="secondary" onClick={() => go('place')}>{me.area_label ? 'Change my location' : 'Add my location'}</Button>
+        <Chips legend="My interests" suggestions={INTERESTS} value={now.interests} onChange={(interests) => setDraft({ interests })} max={12} addLabel="Something else you enjoy" />
         <Button variant="quiet" onClick={() => setPhoto(true)} className={photo || me.photo_url ? 'hidden' : ''}>Add a photo (optional)</Button>
         {(photo || me.photo_url) && <Photo />}
       </div>

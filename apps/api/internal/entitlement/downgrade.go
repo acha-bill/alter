@@ -10,7 +10,7 @@ import (
 )
 
 // PausedByPlan is the status_reason of an intention that no longer fits the plan.
-const PausedByPlan = "Paused because your plan has fewer active intentions."
+const PausedByPlan = "Paused because your plan has fewer active goals."
 
 // Enforce pauses the active intentions that no longer fit the plan and returns them.
 // It keeps the most recently updated or activated. Nothing is deleted, and

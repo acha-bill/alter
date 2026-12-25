@@ -34,7 +34,8 @@ export function whatHappensAt(place: Place, name: string) {
 
 export const isStrolling = ({ activity }: World) => activity.state === 'exploring' && !activity.intention_id
 
-export const inSentence = (place: Place) => (place.id === 'home' ? 'home' : place.name)
+/** "the Gym", "Central Park" and "home" */
+export const inSentence = (place: Pick<Place, 'id' | 'name'>) => (place.id === 'home' ? 'home' : place.name === 'Central Park' ? place.name : `the ${place.name.replace(/^The /, '')}`)
 
 export function activityTitle(world: World): string {
   const { agent, activity } = world

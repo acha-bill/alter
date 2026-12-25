@@ -33,7 +33,7 @@ test('the whole animation fits beside the agent card on narrow phones', async ({
   }
 })
 
-test('Talk saves interests, opens the same intent draft and respects private messages', async ({ page }) => {
+test('Talk saves interests, opens the same goal draft and respects private messages', async ({ page }) => {
   const api = await settle(page)
   await page.goto('/agent')
   await expect(page.getByRole('heading', { level: 1, name: 'Pip' })).toBeVisible()
@@ -64,7 +64,7 @@ test('Talk saves interests, opens the same intent draft and respects private mes
   await expect(tab(page, 'Talk')).toHaveAttribute('aria-selected', 'true')
 
   await send('I want to find someone to learn Spanish with on weekday evenings')
-  const finish = page.getByRole('link', { name: 'Finish intent setup' })
+  const finish = page.getByRole('link', { name: 'Set up this goal' })
   await expect(finish).toBeVisible()
   await expect(button(page, 'Start looking')).toHaveCount(0)
   await check(page, '31-talk-draft')
@@ -160,6 +160,8 @@ test('a finished walk already shows the agent at home', async ({ page }) => {
   const room = page.getByRole('region', { name: 'Pip at home' })
   await expect(room.getByRole('status')).toHaveText('Pip is at home')
   await expect(room.getByRole('link', { name: 'See it in the World' })).toHaveCount(0)
+  // The page keeps asking for the current state. An answer can still be on its way when the test ends.
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('pause and resume', async ({ page }) => {
@@ -192,7 +194,7 @@ test('change the look, personality and name, with a preview first', async ({ pag
   await expect(page.getByRole('radio', { name: 'Moss' })).toBeChecked()
 })
 
-test('Interests: add through Talk, edit, share for a specific intent and forget', async ({ page }) => {
+test('Interests: add through Talk, edit, share for a specific goal and forget', async ({ page }) => {
   const api = await settle(page)
   await addLegacyResult(api)
   await api('POST', '/v1/memories', { category: 'background', body: 'Works in publishing' })
@@ -262,7 +264,7 @@ test('requests show exactly what is shared, and wait for an answer', async ({ pa
   await settle(page)
   // A real request needs two agents in the middle of an investigation, so this one is a fixture.
   const request = {
-    id: '00000000-0000-4000-8000-0000000000a1', question: 'When is Sam usually free?', purpose: 'So Dana can decide about an introduction. The subject is sports.', fact: 'Free on Saturday mornings', state: 'pending',
+    id: '00000000-0000-4000-8000-0000000000a1', kind: 'share', question: 'When is Sam usually free?', purpose: 'So Dana can decide about an introduction. The subject is sports.', fact: 'Free on Saturday mornings', state: 'pending',
     expires_at: new Date(Date.now() + 5 * 86_400_000).toISOString(),
     recipient: { id: '00000000-0000-4000-8000-0000000000b1', first_name: 'Dana', test_member: true, photo_url: null, agent: { name: 'Sol', avatar_id: 'moss', accent: 'default', accessory: 'none' } },
   }
@@ -289,6 +291,38 @@ test('requests show exactly what is shared, and wait for an answer', async ({ pa
   await button(page, 'Take it back').click()
   await expect(page.getByText('This has already been shared, so it cannot be taken back.')).toBeVisible()
   await check(page, '44-request-settled')
+})
+
+test('a match question is answered with taps, and says that nobody else sees the answer', async ({ page }) => {
+  await settle(page)
+  const request = {
+    id: '00000000-0000-4000-8000-0000000000a2', kind: 'match', question: 'how monogamous are you?', purpose: 'To see whether you and Dana fit. The subject is dating.', fact: null as string | null, state: 'pending',
+    expires_at: new Date(Date.now() + 5 * 86_400_000).toISOString(),
+    recipient: { id: '00000000-0000-4000-8000-0000000000b1', first_name: 'Dana', test_member: true, photo_url: null, agent: { name: 'Sol', avatar_id: 'moss', accent: 'default', accessory: 'none' } },
+  }
+  const sent: unknown[] = []
+  await page.route('**/v1/disclosure/requests', (route) => route.fulfill({ json: { items: [request] } }))
+  await page.route(`**/v1/disclosure/requests/${request.id}`, (route) => {
+    const body = route.request().postDataJSON()
+    sent.push(body)
+    request.state = body.decision === 'revoke' ? 'revoked' : 'approved'
+    request.fact = body.answer ?? request.fact
+    return route.fulfill({ json: request })
+  })
+  await page.goto('/agent?tab=requests')
+  await expect(page.getByText(/Dana doesn’t see your answer/)).toBeVisible()
+  await expect(page.getByText(/would be shared|share this/i)).toHaveCount(0)
+  await expect(button(page, 'Save private answer')).toBeDisabled()
+  await page.getByRole('group', { name: request.question }).getByRole('radio', { name: 'Somewhat', exact: true }).check()
+  await check(page, '44-match-question')
+  await button(page, 'Save private answer').click()
+  await expect(page.getByText(/You answered “Somewhat”/)).toBeVisible()
+  // The answered card is gone, and the focus stays in the list.
+  await expect(page.getByRole('group', { name: 'Requests' })).toBeFocused()
+  await button(page, 'Take back my answer').click()
+  await button(page, 'Take it back').click()
+  await expect(page.getByText(/You took your answer back/)).toBeVisible()
+  expect(sent).toEqual([{ decision: 'approve', answer: 'Somewhat' }, { decision: 'revoke' }])
 })
 
 test('small screen, less motion, keyboard and no connection', async ({ page, context }) => {
@@ -385,8 +419,8 @@ test('two agents: one asks first, for real, and hears only what was approved', a
   test.setTimeout(240_000)
   test.skip(test.info().project.name !== 'desktop', 'once is enough for a wait this long')
   const other = await newDevice()
-  // Keep the setup searches from spending either agent’s introductions before this pair meets.
-  const [mine, theirs] = [await settle(page, 'Norway'), await settle(other, 'Norway')]
+  // Two different countries keep the setup searches from introducing this pair before the real one does.
+  const [mine, theirs] = [await settle(page, 'Norway'), await settle(other, 'Finland')]
   await theirs('PATCH', '/v1/me', { headline: 'Learning weaving' })
   await mine('POST', '/v1/memories', { category: 'experiences', body: 'Owns a loom at home', visibility: 'ask' })
   const search = { category: 'creative_collaboration', mode: 'one_to_one', remote_ok: false, max_distance_km: 5, topics: ['live_music'] }

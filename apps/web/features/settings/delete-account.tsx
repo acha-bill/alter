@@ -35,7 +35,7 @@ export function DeleteAccount({ me }: { me: Me }) {
         <ul className="list-disc space-y-2 pl-5 marker:text-clay-400">
           <li>Your sign-in, profile and photo</li>
           <li>Your agent, its memories and everything you told it</li>
-          <li>Your intentions and introductions</li>
+          <li>Your goals and introductions</li>
           <li>Your chats with one other person. <strong>They disappear for that person too.</strong></li>
           {me.plan === 'premium' && <li>Your Premium subscription, which is cancelled at once. The rest of the month is not refunded by this page.</li>}
         </ul>
@@ -57,7 +57,7 @@ export function DeleteAccount({ me }: { me: Me }) {
       <ConfirmAction
         trigger={(open) => <Button variant="danger" onClick={open} next="You confirm on the next step. Nothing is deleted yet.">Delete my account</Button>}
         title="Delete your account for good?"
-        consequence="Your agent, memories, intentions and chats are erased, and nobody can bring them back."
+        consequence="Your agent, memories, goals and chats are erased, and nobody can bring them back."
         typeToConfirm="DELETE"
         confirmLabel="Delete everything now"
         cancelLabel="Keep my account"

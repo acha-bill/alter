@@ -145,6 +145,39 @@ func TestSecretsNeverLeave(t *testing.T) {
 	}
 }
 
+// A card says why someone fits. It never says what the other person asked for.
+func TestCardsKeepTheOtherSidesConditions(t *testing.T) {
+	e := networktest.New(t)
+	ana, ben, want := pair(t, e)
+	e.Fact(t, ben, "shareable", "interest.chess", "Plays chess")
+	e.Fact(t, ana, "shareable", "interest.pottery", "Enjoys pottery")
+	theirs := want
+	theirs.Preferences = []match.Term{{Label: "Enjoys pottery"}}
+	e.Want(t, ben, theirs)
+	want.Preferences = []match.Term{{Label: "Plays chess"}}
+	e.Explore(t, e.Want(t, ana, want))
+	if e.Count(t, `SELECT count(*) FROM investigations WHERE checks @> '[{"for":"seeker"}]' AND checks @> '[{"for":"candidate"}]'`) != 1 {
+		t.Fatal("both people should have a condition of their own")
+	}
+	for _, c := range []struct {
+		who                testkit.Member
+		view, own, private string
+	}{{ana, "new", "chess", "pottery"}, {ben, "incoming", "pottery", "chess"}} {
+		cards := e.Cards(t, c.who, c.view)
+		if len(cards) != 1 || len(cards[0].Reasons) == 0 || len(cards[0].Checks) == 0 {
+			t.Fatalf("%s: a card without its reasons: %+v", c.view, cards)
+		}
+		raw, _ := json.Marshal(cards[0].Checks)
+		all := strings.ToLower(string(raw))
+		if strings.Contains(all, `"for"`) || strings.Contains(all, c.private) {
+			t.Errorf("%s: the other side's condition is on the card: %s", c.view, raw)
+		}
+		if !strings.Contains(all, c.own) {
+			t.Errorf("%s: their own condition is missing: %s", c.view, raw)
+		}
+	}
+}
+
 // An approval covers one fact, and only that one.
 func TestApprovedFactIsTheOnlyOneTold(t *testing.T) {
 	e := networktest.New(t)

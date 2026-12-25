@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Avatar, Banner, Button, ButtonLink, ConfirmAction, cx, Icon, SpeechBubble, TestMemberBadge, TextArea, useToast } from '@/components'
+import { useEffect, useRef, useState, type ComponentProps, type FormEvent, type ReactNode, type RefObject } from 'react'
+import { Avatar, Banner, Button, ButtonLink, ConfirmAction, cx, FitMeter, FitPoint, SpeechBubble, TestMemberBadge, TextArea, useToast } from '@/components'
 import { SafetySheet } from '@/features/safety'
 import { errorMessage, isApiError } from '@/lib/api/errors'
 import { isLimit, useMyAgent, type MyAgent } from '@/features/intentions/api'
@@ -10,7 +10,7 @@ import { AgentSays, PageError, PageLoading, Problem, Section, Subpage, useCatego
 import { useAct, useAsk, useDiscovery, useQuestionsLeft, type Discovery } from './api'
 import { Feedback } from './feedback'
 import { Meeting } from './meeting'
-import { facts, questionFrom, replies, unanswered, tellApart } from './words'
+import { evidence, facts, questionFrom, replies, unanswered, tellApart } from './words'
 
 export function DiscoveryScreen({ id }: { id: string }) {
   const discovery = useDiscovery(id)
@@ -77,8 +77,9 @@ function Introduction({ discovery, agent }: Props) {
             </p>
           </div>
         </div>
+        <Why discovery={discovery} />
         {!over && (
-          <AgentSays agent={agent} className="mt-7">
+          <AgentSays agent={agent} className="mt-8">
             {discovery.direction === 'incoming' && status !== 'connected' && <span className="mb-2 block font-bold">{theirs} found you. I did not go looking for this one.</span>}
             <span className="block whitespace-pre-line text-[1.125rem]">{discovery.message}</span>
           </AgentSays>
@@ -86,11 +87,11 @@ function Introduction({ discovery, agent }: Props) {
       </div>
 
       <aside aria-label="Your decision" className="mt-8 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0">
-        <div ref={decision} tabIndex={-1} className="rounded-xl lg:sticky lg:top-8"><Decision discovery={discovery} /></div>
+        <div ref={decision} tabIndex={-1} className="scroll-mt-24 rounded-xl lg:sticky lg:top-8"><Decision discovery={discovery} /></div>
+        {undecided && <DecideBar name={name} target={decision} />}
       </aside>
 
       <div className="min-w-0">
-        <Why discovery={discovery} />
         {status !== 'connected' && !over && <Unknowns discovery={discovery} />}
         <FollowUps discovery={discovery} />
         {(over || undecided) && (
@@ -148,7 +149,7 @@ function Decision({ discovery }: { discovery: Discovery }) {
   if (status === 'closed') {
     return (
       <Panel tone="moss" title="This introduction is not going ahead">
-        <p className="mt-3">There is nothing you need to do. It stays in your history, and your agent keeps working on your intentions.</p>
+        <p className="mt-3">There is nothing you need to do. It stays in your history, and your agent keeps working on your goals.</p>
         <div className="mt-5"><ButtonLink variant="secondary" block href="/discoveries">See your other discoveries</ButtonLink></div>
       </Panel>
     )
@@ -182,7 +183,7 @@ function Decision({ discovery }: { discovery: Discovery }) {
   }
   const saved = status === 'saved'
   return (
-    <Panel title="What would you like to do?">
+    <Panel title={`Would you like to meet ${name}?`}>
       {status === 'investigating' && <p role="status" className="mt-3">{next}</p>}
       <div className="mt-5 space-y-5">
         {problem}
@@ -200,67 +201,57 @@ function Decision({ discovery }: { discovery: Discovery }) {
   )
 }
 
-const states = {
-  met: { icon: 'check', look: 'text-moss-600', words: 'Fits' },
-  unmet: { icon: 'close', look: 'text-clay-600', words: 'Does not fit' },
-  unknown: { icon: 'info', look: 'text-ochre-700', words: 'Not known yet' },
-} as const
-
 /** Confirmed facts, guesses and mismatches look and read differently, so none can pass for another. */
-function Why({ discovery: { reasons, mismatches, checks, person } }: { discovery: Discovery }) {
-  const confirmed = reasons.filter(({ certainty }) => certainty === 'confirmed')
-  const guessed = reasons.filter(({ certainty }) => certainty === 'inferred')
+function Why({ discovery }: { discovery: Discovery }) {
+  const { checks, reasons, mismatches, person, open_questions: open } = discovery
+  const { fits, guessed, misses, unknown } = evidence({ checks, reasons, mismatches })
+  // Open questions have their own section, where each one can be asked.
+  const unasked = unknown.filter((label) => !open.includes(label))
+  const nothing = !fits.length && !guessed.length && !misses.length && !unasked.length
   return (
-    <Section title="Why I thought of you two">
-      <div className="space-y-6">
-        {!reasons.length && <p className="text-bark">I have not confirmed anything beyond what I wrote above.</p>}
-        {confirmed.length > 0 && (
-          <div>
-            <h3 className="font-bold">Confirmed</h3>
-            <p className="text-[0.9375rem] text-bark">From what you and {person.first_name} told your agents.</p>
-            <ul className="mt-2.5 space-y-2">{confirmed.map(({ label }) => <Fact key={label} icon="check" look="bg-moss-600 text-paper">{label}</Fact>)}</ul>
-          </div>
-        )}
-        {guessed.length > 0 && (
-          <div>
-            <h3 className="font-bold">A guess</h3>
-            <p className="text-[0.9375rem] text-bark">It seems likely, but {person.first_name} has not confirmed it.</p>
-            <ul className="mt-2.5 space-y-2">{guessed.map(({ label }) => <Fact key={label} icon="more" look="border-2 border-dashed border-ochre-700 text-ochre-700">{label}</Fact>)}</ul>
-          </div>
-        )}
-        {mismatches.length > 0 && (
-          <div className="rounded-lg bg-clay-100 p-4.5 text-clay-700">
-            <h3 className="font-bold">What does not fit</h3>
-            <ul className="mt-2.5 space-y-2 text-ink">{mismatches.map((label) => <Fact key={label} icon="close" look="bg-clay-600 text-paper">{label}</Fact>)}</ul>
-          </div>
-        )}
-        {checks.length > 0 && (
-          <details className="group">
-            <summary className="flex min-h-12 w-fit cursor-pointer list-none items-center gap-2 font-bold [&::-webkit-details-marker]:hidden">
-              <Icon name="forward" size={18} className="transition-transform duration-200 group-open:rotate-90" />
-              See everything I checked ({checks.length})
-            </summary>
-            <ul className="mt-2 divide-y divide-ink/10">
-              {checks.map(({ key, label, state }) => (
-                <li key={`${key}${label}`} className="flex items-start justify-between gap-4 py-2.5 leading-snug">
-                  <span>{label}</span>
-                  <span className={cx('flex shrink-0 items-center gap-1.5 text-[0.9375rem] font-bold', states[state].look)}><Icon name={states[state].icon} size={17} />{states[state].words}</span>
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
+    <section className="mt-6 rounded-xl bg-paper p-5 shadow-clay ring-1 ring-ink/8 sm:p-6">
+      <h2 className="display text-[1.5rem]">Why I thought of you two</h2>
+      <FitMeter checks={checks} className="mt-3" />
+      {nothing && <p className="mt-3 text-bark">I have not confirmed anything beyond my message below.</p>}
+      <div className="mt-4 space-y-5">
+        <Points state="met" title="Confirmed" note={`From what you and ${person.first_name} told your agents.`} labels={fits} />
+        <Points state="unmet" title="What does not fit" labels={misses} />
+        <Points state="unknown" title="Not known yet" labels={unasked} />
+        <Points state="guess" title="A guess" note={`It seems likely, but ${person.first_name} has not confirmed it.`} labels={guessed} />
       </div>
-    </Section>
+    </section>
   )
 }
 
-function Fact({ icon, look, children }: { icon: 'check' | 'close' | 'more'; look: string; children: ReactNode }) {
+function Points({ state, title, note, labels }: { state: ComponentProps<typeof FitPoint>['state']; title: string; note?: string; labels: string[] }) {
+  if (!labels.length) return null
   return (
-    <li className="flex gap-3 leading-snug">
-      <span aria-hidden="true" className={cx('grid size-6 shrink-0 place-items-center rounded-full', look)}><Icon name={icon} size={14} strokeWidth={3} /></span>
-      <span>{children}</span>
-    </li>
+    <div>
+      <h3 className="font-bold">{title}</h3>
+      {note && <p className="text-[0.9375rem] leading-snug text-bark">{note}</p>}
+      <ul className="mt-2 space-y-2">{labels.map((label) => <FitPoint key={label} state={state}>{label}</FitPoint>)}</ul>
+    </div>
+  )
+}
+
+/** On a phone the evidence comes first, so the decision stays one tap away while it is off the screen. */
+function DecideBar({ name, target }: { name: string; target: RefObject<HTMLDivElement | null> }) {
+  const [away, setAway] = useState(false)
+  useEffect(() => {
+    if (!target.current || typeof IntersectionObserver === 'undefined') return
+    // Below the screen only. Someone who scrolled past the decision has already seen it.
+    const observer = new IntersectionObserver(([entry]) => entry && setAway(!entry.isIntersecting && entry.boundingClientRect.top > 0))
+    observer.observe(target.current)
+    return () => observer.disconnect()
+  }, [target])
+  if (!away) return null
+  return (
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--shell-bottom)+0.25rem)] z-20 px-5 lg:hidden">
+      <Button block className="pointer-events-auto animate-sheet shadow-lift" onClick={() => {
+        target.current?.focus({ preventScroll: true })
+        target.current?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+      }}>Go to your decision about {name}</Button>
+    </div>
   )
 }
 

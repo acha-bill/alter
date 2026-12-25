@@ -90,7 +90,7 @@ func (p Policy) cap(plan, kind string) int {
 // limitMessage explains how to free an intent slot or when monthly usage resets.
 func limitMessage(kind string, limit int, now time.Time) string {
 	if kind == Intention {
-		return fmt.Sprintf("You can have %s at a time. Pause or finish one to start another.", count(limit, "active intent", "active intents"))
+		return fmt.Sprintf("You can have %s at a time. Pause or finish one to start another.", count(limit, "active goal", "active goals"))
 	}
 	_, end := month(now)
 	what := count(limit, "message", "messages") + " to your agent"

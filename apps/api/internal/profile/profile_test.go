@@ -145,7 +145,7 @@ func TestOnlyDirectoryCitiesHaveCoordinates(t *testing.T) {
 	e, _ := setup(t)
 	m := e.Member(t, "Maya")
 	me := testkit.Call[profile.Me](t, e, m, "PATCH", "/v1/me", `{"area_label":"Mississauga, Ontario, Canada"}`, 200)
-	if !me.HasLocation {
+	if !me.HasLocation || me.WideArea {
 		t.Fatal("missing city centre")
 	}
 	if !scalar[bool](t, e, `SELECT ST_Equals(location::geometry,ST_SetSRID(ST_MakePoint(-79.658,43.579),4326)) FROM profiles WHERE id=$1`, m.ID) {
@@ -160,8 +160,36 @@ func TestOnlyDirectoryCitiesHaveCoordinates(t *testing.T) {
 		}
 	}
 	me = testkit.Call[profile.Me](t, e, m, "PATCH", "/v1/me", `{"area_label":"Ontario, Canada"}`, 200)
-	if me.HasLocation || me.AreaLabel != "Ontario, Canada" {
+	if me.HasLocation || !me.WideArea || me.AreaLabel != "Ontario, Canada" {
 		t.Fatalf("%+v", me)
+	}
+	for _, body := range []string{`{"area_label":"Toronto, Ontario, Canada"}`, `{"area_label":""}`} {
+		if me = testkit.Call[profile.Me](t, e, m, "PATCH", "/v1/me", body, 200); me.WideArea {
+			t.Errorf("%s is not a larger area", body)
+		}
+	}
+}
+
+// Places saved before larger areas could be searched are sorted once.
+func TestOlderAreasAreSortedOnce(t *testing.T) {
+	t.Parallel()
+	e, _ := setup(t)
+	wide, bare := e.Member(t, "Ana"), e.Member(t, "Ben")
+	e.Exec(t, `UPDATE profiles SET area_label='Ontario, Canada', location=NULL, wide_area=NULL WHERE id=$1`, wide.ID)
+	e.Exec(t, `UPDATE profiles SET area_label='London', location=NULL, wide_area=NULL WHERE id=$1`, bare.ID)
+	for range 2 {
+		if err := profile.UpgradePlaces(context.Background(), e.Deps.DB); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !testkit.Call[profile.Me](t, e, wide, "GET", "/v1/me", nil, 200).WideArea {
+		t.Error("a saved province was not recognised")
+	}
+	if testkit.Call[profile.Me](t, e, bare, "GET", "/v1/me", nil, 200).WideArea {
+		t.Error("a bare city name was taken for an area")
+	}
+	if n := scalar[int](t, e, `SELECT count(*) FROM profiles WHERE wide_area IS NULL`); n != 0 {
+		t.Errorf("%d places not sorted", n)
 	}
 }
 

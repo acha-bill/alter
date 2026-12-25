@@ -1,10 +1,10 @@
 'use client'
 
 import Link from 'next/link'
-import { Banner, ButtonLink, cx, EmptyState, ErrorState, Icon, Loading, Page, Skeleton } from '@/components'
+import { Banner, ButtonLink, cx, EmptyState, ErrorState, Icon, Loading, Page, Skeleton, StatusPill, Tally } from '@/components'
 import { useIntentions, useMyAgent, type Allowance, type Intention, type MyAgent } from './api'
-import { AgentSays, PlaceWindow, Section, useCategory } from './parts'
-import { isOver, report, statusWords } from './words'
+import { PlaceWindow, Section, useCategory } from './parts'
+import { isOver, remark, statusWords, tally } from './words'
 
 export function IntentionsScreen() {
   const intentions = useIntentions()
@@ -20,12 +20,12 @@ export function IntentionsScreen() {
 
   return (
     <Page
-      title="Intentions"
-      intro={`An intention tells ${agent.name === 'Your agent' ? 'your agent' : agent.name} who to look for. Each intention has its own matching criteria.${intentions.data?.capacity.limit === 1 ? ' You can run one at a time.' : ''}`}
-      action={open && <ButtonLink href="/intentions/new" icon="plus">New intention</ButtonLink>}
+      title="Goals"
+      intro={`Each goal is one kind of person ${agent.name === 'Your agent' ? 'your agent' : agent.name} looks for and checks on your behalf.`}
+      action={open && <ButtonLink href="/intentions/new" icon="plus">New goal</ButtonLink>}
     >
       {intentions.isPending ? (
-        <Loading label="Loading your intentions" className="space-y-5">
+        <Loading label="Loading your goals" className="space-y-5">
           <Skeleton className="h-52 rounded-xl" />
           <Skeleton className="h-28 rounded-xl" />
         </Loading>
@@ -36,7 +36,7 @@ export function IntentionsScreen() {
           {intentions.isError && <Banner tone="warning" className="mb-5">This list could not be refreshed, so it may be out of date.</Banner>}
           {agent.paused && open && (
             <Banner tone="warning" title={`${agent.name} is paused`} className="mb-5" action={<Link href="/agent" className="link font-bold">Go to {agent.name === 'Your agent' ? 'your agent' : agent.name} to resume</Link>}>
-              Nobody is being looked for or contacted, on any intention.
+              Nobody is being looked for or contacted, on any goal.
             </Banner>
           )}
           {!open && (
@@ -46,7 +46,7 @@ export function IntentionsScreen() {
               title={over.length ? 'Nothing is running' : 'I do not know who to look for yet'}
               action={<ButtonLink size="lg" href="/intentions/new" next="You choose what it is for. Nobody is contacted until you say so.">Tell {agent.name === 'Your agent' ? 'your agent' : agent.name} who to look for</ButtonLink>}
             >
-              {over.length ? 'Your previous intentions have ended. Tell me who you’d like to meet next.' : 'A new friend, a mentor, someone to practise French with. Tell me in a sentence and I will ask about the rest.'}
+              {over.length ? 'Your previous goals have ended. Tell me who you’d like to meet next.' : 'A new friend, a mentor, someone to practise French with. Tell me in a sentence and I will ask about the rest.'}
             </EmptyState>
           )}
           {waiting.length > 0 && <Group title="Needs your answer" items={waiting} agent={agent} />}
@@ -80,7 +80,7 @@ export function IntentionsScreen() {
 
 function Capacity({ capacity: { used, limit } }: { capacity: Allowance }) {
   if (limit === null) return <>{used} running</>
-  return <>{used} of {limit} {limit === 1 ? 'place' : 'places'} in use</>
+  return <>{limit === 1 ? 'Your plan runs one goal at a time' : `${used} of ${limit} goals running`}</>
 }
 
 function Group({ title, note, items, agent }: { title: string; note?: React.ReactNode; items: Intention[]; agent: MyAgent }) {
@@ -99,29 +99,31 @@ const actions: Partial<Record<Intention['status'], string>> = {
 
 function Card({ intention, agent }: { intention: Intention; agent: MyAgent }) {
   const category = useCategory(intention.category)
+  const { status, progress } = intention
   const count = intention.match_questions?.length ?? 0
-  const live = intention.status === 'active' && !agent.paused
+  const live = status === 'active' && !agent.paused
+  const numbers = status === 'draft' ? [] : tally([intention])
+  const said = remark(intention, agent.paused)
   return (
-    <li className={cx('relative rounded-xl p-5 ring-1 ring-ink/8 sm:p-6', live || intention.status === 'needs_input' ? 'bg-paper shadow-lift' : 'bg-paper/70 shadow-clay')}>
+    <li className={cx('relative rounded-xl p-5 ring-1 ring-ink/8 sm:p-6', live || status === 'needs_input' ? 'bg-paper shadow-lift' : 'bg-paper/70 shadow-clay')}>
       <div className="flex items-start gap-4">
-        <PlaceWindow district={category?.district} size={60} className={cx((intention.status === 'draft' || intention.status === 'paused' || agent.paused) && 'opacity-70 saturate-50')} />
+        <PlaceWindow district={category?.district} size={60} className={cx(!live && status !== 'needs_input' && 'opacity-70 saturate-50')} />
         <div className="min-w-0 flex-1">
-          <p className="text-[0.9375rem] text-bark">{category?.label ?? 'Intention'}</p>
+          {/* The heading above says every other state. */}
+          {live && <StatusPill tone="live" className="mb-1.5">{progress.investigating ? 'Checking the fit' : 'Out looking'}</StatusPill>}
           <h3 className="display text-[1.5rem] sm:text-[1.75rem]">{intention.objective}</h3>
-          {count > 0 && <p className="mt-2 inline-block rounded-full bg-moss-100 px-3 py-1 text-sm font-bold text-moss-800">
-            {count} match {count === 1 ? 'question' : 'questions'}
-          </p>}
+          <p className="mt-1 text-[0.9375rem] text-bark">{[category?.label ?? 'Goal', count > 0 && `${count} match ${count === 1 ? 'question' : 'questions'} of yours`].filter(Boolean).join(' · ')}</p>
         </div>
       </div>
-      <AgentSays agent={agent} className="mt-5 [&_div]:shadow-none [&_div_div]:bg-moss-50 [&_div_div>span]:bg-moss-50">
-        {report(intention, agent.paused)}
-      </AgentSays>
-      <div className="mt-4 flex justify-end">
-        <Link href={`/intentions/${intention.id}`} className="inline-flex min-h-12 items-center gap-2 rounded-full px-3 font-bold after:absolute after:inset-0 after:rounded-xl hover:underline">
-          {actions[intention.status] ?? 'See details, change or pause it'}
+      {numbers.length > 0 && <Tally items={numbers} className="mt-4" />}
+      {said && <p className="mt-4 leading-snug"><strong className="text-clay-700">{agent.name}:</strong> {said}</p>}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4">
+        <Link href={`/intentions/${intention.id}`} className="inline-flex min-h-12 items-center gap-2 font-bold after:absolute after:inset-0 after:rounded-xl hover:underline">
+          {actions[status] ?? 'See progress, change or pause'}
           <span className="sr-only">: {intention.objective}</span>
           <Icon name="forward" size={20} />
         </Link>
+        {live && progress.discoveries > 0 && <Link href="/discoveries" className="link relative z-10 inline-flex min-h-12 items-center font-bold text-moss-800">See who I found</Link>}
       </div>
     </li>
   )

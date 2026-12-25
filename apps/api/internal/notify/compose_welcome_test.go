@@ -23,7 +23,7 @@ func TestComposeWelcome(t *testing.T) {
 		t.Fatal("missing one-click unsubscribe header URL")
 	}
 	for _, part := range []string{email.Text, email.HTML} {
-		for _, want := range []string{"your intent", "your agent talks to other agents", "only if you both say yes",
+		for _, want := range []string{"your goal", "your agent talks to other agents", "only if you both say yes",
 			"Open my World", "you created a Say Hi For Me account", "Notification settings", "Unsubscribe from notification emails"} {
 			if !strings.Contains(part, want) {
 				t.Errorf("welcome missing %q", want)

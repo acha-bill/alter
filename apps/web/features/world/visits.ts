@@ -35,3 +35,23 @@ export function markSeen(agentId: string, seq: number, now: number) {
     // Storage is full or blocked. The next visit simply offers the same moments again.
   }
 }
+
+const CARD = 'alter.world-card'
+
+/** On a wide screen the card starts open. Someone who puts it away finds it that way again. */
+export function cardHidden(): boolean {
+  try {
+    return window.localStorage.getItem(CARD) === 'hidden'
+  } catch {
+    return false
+  }
+}
+
+export function keepCardHidden(hidden: boolean) {
+  try {
+    if (hidden) window.localStorage.setItem(CARD, 'hidden')
+    else window.localStorage.removeItem(CARD)
+  } catch {
+    // Storage is blocked. The card simply starts open next time.
+  }
+}

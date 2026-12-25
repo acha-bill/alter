@@ -111,11 +111,12 @@ func discoveryHeadline(in DiscoveryInput) string {
 	if name == "" {
 		name = "Your agent"
 	}
-	if in.Serendipitous || in.Objective == "" {
-		return name + " came across someone unexpected"
-	}
+	// The strongest confirmed point says more than how the two agents met.
 	if point := mostPersonal(in); point != "" {
 		return point
+	}
+	if in.Serendipitous || in.Objective == "" {
+		return name + " came across someone unexpected"
 	}
 	return name + " found someone interesting"
 }
@@ -130,7 +131,7 @@ var sharedPoints = []*regexp.Regexp{
 	regexp.MustCompile(`^You both chose ["“]`),
 	regexp.MustCompile(`^You both speak `),
 	regexp.MustCompile(`^(?:Both free on |Your times can fit)`),
-	regexp.MustCompile(`^(?:Within the distance|Too far to meet)`),
+	regexp.MustCompile(`^(?:Within the distance|In an area that includes|Too far to meet|Both happy to talk online)`),
 }
 
 // everyday facts are personal but say little about who somebody is.

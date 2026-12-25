@@ -4,16 +4,18 @@ import Link from 'next/link'
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { useState, type ReactNode } from 'react'
-import { Banner, Button, ButtonLink, ConfirmAction, ErrorState, Icon, Loading, Skeleton, useToast } from '@/components'
+import { Banner, Button, ButtonLink, ConfirmAction, ErrorState, Icon, Loading, Skeleton, Tally, useToast } from '@/components'
 import { errorMessage, isApiError } from '@/lib/api/errors'
 import { DiscoveryList } from '@/features/discoveries/discovery-card'
 import { keys } from '@/lib/api/keys'
+import { useMe } from '@/lib/me'
+import { placeOf } from '@/lib/place'
 import { ApproachSummary } from './approach-editor'
 import { needsReview } from './approach'
 import { changeIntention, isLimit, useChangeIntention, useDisclosurePreview, useIntention, useIntentionHistory, useMyAgent, type Change, type Intention, type MyAgent } from './api'
 import { CapacityReached } from './capacity'
 import { AgentSays, PageError, PageLoading, Problem, Section, Subpage, useCategory } from './parts'
-import { autonomyWords, isOver, labels, moment, report, retiredLimit, whoSentence } from './words'
+import { autonomyWords, isOver, labels, moment, report, retiredLimit, tally, whoSentence } from './words'
 
 export function IntentionScreen({ id }: { id: string }) {
   const intention = useIntention(id)
@@ -21,11 +23,11 @@ export function IntentionScreen({ id }: { id: string }) {
   // A deleted draft stays on screen until the list has opened.
   const [leaving, setLeaving] = useState(false)
   return (
-    <Subpage back="/intentions" backLabel="All intentions">
+    <Subpage back="/intentions" backLabel="All goals">
       {intention.isPending ? (
-        <PageLoading label="Loading this intention" />
+        <PageLoading label="Loading this goal" />
       ) : !intention.data ? (
-        <PageError error={intention.error} onRetry={() => void intention.refetch()} missing={{ title: 'We could not find that intention', link: 'See all your intentions', href: '/intentions' }} />
+        <PageError error={intention.error} onRetry={() => void intention.refetch()} missing={{ title: 'We could not find that goal', link: 'See all your goals', href: '/intentions' }} />
       ) : (
         <>
           {intention.isError && <Banner tone="warning" className="mb-5">This page could not be refreshed, so it may be out of date.</Banner>}
@@ -70,8 +72,8 @@ function Draft({ intention, agent, onLeaving }: { intention: Intention; agent: M
       <Heading intention={intention} label={category?.label} />
       <AgentSays agent={agent} figure>Here’s what I understood. Check the details before you send me out. I haven’t contacted anyone yet.</AgentSays>
       <Section title="Who I will look for" className="mt-6" action={<EditLink id={intention.id}>Change this</EditLink>}><Criteria intention={intention} agent={agent} /></Section>
-      <Section title="Matching criteria" action={<Link href={`/intentions/new?draft=${intention.id}`} className="link inline-flex min-h-11 items-center font-bold">Edit criteria</Link>}>
-        {intention.match_questions?.length ? <ApproachSummary value={intention} onboarding /> : <p>I’ll use your goal without extra match questions.</p>}
+      <Section title="Matching criteria" action={<Link href={`/intentions/new?draft=${intention.id}`} className="link inline-flex min-h-11 items-center font-bold">{intention.match_questions?.length ? 'Edit criteria' : 'Add a match question'}</Link>}>
+        {intention.match_questions?.length ? <ApproachSummary value={intention} /> : <p>I’ll use your goal without extra match questions.</p>}
       </Section>
       <MayShare category={intention.category} />
       <Section title="What happens next">
@@ -107,7 +109,7 @@ function Draft({ intention, agent, onLeaving }: { intention: Intention; agent: M
           <ConfirmAction
             trigger={(open) => <Button variant="quiet" onClick={open}>Delete this draft</Button>}
             title="Delete this draft?"
-            consequence="What you wrote here is dropped and nothing is searched. Nobody was contacted. You can start a new intention at any time."
+            consequence="What you wrote here is dropped and nothing is searched. Nobody was contacted. You can start a new goal at any time."
             confirmLabel="Delete the draft"
             cancelLabel="Keep it"
             danger
@@ -137,9 +139,10 @@ function Criteria({ intention, agent }: { intention: Intention; agent: MyAgent }
     ['Leave out', labels(intention.exclusions), 'I never bring you anyone this applies to.'],
   ] as const
   const autonomy = intention.autonomy ?? agent.autonomy
+  const { data: me } = useMe()
   return (
     <div className="space-y-5">
-      <p className="text-[1.1875rem]">{whoSentence(intention)}</p>
+      <p className="text-[1.1875rem]">{whoSentence(intention, me && placeOf(me))}</p>
       <dl className="space-y-4">
         {conditions.filter(([, terms]) => terms.length).map(([name, terms, effect]) => (
           <div key={name}>
@@ -208,6 +211,7 @@ function Running({ intention, agent }: { intention: Intention; agent: MyAgent })
   const active = intention.status === 'active' && !agent.paused
   const running = intention.status === 'active' || intention.status === 'needs_input'
   const done = (message: string) => ({ onSuccess: () => toast({ message }) })
+  const numbers = tally([intention])
   return (
     <>
       <Heading intention={intention} label={active ? [category?.label, 'Ongoing search'].filter(Boolean).join(' · ') : category?.label} />
@@ -221,23 +225,27 @@ function Running({ intention, agent }: { intention: Intention; agent: MyAgent })
         </div>
       )}
       {obstacle && <div className="mt-5">{obstacle}</div>}
-      {!over && (
-        <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:gap-6">
-          {running ? (
-            <Button variant="secondary" busy={change.isPending && change.variables === 'pause'} busyLabel="Pausing" onClick={() => change.mutate('pause', done('Paused. Nobody new will be contacted for this.'))} next="I stop contacting anyone new. People I already brought you stay in Discoveries.">
-              Pause this search
-            </Button>
-          ) : (
-            <Button busy={change.isPending && change.variables === 'resume'} busyLabel="Resuming" onClick={() => change.mutate('resume', done('Resumed.'))} next={agent.paused ? 'I’ll pick this up when you resume me.' : 'I’ll keep looking with the same details.'}>
-              Resume this search
-            </Button>
-          )}
-          <ButtonLink variant="secondary" href={`/intentions/${intention.id}/edit`} next="You can change who I look for, where and when.">Change the details</ButtonLink>
+      {numbers.length > 0 && <Tally items={numbers} className="mt-1" />}
+      {intention.status === 'paused' && (
+        <div className="mt-5">
+          <Button busy={change.isPending && change.variables === 'resume'} busyLabel="Resuming" onClick={() => change.mutate('resume', done('Resumed.'))} next={agent.paused ? 'I’ll pick this up when you resume me.' : 'I’ll keep looking with the same details.'}>
+            Resume this search
+          </Button>
         </div>
       )}
-      {!!intention.match_questions?.length && <Section title="Matching criteria"><ApproachSummary value={intention} /></Section>}
       <History id={intention.id} over={over} />
       <Section title={over ? 'Who I looked for' : active ? 'Who I am looking for' : 'Who you asked me to find'}><Criteria intention={intention} agent={agent} /></Section>
+      {!!intention.match_questions?.length && <Section title="Matching criteria"><ApproachSummary value={intention} /></Section>}
+      {!over && (
+        <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:gap-6">
+          <ButtonLink variant="secondary" href={`/intentions/${intention.id}/edit`} next="You can change who I look for, where and when.">Change the details</ButtonLink>
+          {running && (
+            <Button variant="secondary" icon="pause" busy={change.isPending && change.variables === 'pause'} busyLabel="Pausing" onClick={() => change.mutate('pause', done('Paused. Nobody new will be contacted for this.'))} next="I stop contacting anyone new. People I already brought you stay in Discoveries.">
+              Pause this search
+            </Button>
+          )}
+        </div>
+      )}
       {over ? (
         <div className="mt-10"><ButtonLink href={`/intentions/new?category=${intention.category}`} next="Starts a new one in the same category. This one stays here as a record.">Look for something like this again</ButtonLink></div>
       ) : (

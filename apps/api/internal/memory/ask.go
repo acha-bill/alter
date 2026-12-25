@@ -3,6 +3,7 @@ package memory
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -19,23 +20,32 @@ import (
 	"alter/internal/profile"
 )
 
-// askLife is how long a question waits, and how long an approval then lasts.
-const askLife = 7 * 24 * time.Hour
+const (
+	// askLife is how long a question waits, and how long an approval then lasts.
+	askLife = 7 * 24 * time.Hour
+	// answerLife is how long an answer to a match question is used for the member's
+	// other matches in the same category, so nobody is asked the same thing each time.
+	answerLife = 30 * 24 * time.Hour
+	maxAnswer  = 120 // the same as an answer on a goal
+)
 
 // ErrNotAskable means the fact may not be asked about in this investigation.
 var ErrNotAskable = errors.New("memory: that fact may not be asked about here")
 
-// Question asks a member to share one fact with one person for one purpose.
+// Question asks a member to share one fact with one person for one purpose. A match
+// question asks for an answer that is only compared, and never told to that person.
 type Question struct {
 	Owner, Recipient, Investigation uuid.UUID
 	Category                        string     // the investigation's category
 	Memory                          *uuid.UUID // nil when the member has to type the answer
 	Question, Purpose               string     // plain sentences the owner will read
+	Match                           bool
 }
 
 // Ask creates the request and tells the owner's open screens. Asking again about
 // the same fact, or the same question without a fact, returns the first request
-// whatever its state, so nobody is asked twice.
+// whatever its state, so nobody is asked twice. A match question the matcher still
+// needs is open again if its earlier request ended without a usable answer.
 func (s *Service) Ask(ctx context.Context, tx pgx.Tx, a Question) (uuid.UUID, error) {
 	if strings.TrimSpace(a.Question) == "" || strings.TrimSpace(a.Purpose) == "" {
 		return uuid.Nil, errors.New("memory: a request needs a question and a purpose")
@@ -44,13 +54,22 @@ func (s *Service) Ask(ctx context.Context, tx pgx.Tx, a Question) (uuid.UUID, er
 	if _, err := tx.Exec(ctx, `SELECT 1 FROM investigations WHERE id = $1 FOR UPDATE`, a.Investigation); err != nil {
 		return uuid.Nil, err
 	}
+	kind := "share"
+	if a.Match {
+		kind = "match"
+	}
+	now := s.Clock()
 	var id uuid.UUID
-	err := tx.QueryRow(ctx, `SELECT id FROM disclosure_requests
+	var waiting bool
+	err := tx.QueryRow(ctx, `SELECT id, state = 'pending' AND expires_at > $7 FROM disclosure_requests
 		WHERE investigation_id = $1 AND owner_id = $2 AND recipient_id = $3 AND memory_id IS NOT DISTINCT FROM $4
-		  AND ($4::uuid IS NOT NULL OR question = $5)
-		ORDER BY created_at LIMIT 1`, a.Investigation, a.Owner, a.Recipient, a.Memory, a.Question).Scan(&id)
-	if !errors.Is(err, pgx.ErrNoRows) {
-		return id, err
+		  AND ($4::uuid IS NOT NULL OR question = $5) AND kind = $6
+		ORDER BY created_at LIMIT 1`, a.Investigation, a.Owner, a.Recipient, a.Memory, a.Question, kind, now).Scan(&id, &waiting)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return uuid.Nil, err
+	}
+	if err == nil && (waiting || !a.Match) {
+		return id, nil
 	}
 	if a.Investigation == uuid.Nil {
 		return uuid.Nil, ErrNotAskable
@@ -72,19 +91,44 @@ func (s *Service) Ask(ctx context.Context, tx pgx.Tx, a Question) (uuid.UUID, er
 			return uuid.Nil, ErrNotAskable
 		}
 	}
-	now := s.Clock()
 	if err := tx.QueryRow(ctx, `
-		INSERT INTO disclosure_requests (owner_id, recipient_id, investigation_id, memory_id, question, purpose, expires_at, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-		a.Owner, a.Recipient, a.Investigation, a.Memory, a.Question, a.Purpose, now.Add(askLife), now).Scan(&id); err != nil {
+		INSERT INTO disclosure_requests (owner_id, recipient_id, investigation_id, memory_id, question, purpose, expires_at, created_at, kind)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		ON CONFLICT ON CONSTRAINT disclosure_requests_once DO UPDATE SET purpose = EXCLUDED.purpose, state = 'pending',
+			answer = NULL, decided_at = NULL, expires_at = EXCLUDED.expires_at, created_at = EXCLUDED.created_at
+			WHERE disclosure_requests.kind = 'match'
+		RETURNING id`,
+		a.Owner, a.Recipient, a.Investigation, a.Memory, a.Question, a.Purpose, now.Add(askLife), now, kind).Scan(&id); err != nil {
 		return uuid.Nil, err
 	}
 	return id, s.Realtime.Publish(ctx, tx, a.Owner, realtime.DisclosureRequested, realtime.Payload{"id": id})
 }
 
+// Answers returns what the owner has said to match questions in one category, for the
+// matcher alone. An answer lasts until it runs out or is taken back. An empty answer
+// means the owner was asked for this person's agent and did not answer.
+func (s *Service) Answers(ctx context.Context, q db.Querier, owner, asker uuid.UUID, category string) (map[string]string, error) {
+	now := s.Clock()
+	rows, err := q.Query(ctx, `SELECT DISTINCT ON (r.question) r.question, CASE r.state WHEN 'approved' THEN r.answer ELSE '' END
+		FROM disclosure_requests r JOIN investigations v ON v.id = r.investigation_id
+		WHERE r.owner_id = $1 AND r.kind = 'match' AND v.category = $3
+		  AND (r.state = 'approved' AND r.expires_at > $4
+		    OR r.recipient_id = $2 AND (r.state = 'denied' OR r.state = 'revoked' AND r.answer IS NOT NULL) AND r.decided_at > $5
+		    OR r.recipient_id = $2 AND r.answer IS NULL AND r.state IN ('pending', 'expired') AND r.expires_at <= $4 AND r.expires_at > $5)
+		ORDER BY r.question, r.recipient_id = $2 DESC, r.created_at DESC`, owner, asker, category, now, now.Add(-answerLife))
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	var question, answer string
+	_, err = pgx.ForEachRow(rows, []any{&question, &answer}, func() error { out[question] = answer; return nil })
+	return out, err
+}
+
 // Request is the contract's DisclosureRequest.
 type Request struct {
 	ID        uuid.UUID      `json:"id"`
+	Kind      string         `json:"kind"`
 	Question  string         `json:"question"`
 	Purpose   string         `json:"purpose"`
 	Fact      *string        `json:"fact"` // the exact words that would be shared
@@ -96,21 +140,22 @@ type Request struct {
 	memory                   *uuid.UUID
 }
 
-const requestColumns = `r.id, r.question, r.purpose, COALESCE(r.answer, m.body),
+const requestColumns = `r.id, r.kind, r.question, r.purpose, COALESCE(r.answer, m.body),
 	CASE WHEN r.state IN ('pending', 'approved') AND r.expires_at <= $2 THEN 'expired' ELSE r.state END,
 	r.expires_at, r.recipient_id, r.investigation_id, r.memory_id
 	FROM disclosure_requests r LEFT JOIN memories m ON m.id = r.memory_id`
 
 func scanRequest(row pgx.CollectableRow) (Request, error) {
 	var r Request
-	err := row.Scan(&r.ID, &r.Question, &r.Purpose, &r.Fact, &r.State, &r.ExpiresAt, &r.recipient, &r.investigation, &r.memory)
+	err := row.Scan(&r.ID, &r.Kind, &r.Question, &r.Purpose, &r.Fact, &r.State, &r.ExpiresAt, &r.recipient, &r.investigation, &r.memory)
 	return r, err
 }
 
 func (s *Service) requests(ctx context.Context, _ *http.Request) (any, error) {
 	me := auth.Profile(ctx)
 	rows, err := s.DB.Query(ctx, `SELECT `+requestColumns+`
-		WHERE r.owner_id = $1 AND (r.state = 'pending' OR r.created_at > $2::timestamptz - interval '30 days')
+		WHERE r.owner_id = $1 AND (r.state = 'pending' OR r.created_at > $2::timestamptz - interval '30 days'
+			OR r.kind = 'match' AND r.state = 'approved' AND r.expires_at > $2)
 		ORDER BY (r.state = 'pending' AND r.expires_at > $2) DESC, r.created_at DESC, r.id LIMIT 100`, me.ID, s.Clock())
 	if err != nil {
 		return nil, err
@@ -220,12 +265,19 @@ func (s *Service) apply(ctx context.Context, tx pgx.Tx, me, id uuid.UUID, decisi
 		if !open {
 			return Request{}, httpx.Conflict("investigation_closed", "Your agents have finished talking, so there is nothing to share.")
 		}
+		limit, life := maxBody, askLife
+		if req.Kind == "match" {
+			limit, life = maxAnswer, answerLife
+		}
 		if answer != nil {
 			text := strings.TrimSpace(*answer)
-			if text == "" || utf8.RuneCountInString(text) > maxBody {
-				return Request{}, httpx.Invalid("Write an answer of up to 500 characters.")
+			if text == "" || utf8.RuneCountInString(text) > limit || strings.ContainsRune(text, 0) {
+				return Request{}, httpx.Invalid(fmt.Sprintf("Write an answer of up to %d characters.", limit))
 			}
 			answer, req.Fact = &text, &text
+		}
+		if req.Fact == nil && req.Kind == "match" {
+			return Request{}, httpx.Invalid("Choose your answer or skip the question.")
 		}
 		if req.Fact == nil {
 			return Request{}, httpx.Invalid("Write the answer you want to share.")
@@ -233,7 +285,7 @@ func (s *Service) apply(ctx context.Context, tx pgx.Tx, me, id uuid.UUID, decisi
 		if profile.TooPrecise(*req.Fact) {
 			return Request{}, httpx.Invalid("Leave out addresses, links and contact details. You can share those yourself once you are chatting.")
 		}
-		req.ExpiresAt = s.Clock().Add(askLife)
+		req.ExpiresAt = s.Clock().Add(life)
 	}
 	if decision != "approve" {
 		answer = nil

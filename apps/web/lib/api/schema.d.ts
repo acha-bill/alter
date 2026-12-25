@@ -72,7 +72,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description GeoNames city centres as latitude and longitude pairs. Provinces and countries have empty arrays. Device coordinates stay on the device. */
+        /** @description GeoNames city centres as latitude and longitude pairs. Provinces and countries have empty arrays because they are searched as a whole. A label ends with the larger areas it lies in. Device coordinates stay on the device. */
         get: operations["listPlaces"];
         put?: never;
         post?: never;
@@ -1269,7 +1269,10 @@ export interface components {
             first_name: string;
             headline: string;
             area_label: string;
+            /** @description The member chose a city. Nearby means a distance from its centre */
             has_location?: boolean;
+            /** @description The member chose a province or country. Nearby means anywhere in it and distance is not used */
+            wide_area?: boolean;
             timezone: string;
             languages: components["schemas"]["Lines"];
             photo_url: string | null;
@@ -1441,6 +1444,11 @@ export interface components {
         DisclosureRequest: {
             /** Format: uuid */
             id: string;
+            /**
+             * @description A share request tells the recipient's agent the answer. A match question comes from the recipient's goal. Its answer is only compared and the recipient never sees it. It is used for 30 days for the owner's other matches in the same category.
+             * @enum {unknown}
+             */
+            kind: "share" | "match";
             question: string;
             purpose: string;
             /** @description The exact words that would be shared */
@@ -1455,18 +1463,19 @@ export interface components {
             label: string;
             topic?: string | null;
         };
-        /** @description Each selected question needs a personal answer and either one or more acceptable answers or explicit accept_any. Only the question text may be raised in conversation when ask is true. Answers and accepted values are private. */
+        /** @description Each selected question needs a personal answer and either one or more acceptable answers or explicit accept_any. Every question is asked before an introduction unless the other member's answer is already known. Only the question text leaves the goal. Answers and accepted values are private. */
         MatchQuestion: {
             question: string;
             /** @description A personal answer is required on authored questions. Older incomplete records may have an empty answer. */
             answer: string;
             acceptable: string[];
-            /** @description Explicitly accepts any answer. Requires empty acceptable and required false. This question has no effect on the owner's ranking and never prompts a follow-up. */
+            /** @description Explicitly accepts any answer. Requires empty acceptable and required false. The question is still asked. It has no effect on the owner's ranking. */
             accept_any?: boolean;
             /** @description Server-issued private answer from Agent updates. May only be echoed unchanged on the original intent. Omit when converting to a matching criterion. */
             answer_only?: boolean;
+            /** @description The other member's answer must match before an introduction. It never decides whether the question is asked. When false an unanswered question holds an introduction for one day at most. */
             required: boolean;
-            /** @description Only allows the question text to be raised when an answer is missing. Existing answers are always compared privately. */
+            /** @description True for every question members set up now. False only on answer_only entries and on questions saved while members could keep one to themselves. Those are compared but not asked. Any personal topic may be asked. Contact details and money are refused with a 422. */
             ask: boolean;
         };
         IntentionInput: {
@@ -1500,6 +1509,8 @@ export interface components {
         Intention: components["schemas"]["IntentionInput"] & {
             /** Format: uuid */
             id: string;
+            /** @description Where the agent goes for this goal. Only its owner sees it. */
+            district?: string;
             /** @enum {unknown} */
             status: "draft" | "active" | "paused" | "needs_input" | "completed" | "cancelled" | "expired";
             status_reason?: string | null;
@@ -1569,7 +1580,7 @@ export interface components {
             /** @description The caller’s own objective. */
             intention_label?: string;
             spontaneous?: boolean;
-            /** @description A peer-approved question for the owner to answer privately. */
+            /** @description A match question sent on this chat before questions moved to disclosure requests. It can still be answered. */
             match_followup?: string;
             owner_question?: string;
             /** @enum {unknown} */
@@ -1734,20 +1745,21 @@ export interface components {
             status: "new" | "seen" | "saved" | "investigating" | "accepted" | "passed" | "connected" | "closed";
             headline: string;
             person: components["schemas"]["Person"];
+            reasons: {
+                label: string;
+                /** @enum {unknown} */
+                certainty: "confirmed" | "inferred";
+            }[];
+            /** @description Shared checks and the caller's own conditions. Never the other person's */
+            checks: components["schemas"]["Check"][];
             intention_id?: string | null;
             /** Format: date-time */
             created_at: string;
         };
         Discovery: components["schemas"]["DiscoverySummary"] & {
             message: string;
-            reasons: {
-                label: string;
-                /** @enum {unknown} */
-                certainty: "confirmed" | "inferred";
-            }[];
             open_questions: components["schemas"]["Lines"];
             mismatches: components["schemas"]["Lines"];
-            checks: components["schemas"]["Check"][];
             /** @description Always empty. Agent dialogue stays private. */
             exchange: {
                 /** @enum {unknown} */

@@ -21,7 +21,7 @@ const kinds: { value: string; label: string; on: string }[] = [
   { value: 'group', label: 'Groups', on: 'You are invited, a group starts, or it closes.' },
   { value: 'activity', label: 'Plans', on: 'Someone suggests, answers or cancels a plan.' },
   { value: 'follow_up', label: 'Afterwards and reminders', on: 'Your agent asks how a plan went. Reminders you set always appear in Say Hi For Me.' },
-  { value: 'intention', label: 'Your intentions', on: 'One pauses, ends or needs you.' },
+  { value: 'intention', label: 'Your goals', on: 'One pauses, ends or needs you.' },
   { value: 'summary', label: 'Weekly summary', on: 'What your agent did this week.' },
   { value: 'billing', label: 'Billing', on: 'A payment, or a change to your plan.' },
 ]

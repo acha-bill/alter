@@ -57,6 +57,17 @@ func placeDirectory(w http.ResponseWriter, r *http.Request) {
 // need a fresh choice. Never broaden a name into a more specific public label.
 func UpgradePlaces(ctx context.Context, pool *pgxpool.Pool) error {
 	return db.Tx(ctx, pool, func(tx pgx.Tx) error {
+		wide := []string{}
+		for label, point := range places {
+			if len(point) == 0 {
+				wide = append(wide, label)
+			}
+		}
+		// Provinces and countries saved before they could be searched.
+		if _, err := tx.Exec(ctx, `UPDATE profiles SET wide_area = location IS NULL AND area_label = ANY($1)
+			WHERE wide_area IS NULL AND NOT legacy_place`, wide); err != nil {
+			return err
+		}
 		rows, err := tx.Query(ctx, `SELECT DISTINCT area_label FROM profiles WHERE legacy_place`)
 		if err != nil {
 			return err
@@ -75,7 +86,8 @@ func UpgradePlaces(ctx context.Context, pool *pgxpool.Pool) error {
 		for _, old := range labels {
 			label := old
 			var lat, lng any
-			if point, ok := places[label]; ok {
+			point, known := places[label]
+			if known {
 				if len(point) == 2 {
 					lat, lng = point[0], point[1]
 				}
@@ -88,13 +100,13 @@ func UpgradePlaces(ctx context.Context, pool *pgxpool.Pool) error {
 			}
 			if _, err := tx.Exec(ctx, `
      WITH changed AS (
-       UPDATE profiles SET legacy_place=false,area_label=$2,
+       UPDATE profiles SET legacy_place=false,area_label=$2,wide_area=$5,
          area_visibility=CASE WHEN $1<>$2 THEN 'private'::visibility ELSE area_visibility END,location=ST_SetSRID(ST_MakePoint($3,$4),4326)::geography
        WHERE legacy_place AND area_label=$1 RETURNING id
      )
      UPDATE memories SET body=CASE WHEN $2='' THEN 'No place selected' ELSE 'Lives around '||$2 END,
        visibility='private',updated_at=now()
-     WHERE profile_id IN (SELECT id FROM changed) AND key='identity.area' AND $1<>$2`, old, label, lng, lat); err != nil {
+     WHERE profile_id IN (SELECT id FROM changed) AND key='identity.area' AND $1<>$2`, old, label, lng, lat, known && len(point) == 0); err != nil {
 				return err
 			}
 		}

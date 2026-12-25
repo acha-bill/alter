@@ -113,6 +113,12 @@ func (e *Env) Move(t testing.TB, m testkit.Member, km float64) {
 	e.Exec(t, `UPDATE profiles SET location = ST_Project($2::geography, $3::float8, 0::float8) WHERE id = $1`, m.ID, Toronto, km*1000)
 }
 
+// Live sets a member's place the way Settings does. An empty label forgets it.
+func (e *Env) Live(t testing.TB, m testkit.Member, label string) {
+	t.Helper()
+	testkit.Call[profile.Me](t, e.Env, m, "PATCH", "/v1/me", map[string]string{"area_label": label}, 200)
+}
+
 // Fact stores a memory the way the product does.
 func (e *Env) Fact(t testing.TB, m testkit.Member, visibility, key, body string) uuid.UUID {
 	t.Helper()

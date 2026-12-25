@@ -1,3 +1,5 @@
+import type { FitCheck } from '@/components'
+
 /** Illustrative requests and discoveries for the public map. No member data. */
 export const places = [
   {
@@ -7,6 +9,8 @@ export const places = [
     found: 'I found a Sunday café buddy.',
     nameForExample: 'Maya',
     why: 'Maya wants to try a new café every Sunday, too. She’s saved a dozen spots around town and wants to take turns picking one.',
+    fits: ['A new café every Sunday', 'Lives in your city', 'Free on Sundays'],
+    unknown: 'Early coffee or late brunch',
     opener: 'Which café is at the top of your list? I’ll pick the next one.',
   },
   {
@@ -16,6 +20,8 @@ export const places = [
     found: 'I found a Saturday game.',
     nameForExample: 'Theo',
     why: 'Theo runs a casual five-a-side football game on Saturday mornings. There’s room for one more, and everyone takes a turn in goal.',
+    fits: ['Plays football for fun', 'Room for one more player', 'Saturday mornings'],
+    unknown: 'How far away the pitch is',
     opener: 'It’s been a while since I played. What’s the pace like on Saturdays?',
   },
   {
@@ -25,6 +31,8 @@ export const places = [
     found: 'I found a teacher who made the switch.',
     nameForExample: 'Priya',
     why: 'Priya taught science before moving into product design. She mentors new designers and still has the lesson plan she turned into her first portfolio piece.',
+    fits: ['Moved from teaching to design', 'Mentors beginners', 'Can meet online'],
+    unknown: 'Which evenings suit you both',
     opener: 'How did you turn a lesson plan into a design project?',
   },
   {
@@ -34,6 +42,8 @@ export const places = [
     found: 'I found a café looking for a baker.',
     nameForExample: 'Lou',
     why: 'Lou owns a local café and needs a supplier for weekend pastries. The first order would be a small batch of croissants.',
+    fits: ['Owns a café in your city', 'Needs a baker', 'Happy with small batches'],
+    unknown: 'Which days to deliver',
     opener: 'How many croissants do you usually go through on a Saturday?',
   },
   {
@@ -43,6 +53,8 @@ export const places = [
     found: 'I found a fellow gig hunter.',
     nameForExample: 'Jules',
     why: 'Jules wants company for small local shows. They keep a calendar of gigs and always get there in time for the opening act.',
+    fits: ['Loves small local shows', 'Lives in your city', 'Free most weekends'],
+    unknown: 'Which bands you both like',
     opener: 'Who’s the best opening act you’ve seen lately?',
   },
   {
@@ -52,6 +64,8 @@ export const places = [
     found: 'I found another walker for May.',
     nameForExample: 'Sam',
     why: 'Sam is walking Portugal’s coast in May and wants company for a few days. They’re starting in Porto and aiming for 15 km a day.',
+    fits: ['The same route', 'Walking in May', 'About 15 km a day'],
+    unknown: 'Exact start date',
     opener: 'When are you leaving Porto? Let’s see where our routes overlap.',
   },
   {
@@ -61,6 +75,8 @@ export const places = [
     found: 'I found a garden that needs a hand.',
     nameForExample: 'Noor',
     why: 'Noor leads a volunteer crew on Wednesday evenings. They grow vegetables for the local food bank and need help tending the tomatoes.',
+    fits: ['Grows food for the community', 'Needs volunteers', 'Wednesday evenings'],
+    unknown: 'What to bring',
     opener: 'What would I be doing on my first Wednesday in the garden?',
   },
   {
@@ -70,6 +86,8 @@ export const places = [
     found: 'I found an easygoing 5K partner.',
     nameForExample: 'Alex',
     why: 'Alex is getting back into running, too. Their favourite 5K is a flat loop along the river with a walk break halfway.',
+    fits: ['Easy 5K pace', 'Getting back into running', 'Runs in your city'],
+    unknown: 'Mornings or evenings',
     opener: 'What time do you usually head out for the river loop?',
   },
   {
@@ -79,6 +97,8 @@ export const places = [
     found: 'I found another first-time kayaker.',
     nameForExample: 'Ren',
     why: 'Ren wants to try kayaking this summer with another beginner. They’ve spotted a Saturday lesson on a sheltered lake.',
+    fits: ['New to kayaking', 'Wants to go this summer', 'Free on Saturdays'],
+    unknown: 'Whether kayaks are included',
     opener: 'Does that Saturday lesson include kayak rentals?',
   },
   {
@@ -88,8 +108,16 @@ export const places = [
     found: 'I found a seat at game night.',
     nameForExample: 'Inez',
     why: 'Inez hosts a Thursday board game night with an open seat. The group starts with a practice round so newcomers can learn as they play.',
+    fits: ['A weeknight game', 'Teaches newcomers', 'One open seat'],
+    unknown: 'Which game comes first',
     opener: 'What game would you recommend for my first Thursday?',
   },
 ] as const
+
+/** The same marks a real introduction uses, filled in for an example. */
+export const exampleChecks = ({ fits, unknown }: Pick<(typeof places)[number], 'fits' | 'unknown'>): FitCheck[] => [
+  ...fits.map((label) => ({ key: label, label, state: 'met' as const })),
+  { key: unknown, label: unknown, state: 'unknown' },
+]
 
 export type PlaceId = (typeof places)[number]['id']

@@ -256,15 +256,25 @@ func (s *Service) talk(ctx context.Context, tx pgx.Tx, v investigation) (*presen
 			}
 		}
 	}
-	res := s.matcher.Compare(v.Category, a, b, metres)
+	res := s.matcher.CompareForEncounter(v.Category, a, b, metres)
 	if !res.OK {
-		if err := s.touch(ctx, tx, v.ID, "rejected"); err != nil {
-			return nil, err
-		}
-		return nil, s.home(ctx, tx, v)
+		return nil, s.reject(ctx, tx, v)
+	}
+	asking, err := s.askQuestions(ctx, tx, v, a, b, res)
+	if err != nil {
+		return nil, err
 	}
 	// The two agents already spoke on the island. Keep their real exchange.
 	if island {
+		if asking {
+			return nil, s.touch(ctx, tx, v.ID, "waiting_approval")
+		}
+		if res.A.PendingRequired || res.B.PendingRequired {
+			return nil, s.reject(ctx, tx, v)
+		}
+		if err := s.touch(ctx, tx, v.ID, "open"); err != nil {
+			return nil, err
+		}
 		p, err := s.prepare(ctx, tx, v, a, b, res)
 		if err == nil {
 			p.island = true
@@ -311,7 +321,7 @@ func (s *Service) talk(ctx context.Context, tx pgx.Tx, v investigation) (*presen
 	if _, err := tx.Exec(ctx, `UPDATE investigations SET score = $2, checks = $3 WHERE id = $1`, v.ID, res.Score, storedChecks(res)); err != nil {
 		return nil, err
 	}
-	if waiting {
+	if waiting || asking {
 		if err := world.Record(ctx, tx, v.Seeker, world.Event{Kind: world.Waiting, District: district,
 			Refs: world.Refs{Intention: v.SeekerWant, Investigation: &v.ID}, Text: "Waiting for an answer.",
 			Dedupe: "investigation/" + v.ID.String() + "/waiting"}); err != nil {
@@ -319,10 +329,31 @@ func (s *Service) talk(ctx context.Context, tx pgx.Tx, v investigation) (*presen
 		}
 		return nil, s.touch(ctx, tx, v.ID, "waiting_approval")
 	}
+	// Nobody is introduced while an answer that must fit is missing.
+	if res.A.PendingRequired || res.B.PendingRequired {
+		return nil, s.reject(ctx, tx, v)
+	}
 	if err := s.touch(ctx, tx, v.ID, "open"); err != nil {
 		return nil, err
 	}
 	return s.prepare(ctx, tx, v, a, b, res)
+}
+
+// reject ends a check of two people who do not fit. Neither is told why, and the
+// search goes on with somebody else.
+func (s *Service) reject(ctx context.Context, tx pgx.Tx, v investigation) error {
+	if err := s.dropQuestions(ctx, tx, v.ID); err != nil {
+		return err
+	}
+	if err := s.touch(ctx, tx, v.ID, "rejected"); err != nil {
+		return err
+	}
+	if v.SeekerWant != nil {
+		if _, err := s.Jobs.InsertTx(ctx, tx, ExploreArgs{IntentionID: *v.SeekerWant, Background: true}, nil); err != nil {
+			return err
+		}
+	}
+	return s.home(ctx, tx, v)
 }
 
 // introduce states somebody's purpose and the cleared facts that bear on it.
@@ -534,7 +565,7 @@ func (s *Service) settleOne(ctx context.Context, tx pgx.Tx, v investigation, q a
 	var memoryID *uuid.UUID
 	var state string
 	err := tx.QueryRow(ctx, `SELECT id, memory_id, CASE WHEN state IN ('pending', 'approved') AND expires_at <= $4 THEN 'expired' ELSE state END
-		FROM disclosure_requests WHERE investigation_id = $1 AND owner_id = $2 AND question = $3 ORDER BY created_at DESC LIMIT 1`,
+		FROM disclosure_requests WHERE investigation_id = $1 AND owner_id = $2 AND question = $3 AND kind = 'share' ORDER BY created_at DESC LIMIT 1`,
 		v.ID, owner, q.Body, s.Clock()).Scan(&request, &memoryID, &state)
 	switch {
 	case err == nil && state == "pending":
@@ -564,7 +595,7 @@ func (s *Service) settleOne(ctx context.Context, tx pgx.Tx, v investigation, q a
 	// Otherwise the person is asked, in the same way whether their agent knows
 	// nothing, may not say, or needs permission.
 	var pending int
-	if err := tx.QueryRow(ctx, `SELECT count(*) FROM disclosure_requests WHERE investigation_id = $1 AND owner_id = $2 AND state = 'pending'`,
+	if err := tx.QueryRow(ctx, `SELECT count(*) FROM disclosure_requests WHERE investigation_id = $1 AND owner_id = $2 AND kind = 'share' AND state = 'pending'`,
 		v.ID, owner).Scan(&pending); err != nil {
 		return false, err
 	}
@@ -743,6 +774,9 @@ func (s *Service) present(ctx context.Context, id uuid.UUID, p *presentation) er
 			return err
 		}
 		if err := s.touch(ctx, tx, v.ID, "ready"); err != nil {
+			return err
+		}
+		if err := s.dropQuestions(ctx, tx, v.ID); err != nil {
 			return err
 		}
 		x, y := v.Seeker, v.Candidate

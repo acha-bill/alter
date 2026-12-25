@@ -17,15 +17,15 @@ test('five destinations, unread counts and sign out', async ({ page }) => {
   await page.goto(await newestLink(page.request, email))
   await expect(page).toHaveURL(/\/world$/)
   const main = page.getByRole('navigation', { name: 'Main' }).filter({ visible: true })
-  await expect(main.getByRole('link')).toHaveText([/World/, /Agent/, /Discoveries/, /Chats/, /Intentions/])
+  await expect(main.getByRole('link')).toHaveText([/World/, /Agent/, /Discoveries/, /Chats/, /Goals/])
   await expect(main.getByRole('link', { name: 'Discoveries 2 new' })).toBeVisible()
-  for (const name of ['Agent', 'Discoveries', 'Chats', 'Intentions']) {
+  for (const [name, path] of [['Goals', 'intentions'], ['Agent', 'agent'], ['Discoveries', 'discoveries'], ['Chats', 'chats']] as const) {
     await main.getByRole('link', { name }).click()
-    await expect(page).toHaveURL(new RegExp(`/${name.toLowerCase()}$`))
+    await expect(page).toHaveURL(new RegExp(`/${path}$`))
     await expect(main.getByRole('link', { name })).toHaveAttribute('aria-current', 'page')
   }
   await page.goBack()
-  await expect(page).toHaveURL(/\/chats$/)
+  await expect(page).toHaveURL(/\/discoveries$/)
   await expectAccessible(page)
   await page.getByRole('navigation', { name: 'Account' }).filter({ visible: true }).getByRole('link', { name: 'Settings' }).click()
   await page.getByRole('button', { name: 'Sign out' }).click()

@@ -37,7 +37,7 @@ it('ignores retired search priority when displaying and saving an existing inten
   expect(cleanApproach(legacy)).toEqual({ match_questions: [] })
 })
 
-it('uses every answer and keeps follow-up permission independent from the matching criteria', () => {
+it('asks every question and lets the strict choice decide only whether their answer must match', () => {
   const current = open({ category: 'dating', objective: 'A relationship' })
   expect(screen.queryByText(/Playful Sidekick|See all personalities/)).not.toBeInTheDocument()
   expect(screen.getByText(/use every answer/)).toBeInTheDocument()
@@ -54,22 +54,23 @@ it('uses every answer and keeps follow-up permission independent from the matchi
   fireEvent.click(screen.getByRole('checkbox', { name: 'Open to either' }))
   expect(needsReview(current())).toBe(false)
   expect(current()).toMatchObject({ category: 'dating',
-    match_questions: [{ answer: 'Long-term', acceptable: ['Open to either'], required: true, ask: false }] })
-  expect(screen.getByRole('radio', { name: 'Keep private' })).toBeChecked()
-  const original = current().match_questions?.[0]
-  fireEvent.click(screen.getByRole('radio', { name: 'Allow follow-up' }))
-  expect(current().match_questions?.[0]).toEqual({ ...original, ask: true })
+    match_questions: [{ answer: 'Long-term', acceptable: ['Open to either'], required: true, ask: true }] })
+  expect(screen.queryByText(/Keep private|follow-up/i)).toBeNull()
+  expect(screen.getByText(/I’ll ask this before I introduce you/)).toBeVisible()
+  expect(screen.getByText(/I ask either way.*I won’t introduce you/)).toBeVisible()
+  fireEvent.click(screen.getByRole('radio', { name: 'Preferred' }))
+  expect(screen.getByText(/I ask either way.*I can still introduce you/)).toBeVisible()
+  expect(current().match_questions?.[0]).toMatchObject({ required: false, ask: true })
   fireEvent.click(screen.getByRole('button', { name: 'Done with this question' }))
-  expect(screen.getByText('Follow-up allowed')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'What kind of relationship are you looking for?' }))
   fireEvent.click(screen.getByRole('button', { name: 'Edit question' }))
   fireEvent.change(screen.getByRole('textbox', { name: 'Your question' }), { target: { value: 'A different question?' } })
-  expect(current().match_questions?.[0]?.ask).toBe(false)
+  expect(current().match_questions?.[0]?.ask).toBe(true)
   fireEvent.click(screen.getByRole('button', { name: 'Remove question 1' }))
   expect(current().match_questions).toEqual([])
 })
 
-it('accepts a custom answer and independent preferences without opting into follow-ups', () => {
+it('accepts a custom answer and independent preferences', () => {
   const current = open({ category: 'entrepreneurship' })
   fireEvent.click(screen.getByRole('button', { name: 'Which part of the business would you lead?' }))
   fireEvent.click(screen.getByRole('button', { name: 'Write my answer' }))
@@ -79,16 +80,25 @@ it('accepts a custom answer and independent preferences without opting into foll
   fireEvent.click(screen.getByRole('button', { name: 'Done with this question' }))
   expect(screen.getByText('Your answer · Design')).toBeInTheDocument()
   expect(screen.getByText('Preferred · Sales or Engineering')).toBeInTheDocument()
-  expect(screen.getByText('No follow-up')).toBeInTheDocument()
-  expect(current().match_questions?.[0]).toMatchObject({ answer: 'Design', acceptable: ['Sales', 'Engineering'], required: false, ask: false })
+  expect(current().match_questions?.[0]).toMatchObject({ answer: 'Design', acceptable: ['Sales', 'Engineering'], required: false, ask: true })
 })
 
-it('explains a missing required answer on a private custom question', () => {
+it('keeps a question private that was saved that way, until the member has it asked', () => {
+  const current = open({ category: 'sports', match_questions: [{ question: 'Do you smoke?', answer: 'No', acceptable: ['No'], required: true, ask: false }] })
+  expect(screen.getByText('Kept private. I don’t ask this one.')).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Do you smoke?' }))
+  expect(cleanApproach(current()).match_questions[0]?.ask).toBe(false)
+  fireEvent.click(screen.getByRole('button', { name: 'Ask their agent from now on' }))
+  expect(cleanApproach(current()).match_questions[0]?.ask).toBe(true)
+  expect(screen.queryByRole('button', { name: 'Ask their agent from now on' })).toBeNull()
+})
+
+it('explains a missing required answer on a custom question', () => {
   const current = open({ category: 'sports' })
   fireEvent.click(screen.getByRole('button', { name: 'Write a question' }))
   fireEvent.change(screen.getByRole('textbox', { name: 'Your question' }), { target: { value: 'What position do you play?' } })
   fireEvent.click(screen.getByRole('radio', { name: 'Required' }))
-  expect(screen.getByText(/Without an answer that fits/)).toBeInTheDocument()
+  expect(screen.getByText(/or they skip it, I won’t introduce you/)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Done with this question' })).toBeDisabled()
   fireEvent.change(screen.getByRole('textbox', { name: 'Answers you’d accept' }), { target: { value: 'Goalkeeper' } })
   expect(screen.getByRole('button', { name: 'Done with this question' })).toBeDisabled()
@@ -97,7 +107,7 @@ it('explains a missing required answer on a private custom question', () => {
   fireEvent.change(own, { target: { value: 'Forward' } })
   fireEvent.click(screen.getByRole('button', { name: 'Done with this question' }))
   expect(screen.getByText('Required · Goalkeeper')).toBeInTheDocument()
-  expect(current().match_questions?.[0]).toMatchObject({ answer: 'Forward', acceptable: ['Goalkeeper'], required: true, ask: false })
+  expect(current().match_questions?.[0]).toMatchObject({ answer: 'Forward', acceptable: ['Goalkeeper'], required: true, ask: true })
 })
 
 it('keeps suggested questions optional and passes only category and objective to suggestions', async () => {
@@ -147,14 +157,13 @@ it('makes any answer an explicit alternative to specific answers and removes obs
   fireEvent.click(screen.getByRole('button', { name: 'Competitive' }))
   fireEvent.click(screen.getByRole('checkbox', { name: 'Casual' }))
   fireEvent.click(screen.getByRole('radio', { name: 'Required' }))
-  fireEvent.click(screen.getByRole('radio', { name: 'Allow follow-up' }))
   fireEvent.click(any())
   expect(any()).toBeChecked()
   expect(screen.queryByRole('radio', { name: 'Required' })).toBeNull()
-  expect(screen.queryByRole('radio', { name: 'Allow follow-up' })).toBeNull()
+  expect(screen.getByText('I still ask. Their answer won’t rule anyone out.')).toBeVisible()
   expect(screen.getByRole('checkbox', { name: 'Casual' })).not.toBeChecked()
   expect(cleanApproach(current()).match_questions[0]).toMatchObject({
-    answer: 'Competitive', acceptable: [], accept_any: true, required: false, ask: false,
+    answer: 'Competitive', acceptable: [], accept_any: true, required: false, ask: true,
   })
   expect(done()).toBeEnabled()
   fireEvent.click(any())
@@ -169,7 +178,7 @@ it('makes any answer an explicit alternative to specific answers and removes obs
 
 it('does not confuse one private response with a choice to accept everyone', () => {
   const question = {
-    ...newQuestion('What pace of play do you enjoy?'), answer: 'Casual', answer_only: true,
+    ...newQuestion('What pace of play do you enjoy?'), answer: 'Casual', ask: false, answer_only: true,
   }
   const current = open({ category: 'sports', match_questions: [question] })
   expect(needsReview(current())).toBe(false)

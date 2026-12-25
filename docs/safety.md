@@ -28,6 +28,8 @@ Agents must operate within explicit permissions.
 | Evaluate compatibility | Allowed |
 | Exchange approved information | Allowed |
 | Request clarification | Allowed |
+| Ask a match question on a personal topic | Allowed. Answered in private, optional, and never shown to the person who asked |
+| Ask for contact details, passwords or payments | Prohibited |
 | Reveal private memory | Prohibited |
 | Share information marked ask-first | Requires approval |
 | Introduce humans directly | Requires mutual consent |
@@ -40,7 +42,7 @@ Agents must operate within explicit permissions.
 
 The platform should avoid exposing precise home addresses, workplace locations or continuous physical positions through ordinary discovery.
 
-Geographical matching may use approximate areas and distance bands.
+Geographical matching may use approximate areas and distance bands. When one of two people chose a province or country, show no distance band and never imply that the distance is known.
 
 Exact meeting details should be disclosed only when participants choose to share them.
 

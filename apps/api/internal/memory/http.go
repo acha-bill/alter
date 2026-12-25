@@ -83,7 +83,7 @@ func origin(m Memory, at, now time.Time) string {
 	text := map[string]string{
 		FromOnboarding: "You told your agent this while setting up",
 		FromChat:       "You said this in chat",
-		FromIntention:  "You said this in an intention",
+		FromIntention:  "You said this in a goal",
 		FromFeedback:   "You said this in feedback",
 		FromManual:     "You added this",
 	}[m.Source]
@@ -91,7 +91,7 @@ func origin(m Memory, at, now time.Time) string {
 		text = map[string]string{
 			FromOnboarding: "Your agent worked this out from your answers while setting up",
 			FromChat:       "Your agent worked this out from your chat",
-			FromIntention:  "Your agent worked this out from an intention",
+			FromIntention:  "Your agent worked this out from a goal",
 			FromFeedback:   "Your agent worked this out from your feedback",
 			FromManual:     "Your agent worked this out",
 		}[m.Source]
@@ -336,7 +336,7 @@ func (s *Service) saveDisclosure(ctx context.Context, r *http.Request) (any, err
 	seen := map[[2]string]bool{}
 	for _, o := range in.Overrides {
 		if _, ok := c.Category(o.IntentionCategory); !ok {
-			return nil, httpx.Invalid("Choose one of the listed intention categories.")
+			return nil, httpx.Invalid("Choose one of the listed goal categories.")
 		}
 		if _, ok := kinds[o.MemoryCategory]; !ok {
 			return nil, errCategory
@@ -388,7 +388,7 @@ func (s *Service) preview(ctx context.Context, r *http.Request) (any, error) {
 	}
 	category := r.URL.Query().Get("category")
 	if _, ok := c.Category(category); !ok {
-		return nil, httpx.Invalid("Choose one of the listed intention categories.")
+		return nil, httpx.Invalid("Choose one of the listed goal categories.")
 	}
 	me := auth.Profile(ctx)
 	overrides, err := overridesFor(ctx, s.DB, me.ID, category)

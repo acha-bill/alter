@@ -168,8 +168,10 @@ func (s *Service) check(ctx context.Context, i *Intention) error {
 		return err
 	}
 	for _, q := range i.MatchQuestions {
-		if q.Ask && !llm.AllowedTurnQuestion(q.Question, i.Category == "dating") {
-			return httpx.Invalid("This question cannot be raised in conversation. Reword it or keep it for private matching.")
+		if q.Ask {
+			if why := llm.QuestionProblem(q.Question, i.Category == "dating"); why != "" {
+				return httpx.Invalid(why)
+			}
 		}
 	}
 	if n := utf8.RuneCountInString(i.Objective); n == 0 || n > 200 {
@@ -281,7 +283,6 @@ func checkSelections(qs, saved []match.Question) error {
 			if q.Required || len(q.Acceptable) != 0 {
 				return httpx.Invalid("Choose specific answers or accept any answer. A required question needs specific answers.")
 			}
-			q.Ask = false
 		} else if len(q.Acceptable) == 0 {
 			return httpx.Invalid("Choose at least one answer you’d accept or select “Any answer is fine”.")
 		}
@@ -291,7 +292,7 @@ func checkSelections(qs, saved []match.Question) error {
 
 func checkQuestions(qs []match.Question) error {
 	if len(qs) > 8 {
-		return httpx.Invalid("Use up to 8 matching questions for this intention.")
+		return httpx.Invalid("Use up to 8 matching questions for this goal.")
 	}
 	seen := make(map[string]bool)
 	for i := range qs {
@@ -395,7 +396,7 @@ func (s *Service) insert(ctx context.Context, tx pgx.Tx, me uuid.UUID, i Intenti
 		return i, err
 	}
 	if open >= maxOpen {
-		return i, httpx.Conflict("too_many_drafts", "You have a lot of unfinished intentions. Cancel one you no longer need first.")
+		return i, httpx.Conflict("too_many_drafts", "You have a lot of unfinished goals. Cancel one you no longer need first.")
 	}
 	if i.ExpiresAt != nil && !i.ExpiresAt.After(s.Clock()) {
 		return i, httpx.Invalid("Choose an end date in the future.")
@@ -538,7 +539,7 @@ func (s *Service) update(ctx context.Context, r *http.Request) (any, error) {
 			return err
 		}
 		if final(i.Status) {
-			return httpx.Conflict("intention_ended", "This intention has ended. Create a new one instead.")
+			return httpx.Conflict("intention_ended", "This goal has ended. Create a new one instead.")
 		}
 		// A retired field alone must not restart a running search.
 		in.LegacyPriority = nil
@@ -558,7 +559,7 @@ func (s *Service) update(ctx context.Context, r *http.Request) (any, error) {
 		}
 		if i.Status != "draft" {
 			if i.Category != before {
-				return httpx.Conflict("category_fixed", "The kind can't change once your agent has started. Create a new intention instead.")
+				return httpx.Conflict("category_fixed", "The kind can't change once your agent has started. Create a new goal instead.")
 			}
 			if err := s.ready(ctx, tx, me, i); err != nil {
 				return err
@@ -739,7 +740,7 @@ func (s *Service) Change(ctx context.Context, tx pgx.Tx, me, id uuid.UUID, actio
 func conflictText(status, action string) string {
 	switch {
 	case final(status):
-		return "This intention has ended. Create a new one instead."
+		return "This goal has ended. Create a new one instead."
 	case status == "draft":
 		return "This is still a draft. Start it first."
 	case status == "active" && (action == Activate || action == Resume):
@@ -747,7 +748,7 @@ func conflictText(status, action string) string {
 	case action == Activate:
 		return "This was started before. Resume it instead."
 	}
-	return "This intention is already paused."
+	return "This goal is already paused."
 }
 
 func (s *Service) expire(ctx context.Context) error {

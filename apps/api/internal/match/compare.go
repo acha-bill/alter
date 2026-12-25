@@ -42,8 +42,17 @@ func (t *tally) score() float64 {
 var needsTopic = map[string]bool{"sports": true, "fitness": true, "learning": true, "creative_collaboration": true, "travel": true,
 	"mentorship": true, "professional_networking": true, "shared_activities": true}
 
-// Compare scores a and b for one category. metres is nil when either place is
-// unknown. a is the one whose agent is searching.
+// overlaps reports whether one side chose a province or country that includes the
+// other's place. It follows areas_overlap in the database.
+func overlaps(a, b Side) bool {
+	includes := func(x, y Side) bool {
+		return x.Wide && x.Place != "" && (y.Place == x.Place || strings.HasSuffix(y.Place, ", "+x.Place))
+	}
+	return includes(a, b) || includes(b, a)
+}
+
+// Compare scores a and b for one category. metres is nil unless both chose a city.
+// a is the one whose agent is searching.
 func (m *Matcher) Compare(category string, a, b Side, metres *float64) Result {
 	r := m.CompareForEncounter(category, a, b, metres)
 	if r.OK && (r.A.PendingRequired || r.B.PendingRequired) {
@@ -52,8 +61,8 @@ func (m *Matcher) Compare(category string, a, b Side, metres *float64) Result {
 	return r
 }
 
-// CompareForEncounter can identify a useful question even when a required
-// answer is missing. A caller must use Compare again before an introduction.
+// CompareForEncounter also accepts a pair who only have questions left to ask each
+// other. A caller must use Compare again before an introduction.
 func (m *Matcher) CompareForEncounter(category string, a, b Side, metres *float64) Result {
 	r := Result{}
 	reject := func(why string) Result { r.OK, r.Why = false, why; return r }
@@ -116,8 +125,11 @@ func (m *Matcher) CompareForEncounter(category string, a, b Side, metres *float6
 	if why := m.conditions(b, a, &r.B, &tb, "candidate"); why != "" {
 		return reject(why)
 	}
-	if !compareQuestions(a.Want, b.Want, &r.A, &ta) || !compareQuestions(b.Want, a.Want, &r.B, &tb) {
-		return reject("incompatible_answers")
+	if why := compareQuestions(a.Want, b, &r.A, &ta); why != "" {
+		return reject(why)
+	}
+	if why := compareQuestions(b.Want, a, &r.B, &tb); why != "" {
+		return reject(why)
 	}
 
 	// Time
@@ -171,6 +183,19 @@ func (m *Matcher) CompareForEncounter(category string, a, b Side, metres *float6
 			both(0.12, Unknown)
 		default:
 			return reject("distance")
+		}
+	case overlaps(a, b):
+		share("distance", "In an area that includes you both", Met)
+		// Somebody who chose a city still does not know how far away the other one is.
+		for _, x := range []struct {
+			side Side
+			t    *tally
+		}{{a, &ta}, {b, &tb}} {
+			if x.side.Wide {
+				x.t.add(0.12, Met)
+			} else {
+				x.t.add(0.12, Unknown)
+			}
 		}
 	case remote:
 		share("distance", "Both happy to talk online", Met)

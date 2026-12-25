@@ -25,14 +25,19 @@ const (
 type Candidate struct {
 	ID     uuid.UUID
 	WantID *uuid.UUID // nil when they did not ask for this category
-	Metres *float64
+	Metres *float64   // nil unless both chose a city
 }
+
+// overlap is true when one of them chose a province or country that includes the
+// other's place. There is no distance to measure then.
+const overlap = `areas_overlap(p.area_label, p.wide_area, s.area_label, s.wide_area)`
 
 // eligible is every rule that needs no judgement, for a candidate p, their agent
 // ag and controls dc, and the searching member s with controls sc. Parameters:
 // @me, @category, @topics, @now, @only.
 //
-// Nobody has more than five unanswered introductions waiting, however popular.
+// Nobody has more than five unanswered introductions waiting, or match questions from
+// more than five people, however popular.
 //
 // Plan is absent on purpose. So is any memory text: the one use of memories below
 // is a yes or no on the topic key of facts the owner lets agents use, and nothing
@@ -58,7 +63,8 @@ const eligible = `
 	AND p.id NOT IN (
 		SELECT CASE WHEN c.a_id = @me THEN c.b_id ELSE c.a_id END FROM connections c WHERE c.a_id = @me OR c.b_id = @me)
 	AND NOT is_blocked(@me, p.id)
-	AND (SELECT count(*) FROM discoveries d WHERE d.profile_id = p.id AND d.direction = 'incoming' AND d.status IN ('new', 'seen')) < 5`
+	AND (SELECT count(*) FROM discoveries d WHERE d.profile_id = p.id AND d.direction = 'incoming' AND d.status IN ('new', 'seen')) < 5
+	AND (SELECT count(DISTINCT r.investigation_id) FROM disclosure_requests r WHERE r.owner_id = p.id AND r.kind = 'match' AND r.state = 'pending') < 5`
 
 const people = `
 	FROM profiles s LEFT JOIN discovery_controls sc ON sc.profile_id = s.id, `
@@ -84,7 +90,7 @@ const counterparts = `SELECT p.id, i.id AS want_id, ST_Distance(p.location, s.lo
 	  AND (@category IN ('mentorship', 'learning', 'travel', 'creative_collaboration', 'entrepreneurship', 'professional_networking')
 	       OR @level IN ('', 'any') OR i.level IS NULL OR i.level IN ('any', @level))
 	  AND (@category = 'travel' OR (@remote AND i.remote_ok)
-	       OR ST_DWithin(p.location, s.location, LEAST(@km, i.max_distance_km) * 1000.0))
+	       OR ST_DWithin(p.location, s.location, LEAST(@km, i.max_distance_km) * 1000.0) OR ` + overlap + `)
 	  AND ` + languages + ` AND ` + eligible + `
 	ORDER BY cardinality(ARRAY(SELECT unnest(i.topics) INTERSECT SELECT unnest(@topics::text[]))) DESC,
 	         ST_Distance(p.location, s.location) NULLS LAST, i.id
@@ -98,7 +104,8 @@ const openTo = `SELECT p.id, NULL::uuid, ST_Distance(p.location, s.location) AS 
 	  AND COALESCE(dc.serendipity_enabled, true) AND ag.autonomy <> 'selective'
 	  AND (COALESCE(dc.serendipity_categories, '{}') = '{}' OR @category = ANY (dc.serendipity_categories))
 	  AND NOT EXISTS (SELECT 1 FROM intentions i WHERE i.profile_id = p.id AND i.category = @category AND i.status = 'active')
-	  AND ((@remote AND p.location IS NULL) OR ST_DWithin(p.location, s.location, LEAST(@km, COALESCE(dc.max_distance_km, 25)) * 1000.0))
+	  AND ((@remote AND p.location IS NULL) OR ST_DWithin(p.location, s.location, LEAST(@km, COALESCE(dc.max_distance_km, 25)) * 1000.0)
+	       OR ` + overlap + `)
 	  AND ` + knownTopic + ` AND ` + languages + ` AND ` + eligible + `
 	ORDER BY metres NULLS LAST, p.id LIMIT @limit`
 
@@ -159,10 +166,13 @@ type Wander struct {
 }
 
 var wanderable = `WITH near AS (
-	SELECT p.id, p.languages, p.location, s.location AS mine FROM profiles s, profiles p
+	SELECT p.id, ST_Distance(p.location, s.location) AS metres FROM profiles s, profiles p
 	WHERE s.id = @me AND ST_DWithin(p.location, s.location, @km * 1000.0) AND (p.languages = '{}' OR s.languages = '{}' OR p.languages && s.languages)
+	UNION ALL
+	SELECT p.id, NULL FROM profiles s, profiles p
+	WHERE s.id = @me AND ` + overlap + ` AND (p.languages = '{}' OR s.languages = '{}' OR p.languages && s.languages)
 ), found AS (
-	SELECT n.id, i.id AS want_id, i.category, ST_Distance(n.location, n.mine) AS metres,
+	SELECT n.id, i.id AS want_id, i.category, n.metres,
 	       cardinality(ARRAY(SELECT unnest(i.topics) INTERSECT SELECT unnest(@topics::text[]))) AS shared
 	FROM near n JOIN intentions i ON i.profile_id = n.id
 	WHERE i.status = 'active' AND (i.expires_at IS NULL OR i.expires_at > @now) AND i.topics && @topics::text[]
@@ -170,14 +180,14 @@ var wanderable = `WITH near AS (
 	  AND NOT EXISTS (SELECT 1 FROM intentions mine WHERE mine.profile_id=@me AND mine.category=i.category
 	      AND mine.status='active' AND (mine.expires_at IS NULL OR mine.expires_at>@now))
 	  AND NOT i.category = ANY (@sensitive::text[]) AND (cardinality(@allowed::text[]) = 0 OR i.category = ANY (@allowed::text[]))
-	  AND ST_Distance(n.location, n.mine) <= i.max_distance_km * 1000.0
+	  AND (n.metres IS NULL OR n.metres <= i.max_distance_km * 1000.0)
 	UNION ALL
-	SELECT n.id, NULL, '', ST_Distance(n.location, n.mine), k.shared FROM near n
+	SELECT n.id, NULL, '', n.metres, k.shared FROM near n
 	JOIN agents x ON x.profile_id = n.id LEFT JOIN discovery_controls c ON c.profile_id = n.id
 	JOIN LATERAL (SELECT count(DISTINCT split_part(m.key, '.', 2))::int AS shared FROM memories m WHERE m.profile_id = n.id
 		AND m.visibility = 'shareable' AND split_part(m.key, '.', 2) = ANY (@topics::text[])) k ON k.shared >= 2
 	WHERE COALESCE(c.serendipity_enabled, true) AND x.autonomy <> 'selective'
-	  AND ST_Distance(n.location, n.mine) <= COALESCE(c.max_distance_km, 25) * 1000.0
+	  AND (n.metres IS NULL OR n.metres <= COALESCE(c.max_distance_km, 25) * 1000.0)
 )
 SELECT f.id, f.want_id, f.metres, f.category FROM found f JOIN profiles p ON p.id = f.id JOIN agents ag ON ag.profile_id = p.id
 	LEFT JOIN discovery_controls dc ON dc.profile_id = p.id,
@@ -192,6 +202,7 @@ var wanderEligible = strings.NewReplacer("@category", "f.category").Replace(elig
 type Why struct {
 	Same, Far, Busy, Level int
 	NoPlace                bool
+	Area                   string // the member's own province or country, if they chose one
 }
 
 // Obstacles looks at everyone with an active intention in the category and on the
@@ -200,15 +211,16 @@ func Obstacles(ctx context.Context, q db.Querier, w Want, now time.Time) (Why, e
 	var y Why
 	err := q.QueryRow(ctx, `
 		SELECT count(*), count(*) FILTER (WHERE far), count(*) FILTER (WHERE busy), count(*) FILTER (WHERE lvl),
-		       (SELECT location IS NULL FROM profiles WHERE id = @me)
-		FROM (SELECT NOT (@remote AND i.remote_ok) AND NOT COALESCE(ST_DWithin(p.location, s.location, @km * 1000.0), false) AS far,
+		       (SELECT location IS NULL AND wide_area IS NOT TRUE FROM profiles WHERE id = @me),
+		       (SELECT CASE WHEN wide_area THEN area_label ELSE '' END FROM profiles WHERE id = @me)
+		FROM (SELECT NOT (@remote AND i.remote_ok) AND NOT COALESCE(ST_DWithin(p.location, s.location, @km * 1000.0) OR `+overlap+`, false) AS far,
 		       NOT (i.availability = '{}' OR cardinality(@slots::text[]) = 0 OR i.availability && @slots::text[]) AS busy,
 		       NOT (@level IN ('', 'any') OR i.level IS NULL OR i.level IN ('any', @level)) AS lvl`+people+`
 		      intentions i JOIN profiles p ON p.id = i.profile_id JOIN agents ag ON ag.profile_id = p.id
 		      LEFT JOIN discovery_controls dc ON dc.profile_id = p.id
 		      WHERE s.id = @me AND i.category = @category AND i.status = 'active' AND NOT i.topics && @excluded::text[]
 		        AND (i.topics && @topics::text[] OR cardinality(@topics::text[]) = 0) AND `+eligible+` LIMIT @limit) x`,
-		args(w, now, nil, 500)).Scan(&y.Same, &y.Far, &y.Busy, &y.Level, &y.NoPlace)
+		args(w, now, nil, 500)).Scan(&y.Same, &y.Far, &y.Busy, &y.Level, &y.NoPlace, &y.Area)
 	return y, err
 }
 

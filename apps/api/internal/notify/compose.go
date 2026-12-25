@@ -37,7 +37,7 @@ func (s *Service) composeWelcome(r recipient) (Email, error) {
 		Heading: "Welcome to your World",
 		Intro:   "Maybe you’d like a friend for Sunday coffee or a co-founder for your next project. Your agent can start the conversation for you.",
 		Items: []emailItem{
-			{Title: "Set or refine your intent", Body: "An intent tells your agent who you’d like to meet and what matters to you."},
+			{Title: "Set or refine your goal", Body: "A goal tells your agent who you’d like to meet and what matters to you."},
 			{Title: "Let your agent say hi", Body: "Once you start a search, your agent talks to other agents and suggests introductions based on what you have in common."},
 			{Title: "Choose who to meet", Body: "A private chat opens only if you both say yes."},
 		},

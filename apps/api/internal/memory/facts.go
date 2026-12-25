@@ -190,7 +190,8 @@ type askedFact struct {
 }
 
 // requestsFor returns the decisions about the owner's memories, and approved
-// answers the owner typed because no memory existed.
+// answers the owner typed because no memory existed. An answer to a match question
+// is never a fact: nothing may tell it to the other side.
 func requestsFor(ctx context.Context, q db.Querier, owner, recipient, investigation uuid.UUID, now time.Time) (map[uuid.UUID]askedFact, []Fact, error) {
 	if investigation == uuid.Nil {
 		return nil, nil, nil
@@ -198,7 +199,7 @@ func requestsFor(ctx context.Context, q db.Querier, owner, recipient, investigat
 	rows, err := q.Query(ctx, `
 		SELECT id, memory_id, answer,
 		       CASE WHEN state IN ('pending', 'approved') AND expires_at <= $4 THEN 'expired' ELSE state END
-		FROM disclosure_requests WHERE owner_id = $1 AND recipient_id = $2 AND investigation_id = $3
+		FROM disclosure_requests WHERE owner_id = $1 AND recipient_id = $2 AND investigation_id = $3 AND kind = 'share'
 		ORDER BY created_at, id FOR SHARE`, owner, recipient, investigation, now)
 	if err != nil {
 		return nil, nil, err
@@ -234,7 +235,7 @@ const DisclosureStillAllowedSQL = `NOT EXISTS (
 	LEFT JOIN disclosure_requests r ON r.investigation_id = h.id
 		AND r.owner_id = t.sender_id AND r.recipient_id = CASE WHEN t.sender_id = h.seeker_id
 			THEN h.candidate_id ELSE h.seeker_id END
-		AND COALESCE(r.memory_id, r.id) = f.id AND r.state = 'approved'
+		AND COALESCE(r.memory_id, r.id) = f.id AND r.state = 'approved' AND r.kind = 'share'
 		AND r.decided_at <= t.created_at AND r.expires_at > $2
 	WHERE (
 		(x.updated_at <= t.created_at AND x.visibility <> 'restricted'

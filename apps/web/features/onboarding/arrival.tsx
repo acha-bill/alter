@@ -12,6 +12,7 @@ import { keys } from '@/lib/api/keys'
 import { useSession } from '@/lib/auth/session'
 import { deviceStatus, enablePush, notificationPromptKey } from '@/lib/push'
 import type { Started } from './intention'
+import { districtName } from './plan'
 
 /** Mounted only after the server has accepted the final onboarding step. */
 function EnableNotifications({ member }: { member: string }) {
@@ -82,7 +83,7 @@ export function Arrival({ started, catalog }: { started: Started; catalog: Catal
   }, [])
   const home = art?.world?.districts?.home ?? { x: 0.5, y: 0.5 }
   const district = catalog.districts.find(({ id }) => id === started.district)
-  const place = district && district.id !== 'home' ? district.name.replace(/^The /, 'the ') : 'the island'
+  const place = district && district.id !== 'home' ? districtName(district.name) : 'the island'
   const name = agent?.name ?? 'Your agent'
   return (
     <main className="relative isolate flex min-h-dvh flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center">
@@ -97,7 +98,7 @@ export function Arrival({ started, catalog }: { started: Started; catalog: Catal
       </div>
       <div className="mx-auto w-full max-w-xl animate-sheet rounded-t-xl bg-cream px-5 pt-7 pb-8 shadow-lift sm:px-8 lg:mx-0 lg:w-[92%] lg:rounded-xl lg:p-9">
         <h1 ref={heading} tabIndex={-1} className="display text-[2.125rem] outline-none sm:text-[2.75rem]">{name} {started.objective ? 'is out in the World' : 'is ready'}</h1>
-        <p className="mt-3 text-[1.1875rem] leading-snug">{started.objective ? `I’m starting at ${place}. I’ll let you know when I find someone you might like to meet.` : 'Set your first intent whenever you’re ready. I’ll let you know when I find someone you might like to meet.'}</p>
+        <p className="mt-3 text-[1.1875rem] leading-snug">{started.objective ? `I’m starting at ${place}. I’ll let you know when I find someone you might like to meet.` : 'Set your first goal whenever you’re ready. I’ll let you know when I find someone you might like to meet.'}</p>
         {session && <EnableNotifications key={session.user.id} member={session.user.id} />}
       </div>
     </main>

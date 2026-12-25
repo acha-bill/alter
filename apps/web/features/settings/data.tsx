@@ -22,7 +22,7 @@ export function Data() {
         <ul className="list-disc space-y-1.5 pl-5 marker:text-clay-400">
           <li>Your profile, settings and personality result</li>
           <li>Your agent, its memories and what you wrote to it</li>
-          <li>Your intentions, introductions, plans and groups</li>
+          <li>Your goals, introductions, plans and groups</li>
           <li>The messages you wrote</li>
         </ul>
         <p className="text-bark">Other people appear by first name only. What they wrote is theirs, so it is left out, and so are reports about you.</p>

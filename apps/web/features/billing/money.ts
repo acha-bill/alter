@@ -12,7 +12,7 @@ export const usageLine = ({ used, limit }: Allowance) => (limit === null ? `${us
 
 /** Every difference between the plans, and nothing that is not built. The numbers match the API's limits. */
 export const comparison = [
-  { what: 'Active intentions', free: '1', premium: '10' },
+  { what: 'Active goals', free: '1', premium: '10' },
   { what: 'Messages to your agent, a month', free: '100', premium: '3,000' },
   { what: 'Introductions', free: 'No limit', premium: 'No limit' },
   { what: 'Follow-up questions your agent asks for you, a month', free: '10', premium: '300' },

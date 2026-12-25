@@ -48,7 +48,7 @@ function Plans({ billing, returned }: { billing: Billing; returned: string | nul
   const date = billing.renews_at && longDay(new Date(billing.renews_at), now)
   const cost = `${price(billing.price.amount, billing.price.currency)} a month`
   const usage: [string, Schemas['Allowance']][] = [
-    ['Active intentions', billing.usage.intentions],
+    ['Active goals', billing.usage.intentions],
     ['Messages to your agent', billing.usage.messages],
     ['Follow-up questions', billing.usage.investigations],
   ]
@@ -84,7 +84,7 @@ function Plans({ billing, returned }: { billing: Billing; returned: string | nul
             </li>
           ))}
         </ul>
-        {resets && <p className="mt-3 text-[0.9375rem] text-bark">Monthly numbers start again on {longDay(new Date(resets), now)}. Active intentions count the ones running now.</p>}
+        {resets && <p className="mt-3 text-[0.9375rem] text-bark">Monthly numbers start again on {longDay(new Date(resets), now)}. Active goals count the ones running now.</p>}
       </section>
 
       {(canUpgrade || premium) && (

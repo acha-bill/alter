@@ -1,11 +1,13 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button, ConfirmAction, EmptyState, ErrorState, Loading, Skeleton, TextArea } from '@/components'
 import type { Agent } from '@/features/agent/data'
 import { SaveProblem } from '@/features/agent/look-panels'
 import { PersonName, PersonPicture } from '@/features/connections/person'
+import { AnswerField } from '@/features/intentions/answer-field'
+import { answersFor } from '@/features/intentions/approach'
 import { api, call, type Schemas } from '@/lib/api/client'
 import { errorMessage, isApiError } from '@/lib/api/errors'
 import { keys } from '@/lib/api/keys'
@@ -19,25 +21,33 @@ const outcomes = { pending: '', approved: 'You said yes', denied: 'You said no',
 
 export function RequestsPanel({ agent }: { agent: Agent }) {
   const requests = useRequests()
+  const panel = useRef<HTMLDivElement>(null)
+  // The card that was just answered goes away and takes the focus with it, so the list gets it.
+  const open = requests.data?.items.filter(({ state }) => state === 'pending').length ?? 0
+  const before = useRef(open)
+  useEffect(() => {
+    if (open < before.current && (!document.activeElement || document.activeElement === document.body)) panel.current?.focus()
+    before.current = open
+  }, [open])
   if (requests.isError && !requests.data) return <ErrorState title="Your requests did not load" error={requests.error} onRetry={() => void requests.refetch()} />
   if (!requests.data) return <Loading label="Loading requests" className="mx-auto max-w-2xl px-5 sm:px-8"><Skeleton className="h-72" /></Loading>
   const waiting = requests.data.items.filter(({ state }) => state === 'pending')
   const settled = requests.data.items.filter(({ state }) => state !== 'pending')
   return (
-    <div className="mx-auto max-w-2xl px-5 pb-10 sm:px-8">
+    <div ref={panel} tabIndex={-1} role="group" aria-label="Requests" className="mx-auto max-w-2xl scroll-mt-24 px-5 pb-10 outline-none sm:px-8">
       {waiting.length ? (
         <>
           <h2 className="display text-[1.75rem]">Waiting for your answer</h2>
-          <p className="mt-1.5 mb-5 text-bark">You marked these “Ask me first”. Nothing is shared unless you say yes.</p>
-          <ul className="space-y-5">{waiting.map((request) => <Pending key={request.id} request={request} agent={agent} />)}</ul>
+          <p className="mt-1.5 mb-5 text-bark">{waiting.every(({ kind }) => kind === 'match') ? 'Other agents would like to know this before an introduction. You can skip any question.' : 'Nothing is shared unless you say yes.'}</p>
+          <ul className="space-y-5">{waiting.map((request) => request.kind === 'match' ? <MatchQuestion key={request.id} request={request} agent={agent} /> : <Pending key={request.id} request={request} agent={agent} />)}</ul>
         </>
       ) : (
-        <EmptyState title="Nothing needs your answer">When another agent asks about something you marked “Ask me first”, it appears here with exactly what would be shared, and with whom.</EmptyState>
+        <EmptyState title="Nothing needs your answer">When another agent has a question for you, it appears here. You choose whether to answer.</EmptyState>
       )}
       {settled.length > 0 && (
         <section className="mt-11">
           <h2 className="display text-[1.5rem]">Answered before</h2>
-          <ul className="mt-3 divide-y divide-dashed divide-ink/20">{settled.map((request) => <Settled key={request.id} request={request} />)}</ul>
+          <ul className="mt-3 divide-y divide-dashed divide-ink/20">{settled.map((request) => request.kind === 'match' ? <SettledMatch key={request.id} request={request} /> : <Settled key={request.id} request={request} />)}</ul>
         </section>
       )}
     </div>
@@ -82,6 +92,49 @@ function Pending({ request, agent }: { request: Request; agent: Agent }) {
         </div>
         <p className="text-[0.9375rem] leading-snug text-bark">If you say no, {theirs} hears only that you would rather not say.</p>
       </div>
+    </li>
+  )
+}
+
+/** A question from someone's goal. The answer is only compared, so the words say that nobody else reads it. */
+function MatchQuestion({ request, agent }: { request: Request; agent: Agent }) {
+  const { recipient, question } = request
+  const [answer, setAnswer] = useState('')
+  const decide = useDecision(request.id)
+  const name = recipient.first_name
+  return (
+    <li className="space-y-4 rounded-lg bg-paper p-5 shadow-lift ring-1 ring-ink/8 sm:p-6">
+      <div className="flex items-center gap-3.5">
+        <PersonPicture person={recipient} size={56} />
+        <div className="min-w-0 leading-snug"><PersonName person={recipient} /><p className="text-bark">{name}’s agent asks {agent.name}</p></div>
+      </div>
+      <AnswerField legend={question} options={answersFor(question)} value={answer} onChange={setAnswer}
+        hint={`${name} doesn’t see your answer. I use it to check who fits you in goals of this kind, for 30 days or until you take it back.`} />
+      {decide.error && <SaveProblem message={errorMessage(decide.error)} />}
+      <div className="flex flex-wrap gap-2.5">
+        <Button disabled={!answer.trim()} busy={decide.isPending && decide.variables.decision === 'approve'} busyLabel="Saving" onClick={() => decide.mutate({ decision: 'approve', answer: answer.trim() })}>Save private answer</Button>
+        <Button variant="secondary" busy={decide.isPending && decide.variables.decision === 'deny'} busyLabel="Saving" onClick={() => decide.mutate({ decision: 'deny' })}>Skip this question</Button>
+      </div>
+      <p className="text-[0.9375rem] leading-snug text-bark">If you skip it, {name} isn’t told. I may not be able to introduce you to each other.</p>
+    </li>
+  )
+}
+
+function SettledMatch({ request }: { request: Request }) {
+  const { fact, question, recipient, state } = request
+  const decide = useDecision(request.id)
+  return (
+    <li className="py-4 leading-snug">
+      <p className="font-bold">{question}</p>
+      <p className="mt-1 text-bark">{recipient.first_name}’s agent. {state === 'approved' ? `You answered “${fact}”. ${recipient.first_name} doesn’t see it.`
+        : state === 'denied' ? 'You skipped this question.'
+          : !fact ? 'Your answer is no longer needed.' : state === 'revoked' ? 'You took your answer back.' : 'Your answer ran out, so I no longer use it.'}</p>
+      {state === 'approved' && <div className="mt-3">
+        <ConfirmAction trigger={(open) => <Button variant="secondary" onClick={open}>Take back my answer</Button>}
+          title="Take back your answer?" consequence="I stop using it to check who fits you. Introductions you already have stay as they are."
+          confirmLabel="Take it back" cancelLabel="Leave it"
+          onConfirm={async () => { await decide.mutateAsync({ decision: 'revoke' }) }} />
+      </div>}
     </li>
   )
 }

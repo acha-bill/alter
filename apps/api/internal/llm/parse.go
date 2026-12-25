@@ -42,6 +42,7 @@ type parse struct {
 	romance   bool
 	perhapsRo bool
 	fallback  string
+	project   bool // they want to make something with the person they meet
 	negTopics []string
 }
 
@@ -101,6 +102,7 @@ func (p *parse) read() {
 	p.readConditions()
 	p.readLevel()
 	p.readTopics()
+	p.readProject()
 	p.scoreCategories()
 }
 
@@ -812,6 +814,38 @@ func (p *parse) bump(id string, by float64) {
 	}
 }
 
+// projectRE finds a thing the member wants to make with the person they meet,
+// such as "work on an app with me" or "a designer for my website". It leaves
+// out "working on", which usually describes the other person's work.
+var projectRE = regexp.MustCompile(`(?i)\b(?:(work on|build|make|create|develop|design|code|start|launch|finish|(?:i'?m|i am|we'?re|we are) (?:building|making|creating|developing|working on))(?: an?| my| our| the| this| some| another)|for (?:an?|my|our)) (?:[a-z0-9-]+ ){0,2}?(app|apps|website|web ?site|web app|software|game|side project|project)\b(?: ([a-z]+))?`)
+
+// projectTopics gives a kind of project its catalog topic. Others have none.
+var projectTopics = map[string]string{"app": "mobile_apps", "website": "web_development", "web site": "web_development", "web app": "web_development", "software": "software_engineering", "game": "game_development"}
+
+// readProject notices when someone wants to make something together. A search
+// for a business, for guidance or for a group night keeps its own meaning.
+func (p *parse) readProject() {
+	if p.has("cofounder", "co founder", "cofounders", "business partner", "startup", "start up", "business", "mentor", "mentoring", "mentorship", "learn", "learning", "teach", "study", "class", "course", "volunteer", "volunteers", "volunteering", "charity", "community project", "community projects") {
+		return
+	}
+	m := projectRE.FindStringSubmatch(strings.ReplaceAll(p.text, "’", "'"))
+	if m == nil {
+		return
+	}
+	verb, thing := strings.ToLower(m[1]), strings.TrimSuffix(strings.ToLower(m[2]), "s")
+	if thing == "game" {
+		// "Start a board game night", "for a casual game" and "work on my tennis game" are about playing.
+		sport := slices.ContainsFunc(p.topics, func(id string) bool { return p.c.topicByID[id].Group == "sports" })
+		if sport || verb == "" || verb == "start" || slices.Contains([]string{"night", "nights", "group", "club", "day", "evening", "plan"}, strings.ToLower(m[3])) {
+			return
+		}
+	}
+	p.project, p.fallback = true, ""
+	if id := projectTopics[thing]; id != "" && p.c.topicByID[id] != nil && !slices.Contains(p.topics, id) {
+		p.topics = append(p.topics, id)
+	}
+}
+
 func (p *parse) scoreCategories() {
 	c := p.c
 	// Score on the words left after exclusions; conditions still count.
@@ -898,6 +932,14 @@ func (p *parse) scoreRoles() {
 				p.bump("learning", 2)
 			}
 		}
+	}
+	if p.project {
+		p.bump("creative_collaboration", 3.2)
+		p.signals++
+	}
+	if p.has("code with", "coding buddy", "coding partner", "program with", "pair programming") {
+		p.bump("creative_collaboration", 1.5)
+		p.bump("learning", 1.5)
 	}
 	if p.has("learn", "learning", "study", "studying", "exam") {
 		p.bump("learning", 1.5)

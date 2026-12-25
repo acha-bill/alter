@@ -7,6 +7,8 @@ import { Button, ButtonLink, ChoiceGroup, ErrorState, Icon, IconButton, Loading,
 import { api, call, type Schemas } from '@/lib/api/client'
 import { errorMessage } from '@/lib/api/errors'
 import { keys } from '@/lib/api/keys'
+import { useMe } from '@/lib/me'
+import { placeOf } from '@/lib/place'
 import { useDiscoveryControls, useIntention, useMyAgent, type Intention, type MyAgent, type Slot } from './api'
 import { approachFor, cleanApproach, needsReview } from './approach'
 import { ApproachEditor } from './approach-editor'
@@ -19,13 +21,13 @@ export function EditIntentionScreen({ id }: { id: string }) {
   return (
     <Subpage back={`/intentions/${id}`} backLabel="Go back without saving" title="Change who I look for">
       {intention.isPending ? (
-        <PageLoading label="Loading this intention" />
+        <PageLoading label="Loading this goal" />
       ) : !intention.data ? (
-        <PageError error={intention.error} onRetry={() => void intention.refetch()} missing={{ title: 'We could not find that intention', link: 'See all your intentions', href: '/intentions' }} />
+        <PageError error={intention.error} onRetry={() => void intention.refetch()} missing={{ title: 'We could not find that goal', link: 'See all your goals', href: '/intentions' }} />
       ) : isOver(intention.data) ? (
         <div className="space-y-5">
-          <p>This intention has ended, so it cannot be changed. You can start a new one.</p>
-          <ButtonLink href={`/intentions/new?category=${intention.data.category}`}>Start a new intention</ButtonLink>
+          <p>This goal has ended, so it cannot be changed. You can start a new one.</p>
+          <ButtonLink href={`/intentions/new?category=${intention.data.category}`}>Start a new goal</ButtonLink>
         </div>
       ) : (
         // Later refetches must not overwrite what is being typed, so the form keeps its first copy.
@@ -50,6 +52,16 @@ function Part({ children }: { children: ReactNode }) {
   return <div className="space-y-5 border-t-2 border-dashed border-ink/15 pt-7">{children}</div>
 }
 
+/** Stands in for the distance choice when there is no city to measure from. */
+function Where({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div>
+      <p className="font-bold">{title}</p>
+      <p className="mt-1 text-[0.9375rem] text-bark">{children} You can change your place in Settings, under My location.</p>
+    </div>
+  )
+}
+
 function Form({ intention, agent }: { intention: Intention; agent: MyAgent }) {
   const router = useRouter()
   const toast = useToast()
@@ -67,6 +79,8 @@ function Form({ intention, agent }: { intention: Intention; agent: MyAgent }) {
   const [autonomy, setAutonomy] = useState<Schemas['Autonomy'] | 'agent'>(intention.autonomy ?? 'agent')
   const [ends, setEnds] = useState<Ends>(intention.expires_at ? 'kept' : 'never')
   const draft = intention.status === 'draft'
+  const { data: me } = useMe()
+  const place = me && placeOf(me)
 
   const save = useMutation({
     mutationFn: () =>
@@ -145,16 +159,18 @@ function Form({ intention, agent }: { intention: Intention; agent: MyAgent }) {
         </Part>
 
         <Part>
-          <ChoiceGroup
+          {place === null ? <Where title="Where they can be">You haven’t chosen a place, so I can only look online.</Where>
+          : place?.wide ? <Where title={`Anywhere in ${place.name}`}>You chose {place.label}, so I look across all of it. Distance is only used with a city.</Where>
+          : <ChoiceGroup
             layout="wrap"
             legend="How far away they can be"
-            hint="Measured from your rough area. Nobody sees the distance exactly."
+            hint={`Measured from the centre of ${place?.name ?? 'your city'}. Nobody sees the distance exactly. Someone who looks across a whole province or country that includes it can match too.`}
             value={String(distance)}
             onChange={(value) => setDistance(Number(value))}
             options={[...new Set([...distances, distance])].sort((a, b) => a - b).map((km) => ({ value: String(km), label: km >= ANYWHERE ? 'Any distance' : `Within ${km} km` }))}
-          />
+          />}
           <ChoiceGroup legend="Meeting online" value={remote ? 'yes' : 'no'} onChange={(value) => setRemote(value === 'yes')} options={[
-            { value: 'no', label: 'In person only', description: 'I only look within the distance above.' },
+            { value: 'no', label: 'In person only', description: place === null ? 'I can’t look for anyone until you choose a place.' : place?.wide ? `I only look in ${place.name}.` : 'I only look within the distance above.' },
             { value: 'yes', label: 'Online is fine too', description: 'I also bring people who live farther away but would meet online.' },
           ]} />
         </Part>
@@ -267,7 +283,7 @@ function Unasked({ agent }: { agent: MyAgent }) {
   return (
     <section aria-labelledby="unasked" className="border-t-2 border-dashed border-ink/15 pt-7">
       <h2 id="unasked" className="display text-[1.625rem]">Unexpected suggestions</h2>
-      <p className="mt-2 mb-4 text-bark">I keep looking for people who fit your active intentions. This setting only limits how often I suggest someone outside them. Your choice saves immediately and applies across the island.</p>
+      <p className="mt-2 mb-4 text-bark">I keep looking for people who fit your active goals. This setting only limits how often I suggest someone outside them. Your choice saves immediately and applies across the island.</p>
       {controls.isPending ? (
         <Loading label="Loading how often I report"><Skeleton className="h-28 rounded-lg" /></Loading>
       ) : !controls.data ? (
@@ -280,7 +296,7 @@ function Unasked({ agent }: { agent: MyAgent }) {
             { value: 'monthly', label: 'At most once a month' },
             { value: 'off', label: 'Never', description: 'I only look for people you asked for. Chance conversations on walks stop too.' },
           ]} />
-          <p role="status" className="mt-3 text-[0.9375rem] text-bark">{save.isPending ? 'Saving.' : save.isSuccess ? 'Saved for all your intentions.' : ''}</p>
+          <p role="status" className="mt-3 text-[0.9375rem] text-bark">{save.isPending ? 'Saving.' : save.isSuccess ? 'Saved for all your goals.' : ''}</p>
           {save.isError && <Problem>{errorMessage(save.error)}</Problem>}
           {agent.autonomy === 'selective' && pace !== 'off' && <p className="mt-2 text-[0.9375rem] text-bark">Your general setting is selective, so I do not make these suggestions at the moment.</p>}
         </>

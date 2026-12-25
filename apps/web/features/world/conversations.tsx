@@ -2,7 +2,9 @@
 
 import Link from 'next/link'
 import { useRef, useState } from 'react'
-import { Avatar, Button, ButtonLink, cx, ErrorState, Icon, Loading, Sheet, SpeechBubble, TestMemberBadge, TextField, useOnline } from '@/components'
+import { Avatar, Button, ButtonLink, cx, ErrorState, Icon, Loading, Sheet, SpeechBubble, TestMemberBadge, useOnline } from '@/components'
+import { AnswerField } from '@/features/intentions/answer-field'
+import { answersFor } from '@/features/intentions/approach'
 import type { Schemas } from '@/lib/api/client'
 import { errorMessage, isApiError } from '@/lib/api/errors'
 import type { World } from '@/world'
@@ -156,7 +158,7 @@ function UpdateRow({ item, agent, places, timezone, onShow, now, showTranscripts
       {expanded && (
         <div className="space-y-4 border-t border-ink/10 pt-3 pb-4">
           {showTranscripts && item.intention_id && item.intention_label && (
-            <Link className="block text-sm font-bold text-moss-800 underline underline-offset-2" href={`/intentions/${item.intention_id}`}>View intention · {item.intention_label}</Link>
+            <Link className="block text-sm font-bold text-moss-800 underline underline-offset-2" href={`/intentions/${item.intention_id}`}>View goal · {item.intention_label}</Link>
           )}
           {item.spontaneous && !item.interrupted && !pending && !item.owner_answer && (item.meetings ?? 0) < 2 && <p>{agent.name} {active ? 'is meeting' : 'met'} {names.format(others.map(look => look.name))}{place && ` at ${inSentence(place)}`}.</p>}
           {!item.spontaneous && <p className="text-[0.9375rem] text-bark">These are the automatic checks for a possible introduction.</p>}
@@ -208,7 +210,7 @@ function Transcript({ agentId, id, timezone }: { agentId: string; id: string; ti
       <h3 className="font-bold">Transcript</h3>
       <ol aria-label="Conversation history" className="space-y-3">
         {query.data.items.map((turn, i) => (
-          <li key={i} className={cx('w-fit max-w-[94%] rounded-2xl px-4 py-3', turn.from === 'mine' ? 'ml-auto rounded-br-sm bg-moss-100' : 'rounded-bl-sm bg-paper')}>
+          <li key={i} className={cx('w-fit max-w-[94%] rounded-lg px-4 py-3', turn.from === 'mine' ? 'ml-auto rounded-br-sm bg-moss-100' : 'rounded-bl-sm bg-paper')}>
             <p className="text-[0.9375rem] font-bold">{turn.speaker}{turn.from === 'mine' && <span className="text-sm font-normal"> · Your agent</span>}</p>
             <p className="mt-1 whitespace-pre-line">{turn.body}</p>
             <time className="block text-sm text-bark" dateTime={turn.created_at}>{when(turn.created_at, timezone, now)}</time>
@@ -228,8 +230,8 @@ function MatchAnswer({ id, question }: { id: string; question: string }) {
       if (answer.trim() && !save.isPending) save.mutate(answer.trim())
     }}>
       <p className="flex items-center gap-2 font-bold text-moss-800"><Icon name="lock" size={16} />Private match question</p>
-      <TextField label={question} value={answer} onChange={e => setAnswer(e.target.value)} maxLength={120} autoComplete="off"
-        hint="Your answer is saved to this intention for private matching. It won’t appear in the transcript or be sent to the other person." />
+      <AnswerField legend={question} options={answersFor(question)} value={answer} onChange={setAnswer}
+        hint="Your answer is saved to this goal for private matching. It won’t appear in the transcript or be sent to the other person." />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={!answer.trim() || save.isPending}>Save private answer</Button>
         <Button type="button" variant="secondary" disabled={save.isPending} onClick={() => save.mutate(null)}>Skip this question</Button>

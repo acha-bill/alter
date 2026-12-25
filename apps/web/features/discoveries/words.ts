@@ -24,6 +24,20 @@ export function standing({ status, direction }: Pick<Summary, 'status' | 'direct
 
 export const facts = ({ age_range, area_label, distance_band }: Person) => [age_range, area_label, distance_band].filter(Boolean).join(' · ')
 
+const plain = (text: string) => text.trim().replace(/[.“”"]/g, '').toLowerCase()
+
+/** One list of points out of reasons, checks and mismatches, each said once. A guess is never counted as a fit. */
+export function evidence({ reasons, checks, mismatches = [], headline = '' }: Pick<Summary, 'reasons' | 'checks'> & { mismatches?: string[]; headline?: string }) {
+  const said = new Set([plain(headline)])
+  const once = (labels: readonly string[]) => labels.filter((label) => !said.has(plain(label)) && said.add(plain(label)))
+  const of = (state: Summary['checks'][number]['state']) => checks.filter((check) => check.state === state).map(({ label }) => label)
+  const guessed = once(reasons.filter(({ certainty }) => certainty === 'inferred').map(({ label }) => label))
+  const fits = once([...reasons.filter(({ certainty }) => certainty === 'confirmed').map(({ label }) => label), ...of('met')])
+  const against = plain(mismatches.join(' '))
+  const misses = once([...mismatches, ...of('unmet').filter((label) => !against.includes(plain(label)))])
+  return { fits, guessed, misses, unknown: once(of('unknown')) }
+}
+
 /** Both agents can have the same name. Then the other one is called by whose agent it is. */
 export function tellApart<D extends { person: { first_name: string; agent: { name: string } } }>(discovery: D, mine: string): D {
   const { person } = discovery

@@ -196,7 +196,7 @@ func (s *Service) create(ctx context.Context, r *http.Request) (any, error) {
 				return err
 			}
 			if !mine {
-				return httpx.NotFound("We could not find that intention.")
+				return httpx.NotFound("We could not find that goal.")
 			}
 		}
 		now := s.Clock()

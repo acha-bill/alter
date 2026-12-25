@@ -84,7 +84,8 @@ func (s *Service) Workers(w *river.Workers) {
 	river.AddWorker(w, river.WorkFunc(func(ctx context.Context, j *river.Job[SettleArgs]) error { return s.settle(ctx, j.Args) }))
 }
 
-// Summary is the contract's DiscoverySummary.
+// Summary is the contract's DiscoverySummary. Reasons and checks are on it so a
+// list can say why each person is worth a look without marking them as seen.
 type Summary struct {
 	ID          uuid.UUID      `json:"id"`
 	Kind        string         `json:"kind"`
@@ -93,6 +94,8 @@ type Summary struct {
 	Status      string         `json:"status"`
 	Headline    string         `json:"headline"`
 	Person      profile.Person `json:"person"`
+	Reasons     []match.Reason `json:"reasons"`
+	Checks      []match.Check  `json:"checks"`
 	IntentionID *uuid.UUID     `json:"intention_id"`
 	CreatedAt   time.Time      `json:"created_at"`
 }
@@ -109,16 +112,14 @@ type Line struct {
 // Discovery is the contract's Discovery.
 type Discovery struct {
 	Summary
-	Message       string         `json:"message"`
-	Reasons       []match.Reason `json:"reasons"`
-	OpenQuestions []string       `json:"open_questions"`
-	Mismatches    []string       `json:"mismatches"`
-	Checks        []match.Check  `json:"checks"`
-	Exchange      []Line         `json:"exchange"`
-	FollowUps     []Line         `json:"follow_ups,omitempty"`
-	MyDecision    string         `json:"my_decision"`
-	Conversation  *uuid.UUID     `json:"conversation_id"`
-	NextStep      string         `json:"next_step"`
+	Message       string     `json:"message"`
+	OpenQuestions []string   `json:"open_questions"`
+	Mismatches    []string   `json:"mismatches"`
+	Exchange      []Line     `json:"exchange"`
+	FollowUps     []Line     `json:"follow_ups,omitempty"`
+	MyDecision    string     `json:"my_decision"`
+	Conversation  *uuid.UUID `json:"conversation_id"`
+	NextStep      string     `json:"next_step"`
 }
 
 var notFound = httpx.NotFound("We could not find that introduction.")
@@ -152,8 +153,24 @@ func scan(r pgx.CollectableRow) (row, error) {
 	}
 	x.category = x.Category
 	x.Reasons, x.OpenQuestions, x.Mismatches, x.Checks = []match.Reason{}, []string{}, []string{}, []match.Check{}
-	return x, errors.Join(json.Unmarshal(reasons, &x.Reasons), json.Unmarshal(open, &x.OpenQuestions),
+	err = errors.Join(json.Unmarshal(reasons, &x.Reasons), json.Unmarshal(open, &x.OpenQuestions),
 		json.Unmarshal(gaps, &x.Mismatches), json.Unmarshal(checks, &x.Checks))
+	x.Checks = visible(x.Checks, x.seeker)
+	return x, err
+}
+
+// visible keeps the shared checks and the viewer's own conditions. That the
+// other one had conditions at all stays with them.
+func visible(checks []match.Check, seeker bool) []match.Check {
+	mine := "candidate"
+	if seeker {
+		mine = "seeker"
+	}
+	checks = slices.DeleteFunc(checks, func(c match.Check) bool { return c.For != "" && c.For != mine })
+	for i := range checks {
+		checks[i].For = ""
+	}
+	return checks
 }
 
 func (s *Service) load(ctx context.Context, q db.Querier, me, id uuid.UUID, lock bool) (row, error) {
@@ -288,16 +305,6 @@ func (s *Service) view(ctx context.Context, me, id uuid.UUID) (Discovery, error)
 			err = notFound
 		}
 		return Discovery{}, err
-	}
-	// Each person sees the shared checks and their own conditions. That the other
-	// one had conditions at all stays with them.
-	mine := "candidate"
-	if x.seeker {
-		mine = "seeker"
-	}
-	x.Checks = slices.DeleteFunc(x.Checks, func(c match.Check) bool { return c.For != "" && c.For != mine })
-	for i := range x.Checks {
-		x.Checks[i].For = ""
 	}
 	// The discovery explains the result without revealing agent dialogue.
 	x.Exchange = []Line{}

@@ -102,55 +102,72 @@ func accepts(key, answer, option string) bool {
 	return false
 }
 
-// Only the owner's approved, unresolved question text can leave this check.
+// Pending is a question one member's goal still has for the other member.
+type Pending struct {
+	Question string
+	Required bool // their answer must fit before an introduction
+}
+
+// Only the text of the owner's unanswered questions can leave this check.
 // Deliberately do not add questions or answers to the stored evidence, shared
 // checks, discovery reasons, ordinary disclosure requests, or human-facing score.
-func compareQuestions(mine, theirs *Want, view *View, t *tally) bool {
+// It returns why the two cannot be introduced, or "".
+func compareQuestions(mine *Want, them Side, view *View, t *tally) string {
 	if mine == nil {
-		return true
+		return ""
 	}
 	for _, q := range mine.MatchQuestions {
-		// These answers can satisfy the other person's criteria, but impose
-		// no preference and never warrant a follow-up in this direction.
-		if q.AcceptAny || q.AnswerOnly {
+		// This answers somebody else's question. The member asks nothing with it.
+		if q.AnswerOnly {
 			continue
 		}
-		key := q.Key()
-		answer := ""
-		canAnswer := theirs != nil && len(theirs.MatchQuestions) < 8
-		refused := false
-		if theirs != nil {
-			for _, other := range theirs.MatchQuestions {
-				if other.Key() == key {
-					answer = answerKey(key, other.Answer)
-					canAnswer = true
-					refused = declined(other.Answer)
-					break
-				}
-			}
-		}
+		answer, declined := them.answerTo(q.Key())
 		if answer == "" {
-			if q.Required {
-				view.PendingRequired = true
-			}
-			if !refused && q.Ask && llm.AllowedTurnQuestion(q.Question, mine.Category == "dating") {
-				view.Questions = append(view.Questions, q.Question)
-				if q.Required && canAnswer && view.PendingQuestion == "" {
-					view.PendingQuestion = q.Question
+			dating := mine.Category == "dating"
+			switch {
+			case !declined && q.Ask && llm.AllowedQuestion(q.Question, dating):
+				view.Pending = append(view.Pending, Pending{q.Question, q.Required})
+				view.PendingRequired = view.PendingRequired || q.Required
+				if llm.AllowedTurnQuestion(q.Question, dating) {
+					view.Questions = append(view.Questions, q.Question)
 				}
+			case q.Required:
+				return "unanswered" // and asking cannot change that
 			}
 			continue
 		}
-		if len(q.Acceptable) == 0 {
+		if q.AcceptAny || len(q.Acceptable) == 0 {
 			continue
 		}
-		if slices.ContainsFunc(q.Acceptable, func(o string) bool { return accepts(key, answer, o) }) {
+		if slices.ContainsFunc(q.Acceptable, func(o string) bool { return accepts(q.Key(), answer, o) }) {
 			t.add(0.15, Met)
 		} else if q.Required {
-			return false
+			return "incompatible_answers"
 		} else {
 			t.add(0.08, Unmet)
 		}
 	}
-	return true
+	return ""
+}
+
+// answerTo finds what a member said to one question: on their own goal first, then to
+// another agent. declined is true when they were asked and would not or could not say.
+func (s Side) answerTo(key string) (answer string, refused bool) {
+	if s.Want != nil {
+		for _, q := range s.Want.MatchQuestions {
+			if q.Key() == key {
+				if answer = answerKey(key, q.Answer); answer != "" {
+					return answer, false
+				}
+				refused = declined(q.Answer)
+			}
+		}
+	}
+	for _, q := range s.Replies {
+		if q.Key() == key {
+			answer = answerKey(key, q.Answer)
+			return answer, answer == ""
+		}
+	}
+	return "", refused
 }

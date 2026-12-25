@@ -1,3 +1,4 @@
+import type { Place } from '@/lib/place'
 import type { Intention, IntentionInput, Slot, Term } from './api'
 
 export const slots: { value: Slot; label: string }[] = [
@@ -42,18 +43,21 @@ export function when(availability: readonly Slot[] | undefined): string {
   return `on ${list(slots.filter(({ value }) => availability.includes(value)).map(({ label }) => lower(label)))}`
 }
 
-export function where({ max_distance_km: km = 25, remote_ok }: Pick<IntentionInput, 'max_distance_km' | 'remote_ok'>): string {
+/** place is null when none is chosen, and undefined while it is not known. */
+export function where({ max_distance_km: km = 25, remote_ok }: Pick<IntentionInput, 'max_distance_km' | 'remote_ok'>, place?: Place | null): string {
+  if (place === null) return remote_ok ? 'online, from anywhere' : 'once you choose a city, province or country in Settings'
+  if (place?.wide) return `anywhere in ${place.name}${remote_ok ? ', or online from anywhere' : ''}`
   if (km >= ANYWHERE) return remote_ok ? 'at any distance, or online' : 'at any distance'
   return remote_ok ? `within ${km} km of your city centre, or online from anywhere` : `within ${km} km of your city centre`
 }
 
 /** One sentence with exactly the criteria the search uses. */
-export function whoSentence(intention: IntentionInput): string {
+export function whoSentence(intention: IntentionInput, place?: Place | null): string {
   const level = intention.level && intention.level !== 'any' ? ` at ${intention.level} level` : ''
   const about = intention.topics?.length ? ` interested in ${list(intention.topics.map(topicName))}` : ''
   const time = intention.availability?.length ? ` They should be free ${when(intention.availability)}.` : ' Any time of the week is fine.'
   const group = intention.mode === 'group' ? ` I will put together a group${intention.group_size ? ` of ${intention.group_size}, counting you` : ''}.` : ''
-  return `I will look for people${about}${level}, ${where(intention)}.${time}${group}`
+  return `I will look for people${about}${level}, ${where(intention, place)}.${time}${group}`
 }
 
 export const labels = (terms: readonly Term[] | undefined) => (terms ?? []).map(({ label }) => label)
@@ -61,11 +65,13 @@ export const labels = (terms: readonly Term[] | undefined) => (terms ?? []).map(
 // Old search events can carry a limit and a date that no longer apply.
 export const retiredLimit = (text: string) => /look again on |introductions your plan includes this month/i.test(text)
 
+// Without a reason to give, the service sends a status line about the agent. The agent says that itself.
+const noteOf = ({ note }: Intention['progress']) => (!note || /^(Your agent|Checking the details)/.test(note) || retiredLimit(note) ? '' : note)
+
 /** What the agent says about a search. Only real numbers, never encouragement. */
 export function report({ status, status_reason, progress, last_explored_at }: Pick<Intention, 'status' | 'status_reason' | 'progress' | 'last_explored_at'>, agentPaused = false): string {
   const { considered, investigating, discoveries } = progress
-  // Without a reason to give, the service sends a status line about the agent. The agent says that itself below.
-  const note = /^(Your agent|Checking the details)/.test(progress.note ?? '') || retiredLimit(progress.note ?? '') ? '' : progress.note
+  const note = noteOf(progress)
   const found = discoveries ? `This has led to ${count(discoveries, 'introduction', 'introductions')} in your Discoveries.` : ''
   // Some introductions come from another agent, so there can be more of them than people I compared.
   const compared = considered && considered >= discoveries ? `I have compared ${count(considered, 'person', 'people')} with what you asked for.` : ''
@@ -90,6 +96,28 @@ export function report({ status, status_reason, progress, last_explored_at }: Pi
       }
       return join(compared, investigating > 0 && `I am asking ${count(investigating, 'agent', 'agents')} about the details now.`, found, note)
   }
+}
+
+/** How far the work has come, in real numbers. Empty until there is something to count. */
+export function tally(goals: readonly Pick<Intention, 'progress'>[]): { value: number; label: string }[] {
+  const sum = (key: 'considered' | 'investigating' | 'discoveries') => goals.reduce((all, { progress }) => all + progress[key], 0)
+  const [considered, investigating, discoveries] = [sum('considered'), sum('investigating'), sum('discoveries')]
+  if (!considered && !investigating && !discoveries) return []
+  return [
+    // Other agents bring introductions too, so fewer compared than introduced would read as a mistake.
+    ...(considered >= discoveries ? [{ value: considered, label: 'compared' }] : []),
+    { value: investigating, label: 'being checked' },
+    { value: discoveries, label: 'introduced' },
+  ]
+}
+
+/** What the numbers do not say: why it is slow, or that nothing has happened yet. */
+export function remark(intention: Pick<Intention, 'progress' | 'status' | 'status_reason' | 'last_explored_at'>, agentPaused = false): string {
+  if (!tally([intention]).length) return report(intention, agentPaused)
+  if (intention.status === 'active' && !agentPaused) return noteOf(intention.progress)
+  // A finished goal says what came of it. Without its count it would claim that nobody was found.
+  const discoveries = isOver(intention) ? intention.progress.discoveries : 0
+  return report({ ...intention, progress: { ...intention.progress, considered: 0, investigating: 0, discoveries } }, agentPaused)
 }
 
 const day = 86_400_000

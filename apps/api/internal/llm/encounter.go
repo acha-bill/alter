@@ -296,9 +296,10 @@ var (
 // All other topic and data protections still apply.
 var intimate = regexp.MustCompile(`(?i)\b(?:hook(?:ing)?[ -]?up|sex\w*|flirt\w*|intimate|sleep with)\b`)
 
-// AllowedTurnQuestion is the shared gate for askable matching questions.
+// AllowedTurnQuestion is the gate for a matching question that agents may say aloud.
+// It is narrower than AllowedQuestion, which covers a private question to a member.
 func AllowedTurnQuestion(q string, dating bool) bool {
-	return SafeQuestion(q) && safeTurnText(q, dating) && !requestData.MatchString(q)
+	return AllowedQuestion(q, dating) && safeTurnText(q, dating) && !requestData.MatchString(q)
 }
 func safeTurnText(body string, dating bool) bool {
 	return len(words(body)) > 0 && utf8.RuneCountInString(body) <= 180 && strings.IndexFunc(body, func(r rune) bool { return unicode.IsControl(r) || unicode.Is(unicode.Cf, r) }) < 0 && safeText(body) && !isSensitive(body) && (!romanceRE.MatchString(body) || dating && !intimate.MatchString(body)) && !minorRE.MatchString(body)

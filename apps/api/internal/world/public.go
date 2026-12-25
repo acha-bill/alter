@@ -13,10 +13,15 @@ import (
 	"alter/internal/platform/config"
 )
 
+// underWaySQL is a check the agent is busy with. Once only a person's answer to a match
+// question is missing, which can take a day, the agent is free to walk and meet others.
+const underWaySQL = `(v.state='open' OR v.state='waiting_approval' AND NOT EXISTS (
+ SELECT 1 FROM disclosure_requests r WHERE r.investigation_id=v.id AND r.kind='match' AND r.state='pending'))`
+
 // Both public walks and spontaneous encounters exclude private activity.
 // The query supplies profiles p, agents a and the current time as $1.
 const publicActivitySQL = `p.onboarding_step='done' AND p.deleted_at IS NULL AND p.suspended_at IS NULL AND a.paused_at IS NULL
- AND NOT EXISTS (SELECT 1 FROM investigations v WHERE (v.seeker_id=p.id OR v.candidate_id=p.id) AND v.state IN ('open','waiting_approval'))
+ AND NOT EXISTS (SELECT 1 FROM investigations v WHERE (v.seeker_id=p.id OR v.candidate_id=p.id) AND ` + underWaySQL + `)
  AND NOT EXISTS (SELECT 1 FROM discoveries d WHERE d.profile_id=p.id AND d.status='new' AND d.created_at>$1::timestamptz-interval '15 minutes')
  AND NOT EXISTS (SELECT 1 FROM intentions i WHERE i.profile_id=p.id AND i.status='active' AND (i.expires_at IS NULL OR i.expires_at>$1)
  AND GREATEST(i.last_explored_at,i.activated_at)>$1::timestamptz-interval '15 minutes')`

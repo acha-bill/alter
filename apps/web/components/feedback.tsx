@@ -25,7 +25,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={show}>
       {children}
-      <div role="status" className="pointer-events-none fixed inset-x-0 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-50 flex flex-col items-center gap-2 px-4 lg:bottom-8">
+      {/* Main actions sit at the bottom of most screens, so a confirmation there would cover them. */}
+      <div role="status" className="pointer-events-none fixed inset-x-0 top-[max(0.75rem,env(safe-area-inset-top))] z-50 flex flex-col items-center gap-2 px-4 lg:top-5">
         {toasts.map((toast) => <ToastCard key={toast.id} toast={toast} onDismiss={dismiss} />)}
       </div>
     </ToastContext.Provider>
@@ -45,7 +46,7 @@ function ToastCard({ toast, onDismiss }: { toast: ToastItem; onDismiss: (id: num
       onPointerLeave={() => setHeld(false)}
       onFocus={() => setHeld(true)}
       onBlur={() => setHeld(false)}
-      className="on-dark pointer-events-auto flex max-w-md animate-pop items-center gap-3 rounded-lg bg-moss-900 py-2 pr-2 pl-4 text-paper shadow-lift"
+      className="on-dark pointer-events-auto flex max-w-md animate-pop items-center gap-2 rounded-lg bg-moss-900 py-1 pr-1 pl-4 text-[0.9375rem] text-paper shadow-lift sm:gap-3 sm:py-2 sm:pr-2 sm:text-base"
     >
       <Icon name={toast.tone === 'problem' ? 'alert' : 'check'} size={20} className={cx('shrink-0', toast.tone === 'problem' ? 'text-clay-200' : 'text-moss-200')} />
       <span className="min-w-0 py-1.5 leading-snug">{toast.message}</span>

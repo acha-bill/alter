@@ -35,7 +35,8 @@ type Me struct {
 	FirstName      string    `json:"first_name"`
 	Headline       string    `json:"headline"`
 	AreaLabel      string    `json:"area_label"`
-	HasLocation    bool      `json:"has_location"`
+	HasLocation    bool      `json:"has_location"` // a city, so distance can be measured
+	WideArea       bool      `json:"wide_area"`    // a province or country, so it cannot
 	Timezone       string    `json:"timezone"`
 	Languages      []string  `json:"languages"`
 	PhotoURL       *string   `json:"photo_url"`
@@ -53,7 +54,7 @@ func (s *Service) load(ctx context.Context, q db.Querier, id uuid.UUID) (Me, err
 	var photo *string
 	err := q.QueryRow(ctx, `
 		SELECT email, email_verified_at IS NOT NULL, first_name, headline, area_label,
-		       location IS NOT NULL, timezone, languages, photo_key, onboarding_step, discoverable,
+		       location IS NOT NULL, COALESCE(wide_area, false), timezone, languages, photo_key, onboarding_step, discoverable,
 		       true, role, synthetic,
 		       (SELECT count(*) FROM discoveries WHERE profile_id = p.id AND status = 'new'),
 		       (SELECT count(*) FROM conversation_members c WHERE c.profile_id = p.id AND c.left_at IS NULL
@@ -63,7 +64,7 @@ func (s *Service) load(ctx context.Context, q db.Querier, id uuid.UUID) (Me, err
 		       (SELECT count(*) FROM disclosure_requests r WHERE r.owner_id = p.id AND r.state = 'pending'
 		          AND r.expires_at > $2 AND NOT is_blocked(r.owner_id, r.recipient_id))
 		FROM profiles p WHERE id = $1`, id, s.Clock()).
-		Scan(&m.Email, &m.EmailVerified, &m.FirstName, &m.Headline, &m.AreaLabel, &m.HasLocation,
+		Scan(&m.Email, &m.EmailVerified, &m.FirstName, &m.Headline, &m.AreaLabel, &m.HasLocation, &m.WideArea,
 			&m.Timezone, &m.Languages, &photo, &m.OnboardingStep, &m.Discoverable, &m.DatingOptIn, &m.Role, &m.TestMember,
 			&m.Unread.Discoveries, &m.Unread.Chats, &m.Unread.Notifications, &m.Unread.Approvals)
 	if err != nil {
@@ -167,8 +168,9 @@ func (s *Service) update(ctx context.Context, r *http.Request) (any, error) {
 			if len(at) == 2 {
 				lat, lng = at[0], at[1]
 			}
-			if _, err := tx.Exec(ctx, `UPDATE profiles SET legacy_place = false, location = ST_SetSRID(ST_MakePoint($3, $2), 4326)::geography
-				WHERE id = $1`, me.ID, lat, lng); err != nil {
+			wide := in.AreaLabel != nil && *in.AreaLabel != "" && len(at) == 0
+			if _, err := tx.Exec(ctx, `UPDATE profiles SET legacy_place = false, wide_area = $4,
+				location = ST_SetSRID(ST_MakePoint($3, $2), 4326)::geography WHERE id = $1`, me.ID, lat, lng, wide); err != nil {
 				return err
 			}
 		}

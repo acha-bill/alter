@@ -4,16 +4,17 @@ import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { Button, TextField } from '@/components'
 import { api, call } from '@/lib/api/client'
+import { shortPlace } from '@/lib/place'
 
 const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
 
-export function CityPicker({ value, onChange }: { value: string; onChange: (label: string) => void }) {
+export function CityPicker({ value, needed, onChange }: { value: string; /** Something is waiting for it, so it is not marked optional. */ needed?: boolean; onChange: (label: string) => void }) {
   const [text, setText] = useState('')
   const directory = useQuery({
     queryKey: ['places'], staleTime: Infinity,
     queryFn: ({ signal }) => call(api.GET('/v1/places', { signal })),
   })
-  const labels = useMemo(() => Object.keys(directory.data ?? {}).map(label => ({ label, key: fold(label) })), [directory.data])
+  const labels = useMemo(() => Object.entries(directory.data ?? {}).map(([label, centre]) => ({ label, key: fold(label), wide: !centre.length })), [directory.data])
   const phrase = fold(text)
   const choices = phrase.length < 2 ? [] : labels.filter(row => row.key.startsWith(phrase))
     .sort((a, b) => a.key.length - b.key.length).slice(0, 6)
@@ -23,18 +24,17 @@ export function CityPicker({ value, onChange }: { value: string; onChange: (labe
         <p className="font-bold">{value}</p>
         <Button variant="quiet" onClick={() => onChange('')}>Remove this place</Button>
       </div> : <>
-        <TextField label="City, province or country" optional type="search" value={text} autoComplete="off"
-          placeholder="Search for a place"
+        <TextField label="City, province or country" optional={!needed} type="search" value={text} autoComplete="off"
+          placeholder="Such as Toronto or Ontario"
           onKeyDown={event => { if (event.key === 'Enter') event.preventDefault() }}
           onChange={event => setText(event.target.value)} />
         {directory.isError ? <Button variant="quiet" onClick={() => void directory.refetch()}>Retry loading places</Button> :
           <p role="status" className="text-sm text-bark">{!phrase ? '' : phrase.length < 2 ? 'Type one more letter.' :
-            directory.isPending ? 'Looking up places…' : !choices.length ? 'Try your province or country instead.' : 'Tap your place to select it.'}</p>}
-        {choices.map(({ label }) => <Button key={label} block variant="secondary" onClick={() => {
+            directory.isPending ? 'Looking up places…' : !choices.length ? 'No place starts with that. Check the spelling, or try your province or country.' : 'Tap a place to select it.'}</p>}
+        {choices.map(({ label, wide }) => <Button key={label} block variant="secondary" onClick={() => {
           setText(''); onChange(label)
-        }}>{label}</Button>)}
+        }}><span>{label}{wide && <span className="block text-sm font-normal text-bark">All of {shortPlace(label)}</span>}</span></Button>)}
       </>}
-      {(phrase || value) && <p className="text-xs text-bark">Places adapted from <a className="link" href="https://www.geonames.org/" rel="noreferrer" target="_blank">GeoNames</a> · <a className="link" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></p>}
     </div>
   )
 }

@@ -17,7 +17,7 @@ The following decisions require further design, technical or commercial explorat
 | Final district names | Working concepts established |
 | Geographic representation | Personalized shared environment |
 | Agent discovery visibility | Permission-controlled |
-| Location | Optional city, province or country from the directory. Manual search only. No device location request. Distance uses public city centres |
+| Location | Optional city, province or country from the directory. Manual search only. No device location request. A city is the smallest choice and distance uses its public centre. A province or country has no distance: it covers every place inside it, so somebody who chose Ontario can meet somebody who chose Toronto, Ontario or Canada, whatever distance the other one set |
 | Onboarding sharing | Share chosen place, interests and availability by default. The optional headline appears on introductions and groups. Private match answers stay with their owner. Keep sensitive topics ask-first and honor existing choices. Individual switches in Settings |
 | Minimum user age | 18 under the terms. No birth date or age verification in onboarding |
 | Verification requirements | Verified email. No age verification or age ranges on profiles |
@@ -55,6 +55,7 @@ The following represent the principal decisions established during product ideat
 | Agent communication | Autonomous within authorized boundaries |
 | Human handover | Humans can investigate, accept, decline or take over |
 | Human introductions | Mutual consent |
+| Compatibility questions | Every question a member sets up is asked before an introduction. “Must match” concerns only the answer. All personal topics are allowed in every category. Contact details and payments are not. |
 | Payments by agents | Excluded |
 | Revenue commissions | Excluded |
 | Advertising | Excluded |

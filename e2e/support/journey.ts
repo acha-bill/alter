@@ -1,4 +1,4 @@
-import { reviewPlan, showQuestions } from './onboarding'
+import { describeGoal, renameAgent, row, skipCompatibility } from './onboarding'
 import type { Browser, BrowserContext, Page, TestInfo, WebSocketRoute } from '@playwright/test'
 import { expectAccessible } from './axe'
 import { expect } from './fixtures'
@@ -108,19 +108,21 @@ export async function meetAgent(someone: Someone, { interest, hears, search }: S
 
   await heading(page, 'What should I call you?')
   await page.getByLabel('First name').fill(name)
-  await page.getByLabel(/City, province or country/).fill('Reykjavik')
-  await tap(page, 'Reykjavík, Capital Region, Iceland')
   await tap(page, 'Continue')
+  await describeGoal(page, { text: search })
+  await skipCompatibility(page)
+  await page.getByLabel('City, province or country').fill('Reykjavik')
+  await tap(page, 'Reykjavík, Capital Region, Iceland')
+  await renameAgent(page, agent)
+  await row(page, 'Tap what’s true about you').click()
+  await tap(page, 'Add a photo or a line about you')
   await heading(page, 'Tell me about yourself')
   await page.getByLabel(/Something else you enjoy/).fill(interest)
   await page.keyboard.press('Enter')
   await expect(page.getByRole('checkbox', { name: interest })).toBeChecked()
-  await page.getByRole('checkbox', { name: 'Saturday mornings' }).check()
-  await tap(page, 'Continue')
-  await showQuestions(page, { text: search })
-  await tap(page, 'Meet my agent')
-  await reviewPlan(page, agent)
-  await tap(page, 'Change what I share')
+  await tap(page, 'Save and see the plan')
+  await heading(page, 'Here’s my plan')
+  await row(page, 'Choose what I may share').click()
 
   await heading(page, `What may ${agent} say about you?`)
   const level = page.getByRole('group', { name: 'Who may hear this: Interests' }).getByRole('radio', { name: new RegExp(hears) })

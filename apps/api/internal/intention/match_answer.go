@@ -69,7 +69,7 @@ func (s *Service) matchAnswer(ctx context.Context, r *http.Request) (any, error)
 			return err
 		}
 		if i.Status != "active" {
-			return httpx.Conflict("not_active", "This intention is no longer active.")
+			return httpx.Conflict("not_active", "This goal is no longer active.")
 		}
 		extra := match.Question{Question: question, Answer: *in.Answer.value, Acceptable: []string{}, AnswerOnly: true}
 		found := false
@@ -78,7 +78,7 @@ func (s *Service) matchAnswer(ctx context.Context, r *http.Request) (any, error)
 				continue
 			}
 			if existing.AnswerKnown() {
-				return httpx.Conflict("already_answered", "You already answered this question. Edit your intention to change it.")
+				return httpx.Conflict("already_answered", "You already answered this question. Edit your goal to change it.")
 			}
 			i.MatchQuestions[j].Answer = extra.Answer
 			found = true

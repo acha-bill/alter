@@ -13,6 +13,7 @@ export type Action = 'save' | 'unsave' | 'pass' | 'undo_pass' | 'accept' | 'with
 const load = (view: View, cursor: string | undefined, signal: AbortSignal) => call(api.GET('/v1/discoveries', { params: { query: { view, cursor } }, signal }))
 type Page = Awaited<ReturnType<typeof load>>
 
+/** The best supported people come first on each page. A page never changes when an older one loads. */
 export function useDiscoveries(view: View) {
   const queries = useQueryClient()
   const query = useInfiniteQuery({
@@ -30,7 +31,25 @@ export function useDiscoveries(view: View) {
       .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)
       .map((entry) => (entry.state.data as InfiniteData<Page> | undefined)?.pages[0])
       .find(Boolean)
-  return { ...query, items: query.data?.pages.flatMap((page) => page.items), counts: latest?.counts }
+  return { ...query, items: query.data?.pages.flatMap((page) => (view === 'new' || view === 'incoming' ? page.items.toSorted(byPromise) : page.items)), counts: latest?.counts }
+}
+
+const fitShare = ({ checks }: Summary) => (checks.length ? checks.filter(({ state }) => state === 'met').length / checks.length : 0)
+
+/** People who wait for this member's decision: unread first, then what they asked for, then the best supported. */
+export function byPromise(a: Summary, b: Summary): number {
+  const rank = (item: Summary) => [item.status === 'new', item.kind === 'intentional', fitShare(item)].map(Number)
+  const [x, y] = [rank(a), rank(b)]
+  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return y[i]! - x[i]!
+  return b.created_at.localeCompare(a.created_at)
+}
+
+/** Reading a list never marks anyone as seen. Only opening an introduction does. */
+export function useWaiting(): { people: Summary[]; more: boolean } {
+  const mine = useDiscoveries('new')
+  const theirs = useDiscoveries('incoming')
+  const people = [...(mine.items ?? []), ...(theirs.items ?? [])].filter(({ status }) => status === 'new' || status === 'seen').sort(byPromise)
+  return { people, more: mine.hasNextPage || theirs.hasNextPage }
 }
 
 export function useDiscovery(id: string) {

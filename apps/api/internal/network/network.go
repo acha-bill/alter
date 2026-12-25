@@ -28,6 +28,7 @@ type (
 	Memories interface {
 		Cleared(ctx context.Context, q db.Querier, owner, recipient, investigation uuid.UUID, category string) (memory.Facts, error)
 		Ask(ctx context.Context, tx pgx.Tx, a memory.Question) (uuid.UUID, error)
+		Answers(ctx context.Context, q db.Querier, owner, asker uuid.UUID, category string) (map[string]string, error)
 	}
 	Plans interface {
 		Consume(ctx context.Context, tx pgx.Tx, profile uuid.UUID, kind, ref string) error
@@ -159,8 +160,8 @@ func (s *Service) facts(ctx context.Context, q db.Querier, owner, recipient, inv
 // side loads one person for a comparison with another.
 func (s *Service) side(ctx context.Context, q db.Querier, owner, other, investigation uuid.UUID, category string, want *match.Want) (match.Side, error) {
 	x := match.Side{ID: owner, Want: want}
-	if err := q.QueryRow(ctx, `SELECT first_name, headline, languages FROM profiles WHERE id = $1`, owner).
-		Scan(&x.Name, &x.Headline, &x.Languages); err != nil {
+	if err := q.QueryRow(ctx, `SELECT first_name, headline, languages, area_label, COALESCE(wide_area, false) FROM profiles WHERE id = $1`, owner).
+		Scan(&x.Name, &x.Headline, &x.Languages, &x.Place, &x.Wide); err != nil {
 		return x, err
 	}
 	rows, err := q.Query(ctx, `SELECT split_part(key, '.', 3) FROM memories
@@ -171,9 +172,16 @@ func (s *Service) side(ctx context.Context, q db.Querier, owner, other, investig
 	if x.Feedback, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
 		return x, err
 	}
+	answers, err := s.mem.Answers(ctx, q, owner, other, category)
+	if err != nil {
+		return x, err
+	}
+	for question, answer := range answers {
+		x.Replies = append(x.Replies, match.Question{Question: question, Answer: answer})
+	}
 	x.Facts, err = s.facts(ctx, q, owner, other, investigation, category)
 	// Use only the place cleared for this recipient and purpose. The profile
-	// centre can still enforce the member's distance limit without naming it.
+	// place can still enforce the member's distance or area without naming it.
 	for _, fact := range x.Facts.Shareable {
 		if fact.Key == "identity.area" {
 			x.Area = strings.TrimPrefix(fact.Body, "Lives around ")

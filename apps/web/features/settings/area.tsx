@@ -20,7 +20,7 @@ export function Area({ me }: { me: Me }) {
       <fieldset disabled={save.isPending} className="min-w-0">
         <CityPicker value={area} onChange={label => { setDraft(label); save.reset() }} />
       </fieldset>
-      <p className="text-bark">Nearby searches use your city centre. Location sharing starts on. You can turn it off in <Link className="link" href="/settings/sharing">What I share</Link>.</p>
+      <p className="text-bark">With a city, your agent looks within a distance of its centre. With a province or country, it looks everywhere in it. Location sharing starts on. You can turn it off in <Link className="link" href="/settings/sharing">What I share</Link>.</p>
       <Button type="submit" block busy={save.isPending} busyLabel="Saving" disabled={area === me.area_label}>
         {area || !me.area_label ? 'Save location' : 'Remove saved location'}
       </Button>

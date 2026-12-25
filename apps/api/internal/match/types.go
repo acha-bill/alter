@@ -61,9 +61,12 @@ type Side struct {
 	ID        uuid.UUID
 	Name      string
 	Headline  string // on their public card, so it may be stated
-	Area      string // coarse
+	Area      string // coarse, and cleared to be told to the other one
+	Place     string `json:"-"` // the place they chose, for matching only
+	Wide      bool   `json:"-"` // Place is a province or country, so it has no distance
 	Languages []string
-	Want      *Want // nil when they have no active intention for this
+	Want      *Want      // nil when they have no active intention for this
+	Replies   []Question `json:"-"` // what they told other agents privately, for matching only
 	Facts     Facts
 	Feedback  []string // their own feedback reasons for this category
 }
@@ -100,11 +103,11 @@ type Open struct {
 
 // View is one person's reading of the comparison.
 type View struct {
-	// Private to the matching and encounter workers. Only questions that the
-	// speaker has explicitly approved for conversation appear here.
-	Questions       []string `json:"-"`
-	PendingRequired bool     `json:"-"`
-	PendingQuestion string   `json:"-"`
+	// Private to the matching and encounter workers. Pending holds every question the
+	// other member still has to be asked. Agents may say the ones in Questions aloud.
+	Pending         []Pending `json:"-"`
+	PendingRequired bool      `json:"-"` // a pending answer must fit before an introduction
+	Questions       []string  `json:"-"`
 	Score           float64
 	Checks          []Check // their own conditions
 	Reasons         []Reason
@@ -121,22 +124,43 @@ type Result struct {
 	A, B   View
 }
 
-var slotLabels = map[string]string{
-	"weekday_morning": "weekday mornings", "weekday_afternoon": "weekday afternoons", "weekday_evening": "weekday evenings",
-	"sat_morning": "Saturday mornings", "sat_afternoon": "Saturday afternoons", "sat_evening": "Saturday evenings",
-	"sun_morning": "Sunday mornings", "sun_afternoon": "Sunday afternoons", "sun_evening": "Sunday evenings",
+var slots = []string{
+	"weekday_morning", "weekday_afternoon", "weekday_evening",
+	"sat_morning", "sat_afternoon", "sat_evening",
+	"sun_morning", "sun_afternoon", "sun_evening",
 }
 
 // ValidSlot reports whether s is an availability slot of the contract.
-func ValidSlot(s string) bool { return slotLabels[s] != "" }
+func ValidSlot(s string) bool { return slices.Contains(slots, s) }
 
-// SlotLabels words slots in plain English.
-func SlotLabels(slots []string) string {
-	var out []string
-	for _, s := range slots {
-		if l := slotLabels[s]; l != "" {
-			out = append(out, l)
+// SlotLabels words slots in plain English, as briefly as they allow: a whole
+// Saturday is "Saturdays", and two equal weekend days are "weekends".
+func SlotLabels(free []string) string {
+	parts := func(day string) []string {
+		var out []string
+		for _, part := range []string{"morning", "afternoon", "evening"} {
+			if slices.Contains(free, day+"_"+part) {
+				out = append(out, part+"s")
+			}
 		}
+		return out
+	}
+	var out []string
+	add := func(all, each string, parts []string) {
+		if len(parts) == 3 {
+			out = append(out, all)
+			return
+		}
+		for _, part := range parts {
+			out = append(out, each+" "+part)
+		}
+	}
+	add("weekdays", "weekday", parts("weekday"))
+	if sat, sun := parts("sat"), parts("sun"); slices.Equal(sat, sun) {
+		add("weekends", "weekend", sat)
+	} else {
+		add("Saturdays", "Saturday", sat)
+		add("Sundays", "Sunday", sun)
 	}
 	return Join(out)
 }

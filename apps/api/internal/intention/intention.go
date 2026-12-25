@@ -104,6 +104,7 @@ type Intention struct {
 	MatchQuestions []match.Question `json:"match_questions"`
 	Category       string           `json:"category"`
 	Objective      string           `json:"objective"`
+	District       string           `json:"district"` // where the agent goes for it, shown to its owner only
 	Description    string           `json:"description"`
 	Mode           string           `json:"mode"`
 	GroupSize      *int             `json:"group_size"`
@@ -125,7 +126,7 @@ type Intention struct {
 	CreatedAt      time.Time        `json:"created_at"`
 }
 
-var notFound = httpx.NotFound("We could not find that intention.")
+var notFound = httpx.NotFound("We could not find that goal.")
 
 const columns = `SELECT i.id, i.category, i.objective, i.description, i.mode, i.group_size, i.topics, i.level, i.remote_ok, i.max_distance_km,
 	i.availability, i.requirements, i.preferences, i.exclusions, i.recurrence, i.autonomy::text, i.expires_at, i.status::text,
@@ -188,6 +189,9 @@ func (s *Service) All(ctx context.Context, q db.Querier, me uuid.UUID) ([]Intent
 	if out == nil {
 		out = []Intention{}
 	}
+	for i := range out {
+		out[i].District = s.cat.Destination(out[i].Category, out[i].Objective)
+	}
 	return out, err
 }
 
@@ -201,6 +205,7 @@ func (s *Service) One(ctx context.Context, q db.Querier, me, id uuid.UUID) (Inte
 	if errors.Is(err, pgx.ErrNoRows) {
 		return i, notFound
 	}
+	i.District = s.cat.Destination(i.Category, i.Objective)
 	return i, err
 }
 

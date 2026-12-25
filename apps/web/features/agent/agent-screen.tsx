@@ -86,7 +86,7 @@ function Home({ agent }: { agent: Agent }) {
           tab === 'talk' ? '[&>[role=tabpanel]]:flex [&>[role=tabpanel]]:flex-col [&>[role=tabpanel]]:p-0' : 'lg:[&>[role=tabpanel]]:overflow-y-auto',
         )}
         tabs={[
-          { value: 'talk', label: 'Talk', panel: <ConversationPanel agent={agent} talk={talk} context={context} about={about} onContextDone={() => params.size && window.history.replaceState(null, '', '/agent')} onMemory={setDetail} /> },
+          { value: 'talk', label: 'Talk', panel: <ConversationPanel agent={agent} talk={talk} asked={pending} context={context} about={about} onContextDone={() => params.size && window.history.replaceState(null, '', '/agent')} onMemory={setDetail} /> },
           { value: 'interests', label: 'Interests', panel: <InterestsPanel agentName={agent.name} onEdit={setDetail} onAdd={addInterest} /> },
           { value: 'requests', label: 'Requests', count: pending, panel: <RequestsPanel agent={agent} /> },
           { value: 'look', label: 'Look', panel: <LookTab agent={agent} edit={edit} onEdit={setEdit} /> },
@@ -141,7 +141,7 @@ function Room({ agent, preview, speaking, small, pinned }: { agent: Agent; previ
           <h1 className="display max-w-full text-[1.375rem] break-words lg:text-[2.5rem]">{agent.name}</h1>
           <p role="status" className={cx(small && 'max-lg:[@media(max-height:700px)]:line-clamp-1', 'mt-1 shrink-0 text-[0.9375rem] leading-snug lg:mt-2 lg:text-[1.0625rem]')}>{doing}</p>
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 lg:mt-4">
-            <Button variant="secondary" className="max-w-full max-lg:px-4 max-lg:text-[0.9375rem] max-[23rem]:px-2.5 max-[23rem]:text-[0.875rem]" busy={toggle.isPending} busyLabel={agent.paused ? 'Resuming' : 'Pausing'} onClick={() => toggle.mutate()}>{agent.paused ? 'Resume looking' : 'Pause all looking'}</Button>
+            <Button variant={agent.paused ? 'primary' : 'quiet'} icon={agent.paused ? undefined : 'pause'} className={cx('max-w-full max-lg:text-[0.9375rem] max-[23rem]:text-[0.875rem]', !agent.paused && '-ml-3 gap-1.5! px-3! whitespace-nowrap text-bark [&_svg]:shrink-0')} busy={toggle.isPending} busyLabel={agent.paused ? 'Resuming' : 'Pausing'} onClick={() => toggle.mutate()}>{agent.paused ? 'Resume looking' : 'Pause all looking'}</Button>
             {away && <ButtonLink href="/world" variant="quiet" className="max-lg:hidden">See it in the World</ButtonLink>}
           </div>
           <p className="mt-3 text-[0.9375rem] leading-snug text-bark max-lg:hidden">

@@ -50,7 +50,7 @@ export async function enter(page: Page, start: Partial<Omit<World, 'calls' | 'pu
   const sockets: { send: (message: string) => void }[] = []
   const world: World = {
     me: {
-      id: id(500), email: 'sam@alter.test', email_verified: true, first_name: 'Sam', headline: '', area_label: 'Mississauga', timezone: 'UTC', languages: ['en'], photo_url: null, onboarding_step: 'done', discoverable: true,
+      id: id(500), email: 'sam@alter.test', email_verified: true, first_name: 'Sam', headline: '', area_label: 'Mississauga, Ontario, Canada', has_location: true, timezone: 'UTC', languages: ['en'], photo_url: null, onboarding_step: 'done', discoverable: true,
       dating_opt_in: false, role: 'member', plan: 'free', test_member: false, unread: { discoveries: 0, chats: 0, notifications: 0, approvals: 0 },
     },
     agent: { id: id(501), name: 'Milo', avatar_id: 'moss', personality_id: 'warm', accent: 'default', accessory: 'none', home_theme: 'default', autonomy: 'balanced', paused: false },

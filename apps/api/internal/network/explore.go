@@ -52,8 +52,9 @@ func (s *Service) explore(ctx context.Context, in ExploreArgs, run int64) error 
 			return err
 		}
 		var busy int
+		// Someone who has not answered within a day no longer keeps others waiting.
 		if err := tx.QueryRow(ctx, `SELECT count(*) FROM investigations
-			WHERE seeker_intention_id=$1 AND state IN ('open','waiting_approval')`, w.ID).Scan(&busy); err != nil {
+			WHERE seeker_intention_id=$1 AND (state='open' OR state='waiting_approval' AND created_at>$2)`, w.ID, now.Add(-answerTime)).Scan(&busy); err != nil {
 			return err
 		}
 		room := atOnce - busy
@@ -148,7 +149,7 @@ func (s *Service) maySearch(ctx context.Context, q db.Querier, profile uuid.UUID
 }
 
 // search returns everyone who fits both ways, best first, and how many people
-// were compared.
+// were compared. Some may still have questions to answer before an introduction.
 func (s *Service) search(ctx context.Context, tx pgx.Tx, w match.Want, only *uuid.UUID) ([]found, int, error) {
 	now := s.Clock()
 	var out []found
@@ -192,7 +193,7 @@ func (s *Service) compare(ctx context.Context, q db.Querier, category string, se
 	if err != nil {
 		return match.Result{}, err
 	}
-	return s.matcher.Compare(category, a, b, metres), nil
+	return s.matcher.CompareForEncounter(category, a, b, metres), nil
 }
 
 func (s *Service) sides(ctx context.Context, q db.Querier, category string, seeker, candidate, investigation uuid.UUID, w *match.Want, other *uuid.UUID) (a, b match.Side, err error) {
@@ -277,9 +278,15 @@ func (s *Service) whyNobody(ctx context.Context, q db.Querier, w match.Want, con
 		return "", err
 	}
 	far := fmt.Sprintf("Most people looking for this are farther than %d km away. A larger distance would help.", w.MaxDistanceKM)
+	if y.Area != "" {
+		far = fmt.Sprintf("Most people looking for this are outside %s. Looking online too would help.", y.Area)
+		if w.RemoteOK {
+			far = fmt.Sprintf("Most people looking for this are outside %s and want to meet in person.", y.Area)
+		}
+	}
 	switch {
 	case y.NoPlace && !w.RemoteOK:
-		return "I don't know roughly where you are, so I can't check distance. Add your area in your profile, or allow meeting online.", nil
+		return "You haven't chosen a place, so I can't look near you. Choose a city, province or country in Settings, or allow meeting online.", nil
 	case y.Same == 0 && considered == 0:
 		return "Nobody else is looking for this right now. I'll tell you when that changes.", nil
 	case y.Far*2 > y.Same:
@@ -421,7 +428,8 @@ func (s *Service) newcomer(ctx context.Context, profile uuid.UUID) error {
 			JOIN profiles p ON p.id = $1 JOIN agents newcomer ON newcomer.profile_id = p.id
 			WHERE p.discoverable AND p.suspended_at IS NULL AND p.deleted_at IS NULL AND newcomer.paused_at IS NULL AND o.id <> p.id AND o.onboarding_step='done' AND o.email NOT LIKE 'e2e-%@alter.test' AND i.status = 'active' AND (i.expires_at IS NULL OR i.expires_at > $2)
 			  AND a.paused_at IS NULL AND o.suspended_at IS NULL AND o.deleted_at IS NULL AND (NOT o.synthetic OR o.test_cohort IS NOT NULL) AND (NOT (o.synthetic AND p.synthetic) OR o.test_cohort=p.test_cohort)
-			  AND (i.remote_ok OR i.category = 'travel' OR ST_DWithin(o.location, p.location, i.max_distance_km * 1000.0))
+			  AND (i.remote_ok OR i.category = 'travel' OR ST_DWithin(o.location, p.location, i.max_distance_km * 1000.0)
+			       OR areas_overlap(o.area_label, o.wide_area, p.area_label, p.wide_area))
 			  AND (EXISTS (SELECT 1 FROM intentions x WHERE x.profile_id = p.id AND x.status = 'active' AND x.category = i.category
 			               AND (x.topics && i.topics OR x.topics = '{}' OR i.topics = '{}' OR x.category IN ('learning', 'travel')))
 			       OR i.category <> 'dating' AND EXISTS (SELECT 1 FROM memories m WHERE m.profile_id = p.id AND m.visibility = 'shareable'
@@ -488,10 +496,16 @@ func (s *Service) sweep(ctx context.Context) error {
 			WHERE x.paused_at IS NULL AND y.paused_at IS NULL AND (
 				v.state = 'open' AND v.updated_at < $1::timestamptz - interval '1 minute'
 					AND COALESCE(i.status, 'active') <> 'paused' AND COALESCE(j.status, 'active') <> 'paused'
+				OR v.state = 'waiting_approval' AND EXISTS (SELECT 1 FROM disclosure_requests r WHERE r.investigation_id = v.id AND r.kind = 'match'
+					AND r.state = 'pending' AND r.created_at <= $1::timestamptz - interval '1 day' AND r.created_at > v.updated_at - interval '1 day')
 				OR v.state IN ('waiting_approval', 'ready') AND (
 					EXISTS (SELECT 1 FROM disclosure_requests r WHERE r.investigation_id = v.id AND r.state <> 'pending' AND r.decided_at >= v.updated_at)
 					OR EXISTS (SELECT 1 FROM investigation_messages m WHERE m.investigation_id = v.id AND m.kind = 'question' AND m.created_at > v.updated_at)))
 			ORDER BY v.updated_at LIMIT 200`, 0,
 			func(id uuid.UUID) river.JobArgs { return AdvanceArgs{id} }),
+		// Someone has kept a search waiting for a day. Look at other people as well.
+		queue(`SELECT DISTINCT i.id FROM investigations v JOIN intentions i ON i.id = v.seeker_intention_id JOIN agents a ON a.profile_id = i.profile_id
+			WHERE v.state = 'waiting_approval' AND v.created_at <= $1::timestamptz - interval '1 day' AND i.status = 'active' AND a.paused_at IS NULL LIMIT 200`, answerTime,
+			func(id uuid.UUID) river.JobArgs { return ExploreArgs{IntentionID: id, Background: true} }),
 	)
 }

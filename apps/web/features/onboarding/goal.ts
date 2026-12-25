@@ -3,6 +3,13 @@ import type { IntentionInput } from '@/features/intentions/api'
 import { cleanApproach } from '@/features/intentions/approach'
 import type { Draft } from './intention'
 
+/** A question about the other person belongs with compatibility. The rest are about the plan itself.
+ * Setting up never asks when someone is free. Times they mention in their own words still count. */
+export function asksAbout(question: Draft['question']): 'them' | 'plan' | null {
+  if (!question || question.field === 'availability') return null
+  return question.field === 'level' || question.field === 'preferences' ? 'them' : 'plan'
+}
+
 /** Only what the member's words decide. The rest of a saved search is bookkeeping. */
 export function editable({ category, objective, description, mode, group_size, topics, level, remote_ok, max_distance_km, availability, requirements, preferences, exclusions, recurrence, autonomy, expires_at, match_questions }: IntentionInput): IntentionInput {
   return { category, objective, description, mode, group_size, topics, level, remote_ok, max_distance_km, availability, requirements, preferences, exclusions, recurrence, autonomy, expires_at, match_questions }
@@ -25,7 +32,7 @@ export async function saveGoal(goal: Draft): Promise<Draft> {
       autonomy: body.autonomy ?? null, expires_at: body.expires_at ?? null, recurrence: body.recurrence ?? 'one_time',
     } }))
     : await call(api.POST('/v1/intentions', { body }))
-  return { ...goal, draft: body, id: saved.id }
+  return { ...goal, draft: body, id: saved.id, district: saved.district }
 }
 
 // Only ordinary search details go to the parser. A change of category starts

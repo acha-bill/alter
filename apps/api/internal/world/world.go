@@ -303,7 +303,7 @@ func (s *Service) activity(ctx context.Context, me uuid.UUID, a agent, zone stri
 	var raw []byte
 	err = s.DB.QueryRow(ctx, `SELECT v.candidate_id, v.state, v.category, v.seeker_intention_id, v.checks, COALESCE(i.objective, '')
 		FROM investigations v LEFT JOIN intentions i ON i.id = v.seeker_intention_id AND i.profile_id = $1
-		WHERE v.seeker_id = $1 AND v.state IN ('open', 'waiting_approval') AND NOT is_blocked(v.seeker_id, v.candidate_id)
+		WHERE v.seeker_id = $1 AND `+underWaySQL+` AND NOT is_blocked(v.seeker_id, v.candidate_id)
 		AND (v.kind = 'serendipitous' OR (i.status = 'active' AND (i.expires_at IS NULL OR i.expires_at > $2)))
 		ORDER BY (v.state = 'open') DESC, v.updated_at DESC, v.id LIMIT 1`, me, now).
 		Scan(&other, &state, &category, &at.IntentionID, &raw, &objective)

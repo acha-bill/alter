@@ -225,7 +225,7 @@ func (s *Service) settle(ctx context.Context, tx pgx.Tx, profile uuid.UUID, befo
 			return err
 		}
 		return s.notify.Send(ctx, tx, profile, notify.Notice{Kind: notify.Billing, Title: "Premium is on",
-			Body: "Your agent can now work on more intentions and explore continuously. Intentions you paused stay paused until you start them.",
+			Body: "Your agent can now work on more goals and explore continuously. Goals you paused stay paused until you start them.",
 			Link: "/billing", DedupeKey: fmt.Sprintf("billing/started/%d", now.Unix())})
 	}
 	if err := s.events.Track(ctx, tx, profile, analytics.PremiumEnded, nil); err != nil {
@@ -240,7 +240,7 @@ func (s *Service) settle(ctx context.Context, tx pgx.Tx, profile uuid.UUID, befo
 		DedupeKey: fmt.Sprintf("billing/ended/%d", now.Unix())}
 	if len(paused) > 0 {
 		n.Link = "/intentions"
-		n.Body += fmt.Sprintf(" The intention you most recently updated or activated stays active. We paused %d. To switch, pause your active intention and start the one you want.", len(paused))
+		n.Body += fmt.Sprintf(" The goal you most recently updated or activated stays active. We paused %d. To switch, pause your active goal and start the one you want.", len(paused))
 	}
 	return s.notify.Send(ctx, tx, profile, n)
 }

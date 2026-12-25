@@ -177,6 +177,7 @@ func (s *Service) decide(ctx context.Context, t task) error {
 	var list struct {
 		Items []struct {
 			ID   uuid.UUID `json:"id"`
+			Kind string    `json:"kind"`
 			Fact *string   `json:"fact"`
 		} `json:"items"`
 	}
@@ -184,6 +185,10 @@ func (s *Service) decide(ctx context.Context, t task) error {
 		return err
 	}
 	for _, r := range list.Items {
+		// A test member has no opinion of their own to compare, so none is made up.
+		if r.ID == t.ID && r.Kind == "match" {
+			return s.request(ctx, t, "POST", path, map[string]any{"decision": "deny"}, nil)
+		}
 		if r.ID == t.ID && r.Fact != nil {
 			return s.request(ctx, t, "POST", path, map[string]any{"decision": "approve"}, nil)
 		}

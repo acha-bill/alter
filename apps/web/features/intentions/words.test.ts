@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { conditionsOf, moment, report, termsFrom, whoSentence } from './words'
+import { conditionsOf, moment, remark, report, tally, termsFrom, whoSentence } from './words'
 
 const progress = { considered: 0, investigating: 0, discoveries: 0 }
 const now = new Date('2026-03-10T12:00:00Z')
@@ -36,6 +36,13 @@ describe('whoSentence', () => {
   it('does not invent limits', () => {
     expect(whoSentence({ level: 'any', max_distance_km: 20000 })).toBe('I will look for people, at any distance. Any time of the week is fine.')
   })
+  it('never mentions a distance for a province, a country or no place', () => {
+    const ontario = { label: 'Ontario, Canada', name: 'Ontario', wide: true }
+    expect(whoSentence({ max_distance_km: 25 }, ontario)).toBe('I will look for people, anywhere in Ontario. Any time of the week is fine.')
+    expect(whoSentence({ max_distance_km: 25, remote_ok: true }, ontario)).toContain('anywhere in Ontario, or online from anywhere.')
+    expect(whoSentence({ max_distance_km: 25, remote_ok: true }, null)).toContain('people, online, from anywhere.')
+    expect(whoSentence({ max_distance_km: 25 }, null)).toContain('once you choose a city, province or country in Settings.')
+  })
 })
 
 it('conditions survive the round trip and keep their topic', () => {
@@ -47,4 +54,29 @@ it('names days by the member’s calendar', () => {
   expect(moment('2026-03-10T18:30:00Z', now, 'UTC')).toBe('today at 18:30')
   expect(moment('2026-03-11T01:00:00Z', now, 'America/Toronto')).toBe('today at 21:00')
   expect(moment('2026-03-13T09:00:00Z', now, 'UTC')).toBe('on Friday 13 March')
+})
+
+describe('progress in numbers', () => {
+  const goal = (considered: number, investigating: number, discoveries: number, over = {}) =>
+    ({ status: 'active', status_reason: null, last_explored_at: null, progress: { considered, investigating, discoveries, ...over } }) as Parameters<typeof remark>[0]
+  const numbers = (...goals: Parameters<typeof tally>[0]) => tally(goals).map(({ value, label }) => `${value} ${label}`)
+
+  it('adds up goals and stays empty until something was counted', () => {
+    expect(numbers()).toEqual([])
+    expect(numbers(goal(0, 0, 0))).toEqual([])
+    expect(numbers(goal(4, 1, 1), goal(3, 0, 1))).toEqual(['7 compared', '1 being checked', '2 introduced'])
+  })
+
+  it('leaves out people compared when other agents brought more introductions', () => {
+    expect(numbers(goal(1, 0, 3))).toEqual(['0 being checked', '3 introduced'])
+  })
+
+  it('adds only what the numbers do not say', () => {
+    expect(remark(goal(4, 1, 1))).toBe('')
+    expect(remark(goal(4, 0, 0, { note: 'Nobody else fits yet.' }))).toBe('Nobody else fits yet.')
+    expect(remark({ ...goal(4, 0, 1), status: 'paused' })).toBe('This search is paused, so I am not contacting anyone new.')
+    expect(remark(goal(4, 0, 1), true)).toBe('You paused me, so I am not looking for anyone right now.')
+    expect(remark(goal(0, 0, 0))).toBe(report(goal(0, 0, 0)))
+    expect(remark({ ...goal(4, 0, 2), status: 'completed' })).toBe('You told me this one is done. This has led to 2 introductions in your Discoveries.')
+  })
 })

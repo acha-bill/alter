@@ -1,7 +1,10 @@
 'use client'
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Banner, Button, ButtonLink, ConfirmAction, cx, ErrorState, Icon, Loading, Skeleton } from '@/components'
+import { Avatar, Banner, Button, ButtonLink, ConfirmAction, cx, ErrorState, Icon, Loading, Skeleton, SpeechBubble } from '@/components'
+import { useWaiting } from '@/features/discoveries/api'
+import { useIntentions } from '@/features/intentions/api'
+import { useMe } from '@/lib/me'
 import type { Context } from './arrival-context'
 import type { Agent, AgentMessage, Allowance } from './data'
 import { MessageCard } from './cards'
@@ -18,9 +21,11 @@ type Props = {
   about?: About
   onContextDone: () => void
   onMemory: (id: string) => void
+  /** Requests from other agents that wait for the member's answer. */
+  asked?: number
 }
 
-export function ConversationPanel({ agent, talk, context, about, onContextDone, onMemory }: Props) {
+export function ConversationPanel({ agent, talk, context, about, asked = 0, onContextDone, onMemory }: Props) {
   const { history, messages, usage, outgoing, waiting, fresh } = talk
   const scroller = useRef<HTMLDivElement>(null)
   const last = messages.at(-1)
@@ -61,7 +66,7 @@ export function ConversationPanel({ agent, talk, context, about, onContextDone, 
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div ref={scroller} role="region" aria-label={`Messages with ${agent.name}`} tabIndex={0} className="relative min-h-32 flex-1 overflow-y-auto focus-visible:-outline-offset-3 px-5 py-5 sm:px-8">
+      <div ref={scroller} role="region" aria-label={`Messages with ${agent.name}`} tabIndex={0} className="relative min-h-32 shrink grow basis-32 overflow-y-auto focus-visible:-outline-offset-3 px-5 py-5 sm:px-8">
         <div className="mx-auto flex min-h-full max-w-2xl flex-col justify-end">
           {history.isError && !history.data ? <ErrorState title="Your conversation did not load" error={history.error} onRetry={() => void history.refetch()} /> : !history.data ? (
             <Loading label="Loading your conversation" className="space-y-3"><Skeleton className="h-14 w-3/5" /><Skeleton className="ml-auto h-12 w-1/2" /><Skeleton className="h-20 w-2/3" /></Loading>
@@ -73,21 +78,19 @@ export function ConversationPanel({ agent, talk, context, about, onContextDone, 
                   <ConfirmAction
                     trigger={(open) => <Button variant="quiet" onClick={open}>Clear conversation</Button>}
                     title="Clear this conversation?" danger
-                    consequence={`Every message between you and ${agent.name} is deleted for good. Your interests, saved details and intents stay.`}
+                    consequence={`Every message between you and ${agent.name} is deleted for good. Your interests, saved details and goals stay.`}
                     confirmLabel="Clear conversation" cancelLabel="Keep it"
                     onConfirm={talk.clear}
                   />
                 </div>
               )}
               {!messages.length && !outgoing && (
-                <section className="py-4">
-                  <h2 className="display text-[1.625rem]">Tell {agent.name} about yourself</h2>
-                  <p className="mt-2 text-bark">Tell {agent.name} what you enjoy, what’s changed in your life or who you’d like to meet. You’ll see what gets saved here and can choose what to share.</p>
+                <section>
+                  <Opener agent={agent} asked={asked} onAsk={spent || context ? undefined : say} />
+                  <h2 className="mt-6 text-[1.125rem] font-bold">Tell {agent.name} about yourself</h2>
+                  <p className="mt-1 leading-snug text-bark">{!spent && !context && !talk.text.trim() ? 'Pick a starting point, then finish the sentence. ' : ''}You’ll see what gets saved here and can choose what to share.</p>
                   {!spent && !context && !talk.text.trim() && (
-                    <>
-                      <p className="mt-5 mb-3 font-bold">Pick a starting point, then finish the sentence</p>
-                      <div className="flex flex-wrap gap-2.5">{starters.map((text) => <Button key={text} variant="secondary" onClick={() => { talk.setText(text + ' '); document.getElementById('to-agent')?.focus() }}>{text}…</Button>)}</div>
-                    </>
+                    <div className="mt-3 flex flex-wrap gap-2.5">{starters.map((text) => <Button key={text} variant="secondary" onClick={() => { talk.setText(text + ' '); document.getElementById('to-agent')?.focus() }}>{text}…</Button>)}</div>
                   )}
                 </section>
               )}
@@ -127,6 +130,34 @@ export function ConversationPanel({ agent, talk, context, about, onContextDone, 
         <Composer agent={agent} talk={talk} usage={usage} context={context} about={about} onContextDone={onContextDone} />
       )}
     </div>
+  )
+}
+
+/** The agent speaks first, from what is really going on. It is drawn here and never stored as a message. */
+function Opener({ agent, asked, onAsk }: { agent: Agent; asked: number; onAsk?: (body: string) => void }) {
+  const { data: me } = useMe()
+  const { people } = useWaiting()
+  const intentions = useIntentions()
+  const best = people[0]
+  const active = intentions.data?.items.filter(({ status }) => status === 'active') ?? []
+  const news = agent.paused ? 'I’m paused, so I’m not looking for anyone.'
+    : asked ? `Another agent asked me something only you can allow.`
+      : best ? `${best.person.first_name} is waiting for your decision${people.length > 1 ? `, and so ${people.length === 2 ? 'is 1 other person' : `are ${people.length - 1} other people`}` : ''}.`
+        : active[0] ? `I’m working on “${active[0].objective}”. Nobody is waiting for your decision yet.`
+          : intentions.data ? 'I don’t have a goal yet. Who would you like to meet?' : 'What would you like to tell me?'
+  return (
+    <>
+      <div className="flex items-end gap-3">
+        <Avatar avatar={agent.avatar_id} accent={agent.accent} crop="portrait" size={48} />
+        <SpeechBubble speaker={agent.name} className="min-w-0">Hi{me?.first_name ? ` ${me.first_name}` : ''}. {news}</SpeechBubble>
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2.5">
+        {!agent.paused && (asked ? <ButtonLink href="/agent?tab=requests">See what they asked</ButtonLink>
+          : best ? <ButtonLink href={`/discoveries/${best.id}`}>Review {best.person.first_name}</ButtonLink>
+            : intentions.data && !active.length && <ButtonLink href="/intentions/new">Tell {agent.name} who to find</ButtonLink>)}
+        {active.length > 0 && onAsk && <Button variant="secondary" onClick={() => onAsk('How is it going?')}>Ask “How is it going?”</Button>}
+      </div>
+    </>
   )
 }
 

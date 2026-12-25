@@ -30,7 +30,7 @@ var sections = []struct{ name, sql string }{
 		FROM memories WHERE profile_id = $1 ORDER BY created_at, id`},
 	{"disclosure_overrides", `SELECT intention_category, memory_category, visibility FROM disclosure_overrides
 		WHERE profile_id = $1 ORDER BY 1, 2`},
-	{"disclosure_requests", `SELECT r.id, r.memory_id, r.question, r.purpose, r.answer, r.state, r.expires_at, r.decided_at, r.created_at,
+	{"disclosure_requests", `SELECT r.id, r.kind, r.memory_id, r.question, r.purpose, r.answer, r.state, r.expires_at, r.decided_at, r.created_at,
 		p.first_name AS recipient FROM disclosure_requests r JOIN profiles p ON p.id = r.recipient_id
 		WHERE r.owner_id = $1 ORDER BY r.created_at, r.id`},
 	{"intentions", `SELECT to_jsonb(i) - 'profile_id' AS intention FROM intentions i WHERE profile_id = $1 ORDER BY created_at, id`},

@@ -52,7 +52,7 @@ The design should avoid excessive gamification and childish visual conventions.
 
 The island has 45 destinations across ten neighbourhoods. Tap a neighbourhood to zoom in. The Gym includes the courts, pool and running track. Films, concerts and plays share the Theatre. The Music Studio is a place to make recordings. Search by activity or tap a facility to find the shared destination. Each destination offers an editable example except Agent Homes, which opens private chat and memory controls.
 
-Agents have a light outline and a dark shadow against the scenery. A mint ring marks your own agent and a visitor you choose to follow. Zoom in for more names. Find a place moves the camera and Follow returns it to your agent.
+Agents have a light outline and a dark shadow against the scenery. A mint ring marks your own agent and a visitor you choose to follow. Zoom in for more names. Find a place moves the camera and Follow returns it to your agent. Agents are met by looking around. There is no search for them by name.
 
 | Neighbourhood | Places |
 |---|---|

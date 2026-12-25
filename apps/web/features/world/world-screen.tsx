@@ -1,17 +1,17 @@
 'use client'
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { Avatar, Banner, Button, ButtonLink, ConfirmAction, cx, ErrorState, Loading, Sheet, TestMemberBadge, useOnline } from '@/components'
-import { errorMessage } from '@/lib/api/errors'
+import { Banner, Button, cx, ErrorState, Loading, useOnline } from '@/components'
 import { useArt } from '@/lib/art'
 import { useMe } from '@/lib/me'
-import { buildReplay, companions, eventsAfter, noInsets, summarise, WorldCanvas, type Insets, type Replay, type World, type WorldEvent, type WorldHandle } from '@/world'
-import { WalkerFinder, WalkerSheet } from './walkers'
+import { buildReplay, eventsAfter, noInsets, summarise, WorldCanvas, type Insets, type Replay, type World, type WorldEvent, type WorldHandle } from '@/world'
+import { WalkerSheet } from './walkers'
 import { AgentUpdatesSheet } from './conversations'
-import { activityTitle, isOut, isStrolling, PLACES, when } from './copy'
+import { PLACES, when } from './copy'
+import { CardHead, StatusCard } from './status-card'
 import { ActivitySheet, DistrictSheet, FindPlaceSheet, NeighbourSheet, WordsSheet } from './sheets'
-import { useIntentionList, usePause, usePlaces, useResume, useWorldEvents, useWorldState } from './use-world'
-import { lastSeen, markSeen } from './visits'
+import { useIntentionList, usePlaces, useWorldEvents, useWorldState } from './use-world'
+import { cardHidden, keepCardHidden, lastSeen, markSeen } from './visits'
 
 /** The member's living map. */
 export function WorldScreen() {
@@ -29,10 +29,11 @@ export function WorldScreen() {
   )
 }
 
-type Open = { kind: 'walkers' | 'find' } | { kind: 'conversations' } | { kind: 'activity' } | { kind: 'words' } | { kind: 'district'; id: string } | { kind: 'neighbour' | 'walker'; id: string } | null
+type Open = { kind: 'find' } | { kind: 'conversations' } | { kind: 'activity' } | { kind: 'words' } | { kind: 'district'; id: string } | { kind: 'neighbour' | 'walker'; id: string } | null
 type Playing = { index: number; total: number; event: WorldEvent } | null
 
 const RECENT = 12
+const isWide = () => window.matchMedia('(min-width: 64rem)').matches
 
 function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; onRetry: () => void }) {
   const { agent, activity } = world
@@ -59,6 +60,23 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [expanded, open])
+  // On a phone the card would cover half the map, so it starts as a small button and goes away again by itself.
+  const [cardOpen, setCardOpen] = useState(() => isWide() && !cardHidden())
+  const toggleCard = () => {
+    if (isWide()) keepCardHidden(cardOpen)
+    setCardOpen(!cardOpen)
+  }
+  const tuckAway = () => {
+    if (!isWide()) setCardOpen(false)
+  }
+  useEffect(() => {
+    if (!cardOpen || open) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !isWide() && !document.querySelector('dialog[open]')) setCardOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [cardOpen, open])
   const [following, setFollowing] = useState(true)
   const [mode, setMode] = useState<'loading' | 'live' | 'picture'>('loading')
   const [playing, setPlaying] = useState<Playing>(null)
@@ -79,6 +97,7 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
     if (map.current?.play(replay, (index, event) => setPlaying({ index, total: replay.events.length, event }), () => setPlaying(null))) {
       setCaughtUp(true)
       setOpen(null)
+      if (!isWide()) setCardOpen(false)
     }
   }, [])
 
@@ -107,6 +126,9 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
   }
   const showWalker = canShowWalker ? focusWalker : undefined
   const details = () => setOpen({ kind: 'activity' })
+  // The same thing said three times tells nobody more than once.
+  const recent = history.toReversed().filter(({ text }, i, all) => all.findIndex((event) => event.text === text) === i).slice(0, 3)
+
   let card: ReactNode
   if (playing) {
     card = <ReplayCard {...playing} timezone={me?.timezone} onStop={() => map.current?.stopReplay()} />
@@ -115,17 +137,22 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
       <AwayCard
         world={world}
         missed={missed}
+        open={cardOpen}
+        onToggle={toggleCard}
         canPlay={mode === 'live'}
         onPlay={() => play(buildReplay(missed, history))}
         onRead={() => {
           setCaughtUp(true)
           setOpen({ kind: 'words' })
         }}
-        onSkip={() => setCaughtUp(true)}
+        onSkip={() => {
+          setCaughtUp(true)
+          tuckAway()
+        }}
       />
     )
   } else {
-    card = <StatusCard world={world} nothingToDo={nothingToDo} onDetails={details} />
+    card = <StatusCard world={world} goals={intentions.data?.items ?? []} recent={recent} timezone={me?.timezone} nothingToDo={nothingToDo} open={cardOpen} onToggle={toggleCard} onDetails={details} onWords={() => setOpen({ kind: 'words' })} />
   }
 
   const navigation = (
@@ -151,7 +178,8 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
       {/* Read out when it changes. The card shows the same words, with its buttons, below. */}
       <p role="status" className="sr-only">{playing ? playing.event.text : activity.text}</p>
 
-      <div className="absolute inset-0">
+      {/* Touching the map is a way back to it: an open card on a phone makes room. */}
+      <div className="absolute inset-0" onPointerUp={cardOpen ? tuckAway : undefined}>
         {art.data ? (
           <WorldCanvas
             ref={map}
@@ -179,9 +207,6 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
       </div>
 
       <div ref={top} className="pointer-events-none absolute inset-x-0 top-0 grid justify-items-center gap-2 px-3 pt-(--shell-top) lg:pt-4 [&>*]:pointer-events-auto">
-        {canShowWalker && !!world.walkers?.length && (
-          <Button variant="secondary" icon="agent" onClick={() => setOpen({ kind: 'walkers' })}>Find an agent</Button>
-        )}
         {(stale || !online) && (
           <Banner tone="warning" className="max-w-xl shadow-lift" action={online ? <Button variant="secondary" onClick={onRetry}>Check again</Button> : undefined}>
             {online ? 'This may be out of date. Say Hi For Me did not answer the last time we checked.' : `You are offline. The map shows ${agent.name}’s last position and updates when you reconnect.`}
@@ -197,7 +222,7 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
           <div className="min-w-16 flex-1 [&&]:pointer-events-none">{navigation}</div>
           {controls}
         </div>
-        <section hidden={expanded} aria-label={playing ? 'Replay' : `What ${agent.name} is doing`} className="max-h-[45dvh] overflow-y-auto rounded-xl bg-paper/95 p-3 text-ink shadow-lift backdrop-blur-sm sm:p-4 ring-1 ring-ink/10">{card}</section>
+        <section data-floating="" hidden={expanded} aria-label={playing ? 'Replay' : `What ${agent.name} is doing`} className={cx('bg-paper text-ink shadow-lift ring-1 ring-ink/10 backdrop-blur-sm lg:bg-paper/95', cardOpen || playing ? 'max-h-[48dvh] overflow-y-auto rounded-xl p-3 sm:p-4 lg:max-h-[70dvh] lg:p-5' : 'w-fit max-w-full rounded-[1.75rem]')}>{card}</section>
       </div>
       <div className="pointer-events-none absolute right-5 bottom-5 hidden items-end gap-3 lg:flex [&>*]:pointer-events-auto">
         {navigation}
@@ -205,11 +230,6 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
       </div>
 
       {open?.kind === 'find' && <FindPlaceSheet onVisit={(id) => { close(); map.current?.lookAt(id) }} onClose={close} />}
-      {open?.kind === 'walkers' && (
-        <Sheet open title="Find an agent" onClose={close}>
-          {canShowWalker ? <WalkerFinder walkers={world.walkers ?? []} onShow={focusWalker} /> : <p role="status">Reconnect to see agents on the map.</p>}
-        </Sheet>
-      )}
       {open?.kind === 'conversations' && <AgentUpdatesSheet agent={agent} places={places} timezone={me?.timezone} onShow={visit} onClose={close} />}
       {open?.kind === 'activity' && <ActivitySheet onTalks={() => setOpen({ kind: 'conversations' })} world={world} intention={intention} onClose={close} onShow={show} onWords={() => setOpen({ kind: 'words' })} />}
       {open?.kind === 'words' && (
@@ -230,68 +250,32 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
   )
 }
 
-function StatusCard({ world, nothingToDo, onDetails }: { world: World; nothingToDo: boolean; onDetails: () => void }) {
-  const { agent, activity } = world
-  const { name } = agent
-  const pause = usePause()
-  const resume = useResume()
-  const out = isOut(world)
-  const paused = activity.state === 'paused'
-  const place = PLACES.find((p) => p.id === activity.district)
-  const title = nothingToDo ? `Who should ${name} look for?` : activity.has_discovery ? activity.text : activityTitle(world)
-  return (
-    <>
-      <div className="flex items-center gap-3">
-        <Avatar avatar={agent.avatar_id} accent={agent.accent} crop="portrait" size={52} />
-        <div className="min-w-0 flex-1 leading-snug [overflow-wrap:anywhere]">
-          {companions(activity).some((look) => look.test_member) && <TestMemberBadge />}
-          {place && out && <p className="text-sm font-bold text-moss-700">{place.name}</p>}
-          <p className="font-bold">{title}</p>
-        </div>
-      </div>
-      {resume.isError && <p role="alert" className="mt-2 font-bold text-clay-600">{errorMessage(resume.error)}</p>}
-      <div className="mt-3 flex flex-wrap gap-2 [&>*]:flex-1">
-        {nothingToDo ? (
-          <ButtonLink href="/agent" block>Tell {name} what you want</ButtonLink>
-        ) : paused ? (
-          <Button block busy={resume.isPending} busyLabel={`Waking ${name}`} onClick={() => resume.mutate()}>Send {name} out again</Button>
-        ) : (
-          <>
-            <Button className="min-w-0 [overflow-wrap:anywhere] max-[359px]:px-2.5 max-[359px]:text-[0.9375rem]" onClick={onDetails}>{out && !isStrolling(world) ? 'See progress' : 'See details'}</Button>
-            <ConfirmAction
-              trigger={(ask) => <Button variant="secondary" className="min-w-0 [overflow-wrap:anywhere] max-[359px]:px-2.5 max-[359px]:text-[0.9375rem]" onClick={ask}>{out ? `Call ${name} home` : `Pause ${name}`}</Button>}
-              title={out ? `Call ${name} home?` : `Pause ${name}?`}
-              consequence={`${name} ${out ? 'walks home and ' : ''}stops looking and stops talking to other agents, for all your intentions. Your chats and discoveries stay as they are. ${name} rests until you send it out again.`}
-              confirmLabel={out ? `Call ${name} home` : `Pause ${name}`}
-              cancelLabel={`Let ${name} carry on`}
-              onConfirm={() => pause.mutateAsync()}
-              errorMessage={errorMessage}
-            />
-          </>
-        )}
-      </div>
-    </>
-  )
-}
-
-function AwayCard({ world, missed, canPlay, onPlay, onRead, onSkip }: { world: World; missed: readonly WorldEvent[]; canPlay: boolean; onPlay: () => void; onRead: () => void; onSkip: () => void }) {
+function AwayCard({ world, missed, open, onToggle, canPlay, onPlay, onRead, onSkip }: { world: World; missed: readonly WorldEvent[]; open: boolean; onToggle: () => void; canPlay: boolean; onPlay: () => void; onRead: () => void; onSkip: () => void }) {
   const { agent } = world
   const shown = Math.min(missed.length, RECENT)
   return (
     <>
-      <div className="flex items-center gap-3.5">
-        <Avatar avatar={agent.avatar_id} accent={agent.accent} crop="portrait" size={52} />
-        <p className="min-w-0 flex-1 leading-snug font-bold">{summarise(agent.name, missed)}</p>
-      </div>
-      <p className="mt-2 text-[0.9375rem] leading-snug text-bark">
-        {canPlay
-          ? `Watch ${agent.name} act out ${missed.length > shown ? `the ${shown} main moments of ${missed.length}` : shown === 1 ? 'that moment' : `those ${shown} moments`} on the map, or go straight to now.`
-          : 'Read each step, or go straight to now.'}
-      </p>
-      <div className="mt-3 flex flex-wrap gap-2 [&>*]:flex-1">
-        <Button onClick={canPlay ? onPlay : onRead}>{canPlay ? 'Watch' : 'Read it'}</Button>
-        <Button variant="secondary" onClick={onSkip}>Skip to now</Button>
-      </div>
+      <CardHead agent={agent} open={open} onToggle={onToggle}>
+        {open ? <span className="block font-bold">{summarise(agent.name, missed)}</span> : (
+          <>
+            <span className="block text-[0.9375rem] text-bark">While you were away</span>
+            <span className="block font-bold">See what {agent.name} did</span>
+          </>
+        )}
+      </CardHead>
+      {open && (
+        <div className="animate-rise [animation-duration:.25s]">
+          <p className="mt-2 text-[0.9375rem] leading-snug text-bark">
+            {canPlay
+              ? `Watch ${agent.name} act out ${missed.length > shown ? `the ${shown} main moments of ${missed.length}` : shown === 1 ? 'that moment' : `those ${shown} moments`} on the map, or go straight to now.`
+              : 'Read each step, or go straight to now.'}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2 [&>*]:flex-1">
+            <Button onClick={canPlay ? onPlay : onRead}>{canPlay ? 'Watch' : 'Read it'}</Button>
+            <Button variant="secondary" onClick={onSkip}>Skip to now</Button>
+          </div>
+        </div>
+      )}
     </>
   )
 }

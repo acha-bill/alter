@@ -50,9 +50,15 @@ func TestIslandIntentBinding(t *testing.T) {
 	if e.Count(t, `SELECT count(*) FROM island_seats WHERE encounter_id=$1 AND goal_revision=1 AND goal_id IN ($2,$3)`, id, ida, idb) != 2 {
 		t.Fatal("lost intent binding")
 	}
-	if e.Count(t, `SELECT count(*) FROM island_seats WHERE match_followup IS NOT NULL`) != 1 || e.Count(t, `SELECT count(*) FROM island_seats WHERE profile_id=$1 AND match_followup=$2`, b.ID, q.Question) != 1 || e.Count(t, `SELECT count(*) FROM notifications WHERE profile_id=$1 AND kind='clarification'`, b.ID) != 1 || e.Count(t, `SELECT count(*) FROM investigations`) != 0 {
+	if e.Count(t, `SELECT count(*) FROM investigations`) != 0 {
+		t.Fatal("the chat itself decided about an introduction")
+	}
+	e.WorkJobs(t)
+	asked := waiting(t, e, b)
+	if len(asked) != 1 || asked[0].Question != q.Question || len(waiting(t, e, a)) != 0 || e.Count(t, `SELECT count(*) FROM discoveries`) != 0 {
 		t.Fatal("required unknown was not privately referred to the correct member")
 	}
+	reply(t, e, b, asked[0], "") // One open check at a time for the same two people.
 	// A fresh compatible context can stand on its own. Never recall
 	// a previous meeting with this pair into a different purpose.
 	e.Clock.Advance(time.Hour)
@@ -144,6 +150,8 @@ func TestIslandFollowupResumesPrivateMatching(t *testing.T) {
 	if e.Count(t, `SELECT count(*) FROM investigations`) != 0 {
 		t.Fatal("started an introduction without an answer")
 	}
+	// A question sent on the seat by an earlier version can still be answered there.
+	e.Exec(t, `UPDATE island_seats SET match_followup=$2 WHERE profile_id=$1`, b.ID, q.Question)
 	path := "/v1/world/conversations/" + id.String() + "/match-answer"
 	answer := map[string]string{"answer": "Sunday"}
 	if e.Do(t, a, "POST", path, answer).Status != 404 {

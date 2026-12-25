@@ -16,10 +16,10 @@ import { PageError, PageLoading, Subpage } from './parts'
 export function DraftSetup({ id }: { id: string }) {
   const intention = useIntention(id)
   if (!intention.data) return (
-    <Subpage back="/intentions" backLabel="All intentions">
+    <Subpage back="/intentions" backLabel="All goals">
       {intention.isPending ? <PageLoading label="Loading your draft" /> :
         <PageError error={intention.error} onRetry={() => void intention.refetch()}
-          missing={{ title: 'We could not find that draft', link: 'See all your intentions', href: '/intentions' }} />}
+          missing={{ title: 'We could not find that draft', link: 'See all your goals', href: '/intentions' }} />}
     </Subpage>
   )
   const saved = intention.data
@@ -38,10 +38,10 @@ export function NewIntentionScreen({ category, initial }: { category?: string; i
 
   if (me.isError) return <ErrorState error={me.error} onRetry={() => void me.refetch()} />
   if (category && catalog.isError) return <ErrorState error={catalog.error} onRetry={() => void catalog.refetch()} />
-  if (!me.data || (category && !catalog.data)) return <Loading label="Loading your intent" />
+  if (!me.data || (category && !catalog.data)) return <Loading label="Loading your goal" />
 
   return (
-    <GoalSetup key={draftKey} mode="new" free={me.data.plan === 'free'} category={selected}
+    <GoalSetup key={draftKey} mode={initial ? 'questions' : 'new'} free={me.data.plan === 'free'} category={selected}
       state={goal ?? initial ?? { part: 'describe', text: '' }} update={setGoal} revisionKey={`${draftKey}.edit`}
       onBack={() => {
         setGoal(null)

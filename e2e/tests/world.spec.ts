@@ -2,6 +2,7 @@ import { expectAccessible } from '../support/axe'
 import { expect, test } from '../support/fixtures'
 import { newestLink } from '../support/mail'
 import { signUp } from '../support/member'
+import { openCard } from '../support/world'
 
 test.use({ trace: 'off', screenshot: 'off' })
 
@@ -28,13 +29,17 @@ test('World catch-up, replay, resume and offline map', async ({ page, context },
   const { email } = await signUp(page)
   await page.goto(await newestLink(page.request, email))
   const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await openCard(page)
   await button('Skip to now').click()
+  await openCard(page)
   await expect(button('Send Fern out again')).toBeVisible()
   await page.reload()
   await expect(page.locator('canvas')).toBeVisible()
   await expect(page.getByText('Opening the map')).toHaveCount(0)
+  await openCard(page)
   await button('Watch').click()
   await button('Stop and go to now').click()
+  await openCard(page)
   await button('Send Fern out again').click()
   await expect(button('See progress')).toBeVisible()
   await expectAccessible(page)
@@ -101,10 +106,11 @@ test('a discovery at home has the same location in the status, details and map a
   const dialog = page.getByRole('dialog')
   for (state of ['returning', 'home']) {
     // Let the live map poll the new state while it stays mounted.
+    await openCard(page)
     await expect(status).toContainText(state === 'home' ? 'Pip is at home with a discovery for you.' : 'Pip is at home')
     await expect(status.getByRole('button', { name: 'Pause Pip' })).toBeVisible()
     await expect(page.getByRole('button', { name: /Home.*Pip is here/ })).toHaveCount(1)
-    await status.getByRole('button', { name: 'See details' }).click()
+    await status.getByRole('button', { name: 'What Pip did' }).click()
     await expect(dialog).toContainText('Pip is at home with a discovery for you.')
     await expect(dialog).not.toContainText(/on the way home|memories/i)
     await page.keyboard.press('Escape')
@@ -189,8 +195,9 @@ test('explore the ten neighbourhoods and find a place by name', async ({ page },
   }
   const dialog = page.getByRole('dialog')
   await expect(button('Find a place')).toBeInViewport({ ratio: 1 })
+  await openCard(page)
   await expect(page.getByText('Fern is picking a table on the terrace', { exact: true })).toBeVisible()
-  await button('See details').click()
+  await button('What Fern did').click()
   await expect(dialog.getByText(/A walk doesn’t start a search/)).toBeVisible()
   await page.goBack()
   await button('Find a place').click()
@@ -243,11 +250,12 @@ test('explore the ten neighbourhoods and find a place by name', async ({ page },
   await page.reload()
   await expect(page.locator('[data-label="agent"]')).toHaveAttribute('data-state', 'shown')
   await expectAccessible(page)
+  await openCard(page)
   await expect(page.getByText('Fern is taking a walk along the water', { exact: true })).toBeVisible()
   await shot('beach')
 })
 
-test('an agent with no connections can find and visit public walkers', async ({ page }, info) => {
+test('an agent with no connections can visit public walkers on the map', async ({ page }, info) => {
   const manifest = await (await page.request.get('/art/manifest.json')).json()
   const stops = Object.keys(manifest.world.districts).filter(id => !['home', 'garden', 'worship', 'pier', 'cafe'].includes(id))
   const avatars = Object.keys(manifest.avatars)
@@ -277,10 +285,12 @@ test('an agent with no connections can find and visit public walkers', async ({ 
     await expect(page.getByText('Your email is confirmed.')).toBeHidden()
     await page.screenshot({ path: `/tmp/alter-walkers-island-${info.project.name}.png` })
   }
-  await page.getByRole('button', { name: 'Find an agent', exact: true }).click()
-  await expect(dialog).not.toContainText(/Member agents|Test agents|online|explored in|language model/i)
-  await dialog.getByRole('searchbox').fill('otto')
-  await dialog.getByRole('button', { name: /Show Otto .*Coffee Shop/ }).click()
+  // Agents are met on the map. There is no list of them to search.
+  await expect(page.getByRole('button', { name: 'Find an agent' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Follow Fern', exact: true }).click()
+  await page.getByRole('button', { name: 'Find a place', exact: true }).click()
+  await dialog.getByRole('searchbox').fill('coffee')
+  await dialog.getByRole('button', { name: 'Show Coffee Shop on the map' }).click()
   await expect(dialog).toBeHidden()
   await expect(otto).toHaveAttribute('data-state', 'shown')
   await expect(otto).toBeInViewport()
@@ -322,9 +332,10 @@ test('public speech bubbles follow the speaker without revealing chat or offerin
   await expect(bubble).toHaveText('')
   await expect(bubble).toHaveAttribute('aria-hidden', 'true')
   await expectAccessible(page)
-  await button('Find an agent').click()
+  await button('Find a place').click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByRole('button', { name: /Show Mina at Coffee Shop/ }).click()
+  await dialog.getByRole('searchbox').fill('coffee')
+  await dialog.getByRole('button', { name: 'Show Coffee Shop on the map' }).click()
   await expect(dialog).toBeHidden()
   const mina = page.locator('[data-label="mina"]')
   await expect(mina.locator('[data-chat-marker]')).toBeInViewport()
@@ -337,4 +348,57 @@ test('public speech bubbles follow the speaker without revealing chat or offerin
   await expect(page.locator('[data-label="flick"] [data-chat-marker]')).toBeVisible()
   await expect(bubble).toHaveCount(1)
   await expect(mina.locator('[data-chat-marker]')).toHaveCount(0)
+})
+
+test('the status card is a small button on a phone and goes away after use', async ({ page }, info) => {
+  const phone = info.project.name === 'phone'
+  const agent = { id: 'card-test', name: 'Fern', avatar_id: 'moss', accent: 'default', accessory: 'none' }
+  const person = { id: 'p1', first_name: 'Daniel', test_member: true, agent: { ...agent, name: 'Luna', avatar_id: 'fold' } }
+  const waiting = { id: '00000000-0000-4000-8000-000000000501', kind: 'intentional', direction: 'outgoing', category: 'sports', status: 'new', headline: 'You both chose Tennis', person, intention_id: null, created_at: new Date().toISOString(),
+    reasons: [{ label: 'You both chose Tennis', certainty: 'confirmed' }], checks: [{ key: 'topic', label: 'Tennis', state: 'met' }, { key: 'time', label: 'Weekends', state: 'unknown' }] }
+  await page.route('**/v1/me', route => route.fulfill({ json: { first_name: 'Sam', timezone: 'UTC', plan: 'free', role: 'member', onboarding_step: 'done', unread: { discoveries: 1, chats: 0, notifications: 0, approvals: 0 } } }))
+  await page.route('**/v1/intentions', route => route.fulfill({ json: { items: [] } }))
+  await page.route('**/v1/discoveries?*', route => route.fulfill({ json: { items: route.request().url().includes('view=new') ? [waiting] : [], next_cursor: null, counts: { new: 1, incoming: 0, saved: 0, history: 0 } } }))
+  await page.route('**/v1/world', route => route.fulfill({ json: { agent, neighbours: [], last_seq: 0, activity: { state: 'exploring', district: 'cafe', intention_id: 'x', text: 'Fern is looking around.' } } }))
+  await page.route('**/v1/world/events?*', route => route.fulfill({ json: { items: [] } }))
+  const { email } = await signUp(page)
+  await page.goto(await newestLink(page.request, email))
+  const card = page.getByRole('region', { name: 'What Fern is doing' })
+  const head = card.locator('button[aria-expanded]')
+  const review = card.getByRole('link', { name: 'Review Daniel' })
+  const map = page.getByRole('group', { name: /Map of the World/ })
+  await expect(page.getByText('Opening the map')).toHaveCount(0)
+
+  if (!phone) {
+    // There is room beside the map, so it starts open. Put away, it stays that way.
+    await expect(review).toBeVisible()
+    await map.click({ position: { x: 900, y: 500 } })
+    await expect(review).toBeVisible()
+    await page.keyboard.press('Escape')
+    await head.click()
+    await expect(review).toHaveCount(0)
+    await page.reload()
+    await expect(head).toHaveAttribute('aria-expanded', 'false')
+    await expect(card).toContainText('1 person is waiting for you')
+    return
+  }
+  await expect(head).toHaveAttribute('aria-expanded', 'false')
+  await expect(card).toContainText('1 person is waiting for you')
+  await expect(review).toHaveCount(0)
+  expect((await card.boundingBox())!.height).toBeLessThanOrEqual(76)
+  // A long place name never makes it grow.
+  await expect(card).not.toContainText('Coffee Shop')
+  await expectAccessible(page)
+  const tapMap = () => page.touchscreen.tap(60, 260)
+  for (const goAway of [() => head.click(), () => page.keyboard.press('Escape'), tapMap]) {
+    await head.click()
+    await expect(review).toBeInViewport({ ratio: 1 })
+    await goAway()
+    await expect(review).toHaveCount(0)
+  }
+  await head.click()
+  await expectAccessible(page)
+  // Back from another page, it is small again.
+  await page.reload()
+  await expect(head).toHaveAttribute('aria-expanded', 'false')
 })

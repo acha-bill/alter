@@ -48,7 +48,8 @@ test('the homepage leads to the island and keeps the chosen agent in view after 
   const chosen = page.locator('[data-avatar]:has(input:checked) img')
   for (const width of [900, 320]) {
     await page.setViewportSize({ width, height: 844 })
-    await page.getByRole('button', { name: 'Next agent' }).scrollIntoViewIfNeeded()
+    // Only up and down. The row of agents has to keep the chosen one in view by itself.
+    await page.getByRole('button', { name: 'Next agent' }).evaluate((button) => window.scrollBy({ top: button.getBoundingClientRect().top - 600, behavior: 'instant' }))
     await expect(chosen).toBeInViewport({ ratio: 0.99999 })
   }
 })

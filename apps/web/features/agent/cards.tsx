@@ -45,7 +45,7 @@ function IntentionCard({ id, agent }: { id: string; agent: Agent }) {
       <div className="mt-4 space-y-3">
         <ApproachSummary value={found} />
         <p>Review your goal and choose how {agent.name} checks for compatibility. Nothing starts until you confirm.</p>
-        <ButtonLink href={`/intentions/new?draft=${id}`}>Finish intent setup</ButtonLink>
+        <ButtonLink href={`/intentions/new?draft=${id}`}>Set up this goal</ButtonLink>
       </div>
     </DraftSummary>
   )

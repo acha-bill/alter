@@ -42,7 +42,7 @@ export function Sharing({ me }: { me: Me }) {
       <Part title="Location">
         {place && me.area_label ? <>
           <Detail item={place} label="Share my location" text={me.area_label} />
-          <p className="text-[0.9375rem] text-bark">Turning this off hides your location and distance. Nearby searches can still use your city centre.</p>
+          <p className="text-[0.9375rem] text-bark">Turning this off hides your location and distance. Your agent still looks for people around the place you chose.</p>
         </> : <p className="text-bark">You haven’t chosen a location to share.</p>}
         <Link href="/settings/area" className="link inline-flex min-h-11 items-center font-bold">{me.area_label ? 'Edit my location' : 'Add a location'}</Link>
       </Part>
@@ -56,7 +56,7 @@ export function Sharing({ me }: { me: Me }) {
       {summary && <Part title="Personality">
         <Detail item={summary} label="Share my description" text={summary.body} />
       </Part>}
-      <Part title="Sharing by intent">
+      <Part title="Sharing by goal">
         <p className="text-bark">See what {agent.name} can say or use privately for each kind of search. You can set different rules for each one.</p>
         <Button variant="secondary" onClick={() => setPreview(true)}>What other agents can hear</Button>
       </Part>

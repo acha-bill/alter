@@ -28,19 +28,19 @@ type area struct {
 
 // Points are the middle of a town, never an address.
 var areas = map[string]area{
-	"toronto":       {"Toronto", "America/Toronto", -79.38, 43.65},
-	"mississauga":   {"Mississauga", "America/Toronto", -79.64, 43.59},
-	"brampton":      {"Brampton", "America/Toronto", -79.76, 43.73},
-	"markham":       {"Markham", "America/Toronto", -79.34, 43.86},
-	"vaughan":       {"Vaughan", "America/Toronto", -79.50, 43.84},
-	"richmond_hill": {"Richmond Hill", "America/Toronto", -79.44, 43.88},
-	"oakville":      {"Oakville", "America/Toronto", -79.68, 43.45},
-	"pickering":     {"Pickering", "America/Toronto", -79.09, 43.84},
-	"montreal":      {"Montréal", "America/Toronto", -73.57, 45.50},
-	"vancouver":     {"Vancouver", "America/Vancouver", -123.12, 49.28},
-	"lisbon":        {"Lisbon", "Europe/Lisbon", -9.14, 38.72},
-	"douala":        {"Douala", "Africa/Douala", 9.71, 4.05},
-	"london":        {"London", "Europe/London", -0.13, 51.51},
+	"toronto":       {"Toronto, Ontario, Canada", "America/Toronto", -79.38, 43.65},
+	"mississauga":   {"Mississauga, Ontario, Canada", "America/Toronto", -79.64, 43.59},
+	"brampton":      {"Brampton, Ontario, Canada", "America/Toronto", -79.76, 43.73},
+	"markham":       {"Markham, Ontario, Canada", "America/Toronto", -79.34, 43.86},
+	"vaughan":       {"Vaughan, Ontario, Canada", "America/Toronto", -79.50, 43.84},
+	"richmond_hill": {"Richmond Hill, Ontario, Canada", "America/Toronto", -79.44, 43.88},
+	"oakville":      {"Oakville, Ontario, Canada", "America/Toronto", -79.68, 43.45},
+	"pickering":     {"Pickering, Ontario, Canada", "America/Toronto", -79.09, 43.84},
+	"montreal":      {"Montréal, Quebec, Canada", "America/Toronto", -73.57, 45.50},
+	"vancouver":     {"Vancouver, British Columbia, Canada", "America/Vancouver", -123.12, 49.28},
+	"lisbon":        {"Lisbon, Lisbon, Portugal", "Europe/Lisbon", -9.14, 38.72},
+	"douala":        {"Douala, Littoral, Cameroon", "Africa/Douala", 9.71, 4.05},
+	"london":        {"London, England, United Kingdom", "Europe/London", -0.13, 51.51},
 }
 
 var (

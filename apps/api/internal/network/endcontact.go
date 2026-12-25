@@ -65,7 +65,7 @@ func closeInvestigation(ctx context.Context, tx pgx.Tx, id uuid.UUID, reason str
 		`UPDATE investigations SET state = 'closed', closed_reason = $2, updated_at = now()
 			WHERE id = $1 AND state <> 'closed'`,
 		`UPDATE disclosure_requests SET state = 'revoked', decided_at = now()
-			WHERE investigation_id = $1 AND state IN ('pending', 'approved') AND $2 <> ''`,
+			WHERE investigation_id = $1 AND (state = 'pending' OR state = 'approved' AND kind = 'share') AND $2 <> ''`,
 		`UPDATE introductions SET
 			a_decision = CASE a_decision WHEN 'pending' THEN 'withdrawn' WHEN 'accepted' THEN 'withdrawn' ELSE a_decision END,
 			b_decision = CASE b_decision WHEN 'pending' THEN 'withdrawn' WHEN 'accepted' THEN 'withdrawn' ELSE b_decision END,

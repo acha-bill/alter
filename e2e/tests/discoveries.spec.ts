@@ -11,12 +11,12 @@ async function check(page: Page, name: string) {
 }
 const at = (d: Record<string, unknown>) => `/discoveries/${d.id as string}`
 
-test('a seen introduction links to the ongoing intention', async ({ page }) => {
+test('a seen introduction links to the ongoing goal', async ({ page }) => {
   await enter(page, { intentions: [intention(1)], discoveries: [discovery(10, 0, { status: 'seen' })] })
   await page.goto('/discoveries')
   await expect(page.getByRole('tab', { name: 'For you 1' })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByText(/You’ve opened this introduction/)).toBeVisible()
-  await expect(page.getByRole('link', { name: 'See your active intention' })).toHaveAttribute('href', /intentions\//)
+  await expect(page.getByRole('link', { name: 'See your active goal' })).toHaveAttribute('href', /intentions\//)
 })
 
 test('a search waiting for input links to the existing request', async ({ page }) => {
@@ -175,7 +175,7 @@ test('failure, offline, a missing page and a phone 320 px wide', async ({ page, 
   await context.setOffline(false)
   world.fail.add(`POST ${at(one)}/accept`)
   await page.getByRole('button', { name: 'Ask for an introduction' }).click()
-  await expect(page.getByRole('alert').getByText('not responding properly')).toBeVisible()
+  await expect(page.getByRole('alert').getByText('isn’t responding')).toBeVisible()
   await page.goto('/discoveries/00000000-0000-4000-8000-00000000dead')
   await expect(page.getByRole('heading', { name: 'This introduction is not available' })).toBeVisible()
 })
@@ -222,14 +222,12 @@ const hide = (send: Send) => send('PATCH', '/me', { discoverable: false }).catch
 async function describeSearch(page: Page, words: string, kind?: string) {
   await page.goto('/intentions/new')
   await page.getByLabel('Tell me in your own words').fill(words)
-  await page.getByRole('button', { name: 'Show matching questions' }).click()
-  const save = page.getByRole('button', { name: 'Save and review' })
+  await page.getByRole('button', { name: 'Show me the plan' }).click()
   if (kind) {
     const pick = page.getByRole('button', { name: kind, exact: true })
-    await expect(pick.or(save).first()).toBeVisible()
+    await expect(pick.or(page.getByRole('button', { name: 'Send my agent out' })).first()).toBeVisible()
     if (await pick.isVisible()) await pick.click()
   }
-  await save.click()
   await expect(page.getByRole('button', { name: 'Send my agent out' })).toBeVisible()
 }
 

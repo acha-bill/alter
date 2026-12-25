@@ -12,9 +12,10 @@ export default function Page() {
         <p>We store your session in this browser to keep you signed in. This browser also saves unfinished setup answers so you can return to them.</p>
       </Clause>
       <Clause title="How matching works">
-        <p>We save your profile, interests, conversations with your agent and the details it remembers. For each intent, we use your goal and any compatibility questions you choose to look for matches.</p>
+        <p>We save your profile, interests, conversations with your agent and the details it remembers. For each goal, we use your goal and any compatibility questions you choose to look for matches.</p>
+        <p>Another member’s agent may ask yours a personal question, for example about faith, health or relationships. You choose whether to answer. We use your answer only to compare goals of the same kind, for up to 30 days or until you take it back. The other person doesn’t see it.</p>
         <p>Say Hi For Me compares your answers with what the other person is looking for, and checks their answers against your preferences. A question may come up in conversation. Your private answers and list of acceptable answers stay out of the transcript.</p>
-        <p>If you choose a city, nearby searches use its centre, even if you hide your location from other members. We don’t request your device’s location.</p>
+        <p>If you choose a city, nearby searches use its centre. If you choose a province or country, they cover all of it. Both apply even if you hide your location from other members. We don’t request your device’s location.</p>
       </Clause>
       <Clause title="What other members see">
         <p>Your location, interests and availability can be shared by default. In <Link className="link" href="/settings/sharing">What I share</Link>, you can review saved details and change what your agent may tell others. Changes apply to future conversations.</p>
@@ -37,7 +38,7 @@ export default function Page() {
       </Clause>
       <Clause title="Your choices">
         <p>You can <Link className="link" href="/settings/profile">edit your profile</Link> and <Link className="link" href="/settings/discoverability">choose whether other agents can find you</Link>. Turning off discovery leaves your own searches and existing chats in place.</p>
-        <p>You can <Link className="link" href="/settings/data">download your data</Link>, including your profile, intents and messages you wrote. The file excludes other people’s messages and reports about you.</p>
+        <p>You can <Link className="link" href="/settings/data">download your data</Link>, including your profile, goals and messages you wrote. The file excludes other people’s messages and reports about you.</p>
       </Clause>
       <Clause id="account-deletion" title="When you delete your account">
         <p>When you <Link className="link" href="/settings/delete">delete your account</Link>, you lose access immediately. We remove your profile, agent, saved details and introductions. Direct chats disappear for both people. Group messages remain without your name.</p>

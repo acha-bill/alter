@@ -290,6 +290,8 @@ func TestHeadlineIsTheMostPersonalConfirmedPoint(t *testing.T) {
 		{[]string{"Is also looking for someone at beginner level", "You both chose tennis", times}, "You both chose tennis"},
 		{[]string{distance, times}, times},
 		{[]string{distance}, distance},
+		{[]string{"You both chose squash", "In an area that includes you both"}, "You both chose squash"},
+		{[]string{"You both chose squash", "Both happy to talk online"}, "You both chose squash"},
 		{[]string{"About “Weekday evenings”, they answered: Tuesdays work", distance}, `About "Weekday evenings", they answered: Tuesdays work`},
 		{[]string{strings.Repeat("Long ", 20), times}, times},
 		{nil, "Milo found someone interesting"},

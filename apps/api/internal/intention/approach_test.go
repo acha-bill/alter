@@ -172,14 +172,29 @@ func TestMatchingQuestionsRequireBothSides(t *testing.T) {
 	}
 	base.Acceptable, base.AcceptAny = []string{}, true
 	updated := testkit.Call[intention.Intention](t, e.Env, me, "PATCH", path, body{"match_questions": []match.Question{base}}, 200)
-	base.Ask = false
 	if !reflect.DeepEqual(updated.MatchQuestions, []match.Question{base}) {
-		t.Fatal("an explicit any answer preference should be saved without requesting a follow-up")
+		t.Fatal("a question without a preferred answer should be saved and still asked")
 	}
 	act(t, e, me, d, "activate", 200)
 	goal, active, err := match.LoadWant(t.Context(), e.Deps.DB, d.ID, e.Clock.Now())
 	if err != nil || !active || !reflect.DeepEqual(goal.MatchQuestions, updated.MatchQuestions) {
 		t.Fatal("worker lost the explicit any-answer preference")
+	}
+}
+
+// Any personal topic may be asked on every goal. Contact details and money may not.
+func TestWhatAgentsMayAsk(t *testing.T) {
+	e := networktest.New(t)
+	me := e.Person(t, "Ana")
+	path := "/v1/intentions/" + draft(t, e, me, tennis).ID.String()
+	for text, want := range map[string]int{
+		"Are you religious?": 200, "How do you vote?": 200, "Have you been divorced?": 200, "How much do you earn?": 200, "How important is sex to you?": 200,
+		"What is your phone number?": 422, "What’s your Instagram?": 422, "Can you lend me money?": 422,
+	} {
+		q := match.Question{Question: text, Answer: "Yes", Acceptable: []string{"No"}, Ask: true}
+		if r := e.Do(t, me, "PATCH", path, body{"match_questions": []match.Question{q}}); r.Status != want {
+			t.Errorf("%s: status %d, want %d", text, r.Status, want)
+		}
 	}
 }
 

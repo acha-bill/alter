@@ -56,12 +56,12 @@ const page = (id: string, query: { before?: number; after?: number; limit: numbe
 
 /**
  * Reads the newest messages once. Every later run, whether after an event, a reconnect
- * or coming back to the page, asks only for what came after the last known message.
+ * or coming back to the page, asks only for what came after the last message it read.
  */
 async function readHistory(client: QueryClient, id: string, signal: AbortSignal): Promise<History> {
   const known = client.getQueryData<History>(historyKey(id))
-  let after = known?.items.at(-1)?.seq
-  if (known && after !== undefined) {
+  let after = known?.read
+  if (known && after) {
     const missed: History['items'] = []
     for (let i = 0; i < CATCH_UP_PAGES; i++) {
       const next = await page(id, { after, limit: CATCH_UP }, signal)
@@ -70,12 +70,12 @@ async function readHistory(client: QueryClient, id: string, signal: AbortSignal)
       if (!next.has_more) {
         // Older pages or a sent message may have been added while this was loading.
         const latest = client.getQueryData<History>(historyKey(id)) ?? known
-        return { items: merge(latest.items, missed), more: latest.more }
+        return { items: merge(latest.items, missed), more: latest.more, read: after }
       }
     }
   }
   const newest = await page(id, { limit: PAGE }, signal)
-  return { items: newest.items, more: newest.has_more }
+  return { items: newest.items, more: newest.has_more, read: newest.items.at(-1)?.seq ?? 0 }
 }
 
 export function useHistory(id: string) {
@@ -94,7 +94,7 @@ export function useHistory(id: string) {
     setOlder('loading')
     try {
       const earlier = await page(id, { before: first, limit: PAGE })
-      client.setQueryData<History>(historyKey(id), (now) => now && { items: merge(earlier.items, now.items), more: earlier.has_more })
+      client.setQueryData<History>(historyKey(id), (now) => now && { ...now, items: merge(earlier.items, now.items), more: earlier.has_more })
       setOlder('idle')
     } catch {
       setOlder('failed')

@@ -19,7 +19,7 @@ import (
 type islandGoal struct {
 	id                uuid.UUID
 	revision          int64
-	label, followup   string
+	label             string
 	topics, questions []string
 }
 type purpose struct {
@@ -155,13 +155,12 @@ func (s *Service) comparePurpose(ctx context.Context, tx pgx.Tx, ref, other inte
 		return none, err
 	}
 	res := s.matcher.CompareForEncounter(a.Category, left, right, metres)
-	// Don't spend a meeting on a required answer that cannot be requested.
-	if !res.OK || res.A.PendingRequired && res.A.PendingQuestion == "" || res.B.PendingRequired && res.B.PendingQuestion == "" {
+	if !res.OK {
 		return none, nil
 	}
 	out := purpose{category: a.Category, goals: map[uuid.UUID]islandGoal{}, rank: res.Score, unresolved: res.A.PendingRequired || res.B.PendingRequired}
 	bind := func(w match.Want, r intentRef, v match.View) {
-		g := islandGoal{id: w.ID, revision: r.Revision, label: cat.Label, questions: v.Questions, followup: v.PendingQuestion}
+		g := islandGoal{id: w.ID, revision: r.Revision, label: cat.Label, questions: v.Questions}
 		var labels []string
 		for _, key := range w.Topics {
 			if x, ok := s.cat.Topic(key); ok && !x.Sensitive && x.Group != "communities" && x.Group != "parenting" && !strings.Contains(x.Label, ", ") {

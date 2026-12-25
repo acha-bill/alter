@@ -5,11 +5,11 @@ import { useMutation } from '@tanstack/react-query'
 import { Button, TextArea } from '@/components'
 import { useDraft } from '@/features/agent/draft'
 import { errorMessage } from '@/lib/api/errors'
-import { finishStep, useFlow, useKeepMe } from './flow'
+import { useFlow, useKeepMe, useReadyAgent } from './flow'
 import { parseGoal, saveGoal } from './goal'
 import { Ask, type Draft } from './intention'
 import { SaveProblem } from '@/features/agent/look-panels'
-import { needsReview } from '@/features/intentions/approach'
+import { needsReview, questionPrompt } from '@/features/intentions/approach'
 import { MatchQuestionsEditor } from '@/features/intentions/approach-editor'
 import type { Category } from '@/features/intentions/api'
 import { AgentStage, GuideStage } from './agent-stage'
@@ -17,29 +17,26 @@ import { Frame } from './frame'
 
 const openings = [
   ['Friends', 'Find a friend to explore local cafés and go for a walk on Saturday mornings', 'friendship'],
-  ['Dating', 'Find someone interested in a serious relationship', 'dating'],
+  ['Sports', 'Find a relaxed tennis partner for weekend mornings', 'sports'],
   ['Learning', 'Find someone to practise Spanish with online after work', 'learning'],
   ['Co-founders', 'Meet a co-founder who wants to build an app for independent artists', 'entrepreneurship'],
   ['Mentors', 'Find a product design mentor who can give me feedback on my portfolio', 'mentorship'],
+  ['Dating', 'Find someone interested in a serious relationship', 'dating'],
 ] as const
 
-export function IntentCriteria({ fromReview = false }: { fromReview?: boolean }) {
+/** The one thing only the member can say. Everything after it is worked out and shown for approval. */
+export function WhoToMeet() {
   const { me, goal, writeGoal, go } = useFlow()
   const keep = useKeepMe()
-  // A review edit survives a reload, but cannot change the plan until saved.
-  const [editing, setEditing] = useDraft<Draft>(`${me.id}.review-edit`)
-  const update = fromReview ? setEditing : writeGoal
-  const state: Draft = (fromReview ? editing : null) ?? goal ?? { part: 'describe', text: '' }
+  const readyAgent = useReadyAgent()
   return (
-    <GoalSetup state={state} update={update} free={me.plan === 'free'}
-      revisionKey={`${me.id}.goal-edit${fromReview ? '.review' : ''}`}
-      mode={fromReview ? 'revision' : 'onboarding'}
-      onBack={fromReview ? () => { setEditing(null); go('intention') } : undefined}
+    <GoalSetup state={goal && goal.part !== 'skip' ? goal : { part: 'describe', text: '', id: goal?.id }} update={writeGoal}
+      revisionKey={`${me.id}.goal-edit`} mode="onboarding" name={me.first_name}
       onSaved={async next => {
         writeGoal(next)
-        setEditing(null)
-        keep(await finishStep('criteria'))
-        go(fromReview ? 'intention' : 'look')
+        const goal = next.part !== 'skip'
+        keep(await readyAgent(goal))
+        go(goal ? 'match' : 'intention')
       }} />
   )
 }
@@ -47,38 +44,45 @@ export function IntentCriteria({ fromReview = false }: { fromReview?: boolean })
 type SetupProps = {
   state: Draft
   update: (goal: Draft) => void
-  free: boolean
   revisionKey: string
-  mode: 'onboarding' | 'revision' | 'new'
+  /** `questions` reopens a saved draft at what matters in a match. The others go straight on. */
+  mode: 'onboarding' | 'new' | 'questions'
+  name?: string
+  free?: boolean
   category?: Category
   onBack?: () => void
   onSaved: (goal: Draft) => Promise<void> | void
 }
 
-/** Goal and private compatibility checks are identical for first and subsequent intents.
+/** The goal in the member's own words, then only the questions the agent cannot answer itself.
  * The caller owns the saved draft, navigation and any onboarding checkpoints. */
-export function GoalSetup({ state, update, free, revisionKey, mode, category, onBack, onSaved }: SetupProps) {
+export function GoalSetup({ state, update, free, revisionKey, mode, name, category, onBack, onSaved }: SetupProps) {
   const [open, setOpen] = useState<number | null>(null)
   const [revision, revise] = useDraft<string>(revisionKey)
   const examples = category ? category.examples.map(idea => [idea, idea, category.id] as const) : openings
   const text = revision ?? state.text
   const value = state.draft
   const complete = !!(value?.category && value.objective)
-  const showing = state.part === 'review' && revision === null
+  const straight = mode !== 'questions'
+  const showing = state.part === 'review' && revision === null && !(straight && complete)
   const ready = showing && complete
   const parse = useMutation({
-    mutationFn: (answer?: string) => {
+    mutationFn: async (answer?: string) => {
       const selected = category?.id ?? openings.find(([, idea]) => idea === text.trim())?.[2]
-      return parseGoal({ ...state, category: selected }, answer ?? text.trim(), answer !== undefined)
-    },
-    onSuccess: next => {
+      const next = await parseGoal({ ...state, category: selected }, answer ?? text.trim(), answer !== undefined)
       update(next)
       revise(null)
+      if (!straight || !next.draft?.category || !next.draft.objective) return
+      const saved = await saveGoal(next)
+      // Kept before moving on, so a retry changes this draft and never makes a second one.
+      update(saved)
+      await onSaved(saved)
     },
   })
   const save = useMutation({
     mutationFn: async (skip: boolean) => {
       const next: Draft = skip ? { part: 'skip', text: '', id: state.id } : await saveGoal(state)
+      if (!skip) update(next)
       revise(null)
       await onSaved(next)
     },
@@ -87,43 +91,35 @@ export function GoalSetup({ state, update, free, revisionKey, mode, category, on
   const incomplete = ready && needsReview(value)
   const editingQuestion = ready && open !== null
   const current = editingQuestion ? value.match_questions?.[open] : undefined
-  const title = ready ? 'What matters in a match?' : showing ? 'Let’s clarify your goal' : 'What’s your goal?'
-  const prompt = ready
-    ? current?.ask && !current.accept_any
-      ? 'I may ask their agent this question if needed. Your answers stay private.'
-      : 'Tell me your answer and what you’d accept. I’ll check both privately.'
-    : showing ? 'A little more detail will help me pick the right questions.' : 'I can help you find a date, a co-founder or a new friend.'
-  const intro = !showing
-    ? <>An <strong>intent</strong> tells your agent who to look for. You can create several, each with its own matching criteria.</>
-    : ready && !editingQuestion && <><strong>Compatibility</strong> goes both ways. Your agent checks whether their answers fit what you want and yours fit what they want.</>
+  const title = ready ? 'What matters in a match?' : showing ? 'One quick question' : 'Who would you like to meet?'
+  const prompt = ready ? questionPrompt(current)
+    : showing ? 'I want to get this right before I set out.'
+      : name ? `Nice to meet you, ${name}. Tell me who to look for and I’ll plan the rest.` : 'Tell me who to look for and I’ll plan the rest.'
   const change = (next: string) => {
     parse.reset()
     save.reset()
     revise(next)
   }
+  // The same words were already understood, for example after a failed save or Back from the plan.
+  const submit = () => straight && complete && text.trim() === state.text.trim() ? save.mutate(false) : parse.mutate(undefined)
 
   return (
     <Frame title={title} stageHeight="compact" inlineFooter
-      onBack={editingQuestion ? () => setOpen(null) : mode === 'new' && showing ? () => change(state.text) : onBack && (() => {
+      onBack={editingQuestion ? () => setOpen(null) : showing && !ready ? () => change(state.text) : onBack && (() => {
         revise(null)
         onBack()
       })}
       part={ready ? 'questions' : showing ? 'clarify' : 'goal'}
-      stage={mode === 'new' ? <AgentStage compact says={prompt} /> : <GuideStage compact says={prompt} />}
-      intro={intro}
+      stage={mode === 'onboarding' ? <GuideStage compact says={prompt} /> : <AgentStage compact says={prompt} />}
+      intro={ready && !editingQuestion && <><strong>Compatibility</strong> goes both ways. Your agent checks whether their answers fit what you want and yours fit what they want.</>}
       footer={!editingQuestion && <div className="space-y-2">
         <SaveProblem message={save.error ? errorMessage(save.error) : parse.error ? errorMessage(parse.error) : undefined} />
         {incomplete && <p className="text-sm font-bold text-clay-700">Finish or remove incomplete questions to continue.</p>}
-        {ready ? <>
-          <Button size="lg" block busy={busy} busyLabel="Saving" disabled={incomplete} onClick={() => save.mutate(false)}>
-            {mode === 'onboarding' ? 'Meet my agent' : 'Save and review'}
-          </Button>
-        </> : <>
-          {!showing && <Button size="lg" block busy={parse.isPending} busyLabel="Reading your goal" disabled={!text.trim() || busy} onClick={() => parse.mutate(undefined)}>
-            Show matching questions
-          </Button>}
-          {complete && <Button block variant="secondary" disabled={busy} onClick={() => { parse.reset(); revise(null) }}>Keep my current goal</Button>}
-          {!state.id && mode === 'onboarding' && <Button block variant="quiet" busy={save.isPending} busyLabel="Saving" disabled={busy} onClick={() => save.mutate(true)}>Decide later</Button>}
+        {ready ? (
+          <Button size="lg" block busy={busy} busyLabel="Saving" disabled={incomplete} onClick={() => save.mutate(false)}>Save and see the plan</Button>
+        ) : <>
+          {!showing && <Button size="lg" block busy={busy} busyLabel="Working out a plan" disabled={!text.trim()} onClick={submit}>{mode === 'onboarding' ? 'Next: compatibility' : 'Show me the plan'}</Button>}
+          {mode === 'onboarding' && !state.id && <Button block variant="quiet" disabled={busy} onClick={() => save.mutate(true)}>Decide later</Button>}
         </>}
       </div>}
     >
@@ -141,22 +137,22 @@ export function GoalSetup({ state, update, free, revisionKey, mode, category, on
           }} />
         </fieldset> : state.question
           ? <Ask key={state.question.text} question={state.question} busy={busy} optional={false} onAnswer={answer => parse.mutate(answer)} />
-          : <p>Try a more specific goal so I can suggest relevant questions.</p>}
+          : <p>I didn’t catch that. Tap “Change goal” and say it another way.</p>}
       </div> : <fieldset className="min-w-0 space-y-4" disabled={busy}>
-        <legend className="sr-only">Describe your intent</legend>
+        <legend className="sr-only">Describe your goal</legend>
         {category && <p className="font-bold text-moss-800">{category.label}</p>}
         <TextArea label="Tell me in your own words" rows={2} maxLength={1000} value={text}
+          hint={<>One sentence is enough. Nobody is contacted until you approve the plan.<span className="hidden [@media(pointer:coarse)]:inline"> You can say it with your keyboard’s microphone, too.</span></>}
           placeholder="I’d like a tennis partner for weekends." onChange={event => change(event.target.value)} />
         <div>
-          <p className="mb-2 font-bold text-bark">Try an example</p>
+          <p className="mb-2 font-bold text-bark">Or start from an example</p>
           <div className="flex flex-wrap gap-2">
             {examples.map(([label, idea]) => <button key={label} type="button" aria-pressed={text === idea}
-              className="min-h-11 rounded-full bg-paper px-3.5 py-2 text-[0.9375rem] font-bold ring-1 ring-ink/15 hover:bg-moss-100 aria-pressed:bg-moss-700 aria-pressed:text-paper"
+              className="min-h-11 rounded-full bg-paper px-3.5 py-2 text-left text-[0.9375rem] font-bold ring-1 ring-ink/15 hover:bg-moss-100 aria-pressed:bg-moss-700 aria-pressed:text-paper"
               onClick={() => change(idea)}>{label}</button>)}
           </div>
         </div>
-        {free && <p className="text-sm text-bark">Free accounts can run one intent at a time.</p>}
-        {!!value?.match_questions?.length && <p className="text-sm text-bark">Switching to a different kind of connection starts a fresh set of questions.</p>}
+        {free && <p className="text-sm text-bark">Free accounts can run one goal at a time.</p>}
       </fieldset>}
     </Frame>
   )

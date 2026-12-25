@@ -110,6 +110,18 @@ func TestLastPlaceGoesToOne(t *testing.T) {
 	}
 }
 
+// The plan names the place before the agent leaves, so it has to be the place it goes to.
+func TestDistrictFollowsTheGoal(t *testing.T) {
+	e := networktest.New(t)
+	m := e.Person(t, "Ana")
+	for objective, want := range map[string]string{"Find someone to work on an app with me": "workshop", "Find a singer to record songs with": "studio"} {
+		i := draft(t, e, m, body{"category": "creative_collaboration", "objective": objective})
+		if got := testkit.Call[intention.Intention](t, e.Env, m, "GET", "/v1/intentions/"+i.ID.String(), nil, 200); i.District != want || got.District != want {
+			t.Errorf("%q goes to %q, then %q, want %q", objective, i.District, got.District, want)
+		}
+	}
+}
+
 func TestEditing(t *testing.T) {
 	e := networktest.New(t)
 	m := e.Person(t, "Ana")
@@ -198,6 +210,17 @@ func TestEmptyNetworkSaysSo(t *testing.T) {
 	e.Want(t, far, match.Want{Category: "sports", Topics: []string{"tennis"}, MaxDistanceKM: 100})
 	e.Explore(t, i.ID)
 	if p := get().Progress; p.Note != "Most people looking for this are farther than 25 km away. A larger distance would help." {
+		t.Errorf("%+v", p)
+	}
+	e.Live(t, m, "Quebec, Canada")
+	e.Live(t, far, "Ottawa, Ontario, Canada")
+	e.Explore(t, i.ID)
+	if p := get().Progress; p.Note != "Most people looking for this are outside Quebec, Canada. Looking online too would help." {
+		t.Errorf("%+v", p)
+	}
+	e.Live(t, m, "")
+	e.Explore(t, i.ID)
+	if p := get().Progress; p.Note != "You haven't chosen a place, so I can't look near you. Choose a city, province or country in Settings, or allow meeting online." {
 		t.Errorf("%+v", p)
 	}
 	h := testkit.Call[struct {

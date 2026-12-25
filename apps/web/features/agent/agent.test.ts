@@ -42,6 +42,9 @@ it('makes valid ids', () => expect(newId()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[
 it('shows the defaults nobody mentioned', () => {
   expect(whereText({})).toBe('Within 25 km of your city centre')
   expect(whereText({ remote_ok: true })).toBe('Online, from anywhere')
+  expect(whereText({ max_distance_km: 25 }, { label: 'Ontario, Canada', name: 'Ontario', wide: true })).toBe('Anywhere in Ontario')
+  expect(whereText({ max_distance_km: 25, remote_ok: true }, null)).toBe('Online, from anywhere')
+  expect(whereText({ max_distance_km: 25 }, null)).toBe('No place chosen yet')
   expect(Object.fromEntries(draftRows({ objective: 'Play' }, 'Sports'))).toMatchObject({ Kind: 'Sports', 'Who with': 'One person', When: 'Any time', 'How often': 'Once' })
 })
 

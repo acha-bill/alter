@@ -17,27 +17,19 @@ export function interestFrom(body: string): string {
   return INTERESTS.find((known) => known.toLowerCase() === words.toLowerCase()) ?? words
 }
 
-export const slotBody = (label: string) => FREE + label.replace('Weekday', 'weekday')
-export const slotFrom = (body: string): string | undefined => SLOTS.find(({ label }) => slotBody(label) === body)?.label
+/** A free time saved with a tap in an earlier version, or said in the same words. */
+export const slotFrom = (body: string): string | undefined => SLOTS.find(({ label }) => FREE + label.replace('Weekday', 'weekday') === body)?.label
 
-/** What the interests and times on the screen are called among the saved memories. */
-export function chosenFrom(memories: Memory[]) {
-  return {
-    interests: memories.filter(({ category }) => category === 'interests').map(({ body }) => interestFrom(body)),
-    times: memories.filter(({ category }) => category === 'availability').flatMap(({ body }) => slotFrom(body) ?? []),
-  }
-}
+/** What the interests on the screen are called among the saved memories. */
+export const chosenFrom = (memories: Memory[]) => ({
+  interests: memories.filter(({ category }) => category === 'interests').map(({ body }) => interestFrom(body)),
+})
 
-/** The smallest set of changes that makes the saved memories match what is on the screen. */
-export function changesFor(memories: Memory[], wanted: { interests: string[]; times: string[] }) {
-  const has = chosenFrom(memories)
+/** The smallest set of changes that makes the saved interests match what is on the screen. Nothing else is touched. */
+export function changesFor(memories: Memory[], wanted: { interests: string[] }) {
+  const has = chosenFrom(memories).interests
   return {
-    add: [
-      ...wanted.interests.filter((item) => !has.interests.includes(item)).map((item) => ({ category: 'interests' as const, body: interestBody(item) })),
-      ...wanted.times.filter((item) => !has.times.includes(item)).map((item) => ({ category: 'availability' as const, body: slotBody(item) })),
-    ],
-    remove: memories
-      .filter(({ category, body }) => (category === 'interests' && !wanted.interests.includes(interestFrom(body))) || (category === 'availability' && slotFrom(body) !== undefined && !wanted.times.includes(slotFrom(body)!)))
-      .map(({ id }) => id),
+    add: wanted.interests.filter((item) => !has.includes(item)).map((item) => ({ category: 'interests' as const, body: interestBody(item) })),
+    remove: memories.filter(({ category, body }) => category === 'interests' && !wanted.interests.includes(interestFrom(body))).map(({ id }) => id),
   }
 }

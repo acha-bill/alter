@@ -2,37 +2,39 @@
 
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Button, TextField } from '@/components'
+import { Button, Icon, TextField } from '@/components'
 import { CityPicker } from './city'
 import { SaveProblem } from '@/features/agent/look-panels'
 import { useDraft } from '@/features/agent/draft'
 import { api, call } from '@/lib/api/client'
 import { errorMessage } from '@/lib/api/errors'
-import { useFlow, useKeepMe } from './flow'
+import { finishStep, useFlow, useKeepMe } from './flow'
 import { Frame } from './frame'
+
+const promise = [
+  ['chats', 'You say who you’d like to meet.'],
+  ['discoveries', 'I talk to other agents and check for a real fit.'],
+  ['lock', 'A chat opens only if you both say yes.'],
+] as const
 
 export function You() {
   const { me, go } = useFlow()
   const keep = useKeepMe()
-  const [draft, setDraft] = useDraft<{ name: string; place?: string }>(`${me.id}.you`)
+  const [draft, setDraft] = useDraft<string>(`${me.id}.first-name`)
   const [tried, setTried] = useState(false)
-  const confirmed = me.onboarding_step !== 'eligibility'
-  const name = draft?.name ?? me.first_name
-  const place = draft?.place ?? me.area_label
+  const name = draft ?? me.first_name
   const save = useMutation({
     mutationFn: async () => {
-      const firstName = name.trim()
-      const named = confirmed ? me : await call(api.POST('/v1/me/eligibility', { body: { first_name: firstName } }))
-      if (named.first_name === firstName && place === named.area_label) return named
-      return call(api.PATCH('/v1/me', { body: {
-        ...(named.first_name !== firstName && { first_name: firstName }),
-        ...(named.area_label !== place && { area_label: place }),
-      } }))
+      const first_name = name.trim()
+      const named = me.onboarding_step === 'eligibility' ? await call(api.POST('/v1/me/eligibility', { body: { first_name } })) : me
+      if (named.first_name !== first_name) await call(api.PATCH('/v1/me', { body: { first_name } }))
+      // Details about the member come later, once there is a plan they can improve.
+      return finishStep('about')
     },
     onSuccess: (next) => {
       setDraft(null)
       keep(next)
-      go('about')
+      go('criteria')
     },
   })
 
@@ -43,40 +45,48 @@ export function You() {
       if (name.trim()) save.mutate()
     }}>
       <Frame title="What should I call you?" stageHeight="high" inlineFooter
-        intro="First, tell me a little about yourself. Then we’ll set up your first intent together."
         footer={<div className="space-y-3">
           <SaveProblem message={save.error ? errorMessage(save.error) : undefined} />
           <Button type="submit" size="lg" block busy={save.isPending} busyLabel="One moment">Continue</Button>
         </div>}>
-        <TextField label="First name" value={name} maxLength={40} autoComplete="given-name"
-          error={tried && !name.trim() ? 'Write your first name.' : undefined} onChange={event => setDraft({ name: event.target.value, place })} />
-        <div className="mt-5 space-y-2">
-          <CityPicker value={place} onChange={place => setDraft({ name, place })} />
-          <p className="text-sm text-bark">I’ll share your place when I introduce you. You can hide it in Settings.</p>
-        </div>
+        <TextField label="First name" value={name} maxLength={40} autoComplete="given-name" enterKeyHint="next"
+          error={tried && !name.trim() ? 'Write your first name.' : undefined} onChange={event => setDraft(event.target.value)} />
+        <ul aria-label="How this works" className="mt-5 space-y-2.5">
+          {promise.map(([icon, text]) => (
+            <li key={text} className="flex items-center gap-3 leading-snug">
+              <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-moss-100 text-moss-800"><Icon name={icon} size={19} /></span>
+              {text}
+            </li>
+          ))}
+        </ul>
       </Frame>
     </form>
   )
 }
 
-export function Place() {
-  const { me, go } = useFlow()
+/** Saves a place, or takes it away. Used on its own screen and inside the plan. */
+export function useArea(after?: () => void) {
   const keep = useKeepMe()
-  const [area, setArea] = useState(me.area_label)
-  const save = useMutation({
-    mutationFn: () => call(api.PATCH('/v1/me', { body: { area_label: area } })),
+  return useMutation({
+    mutationFn: (area_label: string) => call(api.PATCH('/v1/me', { body: { area_label } })),
     onSuccess: (next) => {
       keep(next)
-      go(me.onboarding_step === 'intention' ? 'intention' : 'about')
+      after?.()
     },
   })
+}
+
+export function Place() {
+  const { me, go } = useFlow()
+  const [area, setArea] = useState(me.area_label)
+  const save = useArea(() => go('intention'))
   return (
     <Frame title="Where should I look?"
-      intro="Choose a city for nearby introductions. A province or country works for an online search."
+      intro="Choose a city and I look within a distance of it. Choose a province or country and I look everywhere in it. I share your place when I introduce you. You can hide it in Settings."
       footer={<div>
         <SaveProblem message={save.error ? errorMessage(save.error) : undefined} />
-        <Button block size="lg" busy={save.isPending} busyLabel="Saving" onClick={() => save.mutate()}>
-          {area ? 'Save and continue' : 'Continue without a place'}
+        <Button block size="lg" busy={save.isPending} busyLabel="Saving" onClick={() => save.mutate(area)}>
+          {area ? 'Save and see the plan' : 'Continue without a place'}
         </Button>
       </div>}>
       <CityPicker value={area} onChange={setArea} />

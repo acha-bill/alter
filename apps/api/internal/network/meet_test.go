@@ -150,6 +150,25 @@ func TestWalkDiscovery(t *testing.T) {
 		t.Fatal("expected two pending decisions and no connection")
 	}
 }
+
+// Agents talk when one member chose an area that includes the other's city, and the
+// chat disappears if that stops being true.
+func TestWalkAcrossAnArea(t *testing.T) {
+	e, a, b := islandPair(t)
+	shareTopic(t, e, "hiking")
+	e.Live(t, a, "Quebec, Canada")
+	e.Live(t, b, "Ottawa, Ontario, Canada")
+	checkIsland(t, e.Network.Meet(context.Background()))
+	if e.Count(t, `SELECT count(*) FROM island_encounters`) != 0 {
+		t.Fatal("met outside the area")
+	}
+	e.Live(t, a, "Ontario, Canada")
+	id := prepareWalk(t, e)
+	e.Live(t, a, "Quebec, Canada")
+	if e.Count(t, `SELECT count(*) FROM visible_island_encounters WHERE id=$1`, id) != 0 {
+		t.Fatal("a chat outside the area is still visible")
+	}
+}
 func TestWalkControlsAndConcurrentReservations(t *testing.T) {
 	e, a, b := islandPair(t)
 	ctx := context.Background()

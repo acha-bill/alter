@@ -1,9 +1,9 @@
 'use client'
 
 import { useId, useState } from 'react'
-import { Avatar, Button, cx, Icon, Scene, SpeechBubble } from '@/components'
+import { Avatar, Button, cx, FitMeter, FitPoint, Icon, Scene, SpeechBubble } from '@/components'
 import { sourcesOf, useArt } from '@/lib/art'
-import { places, type PlaceId } from './places'
+import { exampleChecks, places, type PlaceId } from './places'
 
 /** Tap a place on the island to see what an agent would do there. */
 export function IslandMap() {
@@ -74,6 +74,7 @@ export function IslandMap() {
 function ExampleDiscovery({ place }: { place: (typeof places)[number] }) {
   const [showOpener, setShowOpener] = useState(false)
   const openerId = useId()
+  const checks = exampleChecks(place)
   return (
     <section id="example-discovery" aria-label="Example discovery" tabIndex={-1}
       className="mt-3 grid min-w-0 overflow-hidden rounded-lg bg-paper shadow-lift ring-1 ring-ink/10 [overflow-wrap:anywhere] sm:rounded-xl md:col-span-2 md:mt-10 md:grid-cols-[46%_minmax(0,1fr)]">
@@ -94,6 +95,10 @@ function ExampleDiscovery({ place }: { place: (typeof places)[number] }) {
         </p>
         <h3 className="display mt-3 text-[2rem] text-moss-900 sm:text-[2.625rem]">Meet {place.nameForExample}</h3>
         <p className="mt-3 text-[1.125rem] leading-snug text-bark sm:text-[1.1875rem]">{place.why}</p>
+        <FitMeter checks={checks} className="mt-5" />
+        <ul className="mt-3 space-y-2">
+          {checks.map(({ key, label, state }) => <FitPoint key={key} state={state} note={state === 'unknown' ? 'Still to find out:' : undefined}>{label}</FitPoint>)}
+        </ul>
         <div className="mt-6 border-t border-ink/15 pt-5">
           <p className="mb-4 flex items-start gap-2 text-bark">
             <Icon name="lock" size={18} className="mt-0.5 shrink-0" />

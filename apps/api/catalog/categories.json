@@ -1638,8 +1638,8 @@
         "Find an illustrator for a children's book",
         "Start a band with other beginners"
       ],
-      "district_id": "studio",
-      "public_district_id": "studio",
+      "district_id": "workshop",
+      "public_district_id": "workshop",
       "sensitive": false,
       "required_checks": [],
       "clarifier_ids": [
@@ -3057,7 +3057,10 @@
       "synonyms": [
         "ios development",
         "android development",
-        "app development"
+        "app development",
+        "app developer",
+        "app developers",
+        "building apps"
       ]
     },
     {

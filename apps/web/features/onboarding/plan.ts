@@ -1,8 +1,10 @@
 import type { IntentionInput } from '@/features/agent/draft-summary'
 import { sentence, timesText } from '@/features/memories/copy'
+import { inSentence } from '@/features/world/copy'
+import type { Place } from '@/lib/place'
 
 export function districtName(name?: string) {
-  return name?.replace(/^The /, 'the ') ?? 'the island'
+  return name ? inSentence({ id: '', name }) : 'the island'
 }
 
 const toYou = (text: string) => text.replace(/\bmy\b/gi, 'your').replace(/\bme\b/gi, 'you')
@@ -16,13 +18,13 @@ function goalText(objective: string) {
   return `I’ll look for ${toYou(match[1]!.replace(/^me /i, ''))}.`
 }
 
-export function describePlan(draft: IntentionInput, city: string) {
+export function describePlan(draft: IntentionInput, place: Place | null) {
   const goal = goalText(draft.objective ?? '')
   const parts = [goal]
   const times = timesText(draft.availability ?? [])
   const when = times === 'Any time' ? '' : ` on ${times.replace(/^Week/, 'week')}`
-  const nearby = city && (!draft.remote_ok || draft.max_distance_km !== undefined)
-  const where = nearby ? ` within ${draft.max_distance_km ?? 25} km of central ${city.split(', ')[0]}` : ''
+  // With a place the search always covers it. Online comes on top.
+  const where = !place ? '' : place.wide ? ` anywhere in ${place.name}` : ` within ${draft.max_distance_km ?? 25} km of central ${place.name}`
   const online = draft.remote_ok ? (where ? ' or online' : ' online') : ''
   const group = draft.mode === 'group'
   if (group) parts.push(draft.group_size ? `I’ll aim for a group of ${draft.group_size}, including you.` : 'I’ll look for a group you can join.')

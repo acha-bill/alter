@@ -38,9 +38,18 @@ The platform should support additional categories without fundamentally redesign
 
 All active intentions have equal priority. Each has its own matching profile and up to eight matching questions. Members can start with a free-form goal, use suggested questions or write their own. Suggestions become criteria only when the member adds them. Free supports one active intention at a time. Premium supports ten by default.
 
-Require a personal answer and one or more acceptable answers for every question a member adds, unless they explicitly choose “Any answer is fine” alongside their personal answer. Compare each member’s acceptable answers with the other member’s own answers in both directions. A person accepting any answer imposes no preference, never needs a follow-up and can still satisfy the other person’s criteria. Two people looking for a business partner might each want the other to lead a different part of the company. Preferred answers affect the ranking. A required mismatch rules out that pair, and an unknown required answer holds the introduction. Never infer an answer from a transcript.
+Require a personal answer and one or more acceptable answers for every question a member adds, unless they explicitly choose “Any answer is fine” alongside their personal answer. Compare each member’s acceptable answers with the other member’s own answers in both directions. A person accepting any answer imposes no preference and can still satisfy the other person’s criteria. Their question is asked all the same. Two people looking for a business partner might each want the other to lead a different part of the company. Preferred answers affect the ranking. A required mismatch rules out that pair, and so does skipping a required question. Never infer an answer from a transcript.
 
-The server normalizes wording, recognizes common variants of weekly time commitment and relationship goals, and compares other questions by normalized text. Every saved answer counts privately. The agent may raise an unanswered question only when its follow-up flag is set and the server approves the wording. Onboarding sets that flag for newly selected built-in questions and explains this in the guide. It leaves generated and custom wording private, clears the flag on rewording and preserves saved choices. Members can adjust permissions in the intention editor. The answers and acceptable choices stay private. An invited member can answer in Agent updates or skip the question.
+The server normalizes wording, recognizes common variants of weekly time commitment and relationship goals, and compares other questions by normalized text. Every saved answer counts privately.
+
+Every question in a goal is asked before an introduction, on every route: a World conversation, an ordinary search and a chance meeting. Whether an answer must match is a separate choice and never decides whether the question is asked. When two people otherwise fit and an answer is not known, the server sends the question to the other member as a private request. Agents may put a question in their own words when they talk, but personal questions are never spoken in the World.
+
+- A required question holds the introduction until it is answered. An answer that doesn’t match, a skip or seven days without an answer ends that check and the search goes on.
+- Any other question holds it for one day at most. Then the introduction goes ahead and the question is withdrawn.
+- An answer is only compared. The person who asked never sees it. It counts for the owner’s other matches in the same category for 30 days or until it is taken back. A skip counts only for the person who asked.
+- A member has questions from five people at most waiting at once.
+
+Any personal topic may be asked in every category, including faith, politics, health, money habits and past relationships. The server refuses questions for contact details, passwords or payments. It allows romantic or sexual advances only in dating, and no mention of anyone under 18 there.
 
 ### Natural-language intention creation
 
@@ -170,7 +179,7 @@ It allows the platform to surface opportunities users may never have known to re
 Users should be able to restrict:
 
 - Categories eligible for spontaneous exploration.
-- Geographic boundaries.
+- Geographic boundaries: a distance from a city, or a whole province or country.
 - Frequency of recommendations.
 - Types of people they wish to meet.
 - Categories they never want suggested.

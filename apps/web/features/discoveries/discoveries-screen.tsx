@@ -48,7 +48,7 @@ function AgentUpdatesLink() {
   const chats = useWorldConversations(agent.data?.id, { filter: 'pending', limit: 1 })
   const pending = !chats.isError && chats.data?.items.find((chat) => chat.match_followup || (chat.owner_question && !chat.owner_answer))
   return (
-    <Link href={pending ? `/discoveries?view=chats&chat=${encodeURIComponent(pending.id)}` : '/discoveries?view=chats'} className="mb-5 flex min-h-14 items-center gap-3 rounded-2xl bg-moss-100 px-4 py-3 leading-snug text-moss-800 hover:bg-paper">
+    <Link href={pending ? `/discoveries?view=chats&chat=${encodeURIComponent(pending.id)}` : '/discoveries?view=chats'} className="mb-5 flex min-h-14 items-center gap-3 rounded-lg bg-moss-100 px-4 py-3 leading-snug text-moss-800 hover:bg-paper">
       <Icon name="chats" size={24} />
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         <strong className="block">Agent updates</strong>
@@ -66,7 +66,7 @@ function IntroductionList({ asked }: { asked: string | null }) {
   const list = useDiscoveries(view)
 
   return (
-    <Page title="Discoveries" intro="When your agent finds a reason to introduce you, you’ll see it here. You both decide whether to connect.">
+    <Page title="Discoveries" intro="People your agent has already checked for you. A chat opens only when you both say yes.">
       <AgentUpdatesLink />
       <Tabs
         label="Which discoveries to show"
@@ -122,7 +122,7 @@ function SearchStatus({ agent }: { agent: MyAgent }) {
     <div className="mt-8 border-t-2 border-dashed border-ink/15 pt-5 text-bark">
       <p>{agent.paused ? `${agent.name} is paused.` : `${agent.name} keeps looking as you go about your day.`}</p>
       <Link className="link inline-flex min-h-11 items-center font-bold text-moss-800" href={agent.paused ? '/agent' : single ? `/intentions/${first.id}` : '/intentions'}>
-        {agent.paused ? 'Go to your agent to resume' : single ? 'See your active intention' : `See your ${active.length} active intentions`}
+        {agent.paused ? 'Go to your agent to resume' : single ? 'See your active goal' : `See your ${active.length} active goals`}
       </Link>
     </div>
   )
@@ -149,7 +149,7 @@ function EmptyNew({ agent, state }: { agent: MyAgent; state: (title: string, tex
     return state(
       'Nobody is being looked for',
       paused ? 'Your searches are paused. Resume one to look for someone specific.' : `Tell ${agent.name} who you’d like to meet, or check Agent updates to see who your agent has met.`,
-      paused ? <ButtonLink href="/intentions">See your intentions</ButtonLink> : <ButtonLink href="/intentions/new">Choose who to look for</ButtonLink>,
+      paused ? <ButtonLink href="/intentions">See your goals</ButtonLink> : <ButtonLink href="/intentions/new">Choose who to look for</ButtonLink>,
     )
   }
   if (agent.paused) return state(`${agent.name} is paused`, 'Nobody is being looked for until you resume it.', <ButtonLink href="/agent">Go to the Agent page</ButtonLink>)
@@ -160,7 +160,7 @@ function EmptyNew({ agent, state }: { agent: MyAgent; state: (title: string, tex
         <p>“{first.objective}”</p>
         <p className="mt-2">{report(first)}</p>
       </>
-    ) : `I’m keeping your ${active.length} intentions in mind as I explore the island. I’ll let you know when I find a fit.`,
+    ) : `I’m keeping your ${active.length} goals in mind as I explore the island. I’ll let you know when I find a fit.`,
     <ButtonLink variant="secondary" href={active.length === 1 ? `/intentions/${first.id}` : '/intentions'}>See how it is going</ButtonLink>,
   )
   return <>{progress}<DeviceAlerts invitation /></>

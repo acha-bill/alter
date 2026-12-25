@@ -3,8 +3,11 @@ import { dayLabel, isoDay } from '@/features/plans/when'
 
 export type Message = Schemas['Message']
 
-/** What is known of one conversation, oldest first. `more` means older messages exist. */
-export type History = { items: Message[]; more: boolean }
+/**
+ * What is known of one conversation, oldest first. `more` means older messages exist. `read` is how far it was read
+ * from the server. A message the member just sent can be ahead of it, with someone else's still to be read in between.
+ */
+export type History = { items: Message[]; more: boolean; read: number }
 
 /** A message on its way. `client_id` is what makes sending it again safe. */
 export type Outgoing = { client_id: string; body: string; created_at: string; state: 'sending' | 'failed'; problem?: string; canRetry?: boolean }

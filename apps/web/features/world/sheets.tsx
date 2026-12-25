@@ -82,7 +82,7 @@ export function ActivitySheet({ onTalks, world, intention, onClose, onShow, onWo
                 Give instructions
               </ButtonLink>
               {activity.intention_id && (
-                <Button block variant="secondary" busy={change.isPending} onClick={() => stop(activity.intention_id!)} next={`${name} stops looking for this now. Your other intentions carry on, and you can start this one again.`}>
+                <Button block variant="secondary" busy={change.isPending} onClick={() => stop(activity.intention_id!)} next={`${name} stops looking for this now. Your other goals carry on, and you can start this one again.`}>
                   Stop exploring
                 </Button>
               )}
@@ -90,7 +90,7 @@ export function ActivitySheet({ onTalks, world, intention, onClose, onShow, onWo
           ) : (
             <>
               <ButtonLink block replace href="/agent">Talk to {name}</ButtonLink>
-              <ButtonLink block replace variant="secondary" href="/intentions">See your intentions</ButtonLink>
+              <ButtonLink block replace variant="secondary" href="/intentions">See your goals</ButtonLink>
             </>
           )}
           <Button block variant="quiet" onClick={onWords}>Read what {name} has done</Button>
@@ -146,7 +146,7 @@ export function DistrictSheet({ events, timezone, onVisit, onReplay, place, plac
           {place.id === 'home' ? (
             <>
               <ButtonLink block replace href="/agent">Talk to {name}</ButtonLink>
-              <ButtonLink block replace variant="secondary" href="/intentions">See your intentions</ButtonLink>
+              <ButtonLink block replace variant="secondary" href="/intentions">See your goals</ButtonLink>
             </>
           ) : (
             <ButtonLink block replace href={`/agent?district=${place.id}`}>

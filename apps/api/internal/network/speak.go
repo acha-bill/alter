@@ -329,22 +329,15 @@ func (s *Service) finish(ctx context.Context, tx pgx.Tx, c chatState, interrupte
 		if errors.Is(err, llm.ErrInput) {
 			return s.signal(ctx, tx, c)
 		}
+		// Nothing an agent says can satisfy a private requirement on a member's behalf.
+		// The ordinary check of this pair puts the questions to both people.
 		if selected.unresolved {
-			// The recipient can answer only in their own intention. No generated
-			// statement or decision can satisfy a private requirement on their behalf.
-			if len(selected.goals) == 2 {
-				for i, author := range c.Participants {
-					question := selected.goals[author].followup
-					if question == "" {
-						continue
-					}
-					recipient := c.Participants[1-i]
-					if _, err = tx.Exec(ctx, `UPDATE island_seats SET match_followup=$3 WHERE encounter_id=$1 AND profile_id=$2`, c.ID, recipient, question); err != nil {
+			for i, owner := range c.Participants {
+				if goal, ok := selected.goals[owner]; ok {
+					if _, err = s.Jobs.InsertTx(ctx, tx, ExploreArgs{IntentionID: goal.id, Only: &c.Participants[1-i], Background: true}, nil); err != nil {
 						return err
 					}
-					if err = s.notes.Send(ctx, tx, recipient, notify.Notice{Kind: notify.Clarification, Title: "Your agent has a question", Body: "Review a question and decide whether to answer it privately.", Link: "/discoveries?view=chats&chat=" + c.ID.String(), DedupeKey: "intent-question/" + c.ID.String() + "/" + recipient.String()}); err != nil {
-						return err
-					}
+					break
 				}
 			}
 			return s.signal(ctx, tx, c)
