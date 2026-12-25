@@ -114,7 +114,8 @@ test('a message that failed is sent again only once', async ({ page }) => {
     }
     return route.fallback()
   })
-  await page.route(/\/v1\/agent\/messages\?/, (route) => (broken && ids.length ? route.abort() : route.fallback()))
+  // Until it is sent again, the list can't load either. It would show that the message did arrive.
+  await page.route(/\/v1\/agent\/messages\?/, (route) => (ids.length === 1 ? route.abort() : route.fallback()))
   await page.getByLabel('Message to Pip').fill('How is it going?')
   await button(page, 'Send').click()
   await expect(page.getByText('This was not sent')).toBeVisible()
