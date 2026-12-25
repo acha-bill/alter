@@ -109,19 +109,29 @@ SELECT p.id, p.want_id, p.metres FROM likely p WHERE` + approachable + `
 
 // openTo did not ask, allow unexpected introductions, and have the subject in
 // common. A selective agent is never approached this way.
-const openTo = `WITH likely AS MATERIALIZED (
-	SELECT p.id, ST_Distance(p.location, s.location) AS metres` + people + `
+//
+// Only the nearest few are wanted, so it goes from the nearest outwards, checks one person
+// at a time and stops when it has enough.
+const openTo = `WITH near AS MATERIALIZED (
+	SELECT p.id, ST_Distance(p.location, s.location) AS metres FROM profiles s, profiles p
+	WHERE s.id = @me AND (@only::uuid IS NULL OR p.id = @only) AND ST_DWithin(p.location, s.location, @km * 1000.0)
+	UNION
+	SELECT p.id, ST_Distance(p.location, s.location) FROM profiles s, profiles p
+	WHERE s.id = @me AND (@only::uuid IS NULL OR p.id = @only) AND ((@remote AND p.location IS NULL) OR ` + overlap + `)
+)
+SELECT n.id, NULL::uuid, n.metres FROM (SELECT id, metres FROM near ORDER BY metres NULLS LAST, id) n, LATERAL (
+	SELECT 1` + people + `
 	profiles p JOIN agents ag ON ag.profile_id = p.id LEFT JOIN discovery_controls dc ON dc.profile_id = p.id
-	WHERE s.id = @me AND @category <> 'dating' AND cardinality(@topics::text[]) > 0
+	WHERE p.id = n.id AND s.id = @me AND @category <> 'dating' AND cardinality(@topics::text[]) > 0
 	  AND COALESCE(dc.serendipity_enabled, true) AND ag.autonomy <> 'selective'
 	  AND (COALESCE(dc.serendipity_categories, '{}') = '{}' OR @category = ANY (dc.serendipity_categories))
 	  AND NOT EXISTS (SELECT 1 FROM intentions i WHERE i.profile_id = p.id AND i.category = @category AND i.status = 'active')
 	  AND ((@remote AND p.location IS NULL) OR ST_DWithin(p.location, s.location, LEAST(@km, COALESCE(dc.max_distance_km, 25)) * 1000.0)
 	       OR ` + overlap + `)
-	  AND ` + knownTopic + ` AND ` + languages + ` AND ` + eligible + `
-)
-SELECT p.id, NULL::uuid, p.metres FROM likely p WHERE` + approachable + `
-	ORDER BY p.metres NULLS LAST, p.id LIMIT @limit`
+	  AND ` + knownTopic + ` AND ` + languages + ` AND ` + eligible + ` AND` + approachable + `
+	OFFSET 0
+) fits
+	ORDER BY n.metres NULLS LAST, n.id LIMIT @limit`
 
 // Counterparts lists people with an active intention that may suit w.
 func Counterparts(ctx context.Context, q db.Querier, w Want, now time.Time, only *uuid.UUID, limit int) ([]Candidate, error) {
@@ -203,10 +213,12 @@ var wanderable = `WITH near AS (
 	WHERE COALESCE(c.serendipity_enabled, true) AND x.autonomy <> 'selective'
 	  AND (n.metres IS NULL OR n.metres <= COALESCE(c.max_distance_km, 25) * 1000.0)
 )
-SELECT f.id, f.want_id, f.metres, f.category FROM found f JOIN profiles p ON p.id = f.id JOIN agents ag ON ag.profile_id = p.id
-	LEFT JOIN discovery_controls dc ON dc.profile_id = p.id,
-	profiles s LEFT JOIN discovery_controls sc ON sc.profile_id = s.id
-	WHERE s.id = @me AND ` + wanderEligible + ` AND` + approachable + `
+SELECT f.id, f.want_id, f.metres, f.category FROM (SELECT * FROM found ORDER BY shared DESC, metres, id) f, LATERAL (
+	SELECT 1` + people + `
+	profiles p JOIN agents ag ON ag.profile_id = p.id LEFT JOIN discovery_controls dc ON dc.profile_id = p.id
+	WHERE p.id = f.id AND s.id = @me AND ` + wanderEligible + ` AND` + approachable + `
+	OFFSET 0
+) fits
 	ORDER BY f.shared DESC, f.metres, f.id LIMIT @limit`
 
 // The eligibility rules with each row's own category instead of one for all.
