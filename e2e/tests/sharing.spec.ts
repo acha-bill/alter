@@ -29,13 +29,24 @@ test('share a goal, and someone new sends their agent', async ({ page, newDevice
   await page.goto(`/intentions/${items[0]!.id}`)
   await page.getByRole('link', { name: /Share this goal/ }).click()
   await title(page, 'Share this goal')
-  const words = page.getByLabel('Nadia is looking for…')
-  await expect(words).toHaveValue('a relaxed tennis partner')
+  // The goal says it all, so there is nothing to type.
+  const preview = page.getByRole('figure', { name: 'A preview of your page' })
+  await expect(preview).toContainText('Nadia is looking for a relaxed tennis partner.')
+  await expect(page.getByRole('textbox')).toHaveCount(0)
   await check(page, 'share-01-new')
-  await words.fill('a tennis partner, call 416 555 0199 22')
+
+  // A goal with a way to reach somebody can't be public.
+  const change = async (goal: string) => {
+    await page.getByRole('link', { name: 'Change your goal' }).click()
+    await page.getByLabel('What you want').fill(goal)
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    await page.getByRole('link', { name: /Share this goal/ }).click()
+  }
+  await change('Find a tennis partner, call 416 555 0199 22')
   await tap(page, 'Create link')
-  await expect(page.getByRole('alert').getByText(/Leave out addresses, links and contact details/)).toBeVisible()
-  await words.fill('a relaxed tennis partner in Mississauga')
+  await expect(page.getByRole('alert').getByText(/Leave addresses, links and contact details out of it/)).toBeVisible()
+  await change('Play relaxed tennis with someone in Mississauga')
+  await expect(preview).toContainText('Nadia wants to play relaxed tennis with someone in Mississauga.')
   await tap(page, 'Create link')
   await title(page, 'Your link')
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
@@ -55,7 +66,7 @@ test('share a goal, and someone new sends their agent', async ({ page, newDevice
   expect(await response!.text()).not.toContain('Nadia')
   await expect(guest.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
   await expect(guest.locator('meta[property="og:image"]')).toHaveAttribute('content', /^http.*\/share\.jpg$/)
-  await title(guest, 'Nadia is looking for a relaxed tennis partner in Mississauga.')
+  await title(guest, 'Nadia wants to play relaxed tennis with someone in Mississauga.')
   await check(guest, 'share-03-page')
   await tap(guest, /^Let my agent talk to Nadia’s/)
 
@@ -76,7 +87,7 @@ test('share a goal, and someone new sends their agent', async ({ page, newDevice
   // The same goal, filled in and theirs to change. It is on the account, so a reload keeps it.
   await title(guest, 'What are you looking for?')
   await guest.reload()
-  await expect(guest.getByLabel('Your goal')).toHaveValue('Find a relaxed tennis partner in Mississauga')
+  await expect(guest.getByLabel('Your goal')).toHaveValue('Play relaxed tennis with someone in Mississauga')
   await expect(guest.getByRole('button', { name: 'Decide later' })).toHaveCount(0)
   await check(guest, 'share-04-goal')
   await tap(guest, 'Next: compatibility')
@@ -203,7 +214,7 @@ test('the World reminds a member with nobody found yet to share', async ({ page 
 test('inside another app, the page says to open a browser first', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Instagram 350.0' })
   const page = await context.newPage()
-  await page.route(`**/v1/links/${CODE}`, route => route.fulfill({ json: { state: 'open', first_name: 'Nadia', agent: { name: 'Fern', avatar_id: 'fold', accent: 'default', accessory: 'none' }, test_member: false, category: 'sports', text: 'a badminton partner' } }))
+  await page.route(`**/v1/links/${CODE}`, route => route.fulfill({ json: { state: 'open', first_name: 'Nadia', agent: { name: 'Fern', avatar_id: 'fold', accent: 'default', accessory: 'none' }, test_member: false, category: 'sports', text: 'is looking for a badminton partner' } }))
   await page.goto(`/meet/${CODE}`)
   await expect(page.getByText('Open this page in your browser first')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Copy the link' })).toBeVisible()

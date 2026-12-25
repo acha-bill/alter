@@ -27,10 +27,10 @@ func goal(t *testing.T, e *networktest.Env, m testkit.Member, start bool, in bod
 	return i
 }
 
-func share(t *testing.T, e *networktest.Env, m testkit.Member, i intention.Intention, text string) string {
+func share(t *testing.T, e *networktest.Env, m testkit.Member, i intention.Intention) string {
 	t.Helper()
-	s := testkit.Call[goallink.Sharing](t, e.Env, m, "PUT", "/v1/intentions/"+i.ID.String()+"/link", body{"text": text}, 200)
-	if s.Link == nil || s.Link.Text != text {
+	s := testkit.Call[goallink.Sharing](t, e.Env, m, "PUT", "/v1/intentions/"+i.ID.String()+"/link", body{}, 200)
+	if s.Link == nil || s.Link.Text != s.Text {
 		t.Fatalf("no link: %+v", s)
 	}
 	return s.Link.Code
@@ -82,35 +82,34 @@ var squash = body{"category": "sports", "objective": "Find a squash partner", "t
 	"preferences":     []match.Term{{Label: "SECRET_PREFERENCE"}},
 	"match_questions": []match.Question{{Question: "How competitive are you?", Answer: "Very", Acceptable: []string{"Very"}, Required: true, Ask: true}}}
 
-func TestALinkSaysOnlyWhatItsOwnerApproved(t *testing.T) {
+func TestALinkSaysOnlyWhatItsGoalSays(t *testing.T) {
 	t.Parallel()
 	e := networktest.New(t)
 	ana, ben := e.Person(t, "Ana"), e.Person(t, "Ben")
 	i := goal(t, e, ana, true, squash)
 	path := "/v1/intentions/" + i.ID.String() + "/link"
 	before := testkit.Call[goallink.Sharing](t, e.Env, ana, "GET", path, nil, 200)
-	if before.Link != nil || before.Suggested != "a squash partner" || !slices.Equal(before.Subjects, []string{"Squash"}) {
+	if before.Link != nil || before.Text != "is looking for a squash partner" || !slices.Equal(before.Subjects, []string{"Squash"}) {
 		t.Fatalf("%+v", before)
 	}
-	for _, bad := range []string{"", strings.Repeat("a", 121), "a partner, call 416 555 0199 22", "a partner, see example.com/ana", "someone to send me money", "someone to date"} {
-		if r := e.Do(t, ana, "PUT", path, body{"text": bad}); r.Status != 422 {
-			t.Errorf("%q: %d", bad, r.Status)
-		}
+	// Nobody can give the page other words than the goal's.
+	if r := e.Do(t, ana, "PUT", path, body{"text": "a tennis partner"}); r.Status != 400 {
+		t.Error("took words for the link:", r.Status)
 	}
-	if r := e.Do(t, ben, "PUT", path, body{"text": "a squash partner"}); r.Status != 404 {
+	if r := e.Do(t, ben, "PUT", path, body{}); r.Status != 404 {
 		t.Error("shared somebody else's goal:", r.Status)
 	}
-	code := share(t, e, ana, i, "a squash partner in Toronto")
-	if again := share(t, e, ana, i, "a friendly squash partner"); again != code {
-		t.Error("editing the text changed the link")
+	code := share(t, e, ana, i)
+	if again := share(t, e, ana, i); again != code {
+		t.Error("a second tap changed the link")
 	}
 	r := e.Do(t, testkit.Member{}, "GET", "/v1/links/"+code, nil)
 	page := string(r.Body)
-	if r.Status != 200 || !strings.Contains(page, "a friendly squash partner") || !strings.Contains(page, `"first_name":"Ana"`) {
+	if r.Status != 200 || !strings.Contains(page, `"text":"is looking for a squash partner"`) || !strings.Contains(page, `"first_name":"Ana"`) {
 		t.Fatalf("%d %s", r.Status, page)
 	}
 	invite := e.Do(t, ben, "PUT", "/v1/me/invite", body{"code": code})
-	for _, secret := range []string{"SECRET", "competitive", "Very", ana.ID.String(), i.ID.String(), ana.Email, "Toronto"} {
+	for _, secret := range []string{"SECRET", "competitive", "Very", ana.ID.String(), i.ID.String(), ana.Email} {
 		if strings.Contains(page, secret) || strings.Contains(string(invite.Body), secret) {
 			t.Errorf("told a visitor %q", secret)
 		}
@@ -121,9 +120,66 @@ func TestALinkSaysOnlyWhatItsOwnerApproved(t *testing.T) {
 	if off.Status != 404 || string(off.Body) != string(never.Body) {
 		t.Errorf("%s\n%s", off.Body, never.Body)
 	}
-	if share(t, e, ana, i, "a squash partner") == code {
+	if share(t, e, ana, i) == code {
 		t.Error("a link that was turned off came back")
 	}
+}
+
+// The page follows the goal, so it can never say something else.
+func TestChangingAGoalChangesItsPage(t *testing.T) {
+	t.Parallel()
+	e := networktest.New(t)
+	ana := e.Person(t, "Ana")
+	i := goal(t, e, ana, true, squash)
+	goalPath := "/v1/intentions/" + i.ID.String()
+	change := func(objective string, status int) {
+		t.Helper()
+		if r := e.Do(t, ana, "PATCH", goalPath, body{"objective": objective}); r.Status != status {
+			t.Errorf("%q: %d %s", objective, r.Status, r.Body)
+		}
+	}
+	says := func(code string) string {
+		t.Helper()
+		return testkit.Call[goallink.Page](t, e.Env, testkit.Member{}, "GET", "/v1/links/"+code, nil, 200).Text
+	}
+	unsafe := []string{"Find a squash partner, call 416 555 0199 22", "Find a squash partner, see example.com/ana", "Find a squash partner who will lend me money", "Find someone to date"}
+	for _, bad := range unsafe {
+		e.Exec(t, `UPDATE intentions SET objective = $2 WHERE id = $1`, i.ID, bad)
+		if r := e.Do(t, ana, "PUT", goalPath+"/link", body{}); r.Status != 422 {
+			t.Errorf("shared %q: %d", bad, r.Status)
+		}
+	}
+	change("Play squash with someone relaxed", 200)
+	code := share(t, e, ana, i)
+	if got := says(code); got != "wants to play squash with someone relaxed" {
+		t.Error(got)
+	}
+	for _, bad := range unsafe {
+		change(bad, 422)
+	}
+	long := "Find a squash partner " + strings.Repeat("a", 178)
+	change(long, 200)
+	if got := says(code); !strings.HasSuffix(got, strings.Repeat("a", 178)) {
+		t.Error("cut a long goal:", got)
+	}
+	change("Find a patient squash partner", 200)
+	if got := says(code); got != "is looking for a patient squash partner" {
+		t.Error(got)
+	}
+	// Before links followed their goals, owners approved other words. Those stay until
+	// the owner saves the goal, because nobody told them the goal itself would show.
+	e.Exec(t, `UPDATE goal_links SET text = 'someone to play with'`)
+	testkit.Call[any](t, e.Env, ana, "PATCH", goalPath, body{"level": "beginner"}, 200)
+	if got := says(code); got != "is looking for someone to play with" {
+		t.Error("showed a goal its owner had kept private:", got)
+	}
+	change("Find a patient squash partner", 200)
+	if got := says(code); got != "is looking for a patient squash partner" {
+		t.Error(got)
+	}
+	// Contact details in a goal nobody else reads are the member's own business.
+	testkit.Call[any](t, e.Env, ana, "DELETE", goalPath+"/link", nil, 200)
+	change("Find a squash partner, see example.com/ana", 200)
 }
 
 func TestAPausedOrFinishedGoalPausesOrEndsItsLink(t *testing.T) {
@@ -131,14 +187,14 @@ func TestAPausedOrFinishedGoalPausesOrEndsItsLink(t *testing.T) {
 	e := networktest.New(t)
 	ana := e.Person(t, "Ana")
 	i := goal(t, e, ana, false, squash)
-	if r := e.Do(t, ana, "PUT", "/v1/intentions/"+i.ID.String()+"/link", body{"text": "a squash partner"}); r.ErrorCode() != "not_active" {
+	if r := e.Do(t, ana, "PUT", "/v1/intentions/"+i.ID.String()+"/link", body{}); r.ErrorCode() != "not_active" {
 		t.Fatal("shared a draft:", r.Status)
 	}
 	act := func(action string) {
 		testkit.Call[any](t, e.Env, ana, "POST", "/v1/intentions/"+i.ID.String()+"/"+action, nil, 200)
 	}
 	act("activate")
-	code := share(t, e, ana, i, "a squash partner")
+	code := share(t, e, ana, i)
 	state := func(want string) {
 		t.Helper()
 		p := testkit.Call[goallink.Page](t, e.Env, testkit.Member{}, "GET", "/v1/links/"+code, nil, 200)
@@ -172,10 +228,10 @@ func TestADatingLinkNeedsAClearYes(t *testing.T) {
 	e.Exec(t, `UPDATE profiles SET email_verified_at = now(), dating_opt_in_at = now() WHERE id = $1`, ana.ID)
 	i := goal(t, e, ana, true, body{"category": "dating", "objective": "Find someone to date"})
 	path := "/v1/intentions/" + i.ID.String() + "/link"
-	if r := e.Do(t, ana, "PUT", path, body{"text": "someone to date"}); r.ErrorCode() != "confirm_dating" {
+	if r := e.Do(t, ana, "PUT", path, body{}); r.ErrorCode() != "confirm_dating" {
 		t.Fatal(r.Status, r.ErrorCode())
 	}
-	if s := testkit.Call[goallink.Sharing](t, e.Env, ana, "PUT", path, body{"text": "someone to date", "confirm_dating": true}, 200); s.Link == nil || !s.Dating {
+	if s := testkit.Call[goallink.Sharing](t, e.Env, ana, "PUT", path, body{"confirm_dating": true}, 200); s.Link == nil || !s.Dating {
 		t.Fatalf("%+v", s)
 	}
 }
@@ -187,7 +243,7 @@ func TestAVisitorsAgentTalksToTheOwners(t *testing.T) {
 	e := networktest.New(t)
 	ana, ben := e.Person(t, "Ana"), e.Person(t, "Ben")
 	shared := goal(t, e, ana, true, squash)
-	code := share(t, e, ana, shared, "a squash partner")
+	code := share(t, e, ana, shared)
 	in := accept(t, e, ben, code)
 	if in.Matching != nil || len(in.Running) != 0 || in.Draft.Objective != "Find a squash partner" || !slices.Equal(in.Draft.Topics, []string{"squash"}) {
 		t.Fatalf("%+v", in)
@@ -246,7 +302,7 @@ func TestNoFitIsNeutral(t *testing.T) {
 		e := networktest.New(t)
 		ana, ben := e.Person(t, "Ana"), e.Person(t, "Ben")
 		i := goal(t, e, ana, true, squash)
-		code := share(t, e, ana, i, "a squash partner")
+		code := share(t, e, ana, i)
 		in := accept(t, e, ben, code)
 		change(e, ana, ben)
 		mine := goal(t, e, ben, false, from(in.Draft))
@@ -283,7 +339,7 @@ func TestOneGoalAtATimeOnTheFreePlan(t *testing.T) {
 	t.Parallel()
 	e := networktest.New(t)
 	ana, ben := e.Person(t, "Ana"), e.Person(t, "Ben")
-	code := share(t, e, ana, goal(t, e, ana, true, body{"category": "sports", "objective": "Find a squash partner", "topics": []string{"squash"}}), "a squash partner")
+	code := share(t, e, ana, goal(t, e, ana, true, body{"category": "sports", "objective": "Find a squash partner", "topics": []string{"squash"}}))
 	other := goal(t, e, ben, true, body{"category": "learning", "objective": "Practise Spanish", "topics": []string{"spanish"}})
 	in := accept(t, e, ben, code)
 	if in.Matching != nil || len(in.Running) != 1 || in.Running[0].ID != other.ID {
@@ -312,7 +368,7 @@ func TestAnActiveGoalThatMatchesIsUsedAsItIs(t *testing.T) {
 	ana, ben, cleo := e.Person(t, "Ana"), e.Person(t, "Ben"), e.Person(t, "Cleo")
 	want := body{"category": "sports", "objective": "Find a squash partner", "topics": []string{"squash"}}
 	e.Move(t, ana, 60) // out of reach of an ordinary search, until Ben looks farther
-	code := share(t, e, ana, goal(t, e, ana, true, want), "a squash partner")
+	code := share(t, e, ana, goal(t, e, ana, true, want))
 	mine := goal(t, e, ben, true, want)
 	in := accept(t, e, ben, code)
 	if in.Matching == nil || in.Matching.ID != mine.ID {
@@ -340,7 +396,7 @@ func TestAPopularLinkDropsNobody(t *testing.T) {
 	e := networktest.New(t)
 	ana := e.Person(t, "Ana")
 	want := body{"category": "sports", "objective": "Find a squash partner", "topics": []string{"squash"}}
-	code := share(t, e, ana, goal(t, e, ana, true, want), "a squash partner")
+	code := share(t, e, ana, goal(t, e, ana, true, want))
 	const many = 7
 	for n := range many {
 		m := e.Person(t, "Guest"+string(rune('A'+n)))
@@ -360,7 +416,7 @@ func TestTheCheckWaitsForAPause(t *testing.T) {
 	ana, ben := e.Person(t, "Ana"), e.Person(t, "Ben")
 	want := body{"category": "sports", "objective": "Find a squash partner", "topics": []string{"squash"}}
 	hers := goal(t, e, ana, true, want)
-	code := share(t, e, ana, hers, "a squash partner")
+	code := share(t, e, ana, hers)
 	in := accept(t, e, ben, code)
 	act := func(action string) {
 		testkit.Call[any](t, e.Env, ana, "POST", "/v1/intentions/"+hers.ID.String()+"/"+action, nil, 200)
@@ -384,7 +440,7 @@ func TestEndingTheGoalEndsTheWait(t *testing.T) {
 	e := networktest.New(t)
 	ana, ben := e.Person(t, "Ana"), e.Person(t, "Ben")
 	hers := goal(t, e, ana, true, squash)
-	code := share(t, e, ana, hers, "a squash partner")
+	code := share(t, e, ana, hers)
 	in := accept(t, e, ben, code)
 	mine := goal(t, e, ben, false, from(in.Draft))
 	send(t, e, ben, mine, 200) // waits for Ben's answer
@@ -411,17 +467,16 @@ func TestTheOtherSideOfAGoal(t *testing.T) {
 	t.Parallel()
 	for name, x := range map[string]struct {
 		goal  body
-		text  string
 		reply string
 	}{
-		"needs a mentor": {body{"category": "mentorship", "objective": "Find a mentor for my startup", "topics": []string{"small_business"}}, "a mentor for their startup", "Be a mentor"},
-		"is a mentor":    {body{"category": "mentorship", "objective": "Be a mentor", "topics": []string{"small_business"}}, "someone to mentor", "Find a mentor"},
-		"a co-founder":   {body{"category": "entrepreneurship", "objective": "Find a technical co-founder"}, "a technical co-founder", "Be a technical co-founder"},
-		"teaches":        {body{"category": "learning", "objective": "Teach someone guitar", "topics": []string{"guitar"}}, "someone to teach guitar to", "Learn guitar"},
+		"needs a mentor": {body{"category": "mentorship", "objective": "Find a mentor for my startup", "topics": []string{"small_business"}}, "Be a mentor"},
+		"is a mentor":    {body{"category": "mentorship", "objective": "Be a mentor", "topics": []string{"small_business"}}, "Find a mentor"},
+		"a co-founder":   {body{"category": "entrepreneurship", "objective": "Find a technical co-founder"}, "Be a technical co-founder"},
+		"teaches":        {body{"category": "learning", "objective": "Teach someone guitar", "topics": []string{"guitar"}}, "Learn guitar"},
 	} {
 		e := networktest.New(t)
 		ana, ben := e.Person(t, "Ana"), e.Person(t, "Ben")
-		code := share(t, e, ana, goal(t, e, ana, true, x.goal), x.text)
+		code := share(t, e, ana, goal(t, e, ana, true, x.goal))
 		in := accept(t, e, ben, code)
 		if !strings.HasPrefix(in.Draft.Objective, x.reply) {
 			t.Errorf("%s: %q", name, in.Draft.Objective)
@@ -440,7 +495,7 @@ func TestBothSearchesAtOnce(t *testing.T) {
 	ana, ben := e.Person(t, "Ana"), e.Person(t, "Ben")
 	want := body{"category": "sports", "objective": "Find a squash partner", "topics": []string{"squash"}}
 	hers := goal(t, e, ana, true, want)
-	in := accept(t, e, ben, share(t, e, ana, hers, "a squash partner"))
+	in := accept(t, e, ben, share(t, e, ana, hers))
 	mine := goal(t, e, ben, false, from(in.Draft))
 	for range 3 {
 		if _, err := e.Deps.Jobs.Insert(t.Context(), network.ExploreArgs{IntentionID: hers.ID}, nil); err != nil {
@@ -463,7 +518,7 @@ func TestTheDraftKeepsItsInvitation(t *testing.T) {
 	ana, ben := e.Person(t, "Ana"), e.Person(t, "Ben")
 	want := body{"category": "sports", "objective": "Find a squash partner", "topics": []string{"squash"}}
 	hers := goal(t, e, ana, true, want)
-	code := share(t, e, ana, hers, "a squash partner")
+	code := share(t, e, ana, hers)
 	in := accept(t, e, ben, code)
 	draft := goal(t, e, ben, false, from(in.Draft))
 	if res := e.Do(t, ana, "PATCH", "/v1/me/invite", body{"intention_id": hers.ID}); res.ErrorCode() != "no_invite" {

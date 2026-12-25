@@ -122,7 +122,7 @@ function Form({ intention, agent }: { intention: Intention; agent: MyAgent }) {
   return (
     <div className="space-y-8">
       <form onSubmit={submit} noValidate className="space-y-8">
-        <TextField label="What you want" hint="One sentence. Only you and your agent see it." maxLength={200} value={objective} onChange={(event) => setObjective(event.target.value)} error={empty && 'Say in a few words what you want.'} />
+        <TextField label="What you want" hint={intention.shared ? 'One sentence. Anyone with this goal’s link can read it.' : 'One sentence. Only you and your agent see it.'} maxLength={200} value={objective} onChange={(event) => setObjective(event.target.value)} error={empty && 'Say in a few words what you want.'} />
 
         <ApproachEditor value={{ ...intention, objective, ...approach }} onChange={setApproach} disabled={save.isPending} />
 

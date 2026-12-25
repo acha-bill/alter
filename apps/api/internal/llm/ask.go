@@ -35,5 +35,24 @@ func QuestionProblem(q string, dating bool) string {
 	return ""
 }
 
+// PublicContact is said about a shared goal with a way to reach somebody in it.
+const PublicContact = "Anyone with the link can read this goal. Leave addresses, links and contact details out of it."
+
+// GoalProblem says why anyone on the internet may not read a goal. It is empty for a
+// goal that may be shared. Saving a goal has already refused what no goal may say.
+func GoalProblem(goal string, dating bool) string {
+	switch {
+	case hasContact(goal) || askContact.MatchString(goal):
+		return PublicContact
+	case askMoney.MatchString(goal):
+		return "Anyone with the link can read this goal. Leave money and payment details out of it."
+	case !dating && askRomance.MatchString(goal):
+		return "Only a dating goal can be about dating. Change what this goal says before you share it."
+	case !SafeQuestion(goal) || RomanceWithMinors(dating, goal):
+		return "This goal can’t be shared the way it’s written. Change what it says first."
+	}
+	return ""
+}
+
 // AllowedQuestion is the gate for a question that is put privately to another member.
 func AllowedQuestion(q string, dating bool) bool { return QuestionProblem(q, dating) == "" }

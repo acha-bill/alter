@@ -1,9 +1,10 @@
 // Package goallink lets a member share one active goal with a link, and lets the
 // person who opens it send their own agent to talk to the owner's.
 //
-// The page behind a link says only what the owner approved for it. Nobody who opens it
-// is shown the owner's questions, conditions, other goals or photo, and the owner is
-// never told who opened it. They meet only if the two agents find that they fit.
+// The page behind a link says what the goal says, reworded to follow its owner's first
+// name. There is nothing to type for the link, so the two can't disagree. Nobody who opens it is shown the owner's
+// questions, conditions, other goals or photo, and the owner is never told who opened
+// it. They meet only if the two agents find that they fit.
 package goallink
 
 import (
@@ -13,7 +14,6 @@ import (
 	"net/http"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -78,8 +78,6 @@ func (s *Service) Routes(r httpx.Router) {
 	r.Handle("POST /v1/me/invite/send", named(s.send))
 }
 
-const maxText = 120
-
 var (
 	unknown = httpx.NotFound("This link doesn’t work. It may have been turned off.")
 	noGoal  = httpx.NotFound("We could not find that goal.")
@@ -88,7 +86,7 @@ var (
 // Link is what its owner sees.
 type Link struct {
 	Code       string    `json:"code"`
-	Text       string    `json:"text"`
+	Text       string    `json:"text"`       // what the page says after the owner's first name
 	Paused     bool      `json:"paused"`     // people who open it are told the goal is paused
 	Came       int       `json:"came"`       // people who sent their agent. Never who.
 	Introduced int       `json:"introduced"` // of those, how many led to an introduction
@@ -98,9 +96,9 @@ type Link struct {
 // Sharing is everything the owner's share screen needs.
 type Sharing struct {
 	Link *Link `json:"link"`
-	// Suggested is the goal as other people would read it, for the owner to edit.
-	Suggested string `json:"suggested"`
-	// Subjects are what a visitor's goal starts from, next to the approved text.
+	// Text is what the page would say if the goal were shared now.
+	Text string `json:"text"`
+	// Subjects are what a visitor's goal starts from, next to the words of this one.
 	Subjects []string `json:"subjects"`
 	RemoteOK bool     `json:"remote_ok"`
 	Dating   bool     `json:"dating"`
@@ -123,7 +121,7 @@ func (s *Service) view(ctx context.Context, q db.Querier, me, id uuid.UUID) (Sha
 	if err != nil {
 		return Sharing{}, err
 	}
-	out := Sharing{Suggested: phrase(i.Objective), Subjects: []string{}, RemoteOK: i.RemoteOK, Dating: i.Category == "dating"}
+	out := Sharing{Text: sentence(i.Objective, s.isName), Subjects: []string{}, RemoteOK: i.RemoteOK, Dating: i.Category == "dating"}
 	for _, t := range s.told(i.Topics) {
 		x, _ := s.cat.Topic(t)
 		out.Subjects = append(out.Subjects, x.Label)
@@ -139,12 +137,13 @@ func (s *Service) view(ctx context.Context, q db.Querier, me, id uuid.UUID) (Sha
 	if errors.Is(err, pgx.ErrNoRows) || err == nil && state == "ended" {
 		return out, nil
 	}
+	l.Text = sentence(l.Text, s.isName)
 	l.Paused, out.Link = state == "paused", &l
 	return out, err
 }
 
 // told are the subjects that may be repeated to somebody who opens the link. Faith,
-// sexuality and disability are only ever said in the owner's own approved words.
+// sexuality and disability are only ever said in the words of the goal itself.
 func (s *Service) told(topics []string) []string {
 	out := []string{}
 	for _, t := range topics {
@@ -161,7 +160,6 @@ func (s *Service) share(ctx context.Context, r *http.Request) (any, error) {
 		return nil, err
 	}
 	in, err := httpx.Decode[struct {
-		Text string `json:"text"`
 		// ConfirmDating says the owner read that anyone with the link learns they are dating.
 		ConfirmDating bool `json:"confirm_dating"`
 	}](r)
@@ -179,12 +177,11 @@ func (s *Service) share(ctx context.Context, r *http.Request) (any, error) {
 		if err != nil {
 			return err
 		}
-		text, err := s.approve(ctx, in.Text, i.Category)
-		if err != nil {
-			return err
-		}
 		if i.Status != "active" {
 			return httpx.Conflict("not_active", "Start this goal first. A link only works while your agent is looking for it.")
+		}
+		if why := intention.PublicProblem(i.Objective, i.Category); why != "" {
+			return httpx.Invalid(why)
 		}
 		if i.Category == "dating" && !in.ConfirmDating {
 			return httpx.Conflict("confirm_dating", "Confirm that anyone with this link will know you are dating.")
@@ -197,13 +194,13 @@ func (s *Service) share(ctx context.Context, r *http.Request) (any, error) {
 			return httpx.Conflict("hidden", "You are hidden from other agents. Turn on introductions in Settings before you share a goal.")
 		}
 		now := s.Clock()
-		tag, err := tx.Exec(ctx, `UPDATE goal_links SET text = $2, updated_at = $3 WHERE intention_id = $1 AND off_at IS NULL`, id, text, now)
+		tag, err := tx.Exec(ctx, `UPDATE goal_links SET text = $2, updated_at = $3 WHERE intention_id = $1 AND off_at IS NULL`, id, i.Objective, now)
 		if err != nil {
 			return err
 		}
 		if tag.RowsAffected() == 0 {
 			if _, err := tx.Exec(ctx, `INSERT INTO goal_links (code, intention_id, profile_id, text, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $5)`,
-				newCode(), id, me.ID, text, now); err != nil {
+				newCode(), id, me.ID, i.Objective, now); err != nil {
 				return err
 			}
 			if err := s.stats.Track(ctx, tx, me.ID, analytics.GoalShared, nil); err != nil {
@@ -220,25 +217,6 @@ func (s *Service) share(ctx context.Context, r *http.Request) (any, error) {
 		return nil, err
 	}
 	return out, nil
-}
-
-// approve checks text that anyone on the internet may read.
-func (s *Service) approve(ctx context.Context, text, category string) (string, error) {
-	text = strings.TrimRight(strings.Join(strings.Fields(text), " "), ".")
-	if n := utf8.RuneCountInString(text); n == 0 || n > maxText {
-		return "", httpx.Invalid("Say who you are looking for in 1 to 120 characters.")
-	}
-	if profile.TooPrecise(text) {
-		return "", httpx.Invalid("Leave out addresses, links and contact details. Anyone with the link can read this.")
-	}
-	refused := httpx.Invalid("Your page can’t say this. Describe who you are looking for in other words.")
-	if llm.QuestionProblem(text, category == "dating") != "" || llm.RomanceWithMinors(category == "dating", text) {
-		return "", refused
-	}
-	if out, err := s.rules.ParseIntention(ctx, llm.ParseInput{Text: "Find " + text, Now: s.Clock()}); err != nil || out.Refusal != "" {
-		return "", refused
-	}
-	return text, nil
 }
 
 func (s *Service) turnOff(ctx context.Context, r *http.Request) (any, error) {
@@ -296,7 +274,7 @@ type Page struct {
 	Agent      profile.Look `json:"agent"`
 	TestMember bool         `json:"test_member"`
 	Category   string       `json:"category"`
-	Text       string       `json:"text"` // empty unless the page is open
+	Text       string       `json:"text"` // what follows the first name. Empty unless the page is open
 }
 
 type link struct {
@@ -317,6 +295,7 @@ func (s *Service) find(ctx context.Context, q db.Querier, where string, arg any)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return l, unknown
 	}
+	l.Text = sentence(l.Text, s.isName)
 	if l.State != "open" {
 		l.Text = ""
 	}

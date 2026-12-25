@@ -11,7 +11,7 @@ import { useAccept, useDropInvite, useLinkPage, useRelation, type LinkPage } fro
 import { handOver, useInsideApp } from './hand-over'
 import { forget, remember } from './remember'
 
-/** The page behind a shared goal. It shows what its owner approved and lets the visitor send their own agent. */
+/** The page behind a shared goal. It says what the goal says and lets the visitor send their own agent. */
 export function MeetScreen({ code }: { code: string }) {
   const { status } = useSession()
   const page = useLinkPage(code)
@@ -75,7 +75,7 @@ function Page({ code, page, relation, member }: { code: string; page: LinkPage; 
       </OnboardingStage>
     }>
       {page.test_member && <TestMemberBadge className="mb-3" />}
-      <h1 className={title}>{state === 'open' ? `${name} is looking for ${page.text}.` : state === 'paused' ? `${name} has paused this for now` : `${name} has stopped looking for this`}</h1>
+      <h1 className={title}>{state === 'open' ? `${name} ${page.text}.` : state === 'paused' ? `${name} has paused this for now` : `${name} has stopped looking for this`}</h1>
       <Next code={code} page={page} relation={relation} member={member} />
     </Layout>
   )

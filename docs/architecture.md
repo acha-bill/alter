@@ -100,7 +100,7 @@ A legacy intention personality ID has no effect on agent conversations or matchi
 
 ## Shared goals
 
-`internal/goallink` owns the `goal_links` and `goal_invites` tables (migration 0025). A link belongs to one intention and holds a random code and the approved words. `GET /v1/links/{code}` is public. Everything else needs a member.
+`internal/goallink` owns the `goal_links` and `goal_invites` tables (migration 0025). A link belongs to one intention and holds a random code and a copy of the goal’s words, taken when the link is made and again whenever its owner saves the goal (migration 0026). `sentence` words that copy to follow the first name each time it is read. A goal it can’t word is quoted. `GET /v1/links/{code}` is public. Everything else needs a member.
 
 An invitation is what a member said yes to. `PUT /v1/me/invite` saves it, `PATCH` attaches the draft made for it, `POST /v1/me/invite/send` starts the search and `DELETE` drops it. Sending can pause goals the member names, in the same transaction, so a full plan is never half changed. It queues `network.invite`, which opens the ordinary check between the two intentions through `match.Invited`. That applies the usual rules for the pair and skips only the waiting limits between searches. `talk()` stays the only way to an introduction.
 

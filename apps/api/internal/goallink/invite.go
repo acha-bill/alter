@@ -148,8 +148,8 @@ func (s *Service) load(ctx context.Context, q db.Querier, me uuid.UUID) (*Invite
 		return nil, err
 	}
 	in.Draft.Topics, in.Draft.RemoteOK = s.told(theirs.Topics), theirs.RemoteOK
-	// Anything else the owner chose to say in the approved words.
-	if out, err := s.rules.ParseIntention(ctx, llm.ParseInput{Text: "Find " + text, Now: s.Clock()}); err == nil && out.Refusal == "" {
+	// Anything else that the words on the page already say.
+	if out, err := s.rules.ParseIntention(ctx, llm.ParseInput{Text: text, Now: s.Clock()}); err == nil && out.Refusal == "" {
 		for _, t := range out.Draft.Topics {
 			if slices.Contains(theirs.Topics, t) && !slices.Contains(in.Draft.Topics, t) {
 				in.Draft.Topics = append(in.Draft.Topics, t)

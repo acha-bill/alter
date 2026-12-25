@@ -146,9 +146,9 @@ Contains:
 
 **Share this goal** sits near the top of an active goal’s page. The World card repeats it only while the agent is out and has found nobody. It is not part of setup or Settings.
 
-The owner sees the page as others will, changes the words and creates the link. A phone opens its share menu and a computer copies the link. The same screen then shows how many people sent their agent and how many were a good fit, never who was not. **Turn off link** is final. Sharing again makes a new link. A dating goal needs an extra tick, because anyone with the link learns that the owner is dating.
+The owner sees the page as others will and creates the link. There is nothing to write: the page rewords the goal, so “make new friends” reads “Bill wants to make new friends.” **Change your goal** changes both, and the goal’s form then says that anyone with the link can read it. A phone opens its share menu and a computer copies the link. The same screen then shows how many people sent their agent and how many were a good fit, never who was not. **Turn off link** is final. Sharing again makes a new link. A dating goal needs an extra tick, because anyone with the link learns that the owner is dating.
 
-The public page says who is looking for what, in the approved words, with two buttons: **Let my agent talk to Nadia’s** and **I’m looking for something else**. Each says what happens next. A paused or finished goal says so. An unknown link and one that was turned off look the same.
+The public page says in one sentence what the owner wants, with two buttons: **Let my agent talk to Nadia’s** and **I’m looking for something else**. Each says what happens next. A paused or finished goal says so. An unknown link and one that was turned off look the same.
 
 A member with a matching active goal confirms and sends it. With another goal and no free slot, they choose between **Pause it and send Pip** and **Keep it running**, which leaves a draft and contacts nobody.
 

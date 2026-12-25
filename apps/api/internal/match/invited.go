@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -33,10 +35,9 @@ var invited = strings.NewReplacer(waitingCaps, "", "i.category = @category AND",
 
 // Reply is the goal that answers a shared one, before its new owner edits it. Two
 // people who want the same thing get the same goal. Someone answering a person who
-// needs a mentor gets the goal of a mentor. text is what the owner approved, after
-// "looking for".
+// needs a mentor gets the goal of a mentor. text is the goal as the page shows it.
 func (m *Matcher) Reply(w Want, text string) (objective string, preferences []Term) {
-	text = theirWords(strings.TrimRight(strings.TrimSpace(text), ".!"))
+	text = theirWords(text)
 	r, _ := m.roleOf(Side{Want: &w}, w.Category)
 	subject := m.subject(w)
 	switch {
@@ -56,9 +57,16 @@ func (m *Matcher) Reply(w Want, text string) (objective string, preferences []Te
 		return "Show visitors around", nil
 	case usesSkills(w.Category) && len(soughtSkills(&w)) > 0:
 		// Two people looking for the same missing half cannot help each other.
-		return clip("Be " + text), nil
+		if m := somebody.FindStringSubmatch(text); m != nil {
+			return clip("Be " + m[1]), nil
+		}
+		var offers []string
+		for _, id := range soughtSkills(&w) {
+			offers = append(offers, skillLabel(id))
+		}
+		return clip("Offer " + Join(offers)), nil
 	}
-	return clip("Find " + text), preferences
+	return clip(text), preferences
 }
 
 // Answers reports whether a goal could answer a shared one: the same kind and subject,
@@ -114,8 +122,39 @@ func clip(s string) string {
 	return s
 }
 
-var owns = regexp.MustCompile(`(?i)\bmy\b`)
+var (
+	opening  = regexp.MustCompile(`(?i)^(?:i|we)(?:['’]?m| am|['’]?d| would)?\s+(?:(?:want|like|love|hope|need|trying|try)\s+to\s+)?`)
+	somebody = regexp.MustCompile(`(?i)^(?:(?:find|meet|look(?:ing)? for|search(?:ing)? for|need|want|hire)\s+(?:me\s+)?)?((?:an?|another|someone|somebody)\s.+)$`)
+	swaps    = []struct {
+		re *regexp.Regexp
+		to string
+	}{
+		{regexp.MustCompile(`(?i)\b(?:I['’]m|we['’]re)\b`), "they’re"}, {regexp.MustCompile(`(?i)\b(?:I am|we are)\b`), "they are"}, {regexp.MustCompile(`(?i)\bI was\b`), "they were"},
+		{regexp.MustCompile(`(?i)\b(?:I|we)['’](ve|d|ll)\b`), "they’$1"}, {regexp.MustCompile(`\b(?:I|[Ww]e)\b`), "they"},
+		{regexp.MustCompile(`(?i)\b(?:my|our)\b`), "their"}, {regexp.MustCompile(`(?i)\b(?:myself|ourselves)\b`), "themselves"},
+	}
+)
 
-// theirWords keeps "my first startup" from becoming the reader's startup. "With me"
-// stays, because it is just as true for them.
-func theirWords(s string) string { return owns.ReplaceAllString(s, "their") }
+// theirWords keeps what an owner says about themselves, such as "my first startup",
+// from becoming the reader's. "With me" stays, because it is just as true for them.
+func theirWords(s string) string {
+	s = strings.TrimRight(strings.TrimSpace(s), ".! ")
+	if cut := opening.ReplaceAllString(s, ""); cut != "" {
+		s = cut
+	}
+	s = Theirs(s)
+	if strings.HasPrefix(s, "a ") || strings.HasPrefix(s, "an ") || strings.HasPrefix(s, "some") {
+		return "Find " + s // "a tennis partner"
+	}
+	r, n := utf8.DecodeRuneInString(s)
+	return string(unicode.ToUpper(r)) + s[n:]
+}
+
+// Theirs turns what somebody says about themselves into words about them. It leaves
+// "me" alone, because "with me" can be true for the reader too.
+func Theirs(s string) string {
+	for _, x := range swaps {
+		s = x.re.ReplaceAllString(s, x.to)
+	}
+	return s
+}

@@ -7,7 +7,7 @@ import { answers, startingGoal } from './starting-goal'
 
 const code = 'abcdefghjkmnpqrs'
 const invite: Invite = {
-  state: 'open', first_name: 'Nadia', agent: { name: 'Fern', avatar_id: 'fold', accent: 'default', accessory: 'none' }, test_member: false, category: 'mentorship', text: 'a mentor for their startup',
+  state: 'open', first_name: 'Nadia', agent: { name: 'Fern', avatar_id: 'fold', accent: 'default', accessory: 'none' }, test_member: false, category: 'mentorship', text: 'is looking for a mentor for their startup',
   code, draft: { category: 'mentorship', objective: 'Be a mentor for a startup', topics: ['small_business'], remote_ok: true, preferences: [{ label: 'First-time founder', topic: null }] }, intention_id: null, matching: null, running: [],
 }
 

@@ -50,8 +50,9 @@ Exact meeting details should be disclosed only when participants choose to share
 
 A member can put one active goal behind a link. Anyone with the link can read that page, so:
 
-- It shows a first name, the agent’s name and look, and words the owner approved. Never the photo, place, match questions, answers, conditions or other goals.
-- The words are limited to 120 characters and screened for contact details, addresses and links.
+- It shows a first name, the agent’s name and look, and the goal in one sentence. The owner sees that sentence before creating the link. Never the photo, place, match questions, answers, conditions or other goals.
+- The goal is screened when it is shared and whenever it is changed while its link is on. It can’t hold contact details, addresses, links or requests for money, and only a dating goal can be about dating.
+- Links made before the page followed the goal keep the words their owner approved until the owner saves the goal.
 - Sensitive topics are never filled in for a visitor. Sharing a dating goal takes an explicit confirmation.
 - The link code is random. The page asks search engines not to list it. Its preview in a chat app names nobody, because a preview can outlive the link.
 - Pausing the goal pauses the link. Finishing it ends the link. Turning the link off is final. A member who is not discoverable cannot share.

@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Avatar, Banner, Button, ButtonLink, ConfirmAction, TestMemberBadge, TextArea, useToast } from '@/components'
+import Link from 'next/link'
+import { Avatar, Banner, Button, ButtonLink, ConfirmAction, TestMemberBadge, useToast } from '@/components'
 import { useIntention, useMyAgent, type Intention, type MyAgent } from '@/features/intentions/api'
 import { PageError, PageLoading, Problem, Section, Subpage } from '@/features/intentions/parts'
 import { errorMessage } from '@/lib/api/errors'
@@ -32,11 +33,7 @@ function Share({ goal, sharing, me, agent }: Props) {
   const { save, off } = useShareGoal(goal.id)
   const toast = useToast()
   const menu = useShareMenu()
-  const [draft, setDraft] = useState<string>()
   const [confirmed, setConfirmed] = useState(false)
-  const typed = draft ?? link?.text ?? sharing.suggested
-  const text = typed.trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, '')
-  const changed = !!link && text !== link.text
   const heading = useRef<HTMLHeadingElement>(null)
   const code = link?.code
   const before = useRef(code)
@@ -68,13 +65,7 @@ function Share({ goal, sharing, me, agent }: Props) {
     if (done === 'copied') toast({ message: 'Link copied. Paste it wherever you like.' })
     if (done === 'shown') toast({ message: 'Copy the link from this page.', tone: 'problem' })
   }
-  const store = () => save.mutate({ text, ...(sharing.dating && { confirm_dating: confirmed || !!link }) }, {
-    onSuccess: ({ link: made }) => {
-      setDraft(undefined)
-      if (link) toast({ message: 'Saved. Your page says this now.' })
-      else if (made) void pass(made.code)
-    },
-  })
+  const create = () => save.mutate(sharing.dating ? { confirm_dating: confirmed } : {}, { onSuccess: ({ link: made }) => { if (made) void pass(made.code) } })
 
   return (
     <>
@@ -98,32 +89,23 @@ function Share({ goal, sharing, me, agent }: Props) {
             <Avatar avatar={agent.avatar} accent={agent.accent} size={96} />
             <div className="min-w-0 flex-1 pb-1">
               {me.test_member && <TestMemberBadge className="mb-2" />}
-              <p className="display text-[1.375rem] [overflow-wrap:anywhere] sm:text-[1.75rem]">{me.first_name} is looking for {text || '…'}.</p>
+              <p className="display text-[1.375rem] [overflow-wrap:anywhere] sm:text-[1.75rem]">{me.first_name} {link?.text ?? sharing.text}.</p>
             </div>
           </div>
         </figure>
-        <TextArea className="mt-5" label={`${me.first_name} is looking for…`} rows={2} maxLength={120} value={typed}
-          hint="Anyone with the link can read this. Leave out names, addresses and contact details."
-          onChange={event => {
-            save.reset()
-            setDraft(event.target.value.replace(/\n/g, ' '))
-          }} />
-        <p className="mt-4 text-[0.9375rem] leading-snug text-bark">
-          They also see your first name and {agent.name}. Their own goal starts from these words{sharing.subjects.length > 0 && <>, this goal’s {sharing.subjects.length === 1 ? 'topic' : 'topics'} ({sharing.subjects.join(', ')})</>}{sharing.remote_ok && <> and that you’re open to meeting online</>}. They don’t see your match questions, answers, place, photo or other goals.
+        <p className="mt-3">This comes from your goal. <Link href={`/intentions/${goal.id}/edit`} className="link inline-flex min-h-11 items-center font-bold">Change your goal</Link></p>
+        <p className="mt-1 text-[0.9375rem] leading-snug text-bark">
+          Anyone with the link can read it. They also see your first name and {agent.name}. Their own goal starts from yours{sharing.subjects.length > 0 && <>, with the same {sharing.subjects.length === 1 ? 'topic' : 'topics'} ({sharing.subjects.join(', ')})</>}.{sharing.remote_ok && ' It says you’re open to meeting online.'} They don’t see your match questions, answers, place, photo or other goals.
         </p>
         {sharing.dating && !link && <label className="mt-5 flex min-h-11 cursor-pointer items-start gap-3 rounded-lg bg-ochre-100 px-4 py-3.5 leading-snug text-[#573a05]">
           <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-moss-700" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />
           <span><strong className="block">Anyone with this link will know I’m dating</strong>That includes anyone they pass it on to.</span>
         </label>}
-        <div className="mt-6 space-y-3">
+        {!link && <div className="mt-6 space-y-3">
           {save.error && <Problem>{errorMessage(save.error)}</Problem>}
-          {!link ? <Button size="lg" block busy={save.isPending} busyLabel="Creating your link" disabled={!text || (sharing.dating && !confirmed)} onClick={store}
+          <Button size="lg" block busy={save.isPending} busyLabel="Creating your link" disabled={sharing.dating && !confirmed} onClick={create}
             next={sharing.dating && !confirmed ? 'Tick the box above first.' : menu ? 'Then choose who to send it to. You can turn the link off at any time.' : 'Then it’s copied, so you can paste it. You can turn the link off at any time.'}>Create link</Button>
-            : changed && <div className="flex flex-wrap gap-3">
-              <Button busy={save.isPending} busyLabel="Saving" disabled={!text} onClick={store}>Save this text</Button>
-              <Button variant="quiet" disabled={save.isPending} onClick={() => setDraft(undefined)}>Keep the old text</Button>
-            </div>}
-        </div>
+        </div>}
       </Section>
 
       {link && <Section title="Stop sharing">

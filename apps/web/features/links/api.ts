@@ -125,7 +125,7 @@ export function useShareGoal(id: string) {
   const params = { path: { id } }
   return {
     save: useMutation({
-      mutationFn: (body: { text: string; confirm_dating?: boolean }) => call(api.PUT('/v1/intentions/{id}/link', { params, body })),
+      mutationFn: (body: { confirm_dating?: boolean }) => call(api.PUT('/v1/intentions/{id}/link', { params, body })),
       onSuccess: keep,
     }),
     off: useMutation({ mutationFn: () => call(api.DELETE('/v1/intentions/{id}/link', { params })), onSuccess: keep }),

@@ -565,6 +565,16 @@ func (s *Service) update(ctx context.Context, r *http.Request) (any, error) {
 				return err
 			}
 		}
+		// The page behind its link shows the same words.
+		if i.Shared && in.Objective.set {
+			if why := PublicProblem(i.Objective, i.Category); why != "" {
+				return httpx.Invalid(why)
+			}
+			if _, err := tx.Exec(ctx, `UPDATE goal_links SET text = $2, updated_at = $3 WHERE intention_id = $1 AND off_at IS NULL`,
+				id, i.Objective, s.Clock()); err != nil {
+				return err
+			}
+		}
 		if out, err = s.store(ctx, tx, me, id, i, ""); err != nil || i.Status != "active" {
 			return err
 		}
@@ -578,6 +588,15 @@ func (s *Service) update(ctx context.Context, r *http.Request) (any, error) {
 		return nil, err
 	}
 	return out, nil
+}
+
+// PublicProblem says why a goal can't stand on a page that anyone with its link may open.
+// It is empty for a goal that can be shared.
+func PublicProblem(objective, category string) string {
+	if profile.TooPrecise(objective) {
+		return llm.PublicContact
+	}
+	return llm.GoalProblem(objective, category == "dating")
 }
 
 func (s *Service) lock(ctx context.Context, tx pgx.Tx, me, id uuid.UUID) (Intention, error) {

@@ -245,12 +245,12 @@ paths:
   /v1/intentions/{id}/history: {parameters: [{$ref: '#/components/parameters/Id'}], get: {tags: [intentions], operationId: intentionHistory, responses: {'200': {description: Real events and discoveries for this intention, content: {application/json: {schema: {type: object, required: [events, discoveries], properties: {events: {type: array, items: {$ref: '#/components/schemas/WorldEvent'}}, discoveries: {type: array, items: {$ref: '#/components/schemas/DiscoverySummary'}}}}}}}}}}
   /v1/intentions/{id}/link:
     parameters: [{$ref: '#/components/parameters/Id'}]
-    get: {tags: [links], operationId: getGoalLink, description: 'The link to one of the caller’s goals, or the text it would start with.', responses: {'200': {$ref: '#/components/responses/GoalSharing'}}}
+    get: {tags: [links], operationId: getGoalLink, description: 'The link to one of the caller’s goals, and what its page says or would say.', responses: {'200': {$ref: '#/components/responses/GoalSharing'}}}
     put:
       tags: [links]
       operationId: shareGoal
-      description: 'Creates the link for an active goal, or changes the text on its page. 409 `not_active`, `hidden` when the caller cannot be introduced, and `confirm_dating` until a dating goal is confirmed.'
-      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [text], properties: {text: {type: string, minLength: 1, maxLength: 120, description: 'Finishes “<first name> is looking for …”. Anyone with the link can read it.'}, confirm_dating: {type: boolean, description: The caller read that anyone with the link learns they are dating}}}}}}
+      description: 'Creates the link for an active goal. The server words the page from the goal, so there is no text to send. Changing the goal changes the page. 422 when the goal holds contact details or something else that may not be public. 409 `not_active`, `hidden` when the caller cannot be introduced, and `confirm_dating` until a dating goal is confirmed.'
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: false, properties: {confirm_dating: {type: boolean, description: The caller read that anyone with the link learns they are dating}}}}}}
       responses: {'200': {$ref: '#/components/responses/GoalSharing'}, '409': {$ref: '#/components/responses/Conflict'}}
     delete: {tags: [links], operationId: stopSharingGoal, description: 'Turns the link off for good. Sharing again makes a new one.', responses: {'200': {$ref: '#/components/responses/GoalSharing'}}}
   /v1/links/{code}:
@@ -754,20 +754,20 @@ components:
         - {type: object, required: [id, category, objective, status, progress, created_at], properties: {id: {type: string, format: uuid}, district: {type: string, description: Where the agent goes for this goal. Only its owner sees it.}, status: {enum: [draft, active, paused, needs_input, completed, cancelled, expired]}, status_reason: {type: [string, 'null']}, last_explored_at: {type: [string, 'null'], format: date-time}, progress: {type: object, required: [considered, investigating, discoveries], properties: {considered: {type: integer}, investigating: {type: integer}, discoveries: {type: integer}, note: {type: string, description: 'Honest state, e.g. "Most beginners are farther than 15 km"'}}}, shared: {type: boolean, description: The goal has a link that is on}, invite: {type: [object, 'null'], description: 'Set when this goal answers somebody’s link', required: [first_name, state], properties: {first_name: {type: string}, state: {enum: [saved, talking, introduced, none], description: 'saved means the draft was made for it and nothing was sent'}, discovery_id: {type: [string, 'null'], format: uuid}}}, created_at: {type: string, format: date-time}}}
     GoalSharing:
       type: object
-      required: [link, suggested, subjects, remote_ok, dating]
+      required: [link, text, subjects, remote_ok, dating]
       properties:
         link:
           type: [object, 'null']
           required: [code, text, paused, came, introduced, created_at]
           properties:
             code: {type: string}
-            text: {type: string}
+            text: {type: string, description: What the page says after the first name}
             paused: {type: boolean, description: People who open it are told the goal is paused}
             came: {type: integer, description: How many people sent their agent. Never who}
             introduced: {type: integer, description: How many of those led to an introduction}
             created_at: {type: string, format: date-time}
-        suggested: {type: string, description: The goal as other people would read it}
-        subjects: {type: array, description: What a visitor’s goal starts from next to the text, items: {type: string}}
+        text: {type: string, description: 'What the page would say after the first name if the goal were shared now, such as “wants to make new friends”'}
+        subjects: {type: array, description: What a visitor’s goal starts from next to the words of this one, items: {type: string}}
         remote_ok: {type: boolean}
         dating: {type: boolean}
     LinkPage:
@@ -779,7 +779,7 @@ components:
         agent: {$ref: '#/components/schemas/AgentLook'}
         test_member: {type: boolean}
         category: {type: string}
-        text: {type: string, description: Empty unless the page is open}
+        text: {type: string, description: 'What follows the first name, such as “is looking for a tennis partner”. Empty unless the page is open'}
     LinkRelation:
       type: object
       required: [relation, conversation_id, discovery_id, intention_id]

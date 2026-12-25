@@ -550,9 +550,9 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** @description The link to one of the caller’s goals, or the text it would start with. */
+        /** @description The link to one of the caller’s goals, and what its page says or would say. */
         get: operations["getGoalLink"];
-        /** @description Creates the link for an active goal, or changes the text on its page. 409 `not_active`, `hidden` when the caller cannot be introduced, and `confirm_dating` until a dating goal is confirmed. */
+        /** @description Creates the link for an active goal. The server words the page from the goal, so there is no text to send. Changing the goal changes the page. 422 when the goal holds contact details or something else that may not be public. 409 `not_active`, `hidden` when the caller cannot be introduced, and `confirm_dating` until a dating goal is confirmed. */
         put: operations["shareGoal"];
         post?: never;
         /** @description Turns the link off for good. Sharing again makes a new one. */
@@ -1638,6 +1638,7 @@ export interface components {
         GoalSharing: {
             link: {
                 code: string;
+                /** @description What the page says after the first name */
                 text: string;
                 /** @description People who open it are told the goal is paused */
                 paused: boolean;
@@ -1648,9 +1649,9 @@ export interface components {
                 /** Format: date-time */
                 created_at: string;
             } | null;
-            /** @description The goal as other people would read it */
-            suggested: string;
-            /** @description What a visitor’s goal starts from next to the text */
+            /** @description What the page would say after the first name if the goal were shared now, such as “wants to make new friends” */
+            text: string;
+            /** @description What a visitor’s goal starts from next to the words of this one */
             subjects: string[];
             remote_ok: boolean;
             dating: boolean;
@@ -1662,7 +1663,7 @@ export interface components {
             agent: components["schemas"]["AgentLook"];
             test_member: boolean;
             category: string;
-            /** @description Empty unless the page is open */
+            /** @description What follows the first name, such as “is looking for a tennis partner”. Empty unless the page is open */
             text: string;
         };
         LinkRelation: {
@@ -3384,8 +3385,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @description Finishes “<first name> is looking for …”. Anyone with the link can read it. */
-                    text: string;
                     /** @description The caller read that anyone with the link learns they are dating */
                     confirm_dating?: boolean;
                 };

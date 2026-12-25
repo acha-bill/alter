@@ -25,8 +25,8 @@ type Want struct {
 	PersonalityID  string
 	MatchQuestions []Question `json:"-"`
 	Category       string
-	Objective      string // the member's own words: only for their own screen
-	Description    string // the same
+	Objective      string // the member's own words: for their own screen, and for the page of a link they made
+	Description    string // the member's own words: only for their own screen
 	Mode           string
 	Topics         []string
 	Level          string // the level they want in the other person

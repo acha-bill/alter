@@ -43,7 +43,7 @@ export function discovery(n: number, person = 0, over: Json = {}): Json {
 /** A shared goal the member said yes to. */
 export function invite(over: Json = {}): Json {
   return {
-    state: 'open', first_name: 'Nadia', agent: { name: 'Fern', avatar_id: 'fold', accent: 'default', accessory: 'none' }, test_member: true, category: 'sports', text: 'a badminton partner', code: CODE,
+    state: 'open', first_name: 'Nadia', agent: { name: 'Fern', avatar_id: 'fold', accent: 'default', accessory: 'none' }, test_member: true, category: 'sports', text: 'is looking for a badminton partner', code: CODE,
     draft: { category: 'sports', objective: 'Find a badminton partner', topics: ['badminton'], remote_ok: false, preferences: [] }, intention_id: null, matching: null, running: [], ...over,
   }
 }
