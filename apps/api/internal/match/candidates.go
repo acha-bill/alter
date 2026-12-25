@@ -43,6 +43,8 @@ const overlap = `areas_overlap(p.area_label, p.wide_area, s.area_label, s.wide_a
 // Plan is absent on purpose. So is any memory text: the one use of memories below
 // is a yes or no on the topic key of facts the owner lets agents use, and nothing
 // is told to anyone until memory.Cleared has been asked.
+//
+// It goes with approachable, which has to look things up person by person.
 const eligible = `
 	p.id <> @me
 	AND (@only::uuid IS NULL OR p.id = @only)
@@ -62,8 +64,12 @@ const eligible = `
 		       OR (v.category = @category AND v.state = 'closed' AND v.closed_reason IS DISTINCT FROM 'stopped')
 		       OR (v.category = @category AND v.state = 'rejected' AND v.updated_at > @now::timestamptz - interval '30 days')))
 	AND p.id NOT IN (
-		SELECT CASE WHEN c.a_id = @me THEN c.b_id ELSE c.a_id END FROM connections c WHERE c.a_id = @me OR c.b_id = @me)
-	AND NOT is_blocked(@me, p.id)` + waitingCaps
+		SELECT CASE WHEN c.a_id = @me THEN c.b_id ELSE c.a_id END FROM connections c WHERE c.a_id = @me OR c.b_id = @me)`
+
+// approachable are the rules that cost a lookup for each person p. Apply them last, to the
+// few people everything else leaves. Among 10,000 members they took most of a search.
+const approachable = `
+	NOT is_blocked(@me, p.id)` + waitingCaps
 
 const waitingCaps = `
 	AND (SELECT count(*) FROM discoveries d WHERE d.profile_id = p.id AND d.direction = 'incoming' AND d.status IN ('new', 'seen')) < 5
@@ -79,7 +85,9 @@ const knownTopic = `EXISTS (SELECT 1 FROM memories m WHERE m.profile_id = p.id A
 const languages = `(@category = 'learning' OR p.languages = '{}' OR s.languages = '{}' OR p.languages && s.languages)`
 
 // counterparts have an active intention in the same category.
-const counterparts = `SELECT p.id, i.id AS want_id, ST_Distance(p.location, s.location) AS metres` + people + `
+const counterparts = `WITH likely AS MATERIALIZED (
+	SELECT p.id, i.id AS want_id, ST_Distance(p.location, s.location) AS metres,
+	       cardinality(ARRAY(SELECT unnest(i.topics) INTERSECT SELECT unnest(@topics::text[]))) AS shared` + people + `
 	intentions i JOIN profiles p ON p.id = i.profile_id JOIN agents ag ON ag.profile_id = p.id
 	LEFT JOIN discovery_controls dc ON dc.profile_id = p.id
 	WHERE s.id = @me AND i.category = @category AND i.status = 'active' AND (i.expires_at IS NULL OR i.expires_at > @now)
@@ -95,13 +103,14 @@ const counterparts = `SELECT p.id, i.id AS want_id, ST_Distance(p.location, s.lo
 	  AND (@category = 'travel' OR (@remote AND i.remote_ok)
 	       OR ST_DWithin(p.location, s.location, LEAST(@km, i.max_distance_km) * 1000.0) OR ` + overlap + `)
 	  AND ` + languages + ` AND ` + eligible + `
-	ORDER BY cardinality(ARRAY(SELECT unnest(i.topics) INTERSECT SELECT unnest(@topics::text[]))) DESC,
-	         ST_Distance(p.location, s.location) NULLS LAST, i.id
-	LIMIT @limit`
+)
+SELECT p.id, p.want_id, p.metres FROM likely p WHERE` + approachable + `
+	ORDER BY p.shared DESC, p.metres NULLS LAST, p.want_id LIMIT @limit`
 
 // openTo did not ask, allow unexpected introductions, and have the subject in
 // common. A selective agent is never approached this way.
-const openTo = `SELECT p.id, NULL::uuid, ST_Distance(p.location, s.location) AS metres` + people + `
+const openTo = `WITH likely AS MATERIALIZED (
+	SELECT p.id, ST_Distance(p.location, s.location) AS metres` + people + `
 	profiles p JOIN agents ag ON ag.profile_id = p.id LEFT JOIN discovery_controls dc ON dc.profile_id = p.id
 	WHERE s.id = @me AND @category <> 'dating' AND cardinality(@topics::text[]) > 0
 	  AND COALESCE(dc.serendipity_enabled, true) AND ag.autonomy <> 'selective'
@@ -110,7 +119,9 @@ const openTo = `SELECT p.id, NULL::uuid, ST_Distance(p.location, s.location) AS 
 	  AND ((@remote AND p.location IS NULL) OR ST_DWithin(p.location, s.location, LEAST(@km, COALESCE(dc.max_distance_km, 25)) * 1000.0)
 	       OR ` + overlap + `)
 	  AND ` + knownTopic + ` AND ` + languages + ` AND ` + eligible + `
-	ORDER BY metres NULLS LAST, p.id LIMIT @limit`
+)
+SELECT p.id, NULL::uuid, p.metres FROM likely p WHERE` + approachable + `
+	ORDER BY p.metres NULLS LAST, p.id LIMIT @limit`
 
 // Counterparts lists people with an active intention that may suit w.
 func Counterparts(ctx context.Context, q db.Querier, w Want, now time.Time, only *uuid.UUID, limit int) ([]Candidate, error) {
@@ -195,7 +206,7 @@ var wanderable = `WITH near AS (
 SELECT f.id, f.want_id, f.metres, f.category FROM found f JOIN profiles p ON p.id = f.id JOIN agents ag ON ag.profile_id = p.id
 	LEFT JOIN discovery_controls dc ON dc.profile_id = p.id,
 	profiles s LEFT JOIN discovery_controls sc ON sc.profile_id = s.id
-	WHERE s.id = @me AND ` + wanderEligible + `
+	WHERE s.id = @me AND ` + wanderEligible + ` AND` + approachable + `
 	ORDER BY f.shared DESC, f.metres, f.id LIMIT @limit`
 
 // The eligibility rules with each row's own category instead of one for all.
@@ -222,7 +233,7 @@ func Obstacles(ctx context.Context, q db.Querier, w Want, now time.Time) (Why, e
 		      intentions i JOIN profiles p ON p.id = i.profile_id JOIN agents ag ON ag.profile_id = p.id
 		      LEFT JOIN discovery_controls dc ON dc.profile_id = p.id
 		      WHERE s.id = @me AND i.category = @category AND i.status = 'active' AND NOT i.topics && @excluded::text[]
-		        AND (i.topics && @topics::text[] OR cardinality(@topics::text[]) = 0) AND `+eligible+` LIMIT @limit) x`,
+		        AND (i.topics && @topics::text[] OR cardinality(@topics::text[]) = 0) AND `+eligible+` AND`+approachable+` LIMIT @limit) x`,
 		args(w, now, nil, 500)).Scan(&y.Same, &y.Far, &y.Busy, &y.Level, &y.NoPlace, &y.Area)
 	return y, err
 }
