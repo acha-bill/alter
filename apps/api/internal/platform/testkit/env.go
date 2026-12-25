@@ -227,7 +227,15 @@ func (e *Env) TryJobs(t testing.TB) []string {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
+	// River counts a snooze from the real time, which Clock may be hours ahead of.
+	// Count it from Clock, once, or the job looks due again at once and never rests.
+	snoozed := func() {
+		e.Exec(t, `UPDATE river_job SET scheduled_at = scheduled_at + ($1 - clock_timestamp()),
+				metadata = metadata || jsonb_build_object('testkit_snoozes', metadata->'snoozes')
+			WHERE state = 'scheduled' AND metadata->'snoozes' IS DISTINCT FROM metadata->'testkit_snoozes'`, e.Clock.Now())
+	}
 	due := func() {
+		snoozed()
 		e.Exec(t, `UPDATE river_job SET state = 'available', scheduled_at = now()
 			WHERE state = 'scheduled' AND scheduled_at <= $1`, e.Clock.Now())
 	}
@@ -254,6 +262,7 @@ func (e *Env) TryJobs(t testing.TB) []string {
 	if err := e.registry.Client.Stop(ctx); err != nil {
 		t.Fatalf("testkit: stop jobs: %v", err)
 	}
+	snoozed() // before the test moves Clock
 	rows, err := e.Deps.DB.Query(ctx, `
 		SELECT kind || ': ' || (errors[cardinality(errors)]->>'error') FROM river_job
 		WHERE state IN ('retryable', 'discarded', 'cancelled') AND attempted_at >= $1
