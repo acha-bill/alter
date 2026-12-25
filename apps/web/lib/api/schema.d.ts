@@ -1886,6 +1886,8 @@ export interface components {
                 /** Format: uuid */
                 connection_id: string;
                 look: components["schemas"]["AgentLook"];
+                /** @description Where this agent is walking now. Missing while it rests, chats or is busy with something private, without saying which */
+                district?: string;
             }[];
             /** Format: int64 */
             last_seq: number;

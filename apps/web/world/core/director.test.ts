@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { Director, stepsFor } from './director'
+import { publicPlaces } from './events'
 import { art, event, look, world } from './fixture'
 import { buildReplay } from './replay'
 
@@ -403,6 +404,44 @@ describe('director', () => {
     const before = views.find((view) => view.id === 'c3')!
     director.setWorld(world({}, { neighbours }))
     expect(director.views().find((view) => view.id === 'c3')).toMatchObject({ x: before.x, y: before.y })
+  })
+
+  it('finds room for a connected agent at every stop, however crowded', () => {
+    const stops = [...publicPlaces(art)]
+    const walkers = stops.flatMap((district) => ['a', 'b'].map((id) => ({ id: district + id, district, look: look('Rue') })))
+    const missing = stops.filter((district) => {
+      const director = new Director(art)
+      director.setWorld(world({ state: 'exploring', district }, { neighbours: [{ connection_id: 'n1', look: look('Fai'), district }], walkers }))
+      return !director.walkerPosition('n1')
+    })
+    expect(missing).toEqual([])
+  })
+
+  it('walks a connected agent between its stops, and keeps it there while it is busy', () => {
+    const director = new Director(art)
+    const fai = (district?: string) => ({ connection_id: 'fai', look: look('Fai'), district })
+    const view = () => director.views().find((item) => item.id === 'fai')!
+    const away = (id: string) => Math.hypot(view().x - director.spot(id).at.x, view().y - director.spot(id).at.y)
+    director.setWorld(world({}, { neighbours: [fai('cafe')] }))
+    expect(view().kind).toBe('neighbour')
+    expect(away('cafe')).toBeLessThan(art.characterHeight * 4)
+    const before = view()
+    // The same answer again changes nothing.
+    director.setWorld(world({}, { neighbours: [fai('cafe')] }))
+    expect(view()).toMatchObject({ x: before.x, y: before.y, motion: 'idle' })
+    director.setWorld(world({}, { neighbours: [fai('library')] }))
+    expect(view().motion).toBe('walk')
+    run(director, 90)
+    expect(view().motion).toBe('idle')
+    expect(away('library')).toBeLessThan(art.characterHeight * 4)
+    const there = view()
+    // Resting, private and unknown places all look the same.
+    for (const district of [undefined, 'garden', 'nowhere']) {
+      director.setWorld(world({}, { neighbours: [fai(district)] }))
+      run(director, 1)
+      expect(view()).toMatchObject({ x: there.x, y: there.y, motion: 'idle' })
+    }
+    expect(director.walkerPosition('fai')).toMatchObject({ x: there.x, y: there.y })
   })
 
   it.each([8, 14])('limits 200 connections to %i stable actors and matching keyboard targets', (maxNeighbours) => {

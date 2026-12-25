@@ -118,7 +118,7 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
 
   const unavailable = stale || !online
   // Public presence is only meaningful on a connected, live map.
-  const mapWorld = useMemo(() => unavailable || playing ? { ...world, activity: { ...activity, speaker: undefined }, walkers: [] } : world, [unavailable, playing, world, activity])
+  const mapWorld = useMemo(() => unavailable || playing ? { ...world, activity: { ...activity, speaker: undefined }, walkers: [], neighbours: world.neighbours.map(({ connection_id, look }) => ({ connection_id, look })) } : world, [unavailable, playing, world, activity])
   const canShowWalker = !unavailable && mode !== 'loading' && !playing
   const focusWalker = (id: string, district: string) => {
     close()
@@ -245,7 +245,7 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
       )}
       {place && <DistrictSheet events={history} timezone={me?.timezone} onVisit={visit} onReplay={mode === 'live' && !playing ? (event) => play(buildReplay([event], history)) : undefined} place={place} places={places} world={mapWorld} onClose={close} onShow={show} />}
       {open?.kind === 'walker' && <WalkerSheet walker={unavailable ? undefined : walker} stale={unavailable} onClose={close} onShow={showWalker} />}
-      {neighbour && <NeighbourSheet look={neighbour.look} agentName={agent.name} onClose={close} />}
+      {neighbour && <NeighbourSheet neighbour={neighbour} stale={unavailable} onClose={close} onShow={showWalker} />}
     </div>
   )
 }

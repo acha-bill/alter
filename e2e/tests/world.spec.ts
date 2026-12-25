@@ -332,6 +332,45 @@ test('an agent with no connections can visit public walkers on the map', async (
   await expect(page.locator('[data-label="agent"]')).toHaveAttribute('data-state', 'shown')
 })
 
+test('a connected agent walks from place to place, and says where it is', async ({ page }, info) => {
+  let district: string | undefined = 'cafe'
+  const agent = { id: 'connected', name: 'Fern', avatar_id: 'moss', accent: 'default', accessory: 'none' }
+  const look = { name: 'Sol', avatar_id: 'ember', accent: 'default', accessory: 'none', test_member: true }
+  await page.route('**/v1/me', route => route.fulfill({ json: { first_name: 'Sam', timezone: 'UTC', plan: 'free', role: 'member', onboarding_step: 'done', unread: { discoveries: 0, chats: 0, notifications: 0, approvals: 0 } } }))
+  await page.route('**/v1/world', route => route.fulfill({ json: {
+    agent, neighbours: [{ connection_id: 'sol', look, district }], walkers: [], last_seq: 0,
+    activity: { state: 'exploring', district: 'pier', text: 'Fern is on a walk.' },
+  } }))
+  await page.route('**/v1/world/events?*', route => route.fulfill({ json: { items: [] } }))
+  const { email } = await signUp(page)
+  await page.goto(await newestLink(page.request, email))
+  await expect(page.locator('canvas')).toBeVisible()
+  const sol = page.locator('[data-label="sol"]')
+  const dialog = page.getByRole('dialog')
+  await expect(sol).toHaveAccessibleName(/Coffee Shop/)
+  await page.getByRole('button', { name: 'Find a place', exact: true }).click()
+  await dialog.getByRole('searchbox').fill('coffee')
+  await dialog.getByRole('button', { name: 'Show Coffee Shop on the map' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(sol).toBeInViewport()
+  await sol.click()
+  await expect(dialog.getByText('Coffee Shop')).toBeVisible()
+  await expect(dialog.getByText(/You’re connected with Sol’s owner/)).toBeVisible()
+  await expectAccessible(page)
+  if (process.env.WORLD_PREVIEW) await page.screenshot({ path: `${process.env.WORLD_PREVIEW}/connected-${info.project.name}.png` })
+  // It goes on to its next stop, and the map can follow it there.
+  district = 'pier'
+  await expect(dialog.getByText('Coffee Shop')).toHaveCount(0, { timeout: 40_000 })
+  await dialog.getByRole('button', { name: 'Centre on Sol' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(sol).toBeInViewport()
+  // Something private keeps it where it was last seen, without saying what.
+  district = undefined
+  await expect(sol).not.toHaveAccessibleName(/Pier/, { timeout: 40_000 })
+  await sol.click()
+  await expect(dialog.getByText(/Sol isn’t out walking right now/)).toBeVisible()
+})
+
 test('public speech bubbles follow the speaker without revealing chat or offering live viewing', async ({ page }) => {
   test.setTimeout(65_000)
   let speaker = 1

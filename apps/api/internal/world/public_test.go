@@ -342,3 +342,98 @@ func TestPublicIslandNeverSplitsACrowdedGroup(t *testing.T) {
 		}
 	}
 }
+
+// Two connected people on a quiet island still see each other's agents walk.
+func TestConnectedAgentsWalkForEachOther(t *testing.T) {
+	e, s := publicIsland(t)
+	s.Config.Env = config.Production
+	me, fai := e.MemberWithAgent(t, "Ana", "Pip"), e.MemberWithAgent(t, "Fay", "Fai")
+	stranger := e.MemberWithAgent(t, "Lee", "Fern")
+	e.Exec(t, `INSERT INTO connections(a_id,b_id,category) VALUES(LEAST($1::uuid,$2::uuid),GREATEST($1::uuid,$2::uuid),'sports')`, me.ID, fai.ID)
+	var aid uuid.UUID
+	if err := s.DB.QueryRow(context.Background(), `SELECT id FROM agents WHERE profile_id=$1`, fai.ID).Scan(&aid); err != nil {
+		t.Fatal(err)
+	}
+	now := e.Clock.Now()
+	s.Clock = func() time.Time { return now }
+	stop := func() string { return s.WalkStop(aid, "warm_encourager", "UTC", now) }
+	tick := func() {
+		e.Exec(t, `INSERT INTO agent_runtime(agent_id,started_at,last_tick) VALUES($1,$2,$2)
+        ON CONFLICT(agent_id) DO UPDATE SET last_tick=EXCLUDED.last_tick`, aid, now)
+	}
+	type connected struct {
+		Neighbours []struct {
+			District *string
+			Look     struct{ Name string }
+		}
+		Walkers []any
+	}
+	at := func() *string {
+		t.Helper()
+		x := testkit.Call[connected](t, e, me, "GET", "/v1/world", nil, 200)
+		if len(x.Neighbours) != 1 || x.Neighbours[0].Look.Name != "Fai" || len(x.Walkers) != 0 {
+			t.Fatalf("expected Fai once and no strangers: %+v", x)
+		}
+		return x.Neighbours[0].District
+	}
+	if at() != nil {
+		t.Fatal("an agent that is not running appeared on a walk")
+	}
+	// An hour of real stops, one of which may be the private garden.
+	seen := map[string]bool{}
+	for range 60 {
+		now = now.Add(time.Minute)
+		tick()
+		got := at()
+		if stop() == "garden" {
+			if got != nil {
+				t.Fatal("showed the private garden")
+			}
+			continue
+		}
+		if got == nil || *got != stop() {
+			t.Fatalf("expected %s, got %v", stop(), got)
+		}
+		seen[*got] = true
+	}
+	if len(seen) < 5 {
+		t.Fatalf("Fai visited only %d places in an hour", len(seen))
+	}
+	if x := testkit.Call[connected](t, e, stranger, "GET", "/v1/world", nil, 200); len(x.Neighbours)+len(x.Walkers) != 0 {
+		t.Fatal("a stranger saw an agent below the privacy floor")
+	}
+	for stop() == "garden" {
+		now = now.Add(time.Minute)
+	}
+	tick()
+	// What Fai shows strangers is a separate choice from who Fai is connected with.
+	e.Exec(t, `UPDATE profiles SET discoverable=false WHERE id=$1`, fai.ID)
+	e.Exec(t, `INSERT INTO discovery_controls(profile_id,spontaneous_enabled) VALUES($1,false)`, fai.ID)
+	if at() == nil {
+		t.Fatal("hiding from strangers stopped the walk for a connection")
+	}
+	// Anything private looks the same as resting, and is never named.
+	for name, change := range map[string][2]string{
+		"paused":  {`UPDATE agents SET paused_at=now() WHERE profile_id=$1`, `UPDATE agents SET paused_at=NULL WHERE profile_id=$1`},
+		"search":  {`INSERT INTO intentions(profile_id,category,objective,status,activated_at) VALUES($1,'sports','Private search','active',(SELECT r.last_tick FROM agent_runtime r JOIN agents a ON a.id=r.agent_id WHERE a.profile_id=$1))`, `DELETE FROM intentions WHERE profile_id=$1`},
+		"check":   {`INSERT INTO investigations(seeker_id,candidate_id,category,pair_key) SELECT $1,id,'sports','example' FROM profiles WHERE first_name='Lee'`, `DELETE FROM investigations WHERE seeker_id=$1`},
+		"meeting": {`WITH chat AS (INSERT INTO island_encounters(live,district,category,state,started_at,updated_at,next_at,expires_at) VALUES(true,'pier','friendship','talking',now(),now(),now(),now()+interval '1 minute') RETURNING id) INSERT INTO island_seats(encounter_id,profile_id,seat) SELECT id,$1,0 FROM chat`, `DELETE FROM island_seats WHERE profile_id=$1`},
+	} {
+		e.Exec(t, change[0], fai.ID)
+		if at() != nil {
+			t.Fatalf("%s: showed where a busy agent is", name)
+		}
+		if raw := string(e.Do(t, me, "GET", "/v1/world", nil).Body); strings.Contains(raw, "Private search") {
+			t.Fatalf("%s: disclosed the goal", name)
+		}
+		e.Exec(t, change[1], fai.ID)
+		tick() // pausing also ends the heartbeat
+		if at() == nil {
+			t.Fatalf("%s: did not walk again", name)
+		}
+	}
+	now = now.Add(2 * time.Minute)
+	if at() != nil {
+		t.Fatal("a stale heartbeat kept the agent walking")
+	}
+}

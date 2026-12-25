@@ -256,7 +256,10 @@ function labelsFor(world: World, places: WorldCanvasProps['places'], map: WorldA
       spoken: `${agentLabel(look)}, ${conversation ? 'chatting at ' : ''}${places.find((place) => place.id === district)?.name ?? 'on the island'}`,
       target: { kind: 'walker', id }, look: conversation && speaking ? 'chat' : 'neighbour',
     })),
-    ...neighbours.map(({ connection_id: id, look }): Label => ({ id, text: agentLabel(look), spoken: `${agentLabel(look)}, agent of someone you are connected with`, target: { kind: 'neighbour', id }, look: 'neighbour' })),
+    ...neighbours.map(({ connection_id: id, look, district }): Label => {
+      const place = places.find((item) => item.id === district)?.name
+      return { id, text: agentLabel(look), spoken: `${agentLabel(look)}, agent of someone you are connected with${place ? `, ${place}` : ''}`, target: { kind: 'neighbour', id }, look: 'neighbour' }
+    }),
   ]
 }
 
@@ -319,12 +322,14 @@ function WorldPicture({ art, map, world, places, insets = noInsets, className, r
   const frame = useRef<HTMLDivElement>(null)
   const [selected, setSelected] = useState<string>()
   const { walkers, scenery } = useMemo(() => {
-    if (!map || (!world.walkers?.length && !world.ambient)) return { walkers: [], scenery: [] }
-    const director = new Director(map, { still: true, maxNeighbours: 0 })
-    director.setWorld(world, selected)
+    // A picture shows only agents whose place is known.
+    const neighbours = world.neighbours.filter(({ district }) => district)
+    if (!map || (!world.walkers?.length && !neighbours.length && !world.ambient)) return { walkers: [], scenery: [] }
+    const director = new Director(map, { still: true })
+    director.setWorld({ ...world, neighbours }, selected)
     const residents = new Residents(map, director, true)
     residents.setWorld(world, 0)
-    const walkers = director.views().filter(({ kind }) => kind === 'walker').map((actor) => ({
+    const walkers = director.views().filter(({ kind }) => kind === 'walker' || kind === 'neighbour').map((actor) => ({
       ...actor, portrait: lookOf(art, actor.look.avatar_id, actor.look.accent).portrait,
     }))
     return { walkers, scenery: residents.views(0) }
@@ -378,8 +383,8 @@ function WorldPicture({ art, map, world, places, insets = noInsets, className, r
             {agent.name} is here
           </button>
         )}
-        {walkers.map(({ id, x, y, look, portrait, conversation, speaking }) => (
-          <button key={id} type="button" data-kind="walker" data-label={id} aria-haspopup="dialog" aria-label={agentLabel(look) + (conversation ? ', chatting' : '')} onClick={() => onNeighbourTap(id)} style={at(x, y)} className={cx('absolute grid size-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-paper shadow-[0_2px_4px_#10373999] ring-2 ring-paper', selected === id && 'z-20 outline-3 outline-moss-800')}>
+        {walkers.map(({ id, kind, x, y, look, portrait, conversation, speaking }) => (
+          <button key={id} type="button" data-kind={kind} data-label={id} aria-haspopup="dialog" aria-label={agentLabel(look) + (conversation ? ', chatting' : '')} onClick={() => onNeighbourTap(id)} style={at(x, y)} className={cx('absolute grid size-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-paper shadow-[0_2px_4px_#10373999] ring-2 ring-paper', selected === id && 'z-20 outline-3 outline-moss-800')}>
             {portrait ? <img src={portrait.src} alt="" width={40} height={40} className="rounded-full" /> : look.name.slice(0, 1)}
             {conversation && speaking ? <span className="pointer-events-none absolute bottom-full"><ChatBubble /></span> : selected === id ? <span className="absolute bottom-full mb-1 w-max rounded-full bg-ink px-2 py-1 text-sm font-bold text-paper">{agentLabel(look)}</span> : look.test_member && <span className="absolute -bottom-1 rounded-full bg-ink px-1 text-xs font-bold text-paper">Test</span>}
           </button>

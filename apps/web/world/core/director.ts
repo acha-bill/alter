@@ -1,6 +1,6 @@
 import type { AvatarMotion, Point } from '@/lib/art'
 import type { Occluder, WorldArt } from './art'
-import { companions, publicWalkers, whereabouts, type AgentLook, type World, type WorldEvent } from './events'
+import { companions, publicPlaces, publicWalkers, whereabouts, type AgentLook, type World, type WorldEvent } from './events'
 import { along, buildGraph, findPath, nearestNode, smooth, toRoute, type Graph, type Route } from './graph'
 import type { Replay } from './replay'
 
@@ -28,6 +28,8 @@ export const walkSpeed = (height: number) => height * STRIDE / WALK_CYCLE
 
 type Spot = { node: string; at: Point }
 type Walker = NonNullable<World['walkers']>[number]
+type Neighbour = World['neighbours'][number]
+type Placed = { actor: Actor; destination: Spot; district?: string }
 type Step = { do: 'walk'; to: string; pair?: boolean } | { do: 'act'; motion: AvatarMotion; seconds: number }
 
 class Actor {
@@ -123,8 +125,8 @@ export class Director {
   readonly graph: Graph
   private agent: Actor | null = null
   private partners: Actor[] = []
-  private neighbours: Actor[] = []
-  private walkers = new Map<string, { actor: Actor; destination: Spot }>()
+  private neighbours = new Map<string, Placed>()
+  private walkers = new Map<string, Placed>()
   private world: World | null = null
   private seen = 0
   private queue: { event: WorldEvent; steps: Step[]; index?: number }[] = []
@@ -174,8 +176,7 @@ export class Director {
     }
     if (!this.replaying && before?.encounter_id && before.encounter_id !== after.encounter_id) this.dismissPartners()
     this.world = world
-    this.setNeighbours(world.neighbours)
-    this.setWalkers(world, selectedWalker)
+    this.setOthers(world, selectedWalker)
     if (!this.agent) this.agent = new Actor('agent', 'agent', lookOfAgent(world.agent), this.art.characterHeight)
     this.agent.look = lookOfAgent(world.agent)
     if (first) {
@@ -242,8 +243,7 @@ export class Director {
     if (this.partners.some((partner) => partner.leaving && partner.alpha <= 0)) {
       this.partners = this.partners.filter((partner) => !partner.leaving || partner.alpha > 0)
     }
-    for (const neighbour of this.neighbours) neighbour.step(dt, 1)
-    for (const { actor } of this.walkers.values()) actor.step(dt, 1)
+    for (const { actor } of this.others()) actor.step(dt, 1)
   }
 
   views(): ActorView[] {
@@ -281,7 +281,12 @@ export class Director {
   }
 
   private actors(): Actor[] {
-    return [...this.neighbours, ...Array.from(this.walkers.values(), ({ actor }) => actor), ...this.partners, ...(this.agent ? [this.agent] : [])]
+    return [...this.others().map(({ actor }) => actor), ...this.partners, ...(this.agent ? [this.agent] : [])]
+  }
+
+  /** Everyone else on the map: connected people's agents, then the public walkers. */
+  private others(): Placed[] {
+    return [...this.neighbours.values(), ...this.walkers.values()]
   }
 
   /** With the other agent's look known, both meet and talk for real, so nothing is mimed alone first. */
@@ -435,7 +440,7 @@ export class Director {
     walk.leaveAt ??= this.clock + 2.5 + Math.random() * 4
     if (this.clock < walk.leaveAt) return
     walk.leaveAt = null
-    const occupied = [...this.neighbours, ...Array.from(this.walkers.values(), ({ destination }) => destination.at)]
+    const occupied = this.others().map(({ destination }) => destination.at)
     const free = walk.stops.filter(({ at }) => occupied.every((other) => Math.hypot(other.x - at.x, other.y - at.y) > this.art.characterHeight * 0.8))
     // With just two free stops, wait here instead of pacing back and forth.
     if (free.length < 3) return
@@ -465,40 +470,92 @@ export class Director {
   }
 
   walkerPosition(id: string): Point | undefined {
-    return this.walkers.get(id)?.actor
+    return (this.neighbours.get(id) ?? this.walkers.get(id))?.actor
   }
 
   /** Make room for a visitor whose entrance was already full. */
   selectWalker(id: string) {
-    if (this.world && !this.walkers.has(id)) this.setWalkers(this.world, id)
+    if (this.world && !this.walkerPosition(id)) this.setOthers(this.world, id)
     return this.walkerPosition(id)
   }
 
-  // Public walkers are anchored to server observations. Reuse a free place
-  // on the same path so a refresh never restarts a walk or rearranges a crowd.
-  private setWalkers(world: World, selectedWalker?: string) {
+  // Everyone is anchored to server observations. Reuse a free place on the
+  // same path so a refresh never restarts a walk or rearranges a crowd.
+  private setOthers(world: World, selectedWalker?: string) {
     const height = this.art.characterHeight
     const origin = this.pose().at
-    const occupied: Point[] = [origin, ...this.neighbours]
+    const occupied: Point[] = [origin]
     if (this.agent) occupied.push(this.agent)
     if (companions(world.activity).length) {
       for (const side of [-1, 1]) occupied.push({ x: origin.x + side * height * 0.86, y: origin.y })
     }
-    const next: typeof this.walkers = new Map()
     const stops = new Map<string, Spot[]>()
     const free = ({ at }: Spot) => occupied.every((other) => Math.hypot(at.x - other.x, at.y - other.y) >= height * 0.8)
+    const stopsAt = (district: string) => {
+      const known = stops.get(district) ?? this.localStops(this.spot(district))
+      stops.set(district, known)
+      return known
+    }
+    const visit = (district: string, previous: Placed | undefined, create: () => Actor, order: number): Placed | undefined => {
+      const candidates = stopsAt(district)
+      const keep = previous && candidates.some((stop) => stop.node === previous.destination.node) && free(previous.destination)
+      const destination = keep ? previous.destination : candidates.find(free)
+      // If every path to this entrance is occupied, leave the overflow
+      // off the canvas instead of inventing another venue.
+      if (!destination) return
+      const actor = previous?.actor ?? create()
+      if (!previous) {
+        actor.stand(destination.at)
+        actor.time = (order * 1.37) % 3.5
+        actor.facing = actor.x > this.art.width / 2 ? -1 : 1
+      } else if (!keep) {
+        const from = !this.options.still && nearestNode(this.graph, actor)
+        const path = from && findPath(this.graph, from, destination.node)
+        if (path) actor.walk([{ x: actor.x, y: actor.y }, ...path.map((node) => this.graph.nodes[node]!)])
+        else actor.stand(destination.at)
+      }
+      occupied.push(destination.at)
+      return { actor, destination, district }
+    }
+
+    // Connected people's agents get their places first. One that is resting or busy with
+    // something private stays where it was last seen, which says nothing about why.
+    const neighbours = new Map<string, Placed>()
+    const places = publicPlaces(this.art)
+    const visiting: { neighbour: Neighbour; order: number; district: string }[] = []
+    const createNeighbour = ({ connection_id, look }: Neighbour) => new Actor(connection_id, 'neighbour', look, height)
+    this.visibleNeighbours(world.neighbours).forEach((neighbour, order) => {
+      const previous = this.neighbours.get(neighbour.connection_id)
+      const district = neighbour.district && places.has(neighbour.district) ? neighbour.district : previous?.district
+      if (district) return visiting.push({ neighbour, order, district })
+      const at = previous?.destination.at ?? [...this.neighbourPositions.slice(order), ...this.neighbourPositions].find((at) => free({ node: '', at }))
+      if (!at) return
+      const actor = previous?.actor ?? createNeighbour(neighbour)
+      if (!previous) {
+        actor.stand(at)
+        actor.time = (order * 1.37) % 3.5
+        actor.facing = at.x > this.art.width * 0.47 ? -1 : 1
+      }
+      occupied.push(at)
+      neighbours.set(neighbour.connection_id, { actor, destination: { node: '', at } })
+    })
+    for (const { neighbour, order, district } of visiting) {
+      const placed = visit(district, this.neighbours.get(neighbour.connection_id), () => createNeighbour(neighbour), order)
+      if (placed) neighbours.set(neighbour.connection_id, placed)
+    }
+    for (const { connection_id, look } of world.neighbours) {
+      const placed = neighbours.get(connection_id)
+      if (placed) placed.actor.look = look
+    }
+    this.neighbours = neighbours
+
+    const next: typeof this.walkers = new Map()
     for (const visitors of visitingGroups(publicWalkers(world, this.art), selectedWalker)) {
       const { id, district, look } = visitors[0]!
-      const door = this.spot(district)
-      let candidates = stops.get(district)
-      if (!candidates) {
-        candidates = this.localStops(door)
-        stops.set(district, candidates)
-      }
       if (visitors.length > 1) {
         // Reserve the whole group before placing anybody. At a packed stop
         // the finder can bring the selected conversation to the front.
-        const row = this.conversationRow(candidates, visitors.length, free)
+        const row = this.conversationRow(stopsAt(district), visitors.length, free)
         if (!row) continue
         const speaker = visitors.findIndex(visitor => visitor.speaking)
         visitors.forEach((visitor, i) => {
@@ -517,28 +574,12 @@ export class Director {
         })
         continue
       }
-      const previous = this.walkers.get(id)
-      const keep = previous && candidates.some((stop) => stop.node === previous.destination.node) && free(previous.destination)
-      const destination = keep ? previous.destination : candidates.find(free)
-      // If every path to this entrance is occupied, leave the overflow
-      // off the canvas instead of inventing another venue.
-      if (!destination) continue
-      const actor = previous?.actor ?? new Actor(id, 'walker', look, height)
-      actor.look = look
-      actor.conversation = undefined
-      if (actor.motion === 'talk') actor.play('idle')
-      if (!previous) {
-        actor.stand(destination.at)
-        actor.time = (next.size * 1.37) % 3.5
-        actor.facing = actor.x > this.art.width / 2 ? -1 : 1
-      } else if (!keep) {
-        const from = !this.options.still && nearestNode(this.graph, actor)
-        const path = from && findPath(this.graph, from, destination.node)
-        if (path) actor.walk([{ x: actor.x, y: actor.y }, ...path.map((node) => this.graph.nodes[node]!)])
-        else actor.stand(destination.at)
-      }
-      occupied.push(destination.at)
-      next.set(id, { actor, destination })
+      const placed = visit(district, this.walkers.get(id), () => new Actor(id, 'walker', look, height), next.size)
+      if (!placed) continue
+      placed.actor.look = look
+      placed.actor.conversation = undefined
+      if (placed.actor.motion === 'talk') placed.actor.play('idle')
+      next.set(id, placed)
     }
     this.walkers = next
   }
@@ -563,21 +604,6 @@ export class Director {
   /** Both the canvas and keyboard controls use the same bounded, stable selection. */
   visibleNeighbours(list: World['neighbours']) {
     return [...list].sort((a, b) => a.connection_id.localeCompare(b.connection_id)).slice(0, this.neighbourPositions.length)
-  }
-
-  private setNeighbours(list: World['neighbours']) {
-    const spots = this.neighbourPositions
-    this.neighbours = this.visibleNeighbours(list).map((neighbour, i) => {
-      const existing = this.neighbours.find((actor) => actor.id === neighbour.connection_id)
-      const actor = existing ?? new Actor(neighbour.connection_id, 'neighbour', neighbour.look, this.art.characterHeight)
-      actor.look = neighbour.look
-      actor.stand(spots[i]!)
-      if (!existing) {
-        actor.time = (i * 1.37) % 3.5
-        actor.facing = spots[i]!.x > this.art.width * 0.47 ? -1 : 1
-      }
-      return actor
-    })
   }
 }
 
@@ -654,9 +680,9 @@ function hides(item: Occluder, feet: Point, height: number, reach = height) {
 }
 
 /**
- * Standing places for connected people's agents. They are spread along the paths, clear of
- * every district entrance, and never at the Garden or the member's Home, so a place never
- * hints at what somebody is looking for.
+ * Where a connected person's agent stands until it is first seen walking. The places are spread
+ * along the paths, clear of every district entrance, and never at the Garden or the member's
+ * Home, so a place never hints at what somebody is looking for.
  */
 function neighbourSpots(art: WorldArt, graph: Graph, spotOf: (district: string) => Point, limit: number): Point[] {
   const height = art.characterHeight

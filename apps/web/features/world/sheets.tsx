@@ -4,9 +4,10 @@ import { useState } from 'react'
 import { Avatar, Banner, Button, ButtonLink, cx, EmptyState, Icon, Sheet, SpeechBubble, TestMemberBadge, useToast } from '@/components'
 import { errorMessage } from '@/lib/api/errors'
 import type { Schemas } from '@/lib/api/client'
-import { agentLabel, companions, whereabouts, type AgentLook, type World, type WorldEvent } from '@/world'
+import { agentLabel, companions, whereabouts, type World, type WorldEvent } from '@/world'
 import { activityTitle, checkWords, findPlaces, inSentence, isOut, isStrolling, landmark, whatHappensAt, when, type Place } from './copy'
 import { useAskForUpdate, useIntentionAction } from './use-world'
+import type { ShowWalker } from './walkers'
 
 type Intention = Schemas['Intention']
 
@@ -162,7 +163,8 @@ export function DistrictSheet({ events, timezone, onVisit, onReplay, place, plac
 }
 
 /** Another connected person's agent. */
-export function NeighbourSheet({ look, agentName, onClose }: { look: AgentLook; agentName: string; onClose: () => void }) {
+export function NeighbourSheet({ neighbour: { connection_id, look, district }, stale, onShow, onClose }: { neighbour: World['neighbours'][number]; stale: boolean; onShow?: ShowWalker; onClose: () => void }) {
+  const stop = district && !stale ? landmark(district) : undefined
   return (
     <Sheet open onClose={onClose} title={look.name}>
       <div className="space-y-6">
@@ -170,11 +172,19 @@ export function NeighbourSheet({ look, agentName, onClose }: { look: AgentLook; 
           <Avatar avatar={look.avatar_id} accent={look.accent} size={120} />
           <div className="min-w-0 pb-2">
             {look.test_member && <TestMemberBadge className="mb-2" />}
-            <p>You’re connected with {look.name}’s owner. The map shows {look.name} as a familiar face.</p>
+            {stop ? (
+              <>
+                <p className="font-bold">{stop.name}</p>
+                <p className="text-bark">{stop.neighbourhood}</p>
+              </>
+            ) : <p>{stale ? `Reconnect to see where ${look.name} is.` : `${look.name} isn’t out walking right now. It moves again when it next goes out.`}</p>}
           </div>
         </div>
-        <p className="text-bark">Only you see what {agentName} is working on. {look.name}’s position is private to their owner, too.</p>
-        <ButtonLink block replace href="/chats">Go to your chats</ButtonLink>
+        <p>You’re connected with {look.name}’s owner, so you can see where each other’s agents walk on the island. What they are looking for stays private.</p>
+        <div className="grid gap-3">
+          {onShow && <Button block icon="world" onClick={() => onShow(connection_id, district ?? '')}>Centre on {look.name}</Button>}
+          <ButtonLink block replace variant="secondary" href="/chats">Go to your chats</ButtonLink>
+        </div>
       </div>
     </Sheet>
   )

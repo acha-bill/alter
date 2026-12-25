@@ -239,7 +239,7 @@ export class Stage {
     }
   }
 
-  /** Track a public walker until the viewer pans or the walker leaves. */
+  /** Track another agent until the viewer pans or the agent leaves the map. */
   lookAtWalker(id: string, district: string) {
     const at = this.director.selectWalker(id)
     if (!at) return this.lookAt(district)
@@ -328,12 +328,6 @@ export class Stage {
       if (this.areas.some((area) => area.id === id) && !this.placed.get(id)?.shown) this.showAll()
       if (this.options.art.districts.some((place) => place.id === id) && !this.selectedArea?.places.some((place) => place.id === id)) this.lookAt(id)
       if (this.director.walkerPosition(id)) return this.lookAtWalker(id, '')
-      const neighbour = this.director.views().find((actor) => actor.kind === 'neighbour' && actor.id === id)
-      if (neighbour) {
-        this.setFollowing(false)
-        const zoom = openingZoom(this.view, this.options.art, this.options.art.characterHeight, this.density)
-        this.glideTo(lookingAt(neighbour, Math.max(this.camera.zoom, zoom), this.view))
-      }
     }
     this.dirty = true
   }
@@ -739,7 +733,7 @@ export class Stage {
     // Never leave a previous zoom level floating over the new one. Keep
     // off-screen places focusable so Tab can still pan to their entrances.
     for (const [id, label] of this.labels) {
-      if (label.element.dataset.kind === 'walker') {
+      if (label.element.dataset.kind === 'walker' || label.element.dataset.kind === 'neighbour') {
         const hidden = !this.director.walkerPosition(id)
         if (label.element.hidden !== hidden) label.element.hidden = hidden
       }

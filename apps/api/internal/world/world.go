@@ -153,6 +153,9 @@ type activity struct {
 type neighbour struct {
 	ConnectionID uuid.UUID `json:"connection_id"`
 	Look         look      `json:"look"`
+	// District is where the agent is walking now. It is empty while the agent rests
+	// or is busy with anything private, without saying which.
+	District string `json:"district,omitempty"`
 }
 
 const (
@@ -250,12 +253,12 @@ func (s *Service) world(ctx context.Context, _ *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if out.Neighbours, err = s.neighbours(ctx, me); err != nil {
+	now := s.Clock()
+	if out.Neighbours, err = s.neighbours(ctx, me, now); err != nil {
 		return nil, err
 	}
 	// Check only whether the privacy floor is met. Never send population counts
 	// or model information to a member's browser.
-	now := s.Clock()
 	visible := s.Config.Env == config.Development
 	if !visible {
 		err = s.DB.QueryRow(ctx, `SELECT EXISTS (
@@ -365,21 +368,31 @@ func (s *Service) activity(ctx context.Context, me uuid.UUID, a agent, zone stri
 	return s.walks.visit(a, now, zone, ""), nil
 }
 
-func (s *Service) neighbours(ctx context.Context, me uuid.UUID) ([]neighbour, error) {
+// neighbours are the agents of connected people. Both people said yes to each other, so
+// their agents are shown without the privacy floor and whatever they chose for strangers.
+func (s *Service) neighbours(ctx context.Context, me uuid.UUID, now time.Time) ([]neighbour, error) {
 	// Apply Person's visibility checks before limiting the map. Only the
 	// agent's public appearance is needed, never profile details or photos.
 	rows, err := s.DB.Query(ctx, `SELECT c.id, COALESCE(a.name, 'Agent'), COALESCE(a.avatar_id, 'moss'),
-			COALESCE(a.accent, 'default'), COALESCE(a.accessory, 'none'), p.synthetic
-		FROM connections c JOIN profiles p ON p.id = CASE WHEN c.a_id = $1 THEN c.b_id ELSE c.a_id END
+			COALESCE(a.accent, 'default'), COALESCE(a.accessory, 'none'), p.synthetic,
+			a.id, COALESCE(a.personality_id, ''), p.timezone,
+			a.id IS NOT NULL AND EXISTS (SELECT 1 FROM agent_runtime r WHERE r.agent_id = a.id AND r.last_tick > $3) AND `+IdleWalkerSQL+`
+		FROM connections c JOIN profiles p ON p.id = CASE WHEN c.a_id = $2 THEN c.b_id ELSE c.a_id END
 		LEFT JOIN agents a ON a.profile_id = p.id
-		WHERE $1 IN (c.a_id, c.b_id) AND c.ended_at IS NULL
-		  AND p.deleted_at IS NULL AND p.suspended_at IS NULL AND NOT is_blocked($1, p.id)
-		ORDER BY c.created_at DESC, c.id LIMIT 60`, me)
+		WHERE $2 IN (c.a_id, c.b_id) AND c.ended_at IS NULL
+		  AND p.deleted_at IS NULL AND p.suspended_at IS NULL AND NOT is_blocked($2, p.id)
+		ORDER BY c.created_at DESC, c.id LIMIT 60`, now, me, now.Add(-AgentHeartbeatTTL))
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (n neighbour, err error) {
-		err = row.Scan(&n.ConnectionID, &n.Look.Name, &n.Look.AvatarID, &n.Look.Accent, &n.Look.Accessory, &n.Look.TestMember)
+		var id *uuid.UUID
+		var voice, zone string
+		var walking bool
+		err = row.Scan(&n.ConnectionID, &n.Look.Name, &n.Look.AvatarID, &n.Look.Accent, &n.Look.Accessory, &n.Look.TestMember, &id, &voice, &zone, &walking)
+		if err == nil && walking {
+			n.District = s.publicStop(s.WalkStop(*id, voice, zone, now))
+		}
 		return n, err
 	})
 }

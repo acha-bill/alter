@@ -919,7 +919,7 @@ components:
         activity: {type: object, required: [state, text], properties: {has_discovery: {type: boolean}, encounter_id: {type: string, format: uuid}, companions: {type: array, items: {$ref: '#/components/schemas/AgentLook'}}, speaker: {type: integer, description: Zero for the member’s agent or the one-based companion index.}, meetings: {type: integer}, phase: {enum: [greeting, talking, goodbye]}, state: {enum: [home, paused, exploring, investigating, waiting, returning]}, district: {type: [string, 'null']}, text: {type: string}, intention_id: {type: [string, 'null']}, partner: {oneOf: [{$ref: '#/components/schemas/AgentLook'}, {type: 'null'}]}, checks: {type: array, items: {$ref: '#/components/schemas/Check'}}}}
         ambient: {$ref: '#/components/schemas/AmbientWorld'}
         walkers: {type: array, maxItems: 80, items: {$ref: '#/components/schemas/WorldWalker'}}
-        neighbours: {type: array, description: Agents of connected people only, items: {type: object, required: [connection_id, look], properties: {connection_id: {type: string, format: uuid}, look: {$ref: '#/components/schemas/AgentLook'}}}}
+        neighbours: {type: array, description: Agents of connected people only, items: {type: object, required: [connection_id, look], properties: {connection_id: {type: string, format: uuid}, look: {$ref: '#/components/schemas/AgentLook'}, district: {type: string, description: 'Where this agent is walking now. Missing while it rests, chats or is busy with something private, without saying which'}}}}
         last_seq: {type: integer, format: int64}
     Check: {type: object, required: [key, label, state], properties: {key: {type: string}, label: {type: string}, state: {enum: [met, unmet, unknown]}}}
     BlockedPerson:

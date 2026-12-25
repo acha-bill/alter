@@ -80,6 +80,15 @@ FROM guests g LEFT JOIN parties c ON c.id=g.encounter_id
 WHERE g.encounter_id IS NULL OR c.id IS NOT NULL
 ORDER BY g.encounter_id NULLS LAST,g.seat,g.cohort DESC,(g.id<$2),g.id LIMIT $5`
 
+// publicStop is the place other members may see an agent at, or nothing if it is private.
+func (s *Service) publicStop(id string) string {
+	d, ok := s.cat.District(id)
+	if !ok || d.OwnerOnly || d.ID == catalog.HomeDistrict || d.ID == "worship" {
+		return ""
+	}
+	return d.ID
+}
+
 func (s *Service) walkers(ctx context.Context, me uuid.UUID, now time.Time) ([]walker, error) {
 	rows, err := s.DB.Query(ctx, publicWalkersSQL, now, me, now.Add(-AgentHeartbeatTTL), s.Config.Env == config.Development, maxWalkers*2)
 	if err != nil {
@@ -114,11 +123,9 @@ func (s *Service) walkers(ctx context.Context, me uuid.UUID, now time.Time) ([]w
 		} else if c, ok := s.cat.Category(category); !ok || c.Sensitive {
 			continue
 		}
-		d, ok := s.cat.District(w.District)
-		if !ok || d.OwnerOnly || d.ID == catalog.HomeDistrict || d.ID == "worship" {
+		if w.District = s.publicStop(w.District); w.District == "" {
 			continue
 		}
-		w.District = d.ID
 		w.ID = handle("walker", id)
 		if chat != nil {
 			if published {
