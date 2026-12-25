@@ -7,6 +7,7 @@ import { startingLook } from '@/features/agent/look'
 import { api, call } from '@/lib/api/client'
 import { keys } from '@/lib/api/keys'
 import type { Me, OnboardingStep } from '@/lib/me'
+import type { Invite } from '@/features/links/api'
 import type { Draft } from './intention'
 import type { ScreenId } from './steps'
 
@@ -15,6 +16,10 @@ type Flow = {
   goal?: Draft
   writeGoal: (goal: Draft | null) => void
   go: (screen: ScreenId) => void
+  /** The shared goal they came for, while its owner's agent can still be reached. */
+  invite?: Invite | null
+  /** Whose shared goal ended before they got here. */
+  ended?: string
 }
 export const FlowContext = createContext<Flow | null>(null)
 export const useFlow = () => useContext(FlowContext)!

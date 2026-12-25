@@ -56,6 +56,8 @@ The following represent the principal decisions established during product ideat
 | Human handover | Humans can investigate, accept, decline or take over |
 | Human introductions | Mutual consent |
 | Compatibility questions | Every question a member sets up is asked before an introduction. “Must match” concerns only the answer. All personal topics are allowed in every category. Contact details and payments are not. |
+| Sharing | A link shares one active goal, never a profile or an agent. The visitor sets up their own goal of the same kind and their own compatibility, and then the two agents talk. |
+| Who learns what from a link | Visitors see a first name, the agent and the approved words. The owner sees totals and the people they are introduced to, never who opened the link or was not a fit. |
 | Payments by agents | Excluded |
 | Revenue commissions | Excluded |
 | Advertising | Excluded |

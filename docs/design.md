@@ -53,6 +53,12 @@ Members can adjust sharing before sending their agent out. Settings → What I s
 
 Start searching only after confirmation. Show the agent walking onto the island. Offer one **Enable notifications** button and explain that email covers missed alerts. Continue to the World even if the browser prompt is dismissed or unavailable.
 
+### Arriving through a shared goal
+
+Someone who opens a shared link and says yes goes through the same four screens. Their goal is already filled in from the words the owner approved, seen from their side, and is theirs to change. They choose their own match questions. Never show them the owner’s questions during setup, because asking those is the agents’ job. The plan says “First I’ll talk to Nadia’s agent” and the button says “Send Pip to Nadia’s agent”. There is no “Decide later” here, since the link was the reason to come. “I’m looking for something else” gives them the ordinary setup.
+
+If their words turn into a different kind of goal, say so before going on: the two agents would have nothing to talk about. They choose between their own goal and one that fits.
+
 ## Showing the agent’s work
 
 - **State first.** A short label says what the agent is doing now: looking, checking the fit, waiting for an answer, back with news, at home or paused. Use the shared `StatusPill`.
@@ -134,6 +140,17 @@ Contains:
 - Completed intentions.
 - New intention creation.
 - Premium capacity indicators.
+- Share this goal.
+
+#### Sharing a goal
+
+**Share this goal** sits near the top of an active goal’s page. The World card repeats it only while the agent is out and has found nobody. It is not part of setup or Settings.
+
+The owner sees the page as others will, changes the words and creates the link. A phone opens its share menu and a computer copies the link. The same screen then shows how many people sent their agent and how many were a good fit, never who was not. **Turn off link** is final. Sharing again makes a new link. A dating goal needs an extra tick, because anyone with the link learns that the owner is dating.
+
+The public page says who is looking for what, in the approved words, with two buttons: **Let my agent talk to Nadia’s** and **I’m looking for something else**. Each says what happens next. A paused or finished goal says so. An unknown link and one that was turned off look the same.
+
+A member with a matching active goal confirms and sends it. With another goal and no free slot, they choose between **Pause it and send Pip** and **Keep it running**, which leaves a draft and contacts nobody.
 
 ### Secondary settings
 

@@ -12,6 +12,8 @@ const (
 	IntentionActivated = "intention_activated"
 	IntentionPaused    = "intention_paused"
 	IntentionCompleted = "intention_completed"
+	GoalShared         = "goal_shared" // made a link to a goal
+	InviteSent         = "invite_sent" // sent their agent to somebody's shared goal
 	DiscoveryOpened    = "discovery_opened"
 	DiscoverySaved     = "discovery_saved"
 	DiscoveryPassed    = "discovery_passed"
@@ -62,6 +64,8 @@ var events = map[string]event{
 	IntentionActivated: {true, map[string]rule{"mode": mode, "recurrence": oneOf("one_time", "recurring")}},
 	IntentionPaused:    {member: true},
 	IntentionCompleted: {member: true},
+	GoalShared:         {member: true},
+	InviteSent:         {member: true},
 	DiscoveryOpened:    {true, map[string]rule{"origin": origin}},
 	DiscoverySaved:     {true, map[string]rule{"origin": origin}},
 	DiscoveryPassed: {true, map[string]rule{"origin": origin,

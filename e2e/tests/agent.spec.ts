@@ -239,6 +239,9 @@ test('Interests: add through Talk, edit, share for a specific goal and forget', 
   await expect(page.getByText('Exception: Private')).toBeVisible()
   await check(page, '42-hearing-exception')
   await page.keyboard.press('Escape')
+  // Closing steps back in the history, which would cancel a page load that starts before it.
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => Boolean(window.history.state?.alterDialog))).toBe(false)
 
   await page.goto('/agent?tab=interests')
   await button(page, /Bakes bread at weekends/).click()

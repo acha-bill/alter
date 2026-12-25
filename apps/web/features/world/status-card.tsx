@@ -82,6 +82,10 @@ export function StatusCard({ world, goals, recent, timezone, nothingToDo, open, 
   else if (nothingToDo) actions = <ButtonLink href="/intentions/new" block>Tell {name} who to find</ButtonLink>
   else actions = details('primary')
 
+  // Out and nobody found yet: the member may know where to look. One link is enough.
+  const running = goals.filter(({ status }) => status === 'active')
+  const spread = !paused && !asked && !best && running.length > 0 && running.every(goal => !goal.shared && !goal.progress.discoveries)
+
   // Closed, one line says what matters most. A name would need its test label, so people are only counted.
   const count = waiting.length
   const news = paused ? `Send ${name} out again`
@@ -115,6 +119,9 @@ export function StatusCard({ world, goals, recent, timezone, nothingToDo, open, 
           {/* On a short phone the card scrolls. The next step stays in view while the evidence moves under it. */}
           <div className="sticky -bottom-3 z-10 -mx-3 mt-1 flex flex-wrap gap-2 bg-paper px-3 py-2 sm:-bottom-4 sm:-mx-4 sm:px-4 lg:static lg:m-0 lg:mt-3 lg:bg-transparent lg:p-0 [&>*]:flex-1">{actions}</div>
 
+          {spread && <p className="mt-2 text-[0.9375rem] leading-snug text-bark">
+            Know where to find people for this? <Link href={running.length === 1 ? `/intentions/${running[0]!.id}/share` : '/intentions'} className="link inline-block py-2 font-bold text-moss-800">{running.length === 1 ? 'Share your goal' : 'Share one of your goals'}</Link>
+          </p>}
           {!paused && !nothingToDo && (
             <ConfirmAction
               trigger={(ask) => <button type="button" onClick={ask} className="inline-flex min-h-11 items-center gap-2 font-bold text-bark hover:text-ink lg:mt-1"><Icon name="pause" size={18} strokeWidth={2.6} />{out ? `Call ${name} home` : `Pause ${name}`}</button>}

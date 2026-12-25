@@ -56,7 +56,7 @@ function Introduction({ discovery, agent }: Props) {
       <div className="min-w-0">
         <Meeting agent={agent} person={person} district={category?.district} status={status} />
         <header className="mt-6">
-          <p className="text-bark">{category?.label}{discovery.kind === 'serendipitous' && '. You did not ask for this one'}</p>
+          <p className="text-bark">{category?.label}{discovery.kind === 'serendipitous' && '. You did not ask for this one'}{discovery.via_link && ' · Came through your link'}</p>
           <h1 className="display mt-1 text-[2.125rem] sm:text-[3rem]">{discovery.headline}</h1>
         </header>
         <div className="mt-5 flex items-start gap-4">

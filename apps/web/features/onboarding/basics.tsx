@@ -8,6 +8,7 @@ import { SaveProblem } from '@/features/agent/look-panels'
 import { useDraft } from '@/features/agent/draft'
 import { api, call } from '@/lib/api/client'
 import { errorMessage } from '@/lib/api/errors'
+import { GuideStage } from './agent-stage'
 import { finishStep, useFlow, useKeepMe } from './flow'
 import { Frame } from './frame'
 
@@ -18,7 +19,7 @@ const promise = [
 ] as const
 
 export function You() {
-  const { me, go } = useFlow()
+  const { me, go, invite } = useFlow()
   const keep = useKeepMe()
   const [draft, setDraft] = useDraft<string>(`${me.id}.first-name`)
   const [tried, setTried] = useState(false)
@@ -45,6 +46,7 @@ export function You() {
       if (name.trim()) save.mutate()
     }}>
       <Frame title="What should I call you?" stageHeight="high" inlineFooter
+        stage={invite && <GuideStage opening says={`Hi, I’m Pip. Let’s get your own agent ready to talk to ${invite.first_name}’s.`} />}
         footer={<div className="space-y-3">
           <SaveProblem message={save.error ? errorMessage(save.error) : undefined} />
           <Button type="submit" size="lg" block busy={save.isPending} busyLabel="One moment">Continue</Button>

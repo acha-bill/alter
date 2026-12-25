@@ -174,6 +174,12 @@ Serendipitous discovery is a core differentiating capability.
 
 It allows the platform to surface opportunities users may never have known to request.
 
+### Shared goals
+
+A member who knows where suitable people are can share an active goal as a link. Someone who opens it sets up their own goal of the same kind, and their agent visits the owner’s agent before looking for anyone else.
+
+The link only decides who talks first. The two goals, distances, conditions and match questions are compared as in any other search. A good fit gives both people an introduction, and the owner’s says “Came through your link”. Otherwise the visitor’s agent carries on with its ordinary search.
+
 ### Discovery controls
 
 Users should be able to restrict:

@@ -17,6 +17,7 @@ import (
 	"alter/internal/chat"
 	"alter/internal/discovery"
 	"alter/internal/entitlement"
+	"alter/internal/goallink"
 	"alter/internal/intention"
 	"alter/internal/llm"
 	"alter/internal/match"
@@ -92,6 +93,7 @@ func build(t testing.TB, engine llm.Engine, log *slog.Logger) *Env {
 	island := world.New(d, cat, e.People)
 	e.Network.Island = island
 	e.Use(e.People, e.Memories, e.Notes, e.Chats, e.Network, e.Discovery, e.Intention, plans, island,
+		goallink.New(d, cat, rules, e.Intention, e.Network, e.Plans, e.Events),
 		agentchat.New(d, engine, e.Memories, e.Intention, e.Discovery, plans, e.Plans, e.Events, island))
 	return e
 }

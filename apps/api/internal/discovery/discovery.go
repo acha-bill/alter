@@ -98,6 +98,8 @@ type Summary struct {
 	Checks      []match.Check  `json:"checks"`
 	IntentionID *uuid.UUID     `json:"intention_id"`
 	CreatedAt   time.Time      `json:"created_at"`
+	// ViaLink is true for the member who shared a goal and met this person that way.
+	ViaLink bool `json:"via_link"`
 }
 
 // Line is a member’s explicit follow-up question or the response to it.
@@ -140,14 +142,15 @@ const columns = `SELECT d.id, CASE WHEN d.intention_id IS NULL AND NOT (v.kind =
 	d.direction, v.category, d.status, d.headline, d.intention_id, d.created_at, d.message, d.reasons, d.open_questions, d.mismatches,
 	v.checks, CASE WHEN n.a_id = d.profile_id THEN n.a_decision ELSE n.b_decision END,
 	(SELECT c.id FROM conversations c JOIN connections k ON k.id = c.connection_id WHERE k.id = n.connection_id),
-	d.profile_id, d.other_id, v.id, v.seeker_id = d.profile_id, v.state
+	d.profile_id, d.other_id, v.id, v.seeker_id = d.profile_id, v.state,
+	EXISTS (SELECT 1 FROM goal_invites g JOIN goal_links l ON l.id = g.link_id WHERE g.investigation_id = v.id AND l.profile_id = d.profile_id)
 	FROM discoveries d JOIN investigations v ON v.id = d.investigation_id JOIN introductions n ON n.investigation_id = v.id `
 
 func scan(r pgx.CollectableRow) (row, error) {
 	var x row
 	var reasons, open, gaps, checks []byte
 	err := r.Scan(&x.ID, &x.Kind, &x.Direction, &x.Category, &x.Status, &x.Headline, &x.IntentionID, &x.CreatedAt, &x.Message, &reasons, &open, &gaps,
-		&checks, &x.MyDecision, &x.Conversation, &x.owner, &x.other, &x.investigation, &x.seeker, &x.state)
+		&checks, &x.MyDecision, &x.Conversation, &x.owner, &x.other, &x.investigation, &x.seeker, &x.state, &x.ViaLink)
 	if err != nil {
 		return x, err
 	}

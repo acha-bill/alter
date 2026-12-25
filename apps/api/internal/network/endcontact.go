@@ -71,6 +71,10 @@ func closeInvestigation(ctx context.Context, tx pgx.Tx, id uuid.UUID, reason str
 			b_decision = CASE b_decision WHEN 'pending' THEN 'withdrawn' WHEN 'accepted' THEN 'withdrawn' ELSE b_decision END,
 			updated_at = now()
 			WHERE investigation_id = $1 AND connection_id IS NULL AND $2 <> ''`,
+		// A stopped check may start again, so an invitation goes back to waiting for it.
+		`UPDATE goal_invites SET state = CASE WHEN $2 = 'stopped' THEN state ELSE 'none' END,
+			investigation_id = CASE WHEN $2 = 'stopped' THEN NULL ELSE investigation_id END, updated_at = now()
+			WHERE investigation_id = $1 AND state = 'sent'`,
 	} {
 		if _, err := tx.Exec(ctx, q, id, reason); err != nil {
 			return err

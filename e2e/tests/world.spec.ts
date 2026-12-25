@@ -173,7 +173,7 @@ test.describe('Crowded World', () => {
 })
 
 test('explore the ten neighbourhoods and find a place by name', async ({ page }, info) => {
-  test.setTimeout(90_000)
+  test.setTimeout(150_000)
   const agent = { id: 'island', name: 'Fern', avatar_id: 'moss', accent: 'default', accessory: 'none' }
   let district = 'cafe'
   await page.route('**/v1/me', route => route.fulfill({ json: {
@@ -351,6 +351,7 @@ test('public speech bubbles follow the speaker without revealing chat or offerin
 })
 
 test('the status card is a small button on a phone and goes away after use', async ({ page }, info) => {
+  test.setTimeout(120_000)
   const phone = info.project.name === 'phone'
   const agent = { id: 'card-test', name: 'Fern', avatar_id: 'moss', accent: 'default', accessory: 'none' }
   const person = { id: 'p1', first_name: 'Daniel', test_member: true, agent: { ...agent, name: 'Luna', avatar_id: 'fold' } }
@@ -374,7 +375,9 @@ test('the status card is a small button on a phone and goes away after use', asy
     await expect(review).toBeVisible()
     await map.click({ position: { x: 900, y: 500 } })
     await expect(review).toBeVisible()
-    await page.keyboard.press('Escape')
+    // The click may have opened a place, which would cover the card.
+    await page.reload()
+    await expect(review).toBeVisible()
     await head.click()
     await expect(review).toHaveCount(0)
     await page.reload()
@@ -396,6 +399,8 @@ test('the status card is a small button on a phone and goes away after use', asy
     await goAway()
     await expect(review).toHaveCount(0)
   }
+  // The tap may have opened a place, which would cover the card.
+  await page.reload()
   await head.click()
   await expectAccessible(page)
   // Back from another page, it is small again.

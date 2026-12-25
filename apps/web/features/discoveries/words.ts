@@ -1,10 +1,10 @@
 import type { Discovery, Person, Summary, View } from './api'
 
 /** Where one introduction stands, without ever saying who ended it. */
-export function standing({ status, direction }: Pick<Summary, 'status' | 'direction'>): string {
+export function standing({ status, direction, via_link }: Pick<Summary, 'status' | 'direction' | 'via_link'>): string {
   switch (status) {
     case 'new':
-      return direction === 'incoming' ? 'New. Their agent found you' : 'New. You have not read this yet'
+      return via_link ? 'New. Came through your link' : direction === 'incoming' ? 'New. Their agent found you' : 'New. You have not read this yet'
     case 'seen':
       return 'Waiting for your decision'
     case 'saved':

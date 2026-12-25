@@ -124,6 +124,15 @@ type Intention struct {
 	LastExploredAt *time.Time       `json:"last_explored_at"`
 	Progress       Progress         `json:"progress"`
 	CreatedAt      time.Time        `json:"created_at"`
+	Shared         bool             `json:"shared"` // a link to it is on
+	Invite         *Invite          `json:"invite"` // whose link it answered
+}
+
+// Invite says how it went with the person whose shared goal this one answered.
+type Invite struct {
+	FirstName string     `json:"first_name"`
+	State     string     `json:"state"` // saved, talking, introduced or none
+	Discovery *uuid.UUID `json:"discovery_id"`
 }
 
 var notFound = httpx.NotFound("We could not find that goal.")
@@ -133,7 +142,15 @@ const columns = `SELECT i.id, i.category, i.objective, i.description, i.mode, i.
 	i.status_reason, i.last_explored_at, i.created_at, i.personality_id, i.match_questions,
 	COALESCE((e.refs->>'considered')::int, 0), COALESCE(e.refs->>'note', ''),
 	(SELECT count(*) FROM investigations v WHERE v.seeker_intention_id = i.id AND v.state IN ('open', 'waiting_approval')),
-	(SELECT count(*) FROM discoveries d WHERE d.intention_id = i.id)
+	(SELECT count(*) FROM discoveries d WHERE d.intention_id = i.id),
+	EXISTS (SELECT 1 FROM goal_links k WHERE k.intention_id = i.id AND k.off_at IS NULL),
+	(SELECT jsonb_build_object('first_name', p.first_name, 'state', CASE g.state WHEN 'sent' THEN 'talking' ELSE g.state END,
+			'discovery_id', (SELECT d.id FROM discoveries d WHERE d.profile_id = i.profile_id AND d.other_id = p.id ORDER BY d.created_at DESC LIMIT 1))
+		FROM goal_invites g JOIN goal_links k ON k.id = g.link_id JOIN profiles p ON p.id = k.profile_id
+			JOIN intentions o ON o.id = k.intention_id
+		WHERE g.intention_id = i.id AND (g.state <> 'saved' OR k.off_at IS NULL AND o.category = i.category AND o.status IN ('active', 'paused', 'needs_input'))
+			AND p.deleted_at IS NULL AND p.suspended_at IS NULL AND NOT is_blocked(i.profile_id, p.id)
+		ORDER BY g.sent_at DESC NULLS FIRST LIMIT 1)
 	FROM intentions i LEFT JOIN LATERAL (SELECT refs FROM world_events w WHERE w.profile_id = i.profile_id AND w.kind = 'search_finished'
 		AND w.refs->>'intention' = i.id::text ORDER BY w.seq DESC LIMIT 1) e ON true `
 
@@ -142,7 +159,8 @@ func scan(row pgx.CollectableRow) (Intention, error) {
 	var req, pre, exc []byte
 	err := row.Scan(&i.ID, &i.Category, &i.Objective, &i.Description, &i.Mode, &i.GroupSize, &i.Topics, &i.Level, &i.RemoteOK, &i.MaxDistanceKM,
 		&i.Availability, &req, &pre, &exc, &i.Recurrence, &i.Autonomy, &i.ExpiresAt, &i.Status, &i.StatusReason,
-		&i.LastExploredAt, &i.CreatedAt, &i.PersonalityID, &i.MatchQuestions, &i.Progress.Considered, &i.Progress.Note, &i.Progress.Investigating, &i.Progress.Discoveries)
+		&i.LastExploredAt, &i.CreatedAt, &i.PersonalityID, &i.MatchQuestions, &i.Progress.Considered, &i.Progress.Note, &i.Progress.Investigating, &i.Progress.Discoveries,
+		&i.Shared, &i.Invite)
 	if err != nil {
 		return i, err
 	}

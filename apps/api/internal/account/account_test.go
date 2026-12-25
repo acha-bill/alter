@@ -141,6 +141,7 @@ func live(t *testing.T, e *testkit.Env, s *services, m, other testkit.Member) {
 		`INSERT INTO memories (profile_id, category, key, body, source) VALUES ($1, 'interests', 'k', 'mine-memory', 'chat')`,
 		`INSERT INTO disclosure_overrides VALUES ($1, 'sports', 'interests', 'ask')`,
 		`INSERT INTO intentions (profile_id, category, objective, status) VALUES ($1, 'sports', 'mine-intention', 'active')`,
+		`INSERT INTO goal_links (code, intention_id, profile_id, text) SELECT 'aaaaaaaaaaaaaaaa', id, $1, 'mine-link' FROM intentions WHERE profile_id = $1`,
 		`INSERT INTO agent_messages (profile_id, role, body) VALUES ($1, 'human', 'mine-chat')`,
 		`INSERT INTO notifications (profile_id, kind, title, dedupe_key) VALUES ($1, 'summary', 'mine-notice', 'k')`,
 		`INSERT INTO email_deliveries (notification_id) SELECT id FROM notifications WHERE profile_id = $1`,
@@ -155,6 +156,9 @@ func live(t *testing.T, e *testkit.Env, s *services, m, other testkit.Member) {
 		e.Exec(t, q, m.ID)
 	}
 	for _, q := range []string{
+		`INSERT INTO intentions (profile_id, category, objective, status) SELECT $2, 'sports', 'theirs-goal', 'active' WHERE $1::uuid <> $2::uuid`,
+		`INSERT INTO goal_links (code, intention_id, profile_id, text) SELECT 'bbbbbbbbbbbbbbbb', id, $2, 'theirs-link' FROM intentions WHERE profile_id = $2 AND $1::uuid <> $2::uuid`,
+		`INSERT INTO goal_invites (link_id, profile_id) SELECT id, CASE WHEN profile_id = $1 THEN $2::uuid ELSE $1::uuid END FROM goal_links`,
 		`INSERT INTO investigations (category, seeker_id, candidate_id, pair_key) VALUES ('sports', $1, $2, 'pair')`,
 		`INSERT INTO investigation_messages (investigation_id, sender_id, kind, body) SELECT id, p, 'statement', CASE WHEN p = $1 THEN 'mine-said' ELSE 'theirs-said' END FROM investigations, unnest(ARRAY[$1, $2]::uuid[]) p`,
 		`INSERT INTO disclosure_requests (owner_id, recipient_id, investigation_id, question, purpose, expires_at) SELECT $1, $2, id, 'mine-question', 'p', now() + interval '1 day' FROM investigations`,

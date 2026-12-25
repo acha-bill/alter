@@ -66,7 +66,7 @@ export function GuideStage({ says, opening, compact }: { says: ReactNode; openin
   )
 }
 
-function Words({ name, children }: { name?: string; children: ReactNode }) {
+export function Words({ name, children }: { name?: string; children: ReactNode }) {
   return (
     <SpeechBubble speaker={name} tail="bottom" className="animate-pop @min-[18rem]:max-lg:[&>span]:bottom-5 @min-[18rem]:max-lg:[&>span]:-left-2 lg:[&>span]:left-1/2 max-lg:px-4 max-lg:py-3 max-lg:text-[1rem] lg:text-[1.1875rem]">
       {children}

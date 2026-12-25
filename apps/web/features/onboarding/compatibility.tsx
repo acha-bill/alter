@@ -7,6 +7,7 @@ import type { Catalog } from '@/features/agent/data'
 import { SaveProblem } from '@/features/agent/look-panels'
 import { AnswerField } from '@/features/intentions/answer-field'
 import { answersFor, ANY_NOTE, ASKS, matchNote, newQuestion, questionError, suggestions, type MatchQuestion } from '@/features/intentions/approach'
+import { answers } from '@/features/links/starting-goal'
 import { api, call } from '@/lib/api/client'
 import { errorMessage } from '@/lib/api/errors'
 import { AgentStage } from './agent-stage'
@@ -27,7 +28,7 @@ type Open = { part: 'match'; at?: number; text: string } | { part: 'goal'; at: n
  * The member picks the questions, writes their own, or goes on without any. The plan opens it again.
  */
 export function Compatibility({ catalog }: { catalog: Catalog }) {
-  const { goal, writeGoal, go } = useFlow()
+  const { goal, writeGoal, go, invite } = useFlow()
   const keep = useKeepMe()
   const state = goal!
   const draft = state.draft ?? {}
@@ -122,7 +123,7 @@ export function Compatibility({ catalog }: { catalog: Catalog }) {
   return (
     <Frame title="What makes a good match?" part="list" stageHeight="compact"
       stage={<AgentStage compact says="I know who to look for. What should I check before I introduce you?" />}
-      intro={<><strong className="text-ink">Compatibility goes both ways.</strong> Pick a question or write your own. Give your answer and the answers you’d like from them. I’ll ask their agent and compare the two.</>}
+      intro={<><strong className="text-ink">Compatibility goes both ways.</strong> Pick a question or write your own. Give your answer and the answers you’d like from them. I’ll ask {answers(invite, draft.category) ? `${invite!.first_name}’s agent` : 'their agent'} and compare the two.</>}
       footer={<div className="space-y-2">
         <SaveProblem message={finish.error ? errorMessage(finish.error) : undefined} />
         <Button size="lg" block variant={answered ? 'primary' : 'secondary'} busy={finish.isPending} busyLabel="Opening your plan" onClick={() => finish.mutate()}>{answered ? 'See my plan' : 'Skip and see my plan'}</Button>

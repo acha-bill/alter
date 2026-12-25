@@ -541,6 +541,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/intentions/{id}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** @description The link to one of the caller’s goals, or the text it would start with. */
+        get: operations["getGoalLink"];
+        /** @description Creates the link for an active goal, or changes the text on its page. 409 `not_active`, `hidden` when the caller cannot be introduced, and `confirm_dating` until a dating goal is confirmed. */
+        put: operations["shareGoal"];
+        post?: never;
+        /** @description Turns the link off for good. Sharing again makes a new one. */
+        delete: operations["stopSharingGoal"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/links/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: components["parameters"]["LinkCode"];
+            };
+            cookie?: never;
+        };
+        /** @description What anyone with the link may read. Unknown links and links that were turned off both return 404. */
+        get: operations["getLinkPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/links/{code}/you": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: components["parameters"]["LinkCode"];
+            };
+            cookie?: never;
+        };
+        /** @description Where the caller stands with the person behind the link. */
+        get: operations["getLinkRelation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The shared goal the caller said yes to and has not sent their agent to yet. */
+        get: operations["getInvite"];
+        /** @description Keeps a link for the caller to act on. `you` says why nothing was kept when `invite` is null. */
+        put: operations["saveInvite"];
+        post?: never;
+        /** @description Forgets it. The owner is not told. */
+        delete: operations["dropInvite"];
+        options?: never;
+        head?: never;
+        /** @description Remembers the draft the caller made for it. 409 `no_invite` when nothing is saved. */
+        patch: operations["prepareInvite"];
+        trace?: never;
+    };
+    "/v1/me/invite/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Starts the caller’s goal and has their agent talk to the owner’s, in one step with pausing the goals named in `pause`. 402 when the plan has no room and nothing is paused. 409 `no_invite`, `link_ended` or `different_goal`. */
+        post: operations["sendInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/discovery-controls": {
         parameters: {
             query?: never;
@@ -1523,8 +1619,93 @@ export interface components {
                 /** @description Honest state, e.g. "Most beginners are farther than 15 km" */
                 note?: string;
             };
+            /** @description The goal has a link that is on */
+            shared?: boolean;
+            /** @description Set when this goal answers somebody’s link */
+            invite?: {
+                first_name: string;
+                /**
+                 * @description saved means the draft was made for it and nothing was sent
+                 * @enum {unknown}
+                 */
+                state: "saved" | "talking" | "introduced" | "none";
+                /** Format: uuid */
+                discovery_id?: string | null;
+            } | null;
             /** Format: date-time */
             created_at: string;
+        };
+        GoalSharing: {
+            link: {
+                code: string;
+                text: string;
+                /** @description People who open it are told the goal is paused */
+                paused: boolean;
+                /** @description How many people sent their agent. Never who */
+                came: number;
+                /** @description How many of those led to an introduction */
+                introduced: number;
+                /** Format: date-time */
+                created_at: string;
+            } | null;
+            /** @description The goal as other people would read it */
+            suggested: string;
+            /** @description What a visitor’s goal starts from next to the text */
+            subjects: string[];
+            remote_ok: boolean;
+            dating: boolean;
+        };
+        LinkPage: {
+            /** @enum {unknown} */
+            state: "open" | "paused" | "ended";
+            first_name: string;
+            agent: components["schemas"]["AgentLook"];
+            test_member: boolean;
+            category: string;
+            /** @description Empty unless the page is open */
+            text: string;
+        };
+        LinkRelation: {
+            /** @enum {unknown} */
+            relation: "owner" | "connected" | "introduced" | "talking" | "none" | "new";
+            /** Format: uuid */
+            conversation_id: string | null;
+            /** Format: uuid */
+            discovery_id: string | null;
+            /**
+             * Format: uuid
+             * @description The caller’s own goal
+             */
+            intention_id: string | null;
+        };
+        Invite: components["schemas"]["LinkPage"] & {
+            code: string;
+            /** @description The same kind of goal for the caller to edit */
+            draft: {
+                category: string;
+                objective: string;
+                topics: components["schemas"]["Lines"];
+                remote_ok: boolean;
+                preferences: components["schemas"]["Term"][];
+            };
+            /**
+             * Format: uuid
+             * @description The draft the caller already made for it
+             */
+            intention_id: string | null;
+            /** @description An active goal of the caller that answers this one as it is */
+            matching: components["schemas"]["OwnGoal"] | null;
+            /** @description The caller’s active goals when their plan has no room for another */
+            running: components["schemas"]["OwnGoal"][];
+        };
+        OwnGoal: {
+            /** Format: uuid */
+            id: string;
+            objective: string;
+        };
+        SavedInvite: {
+            invite: components["schemas"]["Invite"] | null;
+            you: components["schemas"]["LinkRelation"] | null;
         };
         ParsedIntention: {
             draft: components["schemas"]["IntentionInput"];
@@ -1753,6 +1934,8 @@ export interface components {
             /** @description Shared checks and the caller's own conditions. Never the other person's */
             checks: components["schemas"]["Check"][];
             intention_id?: string | null;
+            /** @description This person came through the caller’s own shared link */
+            via_link?: boolean;
             /** Format: date-time */
             created_at: string;
         };
@@ -2104,6 +2287,24 @@ export interface components {
                 "application/json": components["schemas"]["Intention"];
             };
         };
+        /** @description The link and what its page says */
+        GoalSharing: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["GoalSharing"];
+            };
+        };
+        /** @description The saved invitation */
+        SavedInvite: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["SavedInvite"];
+            };
+        };
         /** @description Controls */
         DiscoveryControls: {
             headers: {
@@ -2181,6 +2382,7 @@ export interface components {
     };
     parameters: {
         Id: string;
+        LinkCode: string;
         Cursor: string;
         Limit: number;
     };
@@ -3154,6 +3356,186 @@ export interface operations {
                     };
                 };
             };
+        };
+    };
+    getGoalLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["GoalSharing"];
+        };
+    };
+    shareGoal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Finishes “<first name> is looking for …”. Anyone with the link can read it. */
+                    text: string;
+                    /** @description The caller read that anyone with the link learns they are dating */
+                    confirm_dating?: boolean;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["GoalSharing"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    stopSharingGoal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["GoalSharing"];
+        };
+    };
+    getLinkPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: components["parameters"]["LinkCode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkPage"];
+                };
+            };
+        };
+    };
+    getLinkRelation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: components["parameters"]["LinkCode"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Relation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkRelation"];
+                };
+            };
+        };
+    };
+    getInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["SavedInvite"];
+        };
+    };
+    saveInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["SavedInvite"];
+        };
+    };
+    dropInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["SavedInvite"];
+        };
+    };
+    prepareInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    intention_id: string;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["SavedInvite"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    sendInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    intention_id: string;
+                    pause?: string[];
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["Intention"];
+            402: components["responses"]["LimitReached"];
+            409: components["responses"]["Conflict"];
         };
     };
     getDiscoveryControls: {

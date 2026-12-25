@@ -12,6 +12,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useDraft } from '@/features/agent/draft'
 import { api, call } from '@/lib/api/client'
 import { keys } from '@/lib/api/keys'
+import { useInvite } from '@/features/links/api'
 import { Compatibility } from './compatibility'
 import { WhoToMeet } from './criteria'
 import { FlowContext } from './flow'
@@ -49,14 +50,18 @@ function Flow({ me }: { me: Me }) {
   const catalog = useCatalog()
   const [started, setStarted] = useState<Started>()
   const go = useCallback((screen: ScreenId) => window.history.pushState(null, '', `/onboarding?at=${screen}`), [])
-  const flow = { me, go, goal, writeGoal }
+  // A yes to somebody's link was given before there was an account. It decides what the first goal starts from.
+  const asked = useInvite(!started)
+  const invited = asked.data?.invite
+  const over = invited?.state === 'ended'
+  const flow = { me, go, goal, writeGoal, invite: over ? null : invited, ended: over ? invited.first_name : asked.data?.missed?.name }
 
-  const failed = catalog.isError && !catalog.data ? catalog : recover && drafts.isError && !drafts.data ? drafts : null
+  const failed = catalog.isError && !catalog.data ? catalog : recover && drafts.isError && !drafts.data ? drafts : !started && asked.isError && !asked.data ? asked : null
   if (failed) return <main className="grid min-h-dvh place-content-center px-5"><h1 className="sr-only">Set up your agent</h1><ErrorState error={failed.error} onRetry={() => { void failed.refetch() }} /></main>
   if (!catalog.data) return waiting
   if (started) return <Arrival started={started} catalog={catalog.data} />
 
-  if (recover && !drafts.data) return waiting
+  if ((recover && !drafts.data) || !asked.data) return waiting
   const allowed = resolveScreen(wanted, me.onboarding_step)
   // There is nothing to compare before there is a goal.
   const screen = allowed === 'match' && !(goal?.draft?.category && goal.draft.objective) ? 'criteria' : allowed

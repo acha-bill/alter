@@ -18,6 +18,7 @@ Potential qualifying signals include reciprocal conversations, subsequent intera
 - Personality onboarding completion rate.
 - Agent creation completion rate.
 - First intention creation rate.
+- Shared goals (`goal_shared`) and agents sent through a link (`invite_sent`).
 - Time to first relevant discovery.
 - Time to first accepted introduction.
 

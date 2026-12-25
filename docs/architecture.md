@@ -98,6 +98,16 @@ For an authored question the API requires an answer the matcher can compare, plu
 
 A legacy intention personality ID has no effect on agent conversations or matching. Private chat uses the member’s agent preference.
 
+## Shared goals
+
+`internal/goallink` owns the `goal_links` and `goal_invites` tables (migration 0025). A link belongs to one intention and holds a random code and the approved words. `GET /v1/links/{code}` is public. Everything else needs a member.
+
+An invitation is what a member said yes to. `PUT /v1/me/invite` saves it, `PATCH` attaches the draft made for it, `POST /v1/me/invite/send` starts the search and `DELETE` drops it. Sending can pause goals the member names, in the same transaction, so a full plan is never half changed. It queues `network.invite`, which opens the ordinary check between the two intentions through `match.Invited`. That applies the usual rules for the pair and skips only the waiting limits between searches. `talk()` stays the only way to an introduction.
+
+An ordinary search may open the same pair at the same moment. The job looks for an existing check or introduction before and after it opens one, and counts it as the result.
+
+The web app keeps a yes from someone who is signed out in `localStorage` for up to 24 hours and saves it to the account after sign-in. Google keeps the member in the same tab. Emailed links open `/world`, and the member guard sends unfinished members to setup.
+
 ## Agent runtime and statistics
 
 River runs the worker independently of HTTP requests, owner sockets and browser activity. The `agent.tick` job renews `agent_runtime` every 20 seconds for each onboarded, unpaused agent with an active account. The World checks the visibility threshold for public walkers without returning a population count. Private agents can remain active. A pause transaction retires the lease and any island chat underway. Two workers cannot credit the same observed time twice. Intervals of 75 seconds or longer start a new session without credit for the gap. No API call to the model is needed to keep an agent running.

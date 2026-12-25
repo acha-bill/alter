@@ -106,6 +106,7 @@ func (s *Service) Workers(w *river.Workers) {
 		return s.Advance(ctx, j.Args.InvestigationID)
 	}))
 	river.AddWorker(w, river.WorkFunc(func(ctx context.Context, j *river.Job[NewcomerArgs]) error { return s.newcomer(ctx, j.Args.ProfileID) }))
+	river.AddWorker(w, river.WorkFunc(func(ctx context.Context, j *river.Job[InviteArgs]) error { return s.invite(ctx, j.Args) }))
 	river.AddWorker(w, river.WorkFunc(func(ctx context.Context, _ *river.Job[SweepArgs]) error { return s.sweep(ctx) }))
 }
 

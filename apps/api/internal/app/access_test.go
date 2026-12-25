@@ -77,6 +77,7 @@ func TestAnotherMembersIDsLookUnknown(t *testing.T) {
 	later := e.Clock.Now().AddDate(0, 0, 2)
 	bodies := map[string]any{
 		"PATCH /v1/intentions/{id}":                map[string]any{"objective": "Taken over"},
+		"PUT /v1/intentions/{id}/link":             map[string]any{"text": "a partner"},
 		"PATCH /v1/memories/{id}":                  map[string]any{"visibility": "shareable"},
 		"POST /v1/disclosure/requests/{id}":        map[string]any{"decision": "approve"},
 		"PATCH /v1/conversations/{id}":             map[string]any{"agent_access": true},

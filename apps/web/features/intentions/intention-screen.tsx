@@ -15,6 +15,7 @@ import { needsReview } from './approach'
 import { changeIntention, isLimit, useChangeIntention, useDisclosurePreview, useIntention, useIntentionHistory, useMyAgent, type Change, type Intention, type MyAgent } from './api'
 import { CapacityReached } from './capacity'
 import { AgentSays, PageError, PageLoading, Problem, Section, Subpage, useCategory } from './parts'
+import { SendInvite } from '@/features/links/send-invite'
 import { autonomyWords, isOver, labels, moment, report, retiredLimit, tally, whoSentence } from './words'
 
 export function IntentionScreen({ id }: { id: string }) {
@@ -67,10 +68,12 @@ function Draft({ intention, agent, onLeaving }: { intention: Intention; agent: M
   const { change, obstacle, category } = useSteps(intention, agent)
   const invalid = needsReview(intention)
   const busy = change.isPending
+  // A draft made for somebody's link goes to their agent first.
+  const to = intention.invite?.state === 'saved' ? intention.invite.first_name : undefined
   return (
     <>
       <Heading intention={intention} label={category?.label} />
-      <AgentSays agent={agent} figure>Here’s what I understood. Check the details before you send me out. I haven’t contacted anyone yet.</AgentSays>
+      <AgentSays agent={agent} figure>{to ? `Here’s what I’ll take to ${to}’s agent. Check the details before you send me. I haven’t contacted anyone yet.` : 'Here’s what I understood. Check the details before you send me out. I haven’t contacted anyone yet.'}</AgentSays>
       <Section title="Who I will look for" className="mt-6" action={<EditLink id={intention.id}>Change this</EditLink>}><Criteria intention={intention} agent={agent} /></Section>
       <Section title="Matching criteria" action={<Link href={`/intentions/new?draft=${intention.id}`} className="link inline-flex min-h-11 items-center font-bold">{intention.match_questions?.length ? 'Edit criteria' : 'Add a match question'}</Link>}>
         {intention.match_questions?.length ? <ApproachSummary value={intention} /> : <p>I’ll use your goal without extra match questions.</p>}
@@ -79,7 +82,8 @@ function Draft({ intention, agent, onLeaving }: { intention: Intention; agent: M
       <Section title="What happens next">
         <ol className="relative space-y-5 before:absolute before:top-3 before:bottom-3 before:left-[0.9375rem] before:border-l-2 before:border-dashed before:border-clay-400">
           {[
-            ['I go out and compare', 'I look at people who chose to be found and are open to this. Most will not fit, and they never hear that I looked.'],
+            ...(to ? [[`I talk to ${to}’s agent`, `We compare what you’re both looking for. If you’re a good fit, you both get an introduction. If not, I tell you, but I don’t say why.`]] : []),
+            [to ? 'I look for other people too' : 'I go out and compare', 'I look at people who chose to be found and are open to this. Most will not fit, and they never hear that I looked.'],
             ['I check what’s missing', 'I can bring up a match question if you allow a follow-up. Your answers and preferences stay private.'],
             ['I bring them to you', 'They appear in Discoveries with my reasons and what I do not know. You decide. A chat opens only if both of you say yes.'],
           ].map(([title, text], index) => (
@@ -93,7 +97,7 @@ function Draft({ intention, agent, onLeaving }: { intention: Intention; agent: M
       <div className="mt-10 space-y-5 rounded-xl bg-moss-100 p-5 sm:p-7">
         {obstacle}
         {invalid && <Problem>Check your match questions before starting.</Problem>}
-        <Button
+        {to ? <SendInvite id={intention.id} name={to} agent={agent} disabled={invalid} /> : <Button
           size="lg"
           block
           busy={busy}
@@ -103,7 +107,7 @@ function Draft({ intention, agent, onLeaving }: { intention: Intention; agent: M
           next={agent.paused ? `${agent.name} is paused, so this waits until you resume it on the Agent page.` : 'The search starts now. You can pause or cancel it at any time.'}
         >
           Send my agent out
-        </Button>
+        </Button>}
         <div className="flex flex-wrap justify-center gap-x-3 gap-y-2">
           <ButtonLink variant="quiet" href={`/intentions/${intention.id}/edit`}>Change something first</ButtonLink>
           <ConfirmAction
@@ -233,6 +237,17 @@ function Running({ intention, agent }: { intention: Intention; agent: MyAgent })
           </Button>
         </div>
       )}
+      {intention.invite && !over && <Invited invite={intention.invite} />}
+      {(intention.status === 'active' || (intention.shared && !over)) && (
+        <Link href={`/intentions/${intention.id}/share`} className="mt-6 flex min-h-16 items-center gap-3 rounded-lg bg-paper px-4 py-3 leading-snug shadow-clay ring-1 ring-ink/10 hover:bg-white">
+          <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-moss-100 text-moss-800"><Icon name="share" size={20} /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-bold">Share this goal</span>
+            <span className="block text-[0.9375rem] text-bark">{intention.shared ? 'Your link is on. Send it again or turn it off.' : `Send people a link, so their agents can come and talk to ${agent.name}.`}</span>
+          </span>
+          <Icon name="forward" size={18} className="shrink-0 text-bark" />
+        </Link>
+      )}
       <History id={intention.id} over={over} />
       <Section title={over ? 'Who I looked for' : active ? 'Who I am looking for' : 'Who you asked me to find'}><Criteria intention={intention} agent={agent} /></Section>
       {!!intention.match_questions?.length && <Section title="Matching criteria"><ApproachSummary value={intention} /></Section>}
@@ -274,6 +289,18 @@ function Running({ intention, agent }: { intention: Intention; agent: MyAgent })
         </Section>
       )}
     </>
+  )
+}
+
+/** What came of the link this goal answered. The reason for a no is never given. */
+function Invited({ invite: { first_name: name, state, discovery_id } }: { invite: NonNullable<Intention['invite']> }) {
+  if (state === 'saved') return null
+  return (
+    <Banner className="mt-5" tone={state === 'introduced' ? 'success' : 'info'}
+      title={state === 'talking' ? `I’m going to ${name}’s agent first` : state === 'introduced' ? `You have an introduction to ${name}` : `No introduction to ${name} this time`}
+      action={state === 'introduced' && discovery_id && <ButtonLink variant="secondary" href={`/discoveries/${discovery_id}`}>See your introduction to {name}</ButtonLink>}>
+      {state === 'talking' ? 'I’ll tell you when we’re done. I look for other people at the same time.' : state === 'introduced' ? 'We talked, and you’re a good fit.' : 'We talked. I’m looking for other people for you.'}
+    </Banner>
   )
 }
 

@@ -503,6 +503,15 @@ func (s *Service) sweep(ctx context.Context) error {
 					OR EXISTS (SELECT 1 FROM investigation_messages m WHERE m.investigation_id = v.id AND m.kind = 'question' AND m.created_at > v.updated_at)))
 			ORDER BY v.updated_at LIMIT 200`, 0,
 			func(id uuid.UUID) river.JobArgs { return AdvanceArgs{id} }),
+		// Invitations whose agents could not talk yet, and those whose check was stopped.
+		queue(`SELECT g.id FROM goal_invites g JOIN goal_links l ON l.id = g.link_id
+			LEFT JOIN intentions i ON i.id = g.intention_id JOIN intentions j ON j.id = l.intention_id
+			WHERE g.state = 'sent' AND g.investigation_id IS NULL AND g.updated_at < $1::timestamptz - interval '1 minute'
+			  AND COALESCE(i.status, 'cancelled') NOT IN ('paused', 'needs_input') AND j.status NOT IN ('paused', 'needs_input')
+			  AND NOT EXISTS (SELECT 1 FROM agents a WHERE a.profile_id IN (g.profile_id, l.profile_id) AND a.paused_at IS NOT NULL)
+			  AND EXISTS (SELECT 1 FROM profiles p WHERE p.id = l.profile_id AND p.discoverable)
+			ORDER BY g.updated_at LIMIT 200`, 0,
+			func(id uuid.UUID) river.JobArgs { return InviteArgs{id} }),
 		// Someone has kept a search waiting for a day. Look at other people as well.
 		queue(`SELECT DISTINCT i.id FROM investigations v JOIN intentions i ON i.id = v.seeker_intention_id JOIN agents a ON a.profile_id = i.profile_id
 			WHERE v.state = 'waiting_approval' AND v.created_at <= $1::timestamptz - interval '1 day' AND i.status = 'active' AND a.paused_at IS NULL LIMIT 200`, answerTime,

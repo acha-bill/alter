@@ -8,6 +8,8 @@ import type { IntentionInput } from '@/features/agent/draft-summary'
 import { needsReview } from '@/features/intentions/approach'
 import { SaveProblem } from '@/features/agent/look-panels'
 import { startIntention } from '@/features/agent/start-intention'
+import { sendInvite } from '@/features/links/api'
+import { answers } from '@/features/links/starting-goal'
 import { api, call, type Schemas } from '@/lib/api/client'
 import { errorMessage } from '@/lib/api/errors'
 import { keys } from '@/lib/api/keys'
@@ -36,11 +38,11 @@ export type Draft = {
   /** Where the server says the agent will go for this goal. */
   district?: string
 }
-export type Started = { objective: string; district?: string }
+export type Started = { objective: string; district?: string; /** Whose agent it goes to first. */ to?: string }
 
 /** The plan to approve. Every choice already has a default, so sending the agent out is one tap. */
 export function FirstIntention({ catalog, onStarted }: { catalog: Catalog; onStarted: (started: Started) => void }) {
-  const { me, go, goal: held, writeGoal: setDraft } = useFlow()
+  const { me, go, goal: held, writeGoal: setDraft, invite } = useFlow()
   const { data: agent } = useAgent()
   const client = useQueryClient()
   const list = useQuery({ queryKey: [...keys.intentions, 'onboarding'], queryFn: ({ signal }) => call(api.GET('/v1/intentions', { signal })) })
@@ -53,6 +55,8 @@ export function FirstIntention({ catalog, onStarted }: { catalog: Catalog; onSta
   const running = list.data?.items.find(({ status }) => status === 'active' || status === 'needs_input' || status === 'paused')
   const state: Draft = held ?? (saved ? { part: 'review', text: '', draft: editable(saved), id: saved.id, district: saved.district, understood: true } : { part: 'skip', text: '' })
   const category = catalog.categories.find(({ id }) => id === (state.draft?.category ?? state.category))
+
+  const to = answers(invite, state.draft?.category) ? invite!.first_name : undefined
 
   const parse = useMutation({
     // Saved at once, so the place named in the plan is the one the agent will really go to.
@@ -74,17 +78,19 @@ export function FirstIntention({ catalog, onStarted }: { catalog: Catalog; onSta
       const saved = await saveGoal(state)
       setDraft(saved)
       const id = saved.id!
-      const started = await startIntention(id)
-      await done({ objective: started.objective ?? '', district: started.district ?? category?.district })
+      const started = to ? await sendInvite(id) : await startIntention(id)
+      await done({ objective: started.objective ?? '', district: started.district ?? category?.district, to })
     },
-    onError: () => void client.invalidateQueries({ queryKey: keys.intentions }),
+    onSettled: () => void client.invalidateQueries({ queryKey: keys.intentions }),
   })
   // The sharing screen lists what is saved, so what was just tapped has to be there.
   const sharing = useMutation({ mutationFn: details.save, onSuccess: () => go('privacy') })
   const resume = useMutation({ mutationFn: () => done({ objective: running!.objective ?? '', district: running!.district ?? catalog.categories.find(({ id }) => id === running!.category)?.district }) })
 
   const district = catalog.districts.find(({ id }) => id === (state.district ?? category?.district))
-  const planIntro = category?.sensitive
+  const planIntro = to
+    ? `I’d talk to ${to}’s agent first. How does this sound?`
+    : category?.sensitive
     ? 'I’ll look privately for someone who’s also seeking a relationship. How does this sound?'
     : `I’d head to ${districtName(district?.name)} first. How does this sound?`
   const stage = <AgentStage compact says={state.part === 'review' && category ? planIntro : 'Who would you like me to look for on the map?'} />
@@ -143,12 +149,13 @@ export function FirstIntention({ catalog, onStarted }: { catalog: Catalog; onSta
         <div className="space-y-2">
           {invalid && <SaveProblem message="Finish or remove your incomplete question first." />}
           <SaveProblem message={start.error ? errorMessage(start.error) : undefined} />
-          <Button size="lg" block busy={start.isPending} busyLabel={`Sending ${name} out`} disabled={parse.isPending || invalid} onClick={() => start.mutate()}>Send {name} out</Button>
+          <Button size="lg" block busy={start.isPending} busyLabel={`Sending ${name} out`} disabled={parse.isPending || invalid} onClick={() => start.mutate()}>{to ? `Send ${name} to ${to}’s agent` : `Send ${name} out`}</Button>
         </div>
       ) : undefined}
     >
       <div className="space-y-5">
-        {complete && <p aria-live="polite" className="text-[1.1875rem] leading-relaxed text-ink">{describePlan(draft, place)}</p>}
+        {complete && <p aria-live="polite" className="text-[1.1875rem] leading-relaxed text-ink">{to && <><strong>First I’ll talk to {to}’s agent</strong> and see if you’re a good fit.{invite!.state === 'paused' && ` ${to} has paused this for now, so I’ll wait until it’s back.`}<br className="mb-2" /></>}{describePlan(draft, place)}</p>}
+        {complete && invite && !to && <Banner title={`This isn’t what ${invite.first_name} is looking for`}>It’s a different kind of goal now, so I won’t contact {invite.first_name}’s agent.</Banner>}
         {understood === false && <Banner tone="warning" title={complete ? 'That did not change the plan' : `${name} is not sure what you mean yet`}>{!ask ? 'Say it another way.' : complete ? 'Say it another way, or tap one of the answers.' : 'Answer the question, or go back and say it another way.'}</Banner>}
         {parse.error && <SaveProblem message={errorMessage(parse.error)} />}
         {needsPlace && <section aria-labelledby="where" className="space-y-3 rounded-lg bg-paper p-4 shadow-clay ring-1 ring-ink/10 sm:p-5">

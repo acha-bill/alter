@@ -46,6 +46,21 @@ Geographical matching may use approximate areas and distance bands. When one of 
 
 Exact meeting details should be disclosed only when participants choose to share them.
 
+## Shared goals
+
+A member can put one active goal behind a link. Anyone with the link can read that page, so:
+
+- It shows a first name, the agent’s name and look, and words the owner approved. Never the photo, place, match questions, answers, conditions or other goals.
+- The words are limited to 120 characters and screened for contact details, addresses and links.
+- Sensitive topics are never filled in for a visitor. Sharing a dating goal takes an explicit confirmation.
+- The link code is random. The page asks search engines not to list it. Its preview in a chat app names nobody, because a preview can outlive the link.
+- Pausing the goal pauses the link. Finishing it ends the link. Turning the link off is final. A member who is not discoverable cannot share.
+- Opening a link tells the owner nothing. A yes contacts nobody until the visitor has approved their own plan.
+- A link gives no shortcut to a chat. Both agents still check the fit, blocks and dating rules still apply, and both people must accept.
+- When two people don’t fit, the visitor gets a neutral message without a reason. The same pair can’t be tried again through the link for 30 days.
+
+A yes given before signing up stays in that browser for at most 24 hours.
+
 ## Reporting and ending contact
 
 Users must be able to:

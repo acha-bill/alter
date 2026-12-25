@@ -14,6 +14,7 @@ tags:
   - {name: agent}
   - {name: memory}
   - {name: intentions}
+  - {name: links}
   - {name: world}
   - {name: discoveries}
   - {name: connections}
@@ -242,6 +243,44 @@ paths:
     parameters: [{$ref: '#/components/parameters/Id'}, {name: action, in: path, required: true, schema: {enum: [activate, pause, resume, complete, cancel]}}]
     post: {tags: [intentions], operationId: changeIntention, description: 'Invalid transitions return 409. Activating past the plan limit returns 402. Starting a dating intention requires a verified email.', responses: {'200': {$ref: '#/components/responses/Intention'}, '402': {$ref: '#/components/responses/LimitReached'}, '409': {$ref: '#/components/responses/Conflict'}}}
   /v1/intentions/{id}/history: {parameters: [{$ref: '#/components/parameters/Id'}], get: {tags: [intentions], operationId: intentionHistory, responses: {'200': {description: Real events and discoveries for this intention, content: {application/json: {schema: {type: object, required: [events, discoveries], properties: {events: {type: array, items: {$ref: '#/components/schemas/WorldEvent'}}, discoveries: {type: array, items: {$ref: '#/components/schemas/DiscoverySummary'}}}}}}}}}}
+  /v1/intentions/{id}/link:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get: {tags: [links], operationId: getGoalLink, description: 'The link to one of the caller’s goals, or the text it would start with.', responses: {'200': {$ref: '#/components/responses/GoalSharing'}}}
+    put:
+      tags: [links]
+      operationId: shareGoal
+      description: 'Creates the link for an active goal, or changes the text on its page. 409 `not_active`, `hidden` when the caller cannot be introduced, and `confirm_dating` until a dating goal is confirmed.'
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [text], properties: {text: {type: string, minLength: 1, maxLength: 120, description: 'Finishes “<first name> is looking for …”. Anyone with the link can read it.'}, confirm_dating: {type: boolean, description: The caller read that anyone with the link learns they are dating}}}}}}
+      responses: {'200': {$ref: '#/components/responses/GoalSharing'}, '409': {$ref: '#/components/responses/Conflict'}}
+    delete: {tags: [links], operationId: stopSharingGoal, description: 'Turns the link off for good. Sharing again makes a new one.', responses: {'200': {$ref: '#/components/responses/GoalSharing'}}}
+  /v1/links/{code}:
+    parameters: [{$ref: '#/components/parameters/LinkCode'}]
+    get: {tags: [links], operationId: getLinkPage, security: [], description: 'What anyone with the link may read. Unknown links and links that were turned off both return 404.', responses: {'200': {description: The page, content: {application/json: {schema: {$ref: '#/components/schemas/LinkPage'}}}}}}
+  /v1/links/{code}/you:
+    parameters: [{$ref: '#/components/parameters/LinkCode'}]
+    get: {tags: [links], operationId: getLinkRelation, description: Where the caller stands with the person behind the link., responses: {'200': {description: Relation, content: {application/json: {schema: {$ref: '#/components/schemas/LinkRelation'}}}}}}
+  /v1/me/invite:
+    get: {tags: [links], operationId: getInvite, description: The shared goal the caller said yes to and has not sent their agent to yet., responses: {'200': {$ref: '#/components/responses/SavedInvite'}}}
+    put:
+      tags: [links]
+      operationId: saveInvite
+      description: Keeps a link for the caller to act on. `you` says why nothing was kept when `invite` is null.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [code], properties: {code: {type: string}}}}}}
+      responses: {'200': {$ref: '#/components/responses/SavedInvite'}}
+    patch:
+      tags: [links]
+      operationId: prepareInvite
+      description: Remembers the draft the caller made for it. 409 `no_invite` when nothing is saved.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [intention_id], properties: {intention_id: {type: string, format: uuid}}}}}}
+      responses: {'200': {$ref: '#/components/responses/SavedInvite'}, '409': {$ref: '#/components/responses/Conflict'}}
+    delete: {tags: [links], operationId: dropInvite, description: Forgets it. The owner is not told., responses: {'200': {$ref: '#/components/responses/SavedInvite'}}}
+  /v1/me/invite/send:
+    post:
+      tags: [links]
+      operationId: sendInvite
+      description: 'Starts the caller’s goal and has their agent talk to the owner’s, in one step with pausing the goals named in `pause`. 402 when the plan has no room and nothing is paused. 409 `no_invite`, `link_ended` or `different_goal`.'
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [intention_id], properties: {intention_id: {type: string, format: uuid}, pause: {type: array, items: {type: string, format: uuid}}}}}}}
+      responses: {'200': {$ref: '#/components/responses/Intention'}, '402': {$ref: '#/components/responses/LimitReached'}, '409': {$ref: '#/components/responses/Conflict'}}
   /v1/discovery-controls:
     get: {tags: [intentions], operationId: getDiscoveryControls, responses: {'200': {$ref: '#/components/responses/DiscoveryControls'}}}
     put:
@@ -544,6 +583,7 @@ components:
   securitySchemes: {bearer: {type: http, scheme: bearer, bearerFormat: JWT}}
   parameters:
     Id: {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    LinkCode: {name: code, in: path, required: true, schema: {type: string}}
     Cursor: {name: cursor, in: query, schema: {type: string}}
     Limit: {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
   responses:
@@ -555,6 +595,8 @@ components:
     Memory: {description: Memory, content: {application/json: {schema: {$ref: '#/components/schemas/Memory'}}}}
     Disclosure: {description: Overrides, content: {application/json: {schema: {$ref: '#/components/schemas/Disclosure'}}}}
     Intention: {description: Intention, content: {application/json: {schema: {$ref: '#/components/schemas/Intention'}}}}
+    GoalSharing: {description: The link and what its page says, content: {application/json: {schema: {$ref: '#/components/schemas/GoalSharing'}}}}
+    SavedInvite: {description: The saved invitation, content: {application/json: {schema: {$ref: '#/components/schemas/SavedInvite'}}}}
     DiscoveryControls: {description: Controls, content: {application/json: {schema: {$ref: '#/components/schemas/DiscoveryControls'}}}}
     Discovery: {description: Discovery, content: {application/json: {schema: {$ref: '#/components/schemas/Discovery'}}}}
     Activity: {description: Activity, content: {application/json: {schema: {$ref: '#/components/schemas/Activity'}}}}
@@ -709,7 +751,65 @@ components:
     Intention:
       allOf:
         - {$ref: '#/components/schemas/IntentionInput'}
-        - {type: object, required: [id, category, objective, status, progress, created_at], properties: {id: {type: string, format: uuid}, district: {type: string, description: Where the agent goes for this goal. Only its owner sees it.}, status: {enum: [draft, active, paused, needs_input, completed, cancelled, expired]}, status_reason: {type: [string, 'null']}, last_explored_at: {type: [string, 'null'], format: date-time}, progress: {type: object, required: [considered, investigating, discoveries], properties: {considered: {type: integer}, investigating: {type: integer}, discoveries: {type: integer}, note: {type: string, description: 'Honest state, e.g. "Most beginners are farther than 15 km"'}}}, created_at: {type: string, format: date-time}}}
+        - {type: object, required: [id, category, objective, status, progress, created_at], properties: {id: {type: string, format: uuid}, district: {type: string, description: Where the agent goes for this goal. Only its owner sees it.}, status: {enum: [draft, active, paused, needs_input, completed, cancelled, expired]}, status_reason: {type: [string, 'null']}, last_explored_at: {type: [string, 'null'], format: date-time}, progress: {type: object, required: [considered, investigating, discoveries], properties: {considered: {type: integer}, investigating: {type: integer}, discoveries: {type: integer}, note: {type: string, description: 'Honest state, e.g. "Most beginners are farther than 15 km"'}}}, shared: {type: boolean, description: The goal has a link that is on}, invite: {type: [object, 'null'], description: 'Set when this goal answers somebody’s link', required: [first_name, state], properties: {first_name: {type: string}, state: {enum: [saved, talking, introduced, none], description: 'saved means the draft was made for it and nothing was sent'}, discovery_id: {type: [string, 'null'], format: uuid}}}, created_at: {type: string, format: date-time}}}
+    GoalSharing:
+      type: object
+      required: [link, suggested, subjects, remote_ok, dating]
+      properties:
+        link:
+          type: [object, 'null']
+          required: [code, text, paused, came, introduced, created_at]
+          properties:
+            code: {type: string}
+            text: {type: string}
+            paused: {type: boolean, description: People who open it are told the goal is paused}
+            came: {type: integer, description: How many people sent their agent. Never who}
+            introduced: {type: integer, description: How many of those led to an introduction}
+            created_at: {type: string, format: date-time}
+        suggested: {type: string, description: The goal as other people would read it}
+        subjects: {type: array, description: What a visitor’s goal starts from next to the text, items: {type: string}}
+        remote_ok: {type: boolean}
+        dating: {type: boolean}
+    LinkPage:
+      type: object
+      required: [state, first_name, agent, test_member, category, text]
+      properties:
+        state: {enum: [open, paused, ended]}
+        first_name: {type: string}
+        agent: {$ref: '#/components/schemas/AgentLook'}
+        test_member: {type: boolean}
+        category: {type: string}
+        text: {type: string, description: Empty unless the page is open}
+    LinkRelation:
+      type: object
+      required: [relation, conversation_id, discovery_id, intention_id]
+      properties:
+        relation: {enum: [owner, connected, introduced, talking, none, new]}
+        conversation_id: {type: [string, 'null'], format: uuid}
+        discovery_id: {type: [string, 'null'], format: uuid}
+        intention_id: {type: [string, 'null'], format: uuid, description: The caller’s own goal}
+    Invite:
+      allOf:
+        - {$ref: '#/components/schemas/LinkPage'}
+        - type: object
+          required: [code, draft, intention_id, matching, running]
+          properties:
+            code: {type: string}
+            draft:
+              type: object
+              description: The same kind of goal for the caller to edit
+              required: [category, objective, topics, remote_ok, preferences]
+              properties:
+                category: {type: string}
+                objective: {type: string}
+                topics: {$ref: '#/components/schemas/Lines'}
+                remote_ok: {type: boolean}
+                preferences: {type: array, items: {$ref: '#/components/schemas/Term'}}
+            intention_id: {type: [string, 'null'], format: uuid, description: The draft the caller already made for it}
+            matching: {oneOf: [{$ref: '#/components/schemas/OwnGoal'}, {type: 'null'}], description: An active goal of the caller that answers this one as it is}
+            running: {type: array, description: The caller’s active goals when their plan has no room for another, items: {$ref: '#/components/schemas/OwnGoal'}}
+    OwnGoal: {type: object, required: [id, objective], properties: {id: {type: string, format: uuid}, objective: {type: string}}}
+    SavedInvite: {type: object, required: [invite, you], properties: {invite: {oneOf: [{$ref: '#/components/schemas/Invite'}, {type: 'null'}]}, you: {oneOf: [{$ref: '#/components/schemas/LinkRelation'}, {type: 'null'}]}}}
     ParsedIntention: {type: object, required: [draft, question, understood], properties: {draft: {$ref: '#/components/schemas/IntentionInput'}, understood: {type: boolean}, question: {type: [object, 'null'], required: [field, text, choices], properties: {field: {type: string}, text: {type: string}, choices: {type: array, items: {type: object, required: [label, value], properties: {label: {type: string}, value: {type: string}}}}}}}}
     DiscoveryControls: {type: object, required: [serendipity_enabled, serendipity_categories, excluded_categories, excluded_topics, max_distance_km, frequency], properties: {spontaneous_enabled: {type: boolean}, social_mode: {enum: [reserved, balanced, outgoing]}, serendipity_enabled: {type: boolean}, serendipity_categories: {$ref: '#/components/schemas/Lines'}, excluded_categories: {$ref: '#/components/schemas/Lines'}, excluded_topics: {$ref: '#/components/schemas/Lines'}, max_distance_km: {type: integer}, frequency: {enum: [daily, weekly, monthly]}}}
     WorldEvent: {type: object, required: [seq, id, kind, text, refs, created_at], properties: {seq: {type: integer, format: int64}, id: {type: string, format: uuid}, kind: {enum: [intention_activated, search_started, candidate_found, investigation_started, waiting, discovery_ready, introduction_accepted, search_finished, paused, resumed, returned_home, group_forming]}, district: {type: [string, 'null']}, text: {type: string}, refs: {type: object, properties: {intention: {type: string}, investigation: {type: string}, discovery: {type: string}, group: {type: string}}}, created_at: {type: string, format: date-time}}}
@@ -828,7 +928,7 @@ components:
         - {$ref: '#/components/schemas/Person'}
         - {type: object, required: [deleted_account], properties: {deleted_account: {type: boolean}}}
     Person: {type: object, required: [id, first_name, agent, test_member], properties: {id: {type: string, format: uuid}, first_name: {type: string}, age_range: {type: [string, 'null']}, headline: {type: [string, 'null']}, area_label: {type: [string, 'null']}, distance_band: {type: [string, 'null'], description: 'e.g. "Within 10 km". Never exact'}, photo_url: {type: [string, 'null'], description: Only after both accept}, verified: {type: boolean}, test_member: {type: boolean}, agent: {$ref: '#/components/schemas/AgentLook'}}}
-    DiscoverySummary: {type: object, required: [id, kind, direction, category, status, headline, person, reasons, checks, created_at], properties: {id: {type: string, format: uuid}, kind: {enum: [intentional, serendipitous]}, direction: {enum: [outgoing, incoming]}, category: {type: string}, status: {enum: [new, seen, saved, investigating, accepted, passed, connected, closed]}, headline: {type: string}, person: {$ref: '#/components/schemas/Person'}, reasons: {type: array, items: {type: object, required: [label, certainty], properties: {label: {type: string}, certainty: {enum: [confirmed, inferred]}}}}, checks: {type: array, description: Shared checks and the caller's own conditions. Never the other person's, items: {$ref: '#/components/schemas/Check'}}, intention_id: {type: [string, 'null']}, created_at: {type: string, format: date-time}}}
+    DiscoverySummary: {type: object, required: [id, kind, direction, category, status, headline, person, reasons, checks, created_at], properties: {id: {type: string, format: uuid}, kind: {enum: [intentional, serendipitous]}, direction: {enum: [outgoing, incoming]}, category: {type: string}, status: {enum: [new, seen, saved, investigating, accepted, passed, connected, closed]}, headline: {type: string}, person: {$ref: '#/components/schemas/Person'}, reasons: {type: array, items: {type: object, required: [label, certainty], properties: {label: {type: string}, certainty: {enum: [confirmed, inferred]}}}}, checks: {type: array, description: Shared checks and the caller's own conditions. Never the other person's, items: {$ref: '#/components/schemas/Check'}}, intention_id: {type: [string, 'null']}, via_link: {type: boolean, description: This person came through the caller’s own shared link}, created_at: {type: string, format: date-time}}}
     Discovery:
       allOf:
         - {$ref: '#/components/schemas/DiscoverySummary'}

@@ -37,7 +37,8 @@ const overlap = `areas_overlap(p.area_label, p.wide_area, s.area_label, s.wide_a
 // @me, @category, @topics, @now, @only.
 //
 // Nobody has more than five unanswered introductions waiting, or match questions from
-// more than five people, however popular.
+// more than five people, however popular. People they invited with a link are the
+// exception: see Invited.
 //
 // Plan is absent on purpose. So is any memory text: the one use of memories below
 // is a yes or no on the topic key of facts the owner lets agents use, and nothing
@@ -62,7 +63,9 @@ const eligible = `
 		       OR (v.category = @category AND v.state = 'rejected' AND v.updated_at > @now::timestamptz - interval '30 days')))
 	AND p.id NOT IN (
 		SELECT CASE WHEN c.a_id = @me THEN c.b_id ELSE c.a_id END FROM connections c WHERE c.a_id = @me OR c.b_id = @me)
-	AND NOT is_blocked(@me, p.id)
+	AND NOT is_blocked(@me, p.id)` + waitingCaps
+
+const waitingCaps = `
 	AND (SELECT count(*) FROM discoveries d WHERE d.profile_id = p.id AND d.direction = 'incoming' AND d.status IN ('new', 'seen')) < 5
 	AND (SELECT count(DISTINCT r.investigation_id) FROM disclosure_requests r WHERE r.owner_id = p.id AND r.kind = 'match' AND r.state = 'pending') < 5`
 

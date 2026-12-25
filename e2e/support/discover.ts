@@ -40,7 +40,16 @@ export function discovery(n: number, person = 0, over: Json = {}): Json {
   }
 }
 
-export type World = { me: Json; agent: Json; intentions: Json[]; discoveries: Json[]; capacity: number; events: Json[]; allowance: Json; fail: Set<string>; calls: { method: string; path: string; body: Json | null }[]; push: (type: string, payload?: Json) => void }
+/** A shared goal the member said yes to. */
+export function invite(over: Json = {}): Json {
+  return {
+    state: 'open', first_name: 'Nadia', agent: { name: 'Fern', avatar_id: 'fold', accent: 'default', accessory: 'none' }, test_member: true, category: 'sports', text: 'a badminton partner', code: CODE,
+    draft: { category: 'sports', objective: 'Find a badminton partner', topics: ['badminton'], remote_ok: false, preferences: [] }, intention_id: null, matching: null, running: [], ...over,
+  }
+}
+export const CODE = 'abcdefghjkmnpqrs'
+
+export type World = { me: Json; agent: Json; intentions: Json[]; discoveries: Json[]; capacity: number; events: Json[]; allowance: Json; invite: Json | null; relation: Json; fail: Set<string>; calls: { method: string; path: string; body: Json | null }[]; push: (type: string, payload?: Json) => void }
 
 const problem = (status: number, code: string, message: string, extra: Json = {}) => ({ status, json: { error: { code, message, ...extra } } })
 const viewOf = (d: Json) => (['passed', 'connected', 'closed'].includes(d.status as string) ? 'history' : d.status === 'saved' ? 'saved' : d.direction === 'incoming' ? 'incoming' : 'new')
@@ -54,7 +63,7 @@ export async function enter(page: Page, start: Partial<Omit<World, 'calls' | 'pu
       dating_opt_in: false, role: 'member', plan: 'free', test_member: false, unread: { discoveries: 0, chats: 0, notifications: 0, approvals: 0 },
     },
     agent: { id: id(501), name: 'Milo', avatar_id: 'moss', personality_id: 'warm', accent: 'default', accessory: 'none', home_theme: 'default', autonomy: 'balanced', paused: false },
-    intentions: [], discoveries: [], capacity: 1, events: [], allowance: { used: 5, limit: null, resets_at: null }, fail: new Set(), ...start,
+    intentions: [], discoveries: [], capacity: 1, events: [], allowance: { used: 5, limit: null, resets_at: null }, invite: null, relation: { relation: 'new', conversation_id: null, discovery_id: null, intention_id: null }, fail: new Set(), ...start,
     calls: [], push: (type, payload = {}) => sockets.forEach((socket) => socket.send(JSON.stringify({ type, payload }))),
   }
   const payload = Buffer.from(JSON.stringify({ sub: id(500), exp: Math.floor(Date.now() / 1000) + 86_400 })).toString('base64url')
@@ -84,6 +93,12 @@ function respond(world: World, method: string, path: string, query: URLSearchPar
   const [, root, key, action] = path.split('/')
   const ok = (json: unknown): Json => ({ status: 200, json })
   const missing = problem(404, 'not_found', 'We could not find that.')
+  if (root === 'me' && key === 'invite') return invitation(world, method, action, body, ok)
+  if (root === 'links') {
+    if (key !== CODE || !world.invite) return problem(404, 'not_found', 'This link doesn’t work. It may have been turned off.')
+    const { state, first_name, agent, test_member, category, text } = world.invite
+    return ok(action === 'you' ? world.relation : { state, first_name, agent, test_member, category, text })
+  }
   switch (`${method} /${root}`) {
     case 'GET /world': return key === 'conversations' && !action
       ? ok({ items: [], next_cursor: null, counts: { all: 0, pending: 0, introductions: 0, chats: 0, checks: 0 } })
@@ -104,6 +119,25 @@ function respond(world: World, method: string, path: string, query: URLSearchPar
 }
 
 type Ok = (json: unknown) => Json
+
+function invitation(world: World, method: string, action: string | undefined, body: Json | null, ok: Ok): Json {
+  const saved = world.invite
+  if (action === 'send') {
+    for (const goal of world.intentions) if ((body!.pause as string[]).includes(goal.id as string)) goal.status = 'paused'
+    const goal = world.intentions.find((i) => i.id === body!.intention_id)!
+    world.invite = null
+    return ok(Object.assign(goal, { status: 'active', invite: { first_name: saved!.first_name, state: 'talking', discovery_id: null } }))
+  }
+  if (method === 'PATCH') {
+    saved!.intention_id = body!.intention_id
+    world.intentions.find((i) => i.id === body!.intention_id)!.invite = { first_name: saved!.first_name, state: 'saved', discovery_id: null }
+  }
+  if (method === 'DELETE') {
+    world.invite = null
+    for (const goal of world.intentions) goal.invite = null
+  }
+  return ok({ invite: world.invite, you: method === 'PUT' ? world.relation : null })
+}
 
 function intentions(world: World, method: string, key: string | undefined, action: string | undefined, body: Json | null, ok: Ok, missing: Json): Json {
   const active = () => world.intentions.filter((i) => i.status === 'active').length

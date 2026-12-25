@@ -34,6 +34,12 @@ var sections = []struct{ name, sql string }{
 		p.first_name AS recipient FROM disclosure_requests r JOIN profiles p ON p.id = r.recipient_id
 		WHERE r.owner_id = $1 ORDER BY r.created_at, r.id`},
 	{"intentions", `SELECT to_jsonb(i) - 'profile_id' AS intention FROM intentions i WHERE profile_id = $1 ORDER BY created_at, id`},
+	// How many people came through a link is on the goal's own page. Who they were is not
+	// for its owner, here or there.
+	{"goal_links", `SELECT id, code, intention_id, text, off_at, created_at, updated_at FROM goal_links WHERE profile_id = $1 ORDER BY created_at, id`},
+	{"goal_invites", `SELECT g.id, p.first_name AS invited_by, g.intention_id, g.state, g.sent_at, g.created_at, g.updated_at
+		FROM goal_invites g JOIN goal_links l ON l.id = g.link_id JOIN profiles p ON p.id = l.profile_id
+		WHERE g.profile_id = $1 ORDER BY g.created_at, g.id`},
 	{"agent_messages", `SELECT id, role, body, remember, intention_id, suggestions, card, created_at FROM agent_messages
 		WHERE profile_id = $1 ORDER BY created_at, id`},
 	// Nobody is told that another agent considered them and moved on, so those are

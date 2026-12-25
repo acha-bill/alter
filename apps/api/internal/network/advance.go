@@ -348,6 +348,9 @@ func (s *Service) reject(ctx context.Context, tx pgx.Tx, v investigation) error 
 	if err := s.touch(ctx, tx, v.ID, "rejected"); err != nil {
 		return err
 	}
+	if err := s.inviteResult(ctx, tx, v.ID, "none"); err != nil {
+		return err
+	}
 	if v.SeekerWant != nil {
 		if _, err := s.Jobs.InsertTx(ctx, tx, ExploreArgs{IntentionID: *v.SeekerWant, Background: true}, nil); err != nil {
 			return err
@@ -777,6 +780,9 @@ func (s *Service) present(ctx context.Context, id uuid.UUID, p *presentation) er
 			return err
 		}
 		if err := s.dropQuestions(ctx, tx, v.ID); err != nil {
+			return err
+		}
+		if err := s.inviteResult(ctx, tx, v.ID, "introduced"); err != nil {
 			return err
 		}
 		x, y := v.Seeker, v.Candidate

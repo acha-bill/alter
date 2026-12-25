@@ -7,6 +7,7 @@ import (
 	"alter/internal/chat"
 	"alter/internal/discovery"
 	"alter/internal/entitlement"
+	"alter/internal/goallink"
 	"alter/internal/intention"
 	"alter/internal/llm"
 	"alter/internal/memory"
@@ -34,7 +35,8 @@ func discover(d platform.Deps, cat *catalog.Catalog, engine llm.Engine, people *
 	wants := intention.New(d, cat, engine, rules, search, found, plans, events)
 	island := world.New(d, cat, people)
 	search.Island = island
-	return []platform.Module{search, found, wants, island,
+	links := goallink.New(d, cat, rules, wants, search, plans, events)
+	return []platform.Module{search, found, wants, links, island,
 		agentchat.New(d, engine, memories, wants, found, activities, plans, events, island)}
 }
 

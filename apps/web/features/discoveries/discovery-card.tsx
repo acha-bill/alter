@@ -33,7 +33,7 @@ function DiscoveryCard({ item, heading: Heading }: { item: Summary; heading: 'h2
         <div className="min-w-0 flex-1 p-4 sm:p-6">
           <p className={cx('flex items-start gap-2 text-[0.9375rem] leading-snug', fresh ? 'font-bold text-clay-700' : 'text-bark')}>
             {fresh && <span aria-hidden="true" className="mt-1.5 size-2.5 shrink-0 rounded-full bg-clay-500" />}
-            <span>{standing(item)}</span>
+            <span>{standing(item)}{item.via_link && !fresh && '. Came through your link'}</span>
           </p>
           <Heading className="display mt-2 text-[1.1875rem] hyphens-auto min-[22.5rem]:text-[1.375rem] sm:text-[1.75rem]">{item.headline}</Heading>
           <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 leading-snug">
