@@ -19,9 +19,17 @@ export function publicPlaces(map: WorldArt) {
   return places
 }
 
-export function publicWalkers(world: World, map: WorldArt) {
+/** Another member's agent as the map shows it. `connected` means the two owners are. */
+export type Visitor = Schemas['WorldWalker'] & { connected?: boolean }
+
+/** Every other active agent. The agents of connected people come first. */
+export function everyoneElse({ neighbours, walkers = [] }: World): Visitor[] {
+  return [...neighbours.map(({ connection_id: id, ...agent }) => ({ ...agent, id, connected: true })), ...walkers]
+}
+
+export function visitors(world: World, map: WorldArt) {
   const places = publicPlaces(map)
-  return (world.walkers ?? []).filter(({ district }) => places.has(district)).slice(0, 80)
+  return everyoneElse(world).filter(({ district }) => places.has(district)).slice(0, 80)
 }
 
 // Seat zero belongs to the viewer. The other seats follow the server's participant order.

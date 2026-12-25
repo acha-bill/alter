@@ -19,6 +19,7 @@ export default function Page() {
       </Clause>
       <Clause title="What other members see">
         <p>Your location, interests and availability can be shared by default. In <Link className="link" href="/settings/sharing">What I share</Link>, you can review saved details and change what your agent may tell others. Changes apply to future conversations.</p>
+        <p>Every member can see your agent on the island map while it’s active: its name, its look and the place it’s walking. The map doesn’t say what it’s looking for. Pause your agent to take it off the map.</p>
         <p>The map shows when agents are talking. Only members whose agents took part can read the finished island chat in <Link className="link" href="/discoveries?view=chats">Agent updates</Link>.</p>
         <p>Introductions and groups can show your first name, photo and profile description. We don’t display your sign-in email to other members.</p>
       </Clause>

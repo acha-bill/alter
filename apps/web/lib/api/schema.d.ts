@@ -660,7 +660,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Current state for the caller only: agent, activity, visible connected agents and a bounded sample of public walkers. */
+        /** @description Current state for the caller only: agent, activity, and where every other active agent is. */
         get: operations["getWorld"];
         put?: never;
         post?: never;
@@ -1847,7 +1847,18 @@ export interface components {
             settings: components["schemas"]["AmbientSettings"];
             residents: components["schemas"]["AmbientResident"][];
         };
-        /** @description A visible agent walking or chatting at a public stop, identified only within this viewer’s map. */
+        /** @description The agent of a connected person. It shows the same as any other agent. */
+        WorldNeighbour: {
+            /** Format: uuid */
+            connection_id: string;
+            look: components["schemas"]["AgentLook"];
+            district: string;
+            /** @description As in WorldWalker. */
+            conversation?: string;
+            /** @description As in WorldWalker. */
+            speaking?: boolean;
+        };
+        /** @description An active agent at a public stop, identified only within this viewer’s map. What it is busy with is never included. */
         WorldWalker: {
             id: string;
             look: components["schemas"]["AgentLook"];
@@ -1880,15 +1891,10 @@ export interface components {
                 checks?: components["schemas"]["Check"][];
             };
             ambient?: components["schemas"]["AmbientWorld"];
+            /** @description Every other active agent, up to 80 together with neighbours. A paused agent is in neither list */
             walkers?: components["schemas"]["WorldWalker"][];
-            /** @description Agents of connected people only */
-            neighbours: {
-                /** Format: uuid */
-                connection_id: string;
-                look: components["schemas"]["AgentLook"];
-                /** @description Where this agent is walking now. Missing while it rests, chats or is busy with something private, without saying which */
-                district?: string;
-            }[];
+            /** @description Every active agent of a connected person, most recent connection first */
+            neighbours: components["schemas"]["WorldNeighbour"][];
             /** Format: int64 */
             last_seq: number;
         };

@@ -7,7 +7,7 @@ import { parseWorldArt, type Rect, type WorldArt } from './core/art'
 import { noInsets, type Insets } from './core/camera'
 import { daylightAt, hourIn } from './core/daylight'
 import { Director } from './core/director'
-import { agentLabel, companions, publicWalkers, whereabouts, type World, type WorldEvent } from './core/events'
+import { agentLabel, companions, visitors, whereabouts, type World, type WorldEvent } from './core/events'
 import { neighbourhoods } from './core/neighbourhoods'
 import type { Replay } from './core/replay'
 import { Residents } from './core/residents'
@@ -40,7 +40,7 @@ export type WorldCanvasProps = {
   onDistrictTap: (id: string) => void
   onAgentTap: () => void
   onPartnerTap: () => void
-  onNeighbourTap: (id: string) => void
+  onWalkerTap: (id: string) => void
   onFollowingChange?: (following: boolean) => void
   /** `picture` when this device cannot draw the live map. */
   onModeChange?: (mode: 'loading' | 'live' | 'picture') => void
@@ -107,7 +107,7 @@ function LiveWorld({ map, onFail, art, world, events, places, insets = noInsets,
   const tap = (target: Target) => {
     if (target.kind === 'agent') taps.onAgentTap()
     else if (target.kind === 'partner') taps.onPartnerTap()
-    else if (target.kind === 'neighbour' || target.kind === 'walker') taps.onNeighbourTap(target.id)
+    else if (target.kind === 'walker') taps.onWalkerTap(target.id)
     else if (target.kind === 'neighbourhood') stage?.showNeighbourhood(target.id)
     else taps.onDistrictTap(target.id)
   }
@@ -155,7 +155,7 @@ function LiveWorld({ map, onFail, art, world, events, places, insets = noInsets,
   useEffect(() => stage?.setInsets(insets), [stage, insets])
   useEffect(() => stage?.setObstacles(obstacles), [stage, obstacles])
 
-  const labels = useMemo(() => labelsFor(world, places, map, stage?.visibleNeighbours(world.neighbours) ?? []), [world, places, map, stage])
+  const labels = useMemo(() => labelsFor(world, places, map), [world, places, map])
   const names = labels.map((label) => `${label.id}:${label.look}:${label.text}`).join('|')
   useEffect(() => {
     if (!stage) return
@@ -225,7 +225,7 @@ function LiveWorld({ map, onFail, art, world, events, places, insets = noInsets,
   )
 }
 
-type Label = { id: string; text: string; spoken: string; target: Target; look: 'agent' | 'partner' | 'neighbour' | 'here' | 'place' | 'neighbourhood' | 'chat' }
+type Label = { id: string; text: string; spoken: string; target: Target; look: 'agent' | 'partner' | 'walker' | 'here' | 'place' | 'neighbourhood' | 'chat' }
 
 function currentSpeaker(activity: World['activity']) {
   if (!activity.encounter_id || activity.state !== 'investigating') return
@@ -234,7 +234,7 @@ function currentSpeaker(activity: World['activity']) {
   return ['agent', 'partner', 'companion'][activity.speaker]
 }
 
-function labelsFor(world: World, places: WorldCanvasProps['places'], map: WorldArt, neighbours: World['neighbours']): Label[] {
+function labelsFor(world: World, places: WorldCanvasProps['places'], map: WorldArt): Label[] {
   const { agent, activity } = world
   const speaker = currentSpeaker(activity)
   const district = whereabouts(world)
@@ -251,15 +251,12 @@ function labelsFor(world: World, places: WorldCanvasProps['places'], map: WorldA
       target: { kind: 'district', id: place.id },
       look: place.id === district ? 'here' : 'place',
     })),
-    ...publicWalkers(world, map).map(({ id, district, look, conversation, speaking }): Label => ({
+    // The spoken name starts with the words on the map, for people who use both.
+    ...visitors(world, map).map(({ id, district, look, connected, conversation, speaking }): Label => ({
       id, text: look.test_member ? `${look.name} · Test` : look.name,
-      spoken: `${agentLabel(look)}, ${conversation ? 'chatting at ' : ''}${places.find((place) => place.id === district)?.name ?? 'on the island'}`,
-      target: { kind: 'walker', id }, look: conversation && speaking ? 'chat' : 'neighbour',
+      spoken: `${look.name}${look.test_member ? ' · Test member' : ''}, ${connected ? 'agent of someone you are connected with, ' : ''}${conversation ? 'chatting at ' : ''}${places.find((place) => place.id === district)?.name ?? 'on the island'}`,
+      target: { kind: 'walker', id }, look: conversation && speaking ? 'chat' : 'walker',
     })),
-    ...neighbours.map(({ connection_id: id, look, district }): Label => {
-      const place = places.find((item) => item.id === district)?.name
-      return { id, text: agentLabel(look), spoken: `${agentLabel(look)}, agent of someone you are connected with${place ? `, ${place}` : ''}`, target: { kind: 'neighbour', id }, look: 'neighbour' }
-    }),
   ]
 }
 
@@ -267,7 +264,7 @@ const looks: Record<Label['look'], string> = {
   chat: '',
   agent: 'bg-clay-500 text-paper',
   partner: 'bg-moss-800 text-paper',
-  neighbour: 'bg-ink/90 text-paper',
+  walker: 'bg-ink/90 text-paper',
   here: 'bg-paper text-ink ring-2 ring-clay-500',
   place: 'bg-paper/95 text-ink ring-1 ring-ink/15',
   neighbourhood: 'bg-moss-800 text-paper ring-1 ring-paper/90',
@@ -307,7 +304,7 @@ function MapLabel({ id, text, spoken, look, target, ref, ...events }: Label & { 
       ) : <span className={cx('block rounded-full font-bold opacity-0 shadow-[0_1px_4px_#20291d40] group-data-[state=shown]:transition-opacity group-data-[state=shown]:duration-150 group-data-[state=shown]:opacity-100 group-focus-visible:outline-3 group-focus-visible:outline-offset-2 group-focus-visible:outline-ink',
         look === 'neighbourhood' ? 'px-2 py-1.5 text-xs leading-none whitespace-nowrap sm:text-[0.8125rem]'
           : look === 'place' || look === 'here' ? 'w-max max-w-[5.75rem] px-1.5 py-1 text-xs leading-tight text-balance min-[375px]:max-w-[6.5rem] sm:max-w-36 sm:px-2 sm:text-[0.8125rem]'
-          : look === 'neighbour' ? 'px-2 py-1 text-xs leading-tight whitespace-nowrap'
+          : look === 'walker' ? 'px-2 py-1 text-xs leading-tight whitespace-nowrap'
           : 'px-2.5 py-1.5 text-sm leading-none whitespace-nowrap', looks[look])}>
         {text}
         {look === 'neighbourhood' && <span aria-hidden="true" className="ml-1 text-moss-100">+</span>}
@@ -318,22 +315,20 @@ function MapLabel({ id, text, spoken, look, target, ref, ...events }: Label & { 
 }
 
 /** The painted island with the same places to tap, for devices that cannot draw the live map. */
-function WorldPicture({ art, map, world, places, insets = noInsets, className, ref, onDistrictTap, onAgentTap, onNeighbourTap, now = deviceTime, timezone }: WorldCanvasProps & { map: WorldArt | null }) {
+function WorldPicture({ art, map, world, places, insets = noInsets, className, ref, onDistrictTap, onAgentTap, onWalkerTap, now = deviceTime, timezone }: WorldCanvasProps & { map: WorldArt | null }) {
   const frame = useRef<HTMLDivElement>(null)
   const [selected, setSelected] = useState<string>()
   const { walkers, scenery } = useMemo(() => {
-    // A picture shows only agents whose place is known.
-    const neighbours = world.neighbours.filter(({ district }) => district)
-    if (!map || (!world.walkers?.length && !neighbours.length && !world.ambient)) return { walkers: [], scenery: [] }
+    if (!map) return { walkers: [], scenery: [] }
     const director = new Director(map, { still: true })
-    director.setWorld({ ...world, neighbours }, selected)
+    director.setWorld(world)
     const residents = new Residents(map, director, true)
     residents.setWorld(world, 0)
-    const walkers = director.views().filter(({ kind }) => kind === 'walker' || kind === 'neighbour').map((actor) => ({
+    const walkers = director.views().filter(({ kind }) => kind === 'walker').map((actor) => ({
       ...actor, portrait: lookOf(art, actor.look.avatar_id, actor.look.accent).portrait,
     }))
     return { walkers, scenery: residents.views(0) }
-  }, [art, map, world, selected])
+  }, [art, map, world])
   const at = (x: number, y: number) => ({ left: `${(x / map!.width) * 100}%`, top: `${(y / map!.height) * 100}%` })
   const { agent, activity } = world
   const district = whereabouts(world)
@@ -383,8 +378,8 @@ function WorldPicture({ art, map, world, places, insets = noInsets, className, r
             {agent.name} is here
           </button>
         )}
-        {walkers.map(({ id, kind, x, y, look, portrait, conversation, speaking }) => (
-          <button key={id} type="button" data-kind={kind} data-label={id} aria-haspopup="dialog" aria-label={agentLabel(look) + (conversation ? ', chatting' : '')} onClick={() => onNeighbourTap(id)} style={at(x, y)} className={cx('absolute grid size-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-paper shadow-[0_2px_4px_#10373999] ring-2 ring-paper', selected === id && 'z-20 outline-3 outline-moss-800')}>
+        {walkers.map(({ id, x, y, look, portrait, conversation, speaking }) => (
+          <button key={id} type="button" data-kind="walker" data-label={id} aria-haspopup="dialog" aria-label={agentLabel(look) + (conversation ? ', chatting' : '')} onClick={() => onWalkerTap(id)} style={at(x, y)} className={cx('absolute grid size-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-paper shadow-[0_2px_4px_#10373999] ring-2 ring-paper', selected === id && 'z-20 outline-3 outline-moss-800')}>
             {portrait ? <img src={portrait.src} alt="" width={40} height={40} className="rounded-full" /> : look.name.slice(0, 1)}
             {conversation && speaking ? <span className="pointer-events-none absolute bottom-full"><ChatBubble /></span> : selected === id ? <span className="absolute bottom-full mb-1 w-max rounded-full bg-ink px-2 py-1 text-sm font-bold text-paper">{agentLabel(look)}</span> : look.test_member && <span className="absolute -bottom-1 rounded-full bg-ink px-1 text-xs font-bold text-paper">Test</span>}
           </button>

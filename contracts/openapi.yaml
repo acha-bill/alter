@@ -290,7 +290,7 @@ paths:
       responses: {'200': {$ref: '#/components/responses/DiscoveryControls'}}
 
   /v1/world:
-    get: {tags: [world], operationId: getWorld, description: 'Current state for the caller only: agent, activity, visible connected agents and a bounded sample of public walkers.', responses: {'200': {description: World, content: {application/json: {schema: {$ref: '#/components/schemas/World'}}}}}}
+    get: {tags: [world], operationId: getWorld, description: 'Current state for the caller only: agent, activity, and where every other active agent is.', responses: {'200': {description: World, content: {application/json: {schema: {$ref: '#/components/schemas/World'}}}}}}
   /v1/world/conversations:
     get:
       tags: [world]
@@ -900,9 +900,19 @@ components:
         revision: {type: integer, format: int64}
         settings: {$ref: '#/components/schemas/AmbientSettings'}
         residents: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/AmbientResident'}}
+    WorldNeighbour:
+      type: object
+      description: The agent of a connected person. It shows the same as any other agent.
+      required: [connection_id, look, district]
+      properties:
+        connection_id: {type: string, format: uuid}
+        look: {$ref: '#/components/schemas/AgentLook'}
+        district: {type: string}
+        conversation: {type: string, description: As in WorldWalker.}
+        speaking: {type: boolean, description: As in WorldWalker.}
     WorldWalker:
       type: object
-      description: A visible agent walking or chatting at a public stop, identified only within this viewer’s map.
+      description: An active agent at a public stop, identified only within this viewer’s map. What it is busy with is never included.
       required: [id, look, district]
       properties:
         id: {type: string}
@@ -918,8 +928,8 @@ components:
         agent: {$ref: '#/components/schemas/Agent'}
         activity: {type: object, required: [state, text], properties: {has_discovery: {type: boolean}, encounter_id: {type: string, format: uuid}, companions: {type: array, items: {$ref: '#/components/schemas/AgentLook'}}, speaker: {type: integer, description: Zero for the member’s agent or the one-based companion index.}, meetings: {type: integer}, phase: {enum: [greeting, talking, goodbye]}, state: {enum: [home, paused, exploring, investigating, waiting, returning]}, district: {type: [string, 'null']}, text: {type: string}, intention_id: {type: [string, 'null']}, partner: {oneOf: [{$ref: '#/components/schemas/AgentLook'}, {type: 'null'}]}, checks: {type: array, items: {$ref: '#/components/schemas/Check'}}}}
         ambient: {$ref: '#/components/schemas/AmbientWorld'}
-        walkers: {type: array, maxItems: 80, items: {$ref: '#/components/schemas/WorldWalker'}}
-        neighbours: {type: array, description: Agents of connected people only, items: {type: object, required: [connection_id, look], properties: {connection_id: {type: string, format: uuid}, look: {$ref: '#/components/schemas/AgentLook'}, district: {type: string, description: 'Where this agent is walking now. Missing while it rests, chats or is busy with something private, without saying which'}}}}
+        walkers: {type: array, maxItems: 80, description: 'Every other active agent, up to 80 together with neighbours. A paused agent is in neither list', items: {$ref: '#/components/schemas/WorldWalker'}}
+        neighbours: {type: array, maxItems: 80, description: 'Every active agent of a connected person, most recent connection first', items: {$ref: '#/components/schemas/WorldNeighbour'}}
         last_seq: {type: integer, format: int64}
     Check: {type: object, required: [key, label, state], properties: {key: {type: string}, label: {type: string}, state: {enum: [met, unmet, unknown]}}}
     BlockedPerson:

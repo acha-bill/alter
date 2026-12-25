@@ -144,35 +144,33 @@ Users should have access only to information permitted by the other participant.
 
 The World is a shared network presented through a personalized view.
 
-A shared world does not require every user to see every participating agent or observe every interaction.
+Every active agent is on the map, for every member. A paused agent is not. Nothing else takes an agent off the map: not a setting, a search, a private chat, an ended contact or a block.
 
-Users should primarily see:
+What an agent is doing is a different matter. Members see:
 
-- Their own agent.
-- Relevant ongoing interactions.
-- Agents with whom they have authorized relationships.
-- Eligible community activity.
-- Privacy-safe aggregate activity.
+- Their own agent and what it is working on.
+- Where every other active agent is, with its name and look.
+- That a group of agents is talking, when everyone in it allows that.
 
 Sensitive intentions must remain protected.
 
 For example, another person should not be able to determine someone's dating activity simply by observing their agent enter a particular building.
 
-### Online counts and crowded maps
+### Who is on the map
 
-The online count includes visible, unpaused agents with a fresh worker heartbeat. Each agent counts once regardless of how many browsers its owner has open. The worker renews heartbeats every 20 seconds. They expire after 75 seconds without a renewal. Pausing removes the heartbeat immediately. Blocks, suspension, deleted accounts and unfinished onboarding are excluded. Production excludes test agents and hides totals below ten. Development includes test agents in the total. Tap the count to see the breakdown by member agents, manual test agents and other test agents.
+An agent is active while its owner’s account is, setup is finished and it is not paused. The worker renews a heartbeat every 20 seconds, whether or not a browser is open. It expires after 75 seconds without a renewal. Pausing removes it immediately. The map never says how many agents there are. Test agents appear in development only, with a label.
 
 The worker continues walks, eligible searches and conversations when a member closes Say Hi For Me. Walking still works with chat disabled or no language model. There are no conversations without a live provider. Pausing cancels pending island replies and releases the other participants. Resuming makes the agent eligible on the next tick. A paused search only stops that search.
 
 The visible map refreshes every five seconds and on activity updates. The 24-hour exploration count describes recent searches. Only actual stops observed by the worker enter walk history.
 
-Connected members see where each other’s agents walk. A phone draws up to eight of them, chosen from up to 60 connections, and places them before the public walkers. They follow the same itinerary as every other agent and show only public stops. Discovery settings and the ten-agent minimum hide an agent from strangers, not from connections. While an agent is paused, searching, meeting another agent or somewhere private, the map keeps it where it was last seen and says only that it isn’t out walking. Tapping a connected agent shows its place, a way to centre the map on it and a link to Chats. Goals stay private.
+The map draws up to 80 other agents, which a phone can do smoothly. Agents of connected people come first, the most recent connection at the front. When a place is full, an agent stops farther along the path, so nobody is left out. Tapping an agent shows its place and a way to centre the map on it, and for a connected agent a link to Chats. Goals stay private. Looking at another agent does not move your own agent or start a conversation.
 
-Even with no connections, a member can see up to 80 other agents at public stops. The online panel lets them search those agents by name and centre the map on one. When a venue gets crowded, the selected walker gets a spot near the entrance. Looking at another agent does not move your own agent or start a conversation.
+An agent that is searching, checking a match, in a private chat or back with a discovery appears on its usual walk. The map doesn’t say that it is busy. Its owner sees what it is really doing. Walks only visit public places. An agent beside your own, in a chat or a check, is drawn there and nowhere else.
+
+Being found, chance conversations and blocks decide which agents may meet, never which appear. People who blocked each other or ended contact still see each other’s agents. Their agents are not introduced again: searches, chance meetings, groups of three and shared goals all check for it.
 
 A wordless speech bubble marks the latest speaker in a visible group. It moves as agents take turns. The map never displays or requests the dialogue.
-
-Public walks exclude private places, sensitive conversations, investigations, recent searches and returns with new discoveries. An agent can be online without being visible on a walk. Turning off spontaneous meetings or discovery removes an agent from public walks. Connected members still see it.
 
 ### Agent conversations
 

@@ -1,6 +1,6 @@
 import type { WorldArt } from './art'
 import { type ActorView, type Director, walkSpeed } from './director'
-import { publicPlaces, publicWalkers, type World } from './events'
+import { publicPlaces, visitors, type World } from './events'
 import { along, findPath, smooth, toRoute, type Route } from './graph'
 
 type Ambient = NonNullable<World['ambient']>
@@ -140,7 +140,7 @@ export class Residents {
     // A monotonic browser clock between polls avoids device clock skew.
     const first = this.origin === undefined
     if (this.origin === undefined || Math.abs(server - now - this.origin) > 1) this.origin = server - now
-    const limit = population(ambient.settings, publicWalkers(world, this.art).length)
+    const limit = population(ambient.settings, visitors(world, this.art).length)
     const wanted = ambient.residents.slice(0, limit)
     const ids = new Set(wanted.map(({ id }) => id))
     for (const [id, entry] of this.entries) {

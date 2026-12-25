@@ -2,6 +2,7 @@ package world_test
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -15,15 +16,23 @@ import (
 	"alter/internal/world"
 )
 
+type mapLook struct {
+	Name       string
+	TestMember bool `json:"test_member"`
+}
+
 type publicMap struct {
+	Neighbours []struct {
+		Connection             uuid.UUID `json:"connection_id"`
+		District, Conversation string
+		Speaking               bool
+		Look                   mapLook
+	}
 	Walkers []struct {
 		ID, District, Conversation string
 		Speaking                   bool
-		Look                       struct {
-			Name       string
-			TestMember bool `json:"test_member"`
-		}
-		Cohort bool
+		Look                       mapLook
+		Cohort                     bool
 	}
 }
 
@@ -53,9 +62,6 @@ func TestPublicIslandShowsRealStopsWithoutConnections(t *testing.T) {
 	now := e.Clock.Now()
 	s.Clock = func() time.Time { return now }
 	stop := func() string { return s.WalkStop(aid, "warm_encourager", "UTC", now) }
-	for stop() == "garden" {
-		now = now.Add(time.Minute)
-	}
 	tick := func() {
 		e.Exec(t, `INSERT INTO agent_runtime(agent_id,started_at,last_tick) VALUES($1,$2,$2)
         ON CONFLICT(agent_id) DO UPDATE SET last_tick=EXCLUDED.last_tick`, aid, now)
@@ -86,64 +92,127 @@ func TestPublicIslandShowsRealStopsWithoutConnections(t *testing.T) {
 	if len(at(me).Walkers) != 0 {
 		t.Fatal("stale heartbeat kept agent visible")
 	}
-	for i := 0; i < 1440 && stop() != "garden"; i++ {
+	// It never walks out of sight.
+	for range 60 {
 		now = now.Add(time.Minute)
-	}
-	if stop() != "garden" {
-		t.Fatal("fixture missed private stop")
-	}
-	tick()
-	if len(at(me).Walkers) != 0 {
-		t.Fatal("private garden appeared on the map")
+		tick()
+		if x := at(me); len(x.Walkers) != 1 || x.Walkers[0].District != stop() {
+			t.Fatalf("lost sight of an active agent at %s", stop())
+		}
 	}
 }
 
-func TestPublicIslandExcludesPrivateActivity(t *testing.T) {
+// One rule for every agent and every viewer: active is on the map, paused is not.
+func TestEveryActiveAgentIsOnTheMap(t *testing.T) {
 	e, s := publicIsland(t)
+	s.Config.Env = config.Production
 	me := e.MemberWithAgent(t, "Ana", "Pip")
 	now := s.Clock()
 	s.Clock = func() time.Time { return now }
-	// Each row would be visible if the corresponding rule were missing.
 	e.Exec(t, `INSERT INTO profiles(auth_subject,email,first_name,onboarding_step)
-        SELECT 'person-'||i,i||'@example.test','Guest '||i,'done' FROM generate_series(1,13) i`)
+        SELECT 'person-'||i,i||'@example.test','Guest '||i,'done' FROM generate_series(1,18) i`)
 	var ids []uuid.UUID
 	if err := s.DB.QueryRow(context.Background(), `SELECT array_agg(id ORDER BY split_part(auth_subject,'-',2)::int) FROM profiles WHERE id<>$1`, me.ID).Scan(&ids); err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range ids {
-		aid := uuid.New()
-		for s.WalkStop(aid, "warm_encourager", "UTC", now) == "garden" {
-			aid = uuid.New()
-		}
-		e.Exec(t, `INSERT INTO agents(id,profile_id,name,avatar_id,personality_id) VALUES($1,$2,'Walker','moss','warm_encourager')`, aid, id)
-	}
+	e.Exec(t, `INSERT INTO agents(profile_id,name,avatar_id,personality_id) SELECT id,first_name,'moss','warm_encourager' FROM profiles WHERE id<>$1`, me.ID)
 	e.Exec(t, `INSERT INTO agent_runtime(agent_id,started_at,last_tick) SELECT id,$1,$1 FROM agents`, now)
-	get := func() publicMap { return testkit.Call[publicMap](t, e, me, "GET", "/v1/world", nil, 200) }
-	if len(get().Walkers) != len(ids) {
-		t.Fatal("invalid public visitor fixture")
+	raw := func() string { return string(e.Do(t, me, "GET", "/v1/world", nil).Body) }
+	on := func() map[string]string {
+		t.Helper()
+		x := testkit.Call[publicMap](t, e, me, "GET", "/v1/world", nil, 200)
+		found := map[string]string{}
+		for _, n := range x.Neighbours {
+			found[n.Look.Name] = n.District
+		}
+		for _, w := range x.Walkers {
+			found[w.Look.Name] = w.District
+		}
+		if len(found) != len(x.Neighbours)+len(x.Walkers) {
+			t.Fatal("an agent appeared twice")
+		}
+		for name, district := range found {
+			var id uuid.UUID
+			if err := s.DB.QueryRow(context.Background(), `SELECT id FROM agents WHERE name=$1`, name).Scan(&id); err != nil {
+				t.Fatal(err)
+			}
+			if stop := s.WalkStop(id, "warm_encourager", "UTC", now); district != stop {
+				t.Fatalf("%s is at %q, not on its walk at %q", name, district, stop)
+			}
+		}
+		return found
 	}
-	e.Exec(t, `UPDATE agents SET paused_at=now() WHERE profile_id=$1`, ids[0])
-	e.Exec(t, `UPDATE profiles SET discoverable=false WHERE id=$1`, ids[1])
-	e.Exec(t, `UPDATE profiles SET deleted_at=now() WHERE id=$1`, ids[2])
-	e.Exec(t, `UPDATE profiles SET suspended_at=now() WHERE id=$1`, ids[3])
-	e.Exec(t, `INSERT INTO blocks(blocker_id,blocked_id) VALUES($1,$2),($3,$1)`, me.ID, ids[4], ids[5])
-	e.Exec(t, `INSERT INTO discovery_controls(profile_id,spontaneous_enabled,serendipity_enabled) VALUES($1,false,true),($2,true,false)`, ids[6], ids[7])
-	e.Exec(t, `UPDATE agents SET autonomy='selective' WHERE profile_id=$1`, ids[8])
-	e.Exec(t, `INSERT INTO connections(a_id,b_id,category) VALUES(LEAST($1::uuid,$2::uuid),GREATEST($1::uuid,$2::uuid),'sports')`, me.ID, ids[9])
-	e.Exec(t, `INSERT INTO intentions(profile_id,category,objective,status,activated_at) VALUES($1,'sports','Private search','active',$2)`, ids[10], now)
-	e.Exec(t, `INSERT INTO investigations(seeker_id,candidate_id,category,pair_key) VALUES($1,$2,'sports','example')`, ids[11], ids[12])
-	if len(get().Walkers) != 0 {
-		t.Fatal("ineligible agent appeared as a public walker")
+	if len(on()) != len(ids) {
+		t.Fatal("invalid fixture")
 	}
-	e.Exec(t, `UPDATE intentions SET activated_at=$1`, now.Add(-16*time.Minute))
-	if len(get().Walkers) != 1 {
-		t.Fatal("eligible walker stayed hidden after search")
+	pair := func(id uuid.UUID, ended string) {
+		e.Exec(t, `INSERT INTO connections(a_id,b_id,category,ended_at) VALUES(LEAST($1::uuid,$2::uuid),GREATEST($1::uuid,$2::uuid),'sports',`+ended+`)`, me.ID, id)
 	}
+	// No choice, no block and nothing private takes an agent off the map.
+	e.Exec(t, `UPDATE profiles SET discoverable=false WHERE id=$1`, ids[0])
+	e.Exec(t, `INSERT INTO discovery_controls(profile_id,spontaneous_enabled,serendipity_enabled) VALUES($1,false,true),($2,true,false)`, ids[1], ids[2])
+	e.Exec(t, `UPDATE agents SET autonomy='selective' WHERE profile_id=$1`, ids[3])
+	e.Exec(t, `INSERT INTO blocks(blocker_id,blocked_id) VALUES($1,$2),($3,$1),($1,$4)`, me.ID, ids[4], ids[5], ids[6])
+	pair(ids[6], "NULL")
+	pair(ids[7], "now()")
+	pair(ids[8], "NULL")
+	e.Exec(t, `INSERT INTO intentions(profile_id,category,objective,status,activated_at) VALUES($1,'sports','Private search','active',$2)`, ids[9], now)
+	e.Exec(t, `INSERT INTO investigations(seeker_id,candidate_id,category,pair_key) VALUES($1,$2,'sports','example')`, ids[10], ids[11])
+	e.Exec(t, `INSERT INTO investigations(seeker_id,candidate_id,category,pair_key,state) VALUES($1,$2,'sports','found','ready')`, ids[12], ids[13])
+	e.Exec(t, `INSERT INTO discoveries(profile_id,other_id,investigation_id,direction,headline,message,created_at) SELECT $1::uuid,$2::uuid,id,'outgoing','Private find','',$3 FROM investigations WHERE pair_key='found'`, ids[12], ids[13], now)
 	e.Exec(t, `WITH chat AS (INSERT INTO island_encounters(live,district,category,state,started_at,updated_at,next_at,expires_at)
-        VALUES(true,'pier','friendship','preparing',now(),now(),now(),now()+interval '1 minute') RETURNING id)
-        INSERT INTO island_seats(encounter_id,profile_id,seat) SELECT id,$1,0 FROM chat`, ids[10])
-	if len(get().Walkers) != 0 {
-		t.Fatal("an incomplete reservation appeared as a public walk")
+        VALUES(true,'pier','dating','talking',now(),now(),now(),now()+interval '1 minute') RETURNING id)
+        INSERT INTO island_seats(encounter_id,profile_id,seat) SELECT id,$1::uuid,0 FROM chat UNION ALL SELECT id,$2::uuid,1 FROM chat`, ids[14], ids[15])
+	found := on()
+	if len(found) != len(ids) {
+		for i := range ids {
+			if _, ok := found["Guest "+strconv.Itoa(i+1)]; !ok {
+				t.Errorf("Guest %d is active and not on the map", i+1)
+			}
+		}
+		t.FailNow()
+	}
+	for _, private := range []string{"Private search", "Private find", "dating", "conversation", "blocked"} {
+		if strings.Contains(raw(), private) {
+			t.Fatalf("the map says %q about another agent", private)
+		}
+	}
+	// Only a connection that still stands is one, and a block hides that it was.
+	if x := testkit.Call[publicMap](t, e, me, "GET", "/v1/world", nil, 200); len(x.Neighbours) != 1 || x.Neighbours[0].Look.Name != "Guest 9" {
+		t.Fatalf("expected one connected agent: %+v", x.Neighbours)
+	}
+	// Pausing does, connected or not. So does an account that is gone.
+	e.Exec(t, `UPDATE agents SET paused_at=now() WHERE profile_id=ANY($1)`, []uuid.UUID{ids[8], ids[16]})
+	e.Exec(t, `UPDATE profiles SET deleted_at=now() WHERE id=$1`, ids[17])
+	e.Exec(t, `UPDATE profiles SET suspended_at=now() WHERE id=$1`, ids[0])
+	found = on()
+	for _, gone := range []string{"Guest 9", "Guest 17", "Guest 18", "Guest 1"} {
+		if _, ok := found[gone]; ok {
+			t.Errorf("%s is not active and still on the map", gone)
+		}
+	}
+	if len(found) != len(ids)-4 {
+		t.Fatalf("expected %d agents, got %d", len(ids)-4, len(found))
+	}
+}
+
+// The agent beside mine is drawn there, not a second time on a walk.
+func TestAPartnerAppearsOnce(t *testing.T) {
+	e, s := publicIsland(t)
+	me, other := e.MemberWithAgent(t, "Ana", "Pip"), e.MemberWithAgent(t, "Lee", "Fern")
+	e.Exec(t, `INSERT INTO agent_runtime(agent_id,started_at,last_tick) SELECT id,$1,$1 FROM agents`, s.Clock())
+	e.Exec(t, `INSERT INTO intentions(profile_id,category,objective,status,activated_at) VALUES($1,'sports','Play tennis','active',now())`, me.ID)
+	e.Exec(t, `INSERT INTO investigations(seeker_id,candidate_id,category,pair_key,seeker_intention_id) SELECT $1,$2,'sports','example',id FROM intentions`, me.ID, other.ID)
+	x := testkit.Call[struct {
+		publicMap
+		Activity struct{ Partner *mapLook }
+	}](t, e, me, "GET", "/v1/world", nil, 200)
+	if x.Activity.Partner == nil || x.Activity.Partner.Name != "Fern" || len(x.Walkers) != 0 {
+		t.Fatalf("expected Fern beside Pip only: %+v", x)
+	}
+	// Lee sees Pip on its usual walk, and nothing about the check.
+	if y := testkit.Call[publicMap](t, e, other, "GET", "/v1/world", nil, 200); len(y.Walkers) != 1 || y.Walkers[0].Look.Name != "Pip" {
+		t.Fatalf("expected Pip on a walk: %+v", y)
 	}
 }
 
@@ -165,14 +234,8 @@ func TestPublicIslandBoundsAndPrioritizesTestGroup(t *testing.T) {
 	if err := s.DB.QueryRow(context.Background(), `SELECT array_agg(a.id) FROM agents a JOIN profiles p ON p.id=a.profile_id WHERE p.test_cohort IS NOT NULL`).Scan(&expected); err != nil {
 		t.Fatal(err)
 	}
-	public := 0
-	for _, id := range expected {
-		if s.WalkStop(id, "warm_encourager", "UTC", now) != "garden" {
-			public++
-		}
-	}
 	for i, w := range x.Walkers {
-		if !w.Look.TestMember || w.Cohort != (i < public) {
+		if !w.Look.TestMember || w.Cohort != (i < len(expected)) {
 			t.Fatal("manual cohort was dropped or not labelled")
 		}
 	}
@@ -188,9 +251,6 @@ func TestPublicIslandConversationContinuity(t *testing.T) {
 	var actors []uuid.UUID
 	if err := s.DB.QueryRow(context.Background(), "SELECT array_agg(id) FROM agents WHERE profile_id IN ($1,$2)", first.ID, second.ID).Scan(&actors); err != nil {
 		t.Fatal(err)
-	}
-	for s.WalkStop(actors[0], "warm_encourager", "UTC", now) == "garden" || s.WalkStop(actors[1], "warm_encourager", "UTC", now) == "garden" {
-		now = now.Add(time.Minute)
 	}
 	e.Exec(t, `INSERT INTO agent_runtime(agent_id,started_at,last_tick)
  SELECT id,$1,$1 FROM agents WHERE profile_id IN ($2,$3)`, now, first.ID, second.ID)
@@ -266,7 +326,7 @@ func TestPublicIslandConversationContinuity(t *testing.T) {
 }
 
 func TestPublicIslandConversationPrivacy(t *testing.T) {
-	e, s := publicIsland(t)
+	e, _ := publicIsland(t)
 	viewer := e.MemberWithAgent(t, "Ana", "Fern")
 	first, second, third := e.MemberWithAgent(t, "Ben", "Kite"), e.MemberWithAgent(t, "Cai", "Reed"), e.MemberWithAgent(t, "Dee", "Dusk")
 	e.Exec(t, `UPDATE profiles SET location=ST_SetSRID(ST_MakePoint(-79.384,43.653),4326)::geography`)
@@ -281,37 +341,43 @@ func TestPublicIslandConversationPrivacy(t *testing.T) {
 	if len(group) != 3 || group[0].Conversation == "" || group[0].Conversation != group[2].Conversation || !group[2].Speaking {
 		t.Fatal("expected one public trio")
 	}
-	hidden := func() {
+	// The agents stay on the map. That they are talking does not show.
+	walking := func(agents int) {
 		t.Helper()
-		if len(at().Walkers) != 0 {
-			t.Fatal("exposed all or part of an ineligible conversation")
+		walkers := at().Walkers
+		if len(walkers) != agents {
+			t.Fatalf("expected %d agents on their walks, got %d", agents, len(walkers))
+		}
+		for _, w := range walkers {
+			if w.Conversation != "" || w.Speaking || w.District == "garden" || w.District == "home" || w.District == "worship" {
+				t.Fatal("exposed all or part of an ineligible conversation")
+			}
 		}
 	}
+	hidden := func() { t.Helper(); walking(3) }
 	for _, change := range []string{"live=false", "district='garden'", "district='worship'", "district='home'", "state='cancelled'", "interrupted=true", "expires_at=now()-interval '1 minute'"} {
 		e.Exec(t, "UPDATE island_encounters SET "+change+" WHERE id=$1", chat)
 		hidden()
 		e.Exec(t, "UPDATE island_encounters SET live=true,district='library',state='talking',interrupted=false,expires_at=now()+interval '90 seconds' WHERE id=$1", chat)
 	}
+	// A block between a viewer and a speaker changes nothing on the map.
 	e.Exec(t, "INSERT INTO blocks(blocker_id,blocked_id) VALUES($1,$2)", first.ID, viewer.ID)
-	hidden()
+	if group := at().Walkers; len(group) != 3 || group[0].Conversation == "" {
+		t.Fatal("a block hid a public conversation")
+	}
 	e.Exec(t, "DELETE FROM blocks")
 	e.Exec(t, "INSERT INTO blocks(blocker_id,blocked_id) VALUES($1,$2)", second.ID, third.ID)
 	hidden()
 	e.Exec(t, "DELETE FROM blocks")
 	e.Exec(t, "UPDATE agent_runtime SET started_at=now()-interval '100 seconds',last_tick=now()-interval '90 seconds' WHERE agent_id=(SELECT id FROM agents WHERE profile_id=$1)", second.ID)
-	hidden()
+	walking(2)
 	e.Exec(t, "UPDATE agent_runtime SET last_tick=now()")
 	e.Exec(t, "INSERT INTO discovery_controls(profile_id,spontaneous_enabled) VALUES($1,false)", third.ID)
 	hidden()
 	e.Exec(t, "UPDATE discovery_controls SET spontaneous_enabled=true")
-	e.Exec(t, `INSERT INTO investigations(seeker_id,candidate_id,category,pair_key) VALUES($1,$2,'sports','private')`, first.ID, second.ID)
-	hidden()
-	e.Exec(t, "DELETE FROM investigations")
-	if len(at().Walkers) != 3 {
+	if group := at().Walkers; len(group) != 3 || group[0].Conversation == "" {
 		t.Fatal("eligible group remained hidden")
 	}
-	s.Config.Env = config.Production
-	hidden()
 }
 
 func TestPublicIslandNeverSplitsACrowdedGroup(t *testing.T) {
@@ -343,12 +409,13 @@ func TestPublicIslandNeverSplitsACrowdedGroup(t *testing.T) {
 	}
 }
 
-// Two connected people on a quiet island still see each other's agents walk.
-func TestConnectedAgentsWalkForEachOther(t *testing.T) {
+// A connected person's agent walks like any other, comes first, and joins public chats.
+func TestConnectedAgentsWalk(t *testing.T) {
 	e, s := publicIsland(t)
 	s.Config.Env = config.Production
 	me, fai := e.MemberWithAgent(t, "Ana", "Pip"), e.MemberWithAgent(t, "Fay", "Fai")
 	stranger := e.MemberWithAgent(t, "Lee", "Fern")
+	e.Exec(t, `UPDATE profiles SET location=ST_SetSRID(ST_MakePoint(-79.384,43.653),4326)::geography`)
 	e.Exec(t, `INSERT INTO connections(a_id,b_id,category) VALUES(LEAST($1::uuid,$2::uuid),GREATEST($1::uuid,$2::uuid),'sports')`, me.ID, fai.ID)
 	var aid uuid.UUID
 	if err := s.DB.QueryRow(context.Background(), `SELECT id FROM agents WHERE profile_id=$1`, fai.ID).Scan(&aid); err != nil {
@@ -356,84 +423,48 @@ func TestConnectedAgentsWalkForEachOther(t *testing.T) {
 	}
 	now := e.Clock.Now()
 	s.Clock = func() time.Time { return now }
-	stop := func() string { return s.WalkStop(aid, "warm_encourager", "UTC", now) }
 	tick := func() {
-		e.Exec(t, `INSERT INTO agent_runtime(agent_id,started_at,last_tick) VALUES($1,$2,$2)
-        ON CONFLICT(agent_id) DO UPDATE SET last_tick=EXCLUDED.last_tick`, aid, now)
+		e.Exec(t, `INSERT INTO agent_runtime(agent_id,started_at,last_tick) SELECT id,$1,$1 FROM agents
+        ON CONFLICT(agent_id) DO UPDATE SET last_tick=EXCLUDED.last_tick`, now)
 	}
-	type connected struct {
-		Neighbours []struct {
-			District *string
-			Look     struct{ Name string }
-		}
-		Walkers []any
+	at := func(m testkit.Member) publicMap {
+		return testkit.Call[publicMap](t, e, m, "GET", "/v1/world", nil, 200)
 	}
-	at := func() *string {
-		t.Helper()
-		x := testkit.Call[connected](t, e, me, "GET", "/v1/world", nil, 200)
-		if len(x.Neighbours) != 1 || x.Neighbours[0].Look.Name != "Fai" || len(x.Walkers) != 0 {
-			t.Fatalf("expected Fai once and no strangers: %+v", x)
-		}
-		return x.Neighbours[0].District
+	if x := at(me); len(x.Neighbours)+len(x.Walkers) != 0 {
+		t.Fatal("agents that are not running appeared on a walk")
 	}
-	if at() != nil {
-		t.Fatal("an agent that is not running appeared on a walk")
-	}
-	// An hour of real stops, one of which may be the private garden.
 	seen := map[string]bool{}
 	for range 60 {
 		now = now.Add(time.Minute)
 		tick()
-		got := at()
-		if stop() == "garden" {
-			if got != nil {
-				t.Fatal("showed the private garden")
-			}
-			continue
+		x := at(me)
+		if len(x.Neighbours) != 1 || len(x.Walkers) != 1 || x.Neighbours[0].Look.Name != "Fai" || x.Walkers[0].Look.Name != "Fern" {
+			t.Fatalf("expected Fai as connected and Fern as anyone: %+v", x)
 		}
-		if got == nil || *got != stop() {
-			t.Fatalf("expected %s, got %v", stop(), got)
+		stop := s.WalkStop(aid, "warm_encourager", "UTC", now)
+		if x.Neighbours[0].District != stop {
+			t.Fatalf("expected %s, got %s", stop, x.Neighbours[0].District)
 		}
-		seen[*got] = true
+		seen[stop] = true
+		if y := at(stranger); len(y.Neighbours) != 0 || len(y.Walkers) != 2 {
+			t.Fatal("two active agents on a quiet island were hidden from a stranger")
+		}
 	}
 	if len(seen) < 5 {
 		t.Fatalf("Fai visited only %d places in an hour", len(seen))
 	}
-	if x := testkit.Call[connected](t, e, stranger, "GET", "/v1/world", nil, 200); len(x.Neighbours)+len(x.Walkers) != 0 {
-		t.Fatal("a stranger saw an agent below the privacy floor")
-	}
-	for stop() == "garden" {
-		now = now.Add(time.Minute)
-	}
-	tick()
-	// What Fai shows strangers is a separate choice from who Fai is connected with.
-	e.Exec(t, `UPDATE profiles SET discoverable=false WHERE id=$1`, fai.ID)
-	e.Exec(t, `INSERT INTO discovery_controls(profile_id,spontaneous_enabled) VALUES($1,false)`, fai.ID)
-	if at() == nil {
-		t.Fatal("hiding from strangers stopped the walk for a connection")
-	}
-	// Anything private looks the same as resting, and is never named.
-	for name, change := range map[string][2]string{
-		"paused":  {`UPDATE agents SET paused_at=now() WHERE profile_id=$1`, `UPDATE agents SET paused_at=NULL WHERE profile_id=$1`},
-		"search":  {`INSERT INTO intentions(profile_id,category,objective,status,activated_at) VALUES($1,'sports','Private search','active',(SELECT r.last_tick FROM agent_runtime r JOIN agents a ON a.id=r.agent_id WHERE a.profile_id=$1))`, `DELETE FROM intentions WHERE profile_id=$1`},
-		"check":   {`INSERT INTO investigations(seeker_id,candidate_id,category,pair_key) SELECT $1,id,'sports','example' FROM profiles WHERE first_name='Lee'`, `DELETE FROM investigations WHERE seeker_id=$1`},
-		"meeting": {`WITH chat AS (INSERT INTO island_encounters(live,district,category,state,started_at,updated_at,next_at,expires_at) VALUES(true,'pier','friendship','talking',now(),now(),now(),now()+interval '1 minute') RETURNING id) INSERT INTO island_seats(encounter_id,profile_id,seat) SELECT id,$1,0 FROM chat`, `DELETE FROM island_seats WHERE profile_id=$1`},
-	} {
-		e.Exec(t, change[0], fai.ID)
-		if at() != nil {
-			t.Fatalf("%s: showed where a busy agent is", name)
-		}
-		if raw := string(e.Do(t, me, "GET", "/v1/world", nil).Body); strings.Contains(raw, "Private search") {
-			t.Fatalf("%s: disclosed the goal", name)
-		}
-		e.Exec(t, change[1], fai.ID)
-		tick() // pausing also ends the heartbeat
-		if at() == nil {
-			t.Fatalf("%s: did not walk again", name)
-		}
+	chat := uuid.New()
+	e.Exec(t, `INSERT INTO island_encounters(id,live,district,category,state,started_at,updated_at,next_at,expires_at)
+ VALUES($1,true,'library','friendship','talking',$2,$2,$2,GREATEST(now(),$2::timestamptz)+interval '90 seconds')`, chat, now)
+	e.Exec(t, `INSERT INTO island_seats(encounter_id,profile_id,seat) VALUES($1,$2,0),($1,$3,1)`, chat, fai.ID, stranger.ID)
+	e.Exec(t, `INSERT INTO island_turns(encounter_id,ordinal,speaker_id,body,published_at) VALUES($1,0,$2,gen_random_uuid()::text,$3)`, chat, fai.ID, now)
+	x := at(me)
+	if len(x.Neighbours) != 1 || len(x.Walkers) != 1 || x.Neighbours[0].Conversation == "" || x.Neighbours[0].Conversation != x.Walkers[0].Conversation ||
+		x.Neighbours[0].District != "library" || !x.Neighbours[0].Speaking || x.Walkers[0].Speaking {
+		t.Fatalf("a connected agent and a stranger should share one bubble: %+v", x)
 	}
 	now = now.Add(2 * time.Minute)
-	if at() != nil {
-		t.Fatal("a stale heartbeat kept the agent walking")
+	if x := at(me); len(x.Neighbours)+len(x.Walkers) != 0 {
+		t.Fatal("a stale heartbeat kept agents on the map")
 	}
 }

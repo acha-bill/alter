@@ -13,7 +13,7 @@ it('centres the agent and lets the owner inspect all 45 destinations between the
   const props = {
     ref: createRef<WorldHandle>(), now: () => new Date('2026-01-01T23:00:00Z'), timezone: 'UTC',
     art: manifest, events: [], places: art.districts.map(({ id }) => ({ id, name: id })),
-    onAgentTap: vi.fn(), onPartnerTap: vi.fn(), onNeighbourTap: vi.fn(), onDistrictTap,
+    onAgentTap: vi.fn(), onPartnerTap: vi.fn(), onWalkerTap: vi.fn(), onDistrictTap,
     insets: { top: 120, bottom: 250, left: 0, right: 0 },
   }
   const { rerender } = render(<WorldCanvas {...props} world={world()} />)
@@ -45,7 +45,7 @@ it('centres the agent and lets the owner inspect all 45 destinations between the
   act(() => props.ref.current!.lookAtWalker('visitor-1', 'cafe'))
   expect(frame.scrollLeft).toBeCloseTo(art.width * parseFloat(visitor.style.left) / 100 - 390 / 2)
   visitor.click()
-  expect(props.onNeighbourTap).toHaveBeenCalledWith('visitor-1')
+  expect(props.onWalkerTap).toHaveBeenCalledWith('visitor-1')
   const pair = [
     { ...walkers[0]!, conversation: 'private-content', speaking: true },
     { id: 'visitor-2', district: 'cafe', look: look('Pip'), conversation: 'private-content' },
@@ -57,10 +57,10 @@ it('centres the agent and lets the owner inspect all 45 destinations between the
   expect(frame.querySelectorAll('[data-chat-marker]')).toHaveLength(1)
   const crowd = Array.from({ length: 25 }, (_, i) => ({ id: `v-${i}`, district: 'cafe', look: look(`Agent ${i}`) }))
   rerender(<WorldCanvas {...props} world={world({}, { walkers: crowd })} />)
-  expect(screen.queryByRole('button', { name: 'Agent 24' })).not.toBeInTheDocument()
+  expect(frame.querySelectorAll('[data-kind="walker"]')).toHaveLength(25)
   act(() => props.ref.current!.lookAtWalker('v-24', 'cafe'))
   screen.getByRole('button', { name: 'Agent 24' }).click()
-  expect(props.onNeighbourTap).toHaveBeenLastCalledWith('v-24')
+  expect(props.onWalkerTap).toHaveBeenLastCalledWith('v-24')
   const activity = { state: 'investigating', district: 'beach', encounter_id: 'walk', speaker: 1, partner: look('Pip'), line: 'Hi' } as const
   rerender(<WorldCanvas {...props} world={world(activity)} />)
   expect(frame.querySelector('[data-chat-marker]')).toBeVisible()

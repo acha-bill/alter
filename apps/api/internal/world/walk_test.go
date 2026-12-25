@@ -14,8 +14,8 @@ func TestItinerariesFollowTheIsland(t *testing.T) {
 		t.Fatal(err)
 	}
 	walks := newIsland(cat)
-	if len(walks) != len(cat.Districts())+1 || len(walks[""]) != len(cat.Districts())-2 {
-		t.Fatal("map should cover all destinations, with home and the place of worship left to explicit visits")
+	if len(walks) != len(cat.Districts())+1 || len(walks[""]) != len(cat.Districts())-3 {
+		t.Fatal("map should cover all destinations, with home, the garden and the place of worship left to explicit visits")
 	}
 	start := time.Date(2026, 6, 20, 9, 0, 0, 0, time.UTC)
 	visited := map[string]bool{}
@@ -44,7 +44,7 @@ func TestItinerariesFollowTheIsland(t *testing.T) {
 			visited[id] = true
 		}
 	}
-	if len(visited) < 35 || visited["home"] || visited["worship"] {
+	if len(visited) < 35 || visited["home"] || visited["garden"] || visited["worship"] {
 		t.Fatal("walks should cover varied public places without inferring a sensitive interest")
 	}
 }

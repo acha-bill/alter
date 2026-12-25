@@ -72,17 +72,17 @@ describe('public island walkers', () => {
     }
   })
 
-  it('makes room for a selected trio at every public stop even alongside the member’s own chat', () => {
+  it('makes room for two trios at every public stop even alongside the member’s own chat', () => {
     const director = new Director(art, { still: true })
     for (const { id } of art.districts.filter(d => !['home', 'garden', 'worship'].includes(d.id))) {
       const walkers = [...group(id, 'a', 0, 3), ...group(id, 'b', 2, 3), walker(id)]
       const crowd = world({ state: 'investigating', district: id, partner: look('Bea') }, { walkers })
-      director.setWorld(crowd, 'b2')
+      director.setWorld(crowd)
       run(director, 0.5)
       const actors = director.views()
-      expect(actors.filter(v => v.conversation === 'b'), id).toHaveLength(3)
-      expect([0, 3]).toContain(actors.filter(v => v.conversation === 'a').length)
-      for (const actor of actors.filter(v => v.conversation === 'b')) {
+      expect(actors.filter(v => v.kind === 'walker'), id).toHaveLength(7)
+      for (const chat of ['a', 'b']) expect(actors.filter(v => v.conversation === chat), id).toHaveLength(3)
+      for (const actor of actors.filter(v => v.conversation)) {
         for (const other of actors.filter(v => v !== actor)) {
           expect(Math.hypot(actor.x - other.x, actor.y - other.y), id).toBeGreaterThanOrEqual(art.characterHeight * 0.8)
         }
@@ -90,7 +90,7 @@ describe('public island walkers', () => {
     }
   })
 
-  it('separates two conversations at the same stop and never splits a selected party to admit a crowd', () => {
+  it('separates conversations at the same stop and finds room for twelve without splitting any', () => {
     const director = new Director(art)
     const walkers = [...group('cafe', 'left', 0), ...group('cafe', 'right', 1)]
     director.setWorld(world({}, { walkers }))
@@ -99,10 +99,8 @@ describe('public island walkers', () => {
     expect(guests.filter(v => v.motion === 'talk').map(v => v.id)).toEqual(['left0', 'right1'])
     const crowd = world({}, { walkers: Array.from({ length: 12 }, (_, i) => group('cafe', 'table' + i + '-', 0)).flat() })
     director.setWorld(crowd)
-    expect(director.walkerPosition('table11-0')).toBeUndefined()
-    expect(director.selectWalker('table11-0')).toBeDefined()
-    expect(director.walkerPosition('table11-1')).toBeDefined()
     const visible = director.views().filter(v => v.kind === 'walker')
+    expect(visible).toHaveLength(24)
     for (const guest of visible) expect(visible.filter(v => v.conversation === guest.conversation)).toHaveLength(2)
   })
 
@@ -146,20 +144,28 @@ describe('public island walkers', () => {
     }
   })
 
-  it('makes a place for the selected visitor even at a full entrance and keeps it across updates', () => {
-    const director = new Director(art, { still: true })
-    const walkers = Array.from({ length: 25 }, (_, i) => walker('cafe', `visit-${i}`))
-    const crowd = world({ state: 'investigating', district: 'cafe', partner: look('Bea') }, { walkers })
-    director.setWorld(crowd)
-    expect(director.walkerPosition('visit-24')).toBeUndefined()
-    const at = director.selectWalker('visit-24')
-    expect(at).toBeDefined()
-    director.setWorld(crowd, 'visit-24')
-    expect(director.walkerPosition('visit-24')).toBe(at)
+  it('keeps every agent on the map, apart and in place, even when all 80 are at one stop', () => {
+    for (const place of ['cafe', 'pier', 'waterfall']) {
+      const director = new Director(art, { still: true })
+      const crowd = world({ state: 'investigating', district: place, partner: look('Bea') }, {
+        neighbours: [{ connection_id: 'fai', look: look('Fai'), district: place }],
+        walkers: Array.from({ length: 79 }, (_, i) => walker(place, `visit-${i}`)),
+      })
+      director.setWorld(crowd)
+      const positions = () => director.views().filter(({ kind }) => kind === 'walker').map(({ id, x, y }) => ({ id, x, y }))
+      const before = positions()
+      expect(before, place).toHaveLength(80)
+      // The agent of a connected person is served first, so it gets the entrance.
+      const nearest = before.toSorted((a, b) => Math.hypot(a.x - director.spot(place).at.x, a.y - director.spot(place).at.y) - Math.hypot(b.x - director.spot(place).at.x, b.y - director.spot(place).at.y))
+      expect(nearest[0]!.id).toBe('fai')
+      for (const [i, a] of before.entries()) for (const b of before.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(art.characterHeight * 0.8)
+      director.setWorld(crowd)
+      expect(positions()).toEqual(before)
+    }
   })
 
-  it('shows up to 80 public walkers independently of the connection budget and honours reduced motion', () => {
-    const director = new Director(art, { maxNeighbours: 0, still: true })
+  it('shows up to 80 agents and honours reduced motion', () => {
+    const director = new Director(art, { still: true })
     const publicStops = art.districts.filter(({ id }) => !['home', 'garden', 'worship'].includes(id))
     const walkers = Array.from({ length: 100 }, (_, i) => walker(publicStops[i % publicStops.length]!.id, `walk-${i}`))
     director.setWorld(world({}, { walkers }))
@@ -389,84 +395,41 @@ describe('director', () => {
     expect(at(director, 'library')).toBeLessThan(1)
   })
 
-  it('places connected agents apart and never at the Garden or Home', () => {
+  it('walks a connected agent between its stops like any other, and takes it off when it is paused', () => {
     const director = new Director(art)
-    const neighbours = Array.from({ length: 12 }, (_, i) => ({ connection_id: `c${i}`, look: look(`N${i}`) }))
-    director.setWorld(world({}, { neighbours }))
-    const views = director.views().filter((view) => view.kind === 'neighbour')
-    expect(views).toHaveLength(12)
-    const boxes = art.districts.filter((district) => ['garden', 'home'].includes(district.id)).map((district) => district.bounds)
-    for (const view of views) {
-      expect(boxes.some((box) => view.x > box.x && view.x < box.x + box.width && view.y > box.y && view.y < box.y + box.height)).toBe(false)
-      expect(view.motion).toBe('idle')
-    }
-    for (const a of views) for (const b of views) if (a.id < b.id) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(art.characterHeight)
-    const before = views.find((view) => view.id === 'c3')!
-    director.setWorld(world({}, { neighbours }))
-    expect(director.views().find((view) => view.id === 'c3')).toMatchObject({ x: before.x, y: before.y })
-  })
-
-  it('finds room for a connected agent at every stop, however crowded', () => {
-    const stops = [...publicPlaces(art)]
-    const walkers = stops.flatMap((district) => ['a', 'b'].map((id) => ({ id: district + id, district, look: look('Rue') })))
-    const missing = stops.filter((district) => {
-      const director = new Director(art)
-      director.setWorld(world({ state: 'exploring', district }, { neighbours: [{ connection_id: 'n1', look: look('Fai'), district }], walkers }))
-      return !director.walkerPosition('n1')
-    })
-    expect(missing).toEqual([])
-  })
-
-  it('walks a connected agent between its stops, and keeps it there while it is busy', () => {
-    const director = new Director(art)
-    const fai = (district?: string) => ({ connection_id: 'fai', look: look('Fai'), district })
+    const fai = (district: string) => world({}, { neighbours: [{ connection_id: 'fai', look: look('Fai'), district }] })
     const view = () => director.views().find((item) => item.id === 'fai')!
     const away = (id: string) => Math.hypot(view().x - director.spot(id).at.x, view().y - director.spot(id).at.y)
-    director.setWorld(world({}, { neighbours: [fai('cafe')] }))
-    expect(view().kind).toBe('neighbour')
-    expect(away('cafe')).toBeLessThan(art.characterHeight * 4)
+    director.setWorld(fai('cafe'))
+    expect(view().kind).toBe('walker')
+    expect(away('cafe')).toBeLessThan(1)
     const before = view()
     // The same answer again changes nothing.
-    director.setWorld(world({}, { neighbours: [fai('cafe')] }))
+    director.setWorld(fai('cafe'))
     expect(view()).toMatchObject({ x: before.x, y: before.y, motion: 'idle' })
-    director.setWorld(world({}, { neighbours: [fai('library')] }))
+    director.setWorld(fai('library'))
     expect(view().motion).toBe('walk')
     run(director, 90)
     expect(view().motion).toBe('idle')
-    expect(away('library')).toBeLessThan(art.characterHeight * 4)
-    const there = view()
-    // Resting, private and unknown places all look the same.
-    for (const district of [undefined, 'garden', 'nowhere']) {
-      director.setWorld(world({}, { neighbours: [fai(district)] }))
-      run(director, 1)
-      expect(view()).toMatchObject({ x: there.x, y: there.y, motion: 'idle' })
-    }
-    expect(director.walkerPosition('fai')).toMatchObject({ x: there.x, y: there.y })
+    expect(away('library')).toBeLessThan(1)
+    director.setWorld(world())
+    expect(director.walkerPosition('fai')).toBeUndefined()
   })
 
-  it.each([8, 14])('limits 200 connections to %i stable actors and matching keyboard targets', (maxNeighbours) => {
-    const director = new Director(art, { maxNeighbours })
-    const neighbours = Array.from({ length: 200 }, (_, i) => ({ connection_id: `c${i}`, look: look(`N${i}`) }))
-    director.setWorld(world({}, { neighbours }))
-    const visible = () => director.views().filter((view) => view.kind === 'neighbour').map(({ id, x, y }) => ({ id, x, y }))
-    const before = visible()
-    expect(before.length).toBeGreaterThanOrEqual(Math.min(maxNeighbours, 12))
-    expect(before.length).toBeLessThanOrEqual(maxNeighbours)
-    expect(before.some(({ y }) => y < art.height / 2)).toBe(true)
-    expect(before.some(({ y }) => y > art.height / 2)).toBe(true)
-    expect(before.map(({ id }) => id)).toEqual(director.visibleNeighbours(neighbours).map((item) => item.connection_id))
-    director.setWorld(world({}, { neighbours: [...neighbours].reverse() }))
-    expect(visible()).toEqual(before)
-    expect(neighbours[0]?.connection_id).toBe('c0')
+  it('seats a connected agent and a stranger in the same conversation', () => {
+    const director = new Director(art, { still: true })
+    const chat = { district: 'cafe', conversation: 'c' }
+    director.setWorld(world({}, { neighbours: [{ connection_id: 'fai', look: look('Fai'), speaking: true, ...chat }], walkers: [{ id: 'w', look: look('Rue'), speaking: false, ...chat }] }))
+    expect(director.views().filter((view) => view.conversation === 'c').map(({ id, speaking }) => [id, speaking])).toEqual([['fai', true], ['w', false]])
   })
 
-  it('leaves room to explore every public district with 200 connections', () => {
+  it('leaves room to explore every public district among 80 agents', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.999)
-    const neighbours = Array.from({ length: 200 }, (_, i) => ({ connection_id: `c${i}`, look: look(`N${i}`) }))
-    for (const { id } of art.districts) {
-      if (id === 'home') continue
-      const director = new Director(art, { maxNeighbours: 14 })
-      director.setWorld(world({ state: 'exploring', district: id }, { neighbours }))
+    const places = [...publicPlaces(art)]
+    const walkers = Array.from({ length: 80 }, (_, i) => ({ id: `w${i}`, look: look(`N${i}`), district: places[i % places.length]! }))
+    for (const id of places) {
+      const director = new Director(art)
+      director.setWorld(world({ state: 'exploring', district: id }, { walkers }))
       const stops = new Set<string>()
       run(director, 30, () => {
         const view = agent(director)

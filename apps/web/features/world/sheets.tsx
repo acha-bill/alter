@@ -4,10 +4,9 @@ import { useState } from 'react'
 import { Avatar, Banner, Button, ButtonLink, cx, EmptyState, Icon, Sheet, SpeechBubble, TestMemberBadge, useToast } from '@/components'
 import { errorMessage } from '@/lib/api/errors'
 import type { Schemas } from '@/lib/api/client'
-import { agentLabel, companions, whereabouts, type World, type WorldEvent } from '@/world'
+import { agentLabel, companions, everyoneElse, whereabouts, type World, type WorldEvent } from '@/world'
 import { activityTitle, checkWords, findPlaces, inSentence, isOut, isStrolling, landmark, whatHappensAt, when, type Place } from './copy'
 import { useAskForUpdate, useIntentionAction } from './use-world'
-import type { ShowWalker } from './walkers'
 
 type Intention = Schemas['Intention']
 
@@ -108,7 +107,7 @@ export function DistrictSheet({ events, timezone, onVisit, onReplay, place, plac
   const { name } = agent
   const here = whereabouts(world)
   const elsewhere = places.find((item) => item.id === here)
-  const visitors = world.walkers?.filter(walker => walker.district === place.id) ?? []
+  const visitors = everyoneElse(world).filter(({ district }) => district === place.id)
   const recent = events.filter((event) => event.district === place.id).slice(-3).reverse()
   return (
     <Sheet open onClose={onClose} title={place.name}>
@@ -156,34 +155,6 @@ export function DistrictSheet({ events, timezone, onVisit, onReplay, place, plac
           )}
           {onVisit && <Button block variant="secondary" icon="world" onClick={() => onVisit(place.id)}>Explore {inSentence(place)} up close</Button>}
           <Button block variant="quiet" onClick={onShow}>Show {name} on the map</Button>
-        </div>
-      </div>
-    </Sheet>
-  )
-}
-
-/** Another connected person's agent. */
-export function NeighbourSheet({ neighbour: { connection_id, look, district }, stale, onShow, onClose }: { neighbour: World['neighbours'][number]; stale: boolean; onShow?: ShowWalker; onClose: () => void }) {
-  const stop = district && !stale ? landmark(district) : undefined
-  return (
-    <Sheet open onClose={onClose} title={look.name}>
-      <div className="space-y-6">
-        <div className="flex items-end gap-4">
-          <Avatar avatar={look.avatar_id} accent={look.accent} size={120} />
-          <div className="min-w-0 pb-2">
-            {look.test_member && <TestMemberBadge className="mb-2" />}
-            {stop ? (
-              <>
-                <p className="font-bold">{stop.name}</p>
-                <p className="text-bark">{stop.neighbourhood}</p>
-              </>
-            ) : <p>{stale ? `Reconnect to see where ${look.name} is.` : `${look.name} isn’t out walking right now. It moves again when it next goes out.`}</p>}
-          </div>
-        </div>
-        <p>You’re connected with {look.name}’s owner, so you can see where each other’s agents walk on the island. What they are looking for stays private.</p>
-        <div className="grid gap-3">
-          {onShow && <Button block icon="world" onClick={() => onShow(connection_id, district ?? '')}>Centre on {look.name}</Button>}
-          <ButtonLink block replace variant="secondary" href="/chats">Go to your chats</ButtonLink>
         </div>
       </div>
     </Sheet>

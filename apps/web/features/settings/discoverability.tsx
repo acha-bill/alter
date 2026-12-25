@@ -27,6 +27,7 @@ export function Discoverability({ me }: { me: Me }) {
           <li>Your agent stops looking for unexpected finds, the people it suggests without being asked.</li>
           <li>Your own goals keep running. People you choose through them can still get to know you.</li>
           <li>Introductions you already have, your chats and your groups stay as they are.</li>
+          <li>Your agent stays on the island map, where every member can see it walk. To take it off, pause it.</li>
         </ul>
       </section>
     </>

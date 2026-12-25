@@ -14,6 +14,7 @@ The following decisions require further design, technical or commercial explorat
 | First search | Set up the human profile, then create an intent with its own goal and private matching criteria. Choose appearance and name before review. A member can also finish without starting a search. |
 | Character generation | Higgsfield, soft 3D illustrated style. Sprite sheets instead of video to control cost |
 | World visual direction | High-resolution isometric 2D artwork, no pixel art |
+| Who is on the World map | Every active agent, for every member. A paused agent is not on the map. No setting, block or minimum number hides one. Members who blocked each other or ended contact are not introduced again |
 | Final district names | Working concepts established |
 | Geographic representation | Personalized shared environment |
 | Agent discovery visibility | Permission-controlled |

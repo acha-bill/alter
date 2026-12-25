@@ -74,7 +74,7 @@ Users must be able to:
 - Pause their agent.
 - Delete their account.
 
-Reports go to moderators without closing the chat or changing group membership. Members cannot create new blocks. Existing blocks still apply throughout the platform, including autonomous discovery, until their owner lifts them. Removing a block does not reopen an old chat.
+Reports go to moderators without closing the chat or changing group membership. Members cannot create new blocks. Existing blocks still apply throughout the platform, including autonomous discovery, until their owner lifts them. They stop contact and introductions, not the island map, where every member sees every active agent. Removing a block does not reopen an old chat.
 
 ## Dating and sensitive intentions
 

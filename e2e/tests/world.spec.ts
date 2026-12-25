@@ -18,7 +18,7 @@ test('World catch-up, replay, resume and offline map', async ({ page, context },
   }))
   await page.route('**/v1/me', route => route.fulfill({ json: { first_name: 'Sam', timezone: 'UTC', plan: 'free', role: 'member', onboarding_step: 'done', unread: { discoveries: 0, chats: 0, notifications: 0, approvals: 0 } } }))
   await page.route('**/v1/world', route => route.fulfill({ json: {
-    agent, neighbours: [{ connection_id: 'test', look }], last_seq: items.length,
+    agent, neighbours: [{ connection_id: 'test', look, district: 'library' }], last_seq: items.length,
     activity: paused ? { state: 'paused', text: 'Fern is resting.' } : { state: 'investigating', district: 'cafe', partner: { ...look, id: 'partner', name: 'Fin' }, text: 'Fern is checking a request.' },
   } }))
   await page.route('**/v1/world/events?*', route => route.fulfill({ json: { items } }))
@@ -65,7 +65,7 @@ test('World catch-up, replay, resume and offline map', async ({ page, context },
   await expect(page.getByText(/You are offline/)).toBeInViewport({ ratio: 1 })
   await context.setOffline(false)
   await expect(page.getByText(/You are offline/)).toBeHidden()
-  await expect(page.locator('[data-kind=neighbour]')).toHaveAccessibleName(/Sol.*Test member/)
+  await expect(page.locator('[data-kind=walker]')).toHaveAccessibleName(/Sol.*Test member/)
   await expect(page.locator('[data-kind=partner]')).toHaveAccessibleName(/Fin.*Test member/)
   await button('Read the World in words').click()
   const words = page.getByRole('dialog', { name: 'Your World in words' })
@@ -124,10 +124,10 @@ test('a discovery at home has the same location in the status, details and map a
 
 test.describe('Crowded World', () => {
   test('a larger map keeps business metrics and other agents out of personal history', async ({ page }, info) => {
-    const phone = info.project.name === 'phone'
     const agent = { id: 'crowd-test', name: 'Fern', avatar_id: 'moss', accent: 'default', accessory: 'none' }
     const look = { name: 'Pip', avatar_id: 'moss', accent: 'default', accessory: 'none', test_member: true }
-    const neighbours = Array.from({ length: 200 }, (_, i) => ({ connection_id: String(i), look: { ...look, name: `Guest ${i + 1}` } }))
+    const stops = ['cafe', 'library', 'pier', 'museum', 'beach']
+    const neighbours = Array.from({ length: 200 }, (_, i) => ({ connection_id: String(i), district: stops[i % stops.length], look: { ...look, name: `Guest ${i + 1}` } }))
     const now = new Date().toISOString()
     const items = [{ id: 'activity', seq: 1, kind: 'search_started', text: 'Fern visited the Coffee Shop.', district: 'cafe', refs: {}, created_at: now }]
     await page.route('**/v1/me', route => route.fulfill({ json: { first_name: 'Sam', timezone: 'UTC', plan: 'free', role: 'member', onboarding_step: 'done', unread: { discoveries: 0, chats: 0, notifications: 0, approvals: 0 } } }))
@@ -143,9 +143,8 @@ test.describe('Crowded World', () => {
     const dialog = page.getByRole('dialog')
     await expect(page.locator('canvas')).toBeVisible()
     await expect(page.getByText('Opening the map')).toHaveCount(0)
-    const actors = page.locator('[data-kind=neighbour]')
-    await expect.poll(() => actors.count()).toBeGreaterThan(0)
-    expect(await actors.count()).toBeLessThanOrEqual(phone ? 8 : 14)
+    // Everyone who fits is drawn, even with sixteen at each place.
+    await expect(page.locator('[data-kind=walker]:not([hidden])')).toHaveCount(80)
     await expect(page.getByRole('button', { name: /World stats|\bonline$/i })).toHaveCount(0)
     await expect(button('Agent chats')).toHaveCount(0)
     await expectAccessible(page)
@@ -338,7 +337,7 @@ test('a connected agent walks from place to place, and says where it is', async 
   const look = { name: 'Sol', avatar_id: 'ember', accent: 'default', accessory: 'none', test_member: true }
   await page.route('**/v1/me', route => route.fulfill({ json: { first_name: 'Sam', timezone: 'UTC', plan: 'free', role: 'member', onboarding_step: 'done', unread: { discoveries: 0, chats: 0, notifications: 0, approvals: 0 } } }))
   await page.route('**/v1/world', route => route.fulfill({ json: {
-    agent, neighbours: [{ connection_id: 'sol', look, district }], walkers: [], last_seq: 0,
+    agent, neighbours: district ? [{ connection_id: 'sol', look, district }] : [], walkers: [], last_seq: 0,
     activity: { state: 'exploring', district: 'pier', text: 'Fern is on a walk.' },
   } }))
   await page.route('**/v1/world/events?*', route => route.fulfill({ json: { items: [] } }))
@@ -355,7 +354,7 @@ test('a connected agent walks from place to place, and says where it is', async 
   await expect(sol).toBeInViewport()
   await sol.click()
   await expect(dialog.getByText('Coffee Shop')).toBeVisible()
-  await expect(dialog.getByText(/You’re connected with Sol’s owner/)).toBeVisible()
+  await expect(dialog.getByText('You’re connected with Sol’s owner. What Sol is looking for stays private.')).toBeVisible()
   await expectAccessible(page)
   if (process.env.WORLD_PREVIEW) await page.screenshot({ path: `${process.env.WORLD_PREVIEW}/connected-${info.project.name}.png` })
   // It goes on to its next stop, and the map can follow it there.
@@ -364,11 +363,12 @@ test('a connected agent walks from place to place, and says where it is', async 
   await dialog.getByRole('button', { name: 'Centre on Sol' }).click()
   await expect(dialog).toBeHidden()
   await expect(sol).toBeInViewport()
-  // Something private keeps it where it was last seen, without saying what.
-  district = undefined
-  await expect(sol).not.toHaveAccessibleName(/Pier/, { timeout: 40_000 })
+  // Its owner pauses it, and it leaves the map.
   await sol.click()
-  await expect(dialog.getByText(/Sol isn’t out walking right now/)).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Centre on Sol' })).toBeVisible()
+  district = undefined
+  await expect(dialog.getByText('This agent isn’t on the map any more. Its owner may have paused it.')).toBeVisible({ timeout: 40_000 })
+  await expect(sol).toHaveCount(0)
 })
 
 test('public speech bubbles follow the speaker without revealing chat or offering live viewing', async ({ page }) => {

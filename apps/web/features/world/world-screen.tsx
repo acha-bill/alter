@@ -4,12 +4,12 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Banner, Button, cx, ErrorState, Loading, useOnline } from '@/components'
 import { useArt } from '@/lib/art'
 import { useMe } from '@/lib/me'
-import { buildReplay, eventsAfter, noInsets, summarise, WorldCanvas, type Insets, type Replay, type World, type WorldEvent, type WorldHandle } from '@/world'
+import { buildReplay, eventsAfter, everyoneElse, noInsets, summarise, WorldCanvas, type Insets, type Replay, type World, type WorldEvent, type WorldHandle } from '@/world'
 import { WalkerSheet } from './walkers'
 import { AgentUpdatesSheet } from './conversations'
 import { PLACES, when } from './copy'
 import { CardHead, StatusCard } from './status-card'
-import { ActivitySheet, DistrictSheet, FindPlaceSheet, NeighbourSheet, WordsSheet } from './sheets'
+import { ActivitySheet, DistrictSheet, FindPlaceSheet, WordsSheet } from './sheets'
 import { useIntentionList, usePlaces, useWorldEvents, useWorldState } from './use-world'
 import { cardHidden, keepCardHidden, lastSeen, markSeen } from './visits'
 
@@ -29,7 +29,7 @@ export function WorldScreen() {
   )
 }
 
-type Open = { kind: 'find' } | { kind: 'conversations' } | { kind: 'activity' } | { kind: 'words' } | { kind: 'district'; id: string } | { kind: 'neighbour' | 'walker'; id: string } | null
+type Open = { kind: 'find' } | { kind: 'conversations' } | { kind: 'activity' } | { kind: 'words' } | { kind: 'district'; id: string } | { kind: 'walker'; id: string } | null
 type Playing = { index: number; total: number; event: WorldEvent } | null
 
 const RECENT = 12
@@ -112,13 +112,12 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
   } : undefined
   const intention = intentions.data?.items.find((item) => item.id === activity.intention_id)
   const nothingToDo = activity.state === 'home' && !activity.has_discovery && !activity.intention_id && intentions.isSuccess && !intentions.data.items.some((item) => ['active', 'paused', 'needs_input'].includes(item.status))
-  const neighbour = open?.kind === 'neighbour' ? world.neighbours.find((item) => item.connection_id === open.id) : undefined
-  const walker = open?.kind === 'walker' ? world.walkers?.find(item => item.id === open.id) : undefined
+  const walker = open?.kind === 'walker' ? everyoneElse(world).find((item) => item.id === open.id) : undefined
   const place = open?.kind === 'district' ? places.find((item) => item.id === open.id) : undefined
 
   const unavailable = stale || !online
-  // Public presence is only meaningful on a connected, live map.
-  const mapWorld = useMemo(() => unavailable || playing ? { ...world, activity: { ...activity, speaker: undefined }, walkers: [], neighbours: world.neighbours.map(({ connection_id, look }) => ({ connection_id, look })) } : world, [unavailable, playing, world, activity])
+  // Where others are is only known on a connected, live map.
+  const mapWorld = useMemo(() => unavailable || playing ? { ...world, activity: { ...activity, speaker: undefined }, walkers: [], neighbours: [] } : world, [unavailable, playing, world, activity])
   const canShowWalker = !unavailable && mode !== 'loading' && !playing
   const focusWalker = (id: string, district: string) => {
     close()
@@ -193,7 +192,7 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
             onDistrictTap={(id) => setOpen({ kind: 'district', id })}
             onAgentTap={() => setOpen({ kind: 'activity' })}
             onPartnerTap={details}
-            onNeighbourTap={(id) => setOpen({ kind: world.walkers?.some(item => item.id === id) ? 'walker' : 'neighbour', id })}
+            onWalkerTap={(id) => setOpen({ kind: 'walker', id })}
             onFollowingChange={setFollowing}
             onModeChange={setMode}
           />
@@ -245,7 +244,6 @@ function LoadedWorld({ world, stale, onRetry }: { world: World; stale: boolean; 
       )}
       {place && <DistrictSheet events={history} timezone={me?.timezone} onVisit={visit} onReplay={mode === 'live' && !playing ? (event) => play(buildReplay([event], history)) : undefined} place={place} places={places} world={mapWorld} onClose={close} onShow={show} />}
       {open?.kind === 'walker' && <WalkerSheet walker={unavailable ? undefined : walker} stale={unavailable} onClose={close} onShow={showWalker} />}
-      {neighbour && <NeighbourSheet neighbour={neighbour} stale={unavailable} onClose={close} onShow={showWalker} />}
     </div>
   )
 }

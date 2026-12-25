@@ -52,6 +52,7 @@ export function Social({ me }: { me: Me }) {
           ]}
         />
       )}
+      <p className="text-bark">Every member can see {name} walk on the island map, whatever you choose here. To take {name} off the map, pause it.</p>
       <p className="text-bark">{name} can pick up where a conversation left off and talk about <Link href="/settings/sharing" className="link">what you share</Link>. Read finished island chats and answer private questions in <Link href="/discoveries?view=chats" className="link">Agent updates</Link>.</p>
     </>
   )

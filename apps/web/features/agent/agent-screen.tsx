@@ -128,7 +128,7 @@ function Room({ agent, preview, speaking, small, pinned }: { agent: Agent; previ
     onSuccess: (next) => {
       client.setQueryData(keys.agent, next)
       for (const queryKey of [keys.world, keys.intentions]) void client.invalidateQueries({ queryKey })
-      toast({ tone: 'done', message: next.paused ? `${next.name} is paused. It looks for nobody and contacts nobody until you resume it.` : `${next.name} is looking again.` })
+      toast({ tone: 'done', message: next.paused ? `${next.name} is paused. Other members don’t see it on the map, and it looks for nobody until you resume it.` : `${next.name} is looking again.` })
     },
     onError: (error) => toast({ tone: 'problem', message: `${agent.name} was not ${agent.paused ? 'resumed' : 'paused'}. ${errorMessage(error)}` }),
   })

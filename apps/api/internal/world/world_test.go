@@ -42,6 +42,13 @@ func TestOldStopsInReplay(t *testing.T) {
 	}
 }
 
+// running gives every agent the heartbeat that a worker would.
+func running(t *testing.T, e *networktest.Env) {
+	t.Helper()
+	e.Exec(t, `INSERT INTO agent_runtime (agent_id, started_at, last_tick) SELECT id, $1, $1 FROM agents
+		ON CONFLICT (agent_id) DO UPDATE SET last_tick = EXCLUDED.last_tick`, e.Clock.Now())
+}
+
 func TestWorldFollowsRealActivity(t *testing.T) {
 	e := networktest.New(t)
 	ana, ben, cy := e.Person(t, "Ana"), e.Person(t, "Ben"), e.Person(t, "Cy")
@@ -64,6 +71,7 @@ func TestWorldFollowsRealActivity(t *testing.T) {
 		t.Errorf("a bystander sees %+v", s)
 	}
 	e.Exec(t, `INSERT INTO connections (a_id, b_id, category) VALUES (LEAST($1::uuid, $2::uuid), GREATEST($1::uuid, $2::uuid), 'sports')`, ana.ID, cy.ID)
+	running(t, e)
 	if s := at(ana); len(s.Neighbours) != 1 || s.Neighbours[0].Look.Name != "Cybot" {
 		t.Errorf("%+v", s.Neighbours)
 	}
@@ -211,6 +219,7 @@ func TestSimulatedMembersAreLabelled(t *testing.T) {
 		e.Want(t, ben, match.Want{Category: "sports", Topics: []string{"tennis"}})
 		e.Explore(t, e.Want(t, ana, match.Want{Category: "sports", Topics: []string{"tennis"}, Requirements: []match.Term{{Label: "Owns a racket"}}}))
 		e.Exec(t, `INSERT INTO connections (a_id, b_id, category) VALUES (LEAST($1::uuid, $2::uuid), GREATEST($1::uuid, $2::uuid), 'sports')`, ana.ID, cy.ID)
+		running(t, e)
 		s := testkit.Call[raw](t, e.Env, ana, "GET", "/v1/world", nil, 200)
 		if s.Activity.Partner == nil || len(s.Neighbours) != 1 {
 			t.Fatalf("%+v", s)
@@ -243,8 +252,8 @@ func TestWorldWithTwoHundredAgents(t *testing.T) {
 	}
 	e.Exec(t, `INSERT INTO agent_runtime (agent_id, started_at, last_tick)
 		SELECT id, now(), now() FROM agents WHERE profile_id <> $1`, me.ID)
-	if s := at(); len(s.Neighbours) != 60 || len(s.Walkers) != 0 {
-		t.Fatal("expected 60 neighbours and no unconnected walkers")
+	if s := at(); len(s.Neighbours) != 80 || len(s.Walkers) != 0 {
+		t.Fatal("expected connected agents to fill the map")
 	}
 	e.Exec(t, `INSERT INTO blocks (blocker_id, blocked_id) SELECT $1, id FROM profiles WHERE auth_subject = 'member-1'`, me.ID)
 	e.Exec(t, `INSERT INTO blocks (blocker_id, blocked_id) SELECT id, $1 FROM profiles WHERE auth_subject = 'member-2'`, me.ID)
@@ -254,20 +263,21 @@ func TestWorldWithTwoHundredAgents(t *testing.T) {
 	e.Exec(t, `UPDATE profiles SET discoverable = false WHERE auth_subject = 'member-6'`)
 	e.Exec(t, `UPDATE profiles SET onboarding_step = 'agent' WHERE auth_subject = 'member-7'`)
 	e.Exec(t, `UPDATE agents SET paused_at = now() WHERE name = 'Visitor 8'`)
+	// Most recent first. Members 3, 4, 7 and 8 are not active, and a block (1 and 2) ends a
+	// connection. Those two come after the 80 that fit.
 	s := at()
-	if len(s.Neighbours) != 60 || s.Neighbours[0].Look.Name != "Visitor 5" || s.Neighbours[59].Look.Name != "Visitor 64" {
-		t.Fatal("visible neighbours should fill the map in recency order after filtering")
+	if len(s.Neighbours) != 80 || s.Neighbours[0].Look.Name != "Visitor 5" || s.Neighbours[1].Look.Name != "Visitor 6" || s.Neighbours[79].Look.Name != "Visitor 86" {
+		t.Fatalf("connected agents should fill the map in recency order: %d, %+v", len(s.Neighbours), s.Neighbours[:3])
 	}
 	e.Exec(t, `DELETE FROM agent_runtime r USING agents a, profiles p WHERE a.id = r.agent_id AND p.id = a.profile_id
-		AND p.auth_subject NOT IN (SELECT 'member-' || i FROM generate_series(11, 20) i)`)
-	e.Exec(t, `DELETE FROM connections`)
-	if len(at().Walkers) == 0 {
-		t.Fatal("ten visible profiles should meet the privacy floor")
+		AND p.auth_subject NOT IN ('member-1', 'member-2', 'member-11', 'member-12')`)
+	if s := at(); len(s.Neighbours) != 2 || len(s.Walkers) != 2 {
+		t.Fatal("blocked members' agents should be on the map as anyone else's")
 	}
 	e.Exec(t, `UPDATE agent_runtime SET started_at = now() - interval '3 minutes', last_tick = now() - interval '75 seconds'
 		WHERE agent_id = (SELECT id FROM agents WHERE name = 'Visitor 11')`)
-	if len(at().Walkers) != 0 {
-		t.Fatal("nine eligible agents and one expired heartbeat should be hidden")
+	if s := at(); len(s.Neighbours) != 1 || len(s.Walkers) != 2 {
+		t.Fatal("an expired heartbeat should take one agent off the map")
 	}
 }
 
