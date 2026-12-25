@@ -74,6 +74,33 @@ test('keeps the reading place, marks what is new and reads while visible', async
   await expect.poll(() => sent(world, 'PATCH', `/conversations/${uid(1)}`)).toContainEqual({ last_read_seq: 101 })
 })
 
+test('the cursor stays where it was put, and a keyboard suggestion replaces the word', async ({ page }) => {
+  await enter(page, { chats: [chat(1)] })
+  await page.goto(`/chats/${uid(1)}`)
+  const field = page.getByLabel('Message to Daniel')
+  const state = () => field.evaluate((element: HTMLTextAreaElement) => [element.value, element.selectionStart])
+  const select = (from: number, to = from) => field.evaluate((element: HTMLTextAreaElement, range) => element.setSelectionRange(range[0]!, range[1]!), [from, to])
+  await field.fill('See you at the cort tomorrow')
+  // Typing in the middle of a word.
+  await select(16)
+  await page.keyboard.type('ou')
+  expect(await state()).toEqual(['See you at the couort tomorrow', 18])
+  // Deleting there again.
+  await page.keyboard.press('Backspace')
+  await page.keyboard.press('Backspace')
+  expect(await state()).toEqual(['See you at the cort tomorrow', 16])
+  // Phone keyboards replace the word by writing over it.
+  await select(15, 19)
+  await page.keyboard.insertText('court')
+  expect(await state()).toEqual(['See you at the court tomorrow', 20])
+  await page.keyboard.type('s')
+  expect(await state()).toEqual(['See you at the courts tomorrow', 21])
+  // What was written is still there after looking at another page.
+  await page.getByRole('link', { name: 'Back to your chats' }).or(page.getByRole('link', { name: 'Chats', exact: true })).first().click()
+  await page.getByRole('link', { name: /Daniel/ }).first().click()
+  await expect(field).toHaveValue('See you at the courts tomorrow')
+})
+
 test('says exactly what the agent can read, and keeps its ideas private', async ({ page, viewport }) => {
   const world = await enter(page, { chats: [chat(1)], ideas: [{ title: 'Play tennis on Saturday', why: 'You are both free on Saturday mornings.', starts_at: null }] })
   await page.goto(`/chats/${uid(1)}`)
@@ -147,6 +174,27 @@ test('the message field stays on screen on a small phone with its keyboard open'
   await expect(page.getByLabel('Message to Maximiliana')).toBeInViewport({ ratio: 1 })
   await expect(page.getByRole('button', { name: 'Suggest a plan' })).toHaveCount(0)
   await check(page, 'chat-keyboard')
+})
+
+test('the message field grows with the text, and the newest message stays in view', async ({ page }) => {
+  await enter(page, { chats: [chat(1)], messages: { [uid(1)]: Array.from({ length: 30 }, (_, i) => message(i + 1, uid(901), `Message ${i + 1}`)) } })
+  await page.goto(`/chats/${uid(1)}`)
+  const field = page.getByLabel('Message to Daniel')
+  const newest = page.getByRole('region', { name: 'Messages with Daniel' }).getByText('Message 30', { exact: true })
+  const height = async () => (await field.boundingBox())!.height
+  await expect(newest).toBeInViewport()
+  const line = await height()
+  await field.click()
+  await page.keyboard.insertText('One\nTwo\nThree')
+  await expect.poll(height).toBeGreaterThan(line + 30)
+  await page.keyboard.insertText('\nFour\nFive\nSix\nSeven\nEight\nNine')
+  await expect.poll(height).toBe(168)
+  // Below the last line there is as much room as there is above the first.
+  expect(await field.evaluate((element) => element.scrollHeight - element.clientHeight - element.scrollTop)).toBeLessThanOrEqual(1)
+  await expect(newest).toBeInViewport()
+  await expect(page.getByRole('button', { name: 'Go to the newest' })).toHaveCount(0)
+  await field.fill('')
+  await expect.poll(height).toBe(line)
 })
 
 test('Notifications still shows and cancels existing reminders', async ({ page }) => {

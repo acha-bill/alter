@@ -20,6 +20,7 @@ const chatKey = (id: string) => [...keys.chats, id] as const
 const historyKey = (id: string) => [...keys.chats, id, 'messages'] as const
 /** Outside `keys.chats`, so realtime events never touch what has not been sent yet. */
 const outboxKey = (id: string) => ['outbox', id] as const
+const draftKey = (id: string) => ['draft', id] as const
 
 /** Events are the fast path. While they are not arriving, ask now and then. */
 const usePolling = () => (useRealtimeStatus() === 'live' ? false : 15_000)
@@ -156,14 +157,21 @@ export function useOutbox(id: string) {
 /** Text being written, kept while moving between pages. Never leaves this tab. */
 export function useDraft(id: string) {
   const client = useQueryClient()
-  const key = ['draft', id] as const
-  const { data = '' } = useQuery({ queryKey: key, queryFn: () => '', enabled: false, initialData: '', staleTime: Infinity, gcTime: Infinity })
-  return [data, (text: string) => void client.setQueryData(key, text)] as const
+  const [held, setHeld] = useState(() => ({ id, text: client.getQueryData<string>(draftKey(id)) ?? '' }))
+  if (held.id !== id) setHeld({ id, text: client.getQueryData<string>(draftKey(id)) ?? '' })
+  // The field has to change in the same step as the typing. The cache tells its readers a moment
+  // later, and by then React has put the old text back and moved the cursor to the end.
+  const set = useCallback((text: string) => {
+    setHeld({ id, text })
+    client.setQueryDefaults(draftKey(id), { gcTime: Infinity })
+    client.setQueryData(draftKey(id), text)
+  }, [client, id])
+  return [held.id === id ? held.text : '', set] as const
 }
 
 /** Drops what this device remembers of a conversation the member no longer belongs to. */
 export function forgetConversation(client: QueryClient, id: string) {
   client.removeQueries({ queryKey: chatKey(id) })
   client.removeQueries({ queryKey: outboxKey(id) })
-  client.removeQueries({ queryKey: ['draft', id] })
+  client.removeQueries({ queryKey: draftKey(id) })
 }

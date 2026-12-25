@@ -9,6 +9,7 @@ export { Banner, CountBadge, EmptyState, ErrorState, Loading, OfflineBar, Skelet
 export { checkLooks, FitMeter, FitPoint, fitWords, StatusPill, Tally, type FitCheck } from './fit'
 export { DateField, FieldError, TextArea, TextField } from './fields'
 export { Icon, type IconName } from './icons'
+export { MessageField } from './message-field'
 export { Page } from './page'
 export { Scene } from './scene'
 export { SpeechBubble } from './speech-bubble'

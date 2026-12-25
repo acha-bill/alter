@@ -356,6 +356,25 @@ test('small screen, less motion, keyboard and no connection', async ({ page, con
   await expect(page.getByText('This was not sent')).toHaveCount(0)
 })
 
+test('the whole message box stays above a phone keyboard', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'Only phones have a keyboard on the screen')
+  await settle(page)
+  await page.goto('/agent')
+  const field = page.getByLabel('Message to Pip')
+  const bar = page.getByRole('navigation', { name: 'Main' })
+  await expect(field).toBeVisible()
+  await field.click()
+  // What is left of the page above a keyboard.
+  await page.setViewportSize({ width: 390, height: 400 })
+  await expect(bar).toBeHidden()
+  await page.keyboard.insertText('I enjoy tennis and long walks by the lake. '.repeat(8))
+  for (const part of [field, button(page, 'Send'), page.getByLabel('Don’t remember this')]) await expect(part).toBeInViewport({ ratio: 1 })
+  await check(page, '48-talk-keyboard')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(bar).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Pip at home' })).toBeVisible()
+})
+
 test('a page that did not load offers another try', async ({ page }) => {
   await settle(page)
   await page.route('**/v1/memories', (route) => route.fulfill({ status: 500, json: { error: { code: 'internal', message: 'Something broke.' } } }))

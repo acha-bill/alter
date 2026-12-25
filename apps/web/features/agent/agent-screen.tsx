@@ -2,7 +2,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'next/navigation'
-import { Suspense, useState } from 'react'
+import { Suspense, useRef, useState } from 'react'
 import { Button, ButtonLink, cx, EmptyState, ErrorState, Loading, Tabs, useToast } from '@/components'
 import { useMemories } from '@/features/memories/data'
 import { InterestsPanel } from '@/features/memories/interests-panel'
@@ -15,6 +15,7 @@ import { errorMessage } from '@/lib/api/errors'
 import { keys } from '@/lib/api/keys'
 import { useMe } from '@/lib/me'
 import { useRealtimeEvent } from '@/lib/realtime/provider'
+import { useTypingFrame } from '@/lib/use-typing-frame'
 import { useArrivalContext } from './arrival-context'
 import { ConversationPanel } from './conversation'
 import { useAgent, useCatalog, type Agent } from './data'
@@ -72,9 +73,20 @@ function Home({ agent }: { agent: Agent }) {
     void client.invalidateQueries({ queryKey: keys.memories })
   })
   const pending = requests.data?.items.filter(({ state }) => state === 'pending').length ?? 0
+  const frame = useRef<HTMLDivElement>(null)
+  const typing = useTypingFrame(frame, tab === 'talk')
 
   return (
-    <div className={cx('flex min-w-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(21rem,5fr)_7fr]', tab === 'talk' && 'max-lg:h-[calc(100dvh-var(--shell-top)-var(--shell-bottom))] max-lg:min-h-fit max-lg:flex-none')}>
+    <div
+      ref={frame}
+      data-typing={typing || undefined}
+      className={cx(
+        'group/home flex min-w-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(21rem,5fr)_7fr]',
+        tab === 'talk' && 'max-lg:h-[calc(100dvh-var(--shell-top)-var(--shell-bottom))] max-lg:flex-none',
+        // While someone types on a phone, the conversation has all the room there is.
+        typing ? 'fixed inset-x-0 z-40 bg-cream [container-type:size]' : tab === 'talk' && 'max-lg:min-h-fit',
+      )}
+    >
       <Room agent={agent} preview={tab === 'look' ? edit : null} speaking={talk.fresh} small={tab === 'talk'} pinned={tab === 'look'} />
       <Tabs
         label={`${agent.name}’s home`}
@@ -131,7 +143,7 @@ function Room({ agent, preview, speaking, small, pinned }: { agent: Agent; previ
     <section
       aria-label={`${agent.name} at home`}
       className={cx(
-        'relative shrink-0 overflow-hidden max-lg:mx-3 max-lg:mb-1 max-lg:rounded-lg lg:sticky lg:top-0 lg:h-dvh',
+        'relative shrink-0 overflow-hidden group-data-typing/home:hidden max-lg:mx-3 max-lg:mb-1 max-lg:rounded-lg lg:sticky lg:top-0 lg:h-dvh',
         small ? 'h-[clamp(11rem,25dvh,14rem)] max-lg:[@media(max-height:700px)]:h-37' : 'h-[clamp(11rem,28dvh,15rem)]',
         pinned && 'max-lg:sticky max-lg:top-2 max-lg:z-20 max-lg:shadow-lift',
       )}

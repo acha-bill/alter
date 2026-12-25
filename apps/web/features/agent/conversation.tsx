@@ -1,7 +1,7 @@
 'use client'
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Avatar, Banner, Button, ButtonLink, ConfirmAction, cx, ErrorState, Icon, Loading, Skeleton, SpeechBubble } from '@/components'
+import { Avatar, Banner, Button, ButtonLink, ConfirmAction, cx, ErrorState, Icon, Loading, MessageField, Skeleton, SpeechBubble } from '@/components'
 import { useWaiting } from '@/features/discoveries/api'
 import { useIntentions } from '@/features/intentions/api'
 import { useMe } from '@/lib/me'
@@ -66,7 +66,7 @@ export function ConversationPanel({ agent, talk, context, about, asked = 0, onCo
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div ref={scroller} role="region" aria-label={`Messages with ${agent.name}`} tabIndex={0} className="relative min-h-32 shrink grow basis-32 overflow-y-auto focus-visible:-outline-offset-3 px-5 py-5 sm:px-8">
+      <div ref={scroller} role="region" aria-label={`Messages with ${agent.name}`} tabIndex={0} className="relative min-h-24 shrink grow basis-32 group-data-typing/home:min-h-0 overflow-y-auto focus-visible:-outline-offset-3 px-5 py-5 sm:px-8">
         <div className="mx-auto flex min-h-full max-w-2xl flex-col justify-end">
           {history.isError && !history.data ? <ErrorState title="Your conversation did not load" error={history.error} onRetry={() => void history.refetch()} /> : !history.data ? (
             <Loading label="Loading your conversation" className="space-y-3"><Skeleton className="h-14 w-3/5" /><Skeleton className="ml-auto h-12 w-1/2" /><Skeleton className="h-20 w-2/3" /></Loading>
@@ -226,11 +226,6 @@ function Spent({ usage, agent, kept }: { usage: Allowance; agent: Agent; kept: s
 function Composer({ agent, talk, usage, context, about, onContextDone }: { agent: Agent; talk: Conversation; usage?: Allowance; context?: Context; about?: About; onContextDone: () => void }) {
   const { text, setText, outgoing, offRecord, setOffRecord } = talk
   const field = useRef<HTMLTextAreaElement>(null)
-  useLayoutEffect(() => {
-    const element = field.current!
-    element.style.height = 'auto'
-    element.style.height = `${Math.min(element.scrollHeight, 150)}px`
-  }, [text])
   const submit = (event?: FormEvent) => {
     event?.preventDefault()
     if (text.trim() && !outgoing) {
@@ -247,15 +242,11 @@ function Composer({ agent, talk, usage, context, about, onContextDone }: { agent
         {context && <ContextLine context={context} onRemove={() => { if (text === context.draft) setText(''); onContextDone(); field.current?.focus() }} />}
         <div className="flex items-end gap-2">
           <label htmlFor="to-agent" className="sr-only">Message to {agent.name}</label>
-          <textarea
-            id="to-agent" ref={field} rows={1} dir="auto" value={text} maxLength={MAX} placeholder={`Tell ${agent.name} what’s on your mind`} aria-describedby="to-agent-help"
-            onChange={(event) => setText(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || !window.matchMedia('(pointer: fine)').matches) return
-              event.preventDefault()
-              submit()
-            }}
-            className="block min-h-13 w-full min-w-0 resize-none rounded-lg bg-white px-4 py-3 leading-snug ring-1 ring-ink/45 placeholder:text-bark focus:ring-2 focus:ring-sea-700 focus:outline-none"
+          <MessageField
+            id="to-agent" ref={field} value={text} maxLength={MAX} placeholder={`Tell ${agent.name} what’s on your mind`} aria-describedby="to-agent-help"
+            onChange={setText} onSend={submit}
+            // Never most of what is left above a phone keyboard.
+            className="[--limit:min(9.375rem,40cqh)]"
           />
           <button type="submit" aria-disabled={Boolean(outgoing) || undefined} className={cx('flex min-h-13 shrink-0 items-center gap-2 rounded-full bg-clay-500 px-4 font-bold text-paper shadow-clay transition-[transform,background-color] duration-200 ease-settle hover:bg-clay-600 active:scale-95 sm:px-6', outgoing && 'opacity-60')}>
             Send<Icon name="forward" size={20} className="max-[359px]:hidden" />

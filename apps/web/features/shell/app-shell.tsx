@@ -76,7 +76,7 @@ function PhoneHeader({ path, me, floating }: { path: string; me?: Me; floating: 
 
 function PhoneBar({ path, me }: { path: string; me?: Me }) {
   return (
-    <nav aria-label="Main" className="pointer-events-none fixed inset-x-0 bottom-0 z-30 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:hidden">
+    <nav aria-label="Main" className="pointer-events-none fixed inset-x-0 bottom-0 z-30 [body:has([data-typing])_&]:hidden px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:hidden">
       <ul className="pointer-events-auto mx-auto flex max-w-lg rounded-[1.75rem] bg-paper p-1.5 shadow-lift ring-1 ring-ink/10">
         {destinations.map((item) => {
           const active = isActive(path, item)
