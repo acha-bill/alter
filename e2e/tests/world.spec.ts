@@ -6,6 +6,8 @@ import { signUp } from '../support/member'
 import { openCard } from '../support/world'
 
 test.use({ trace: 'off', screenshot: 'off' })
+// Without a graphics card every frame is drawn by the processor, and CI has none.
+test.describe.configure({ timeout: 120_000 })
 
 test('World catch-up, replay, resume and offline map', async ({ page, context }, info) => {
   const phone = info.project.name === 'phone'
@@ -232,7 +234,6 @@ async function visitArea(page: Page, area: string, { button, dialog, areas, dist
 }
 
 test('find a place by name and zoom in on a neighbourhood', async ({ page }, info) => {
-  test.setTimeout(120_000)
   const { button, dialog, shot } = await quietIsland(page, info)
   await expect(button('Find a place')).toBeInViewport({ ratio: 1 })
   await openCard(page)
@@ -264,7 +265,6 @@ test('find a place by name and zoom in on a neighbourhood', async ({ page }, inf
 })
 
 test('explore the ten neighbourhoods', async ({ page }, info) => {
-  test.setTimeout(120_000)
   // The other test covers the animated map. Drawing it for all ten takes a slow machine minutes.
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const { at, button, dialog, shot } = await quietIsland(page, info)
@@ -372,7 +372,6 @@ test('a connected agent walks from place to place, and says where it is', async 
 })
 
 test('public speech bubbles follow the speaker without revealing chat or offering live viewing', async ({ page }) => {
-  test.setTimeout(65_000)
   let speaker = 1
   const agent = { id: 'observer', name: 'Fern', avatar_id: 'moss', accent: 'default', accessory: 'none' }
   const visitors = [
@@ -415,7 +414,6 @@ test('public speech bubbles follow the speaker without revealing chat or offerin
 })
 
 test('the status card is a small button on a phone and goes away after use', async ({ page }, info) => {
-  test.setTimeout(120_000)
   const phone = info.project.name === 'phone'
   const agent = { id: 'card-test', name: 'Fern', avatar_id: 'moss', accent: 'default', accessory: 'none' }
   const person = { id: 'p1', first_name: 'Daniel', test_member: true, agent: { ...agent, name: 'Luna', avatar_id: 'fold' } }
