@@ -257,7 +257,8 @@ test('with the real services: search, question, introduction and open chat', asy
     await check(page, 'real-discovery')
     await page.getByLabel(/^Ask .* a question$/).fill(`How long have they been into ${subject}?`)
     await page.getByRole('button', { name: 'Send this question' }).click()
-    await expect(page.getByText(`How long have they been into ${subject}?`)).toBeVisible()
+    // The box can still hold the same words for a moment after the question shows as sent.
+    await expect(page.getByText(`How long have they been into ${subject}?`).and(page.locator(':not(textarea)'))).toBeVisible()
     await page.getByRole('button', { name: 'Ask for an introduction' }).click()
     const chat = page.getByRole('link', { name: `Open the chat with ${partner}` })
     await expect(chat).toBeVisible({ timeout: 60_000 })

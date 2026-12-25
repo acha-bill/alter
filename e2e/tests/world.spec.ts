@@ -1,3 +1,4 @@
+import type { Locator, Page, TestInfo } from '@playwright/test'
 import { expectAccessible } from '../support/axe'
 import { expect, test } from '../support/fixtures'
 import { newestLink } from '../support/mail'
@@ -172,17 +173,17 @@ test.describe('Crowded World', () => {
   })
 })
 
-test('explore the ten neighbourhoods and find a place by name', async ({ page }, info) => {
-  test.setTimeout(150_000)
+/** A new member on an island where only their own agent is out. Changing `at` moves the agent on the next load. */
+async function quietIsland(page: Page, info: TestInfo) {
+  const at = { district: 'cafe' }
   const agent = { id: 'island', name: 'Fern', avatar_id: 'moss', accent: 'default', accessory: 'none' }
-  let district = 'cafe'
   await page.route('**/v1/me', route => route.fulfill({ json: {
     first_name: 'Sam', timezone: 'UTC', plan: 'free', role: 'member', onboarding_step: 'done',
     unread: { discoveries: 0, chats: 0, notifications: 0, approvals: 0 },
   } }))
   await page.route('**/v1/world', route => route.fulfill({ json: {
     agent, neighbours: [], last_seq: 0,
-    activity: { state: 'exploring', district, text: district === 'beach' ? 'Fern is taking a walk along the water.' : 'Fern is picking a table on the terrace.', intention_id: null },
+    activity: { state: 'exploring', district: at.district, text: at.district === 'beach' ? 'Fern is taking a walk along the water.' : 'Fern is picking a table on the terrace.', intention_id: null },
   } }))
   await page.route('**/v1/world/events?*', route => route.fulfill({ json: { items: [], last_seq: 0 } }))
   const { email } = await signUp(page)
@@ -194,6 +195,46 @@ test('explore the ten neighbourhoods and find a place by name', async ({ page },
     await page.screenshot({ path: `/tmp/alter-island-${view}-${info.project.name}.png` })
   }
   const dialog = page.getByRole('dialog')
+  return { at, button, dialog, shot }
+}
+
+/** The whole island on screen, with the places grouped by neighbourhood. */
+async function wholeIsland(page: Page, info: TestInfo, button: (name: string) => Locator) {
+  if (info.project.name === 'desktop') await button('Expand map').click()
+  await button('Show whole island').click()
+  await expect(button('Exit expanded map')).toBeVisible()
+  const areas = page.locator('[data-kind=neighbourhood][data-state=shown]')
+  await expect(areas).toHaveCount(10)
+  const map = await (await page.request.get('/art/manifest.json')).json() as { world: { districts: Record<string, { neighbourhood: string }> } }
+  const districts = Object.entries(map.world.districts)
+  expect(districts).toHaveLength(45)
+  for (const id of ['tennis', 'track', 'basketball', 'pool', 'cinema', 'pavilion']) {
+    await expect(page.locator(`[data-label="${id}"]`)).toHaveCount(0)
+  }
+  const groups = new Set(districts.map(([, place]) => place.neighbourhood))
+  expect(groups.size).toBe(10)
+  return { areas, districts, groups }
+}
+
+/** Zooms in on a neighbourhood, opens a place in it and goes back out. */
+async function visitArea(page: Page, area: string, { button, dialog, areas, districts }: { button: (name: string) => Locator; dialog: Locator; areas: Locator; districts: [string, { neighbourhood: string }][] }) {
+  const places = districts.filter(([, place]) => place.neighbourhood === area)
+  expect(places.length).toBeGreaterThan(0)
+  await button('Zoom in on ' + area).click()
+  for (const [id] of places) await expect(page.locator(`[data-label="${id}"]`)).toHaveAttribute('data-state', 'shown')
+  const [id] = places.find(([key]) => key !== 'home' && key !== 'cafe')!
+  const target = page.locator(`[data-label="${id}"]`)
+  await target.click()
+  await expect(dialog.getByRole('link', { name: 'Ask Fern to look here' })).toHaveAttribute('href', '/agent?district=' + id)
+  await page.goBack()
+  await expect(dialog).toBeHidden()
+  await button('Show whole island').click()
+  await expect(areas).toHaveCount(10)
+}
+
+test('find a place by name and zoom in on a neighbourhood', async ({ page }, info) => {
+  test.setTimeout(120_000)
+  const { button, dialog, shot } = await quietIsland(page, info)
   await expect(button('Find a place')).toBeInViewport({ ratio: 1 })
   await openCard(page)
   await expect(page.getByText('Fern is picking a table on the terrace', { exact: true })).toBeVisible()
@@ -217,36 +258,20 @@ test('explore the ten neighbourhoods and find a place by name', async ({ page },
   await button('Bowling Alley').click()
   await expect(dialog.getByRole('link', { name: 'Ask Fern to look here' })).toHaveAttribute('href', '/agent?district=bowling')
   await page.goBack()
-  if (info.project.name === 'desktop') await button('Expand map').click()
-  await button('Show whole island').click()
-  await expect(button('Exit expanded map')).toBeVisible()
-  const areas = page.locator('[data-kind=neighbourhood][data-state=shown]')
-  await expect(areas).toHaveCount(10)
+  const { areas, districts, groups } = await wholeIsland(page, info, button)
   await expectAccessible(page)
   await shot('overview')
-  const map = await (await page.request.get('/art/manifest.json')).json() as { world: { districts: Record<string, { neighbourhood: string }> } }
-  const districts = Object.entries(map.world.districts)
-  expect(districts).toHaveLength(45)
-  for (const id of ['tennis', 'track', 'basketball', 'pool', 'cinema', 'pavilion']) {
-    await expect(page.locator(`[data-label="${id}"]`)).toHaveCount(0)
-  }
-  const groups = new Set(districts.map(([, place]) => place.neighbourhood))
-  expect(groups.size).toBe(10)
-  for (const area of groups) {
-    const places = districts.filter(([, place]) => place.neighbourhood === area)
-    expect(places.length).toBeGreaterThan(0)
-    await button('Zoom in on ' + area).click()
-    for (const [id] of places) await expect(page.locator(`[data-label="${id}"]`)).toHaveAttribute('data-state', 'shown')
-    const [id] = places.find(([key]) => key !== 'home' && key !== 'cafe')!
-    const target = page.locator(`[data-label="${id}"]`)
-    await target.click()
-    await expect(dialog.getByRole('link', { name: 'Ask Fern to look here' })).toHaveAttribute('href', '/agent?district=' + id)
-    await page.goBack()
-    await expect(dialog).toBeHidden()
-    await button('Show whole island').click()
-    await expect(areas).toHaveCount(10)
-  }
-  district = 'beach'
+  await visitArea(page, [...groups][0]!, { button, dialog, areas, districts })
+})
+
+test('explore the ten neighbourhoods', async ({ page }, info) => {
+  test.setTimeout(120_000)
+  // The other test covers the animated map. Drawing it for all ten takes a slow machine minutes.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const { at, button, dialog, shot } = await quietIsland(page, info)
+  const { areas, districts, groups } = await wholeIsland(page, info, button)
+  for (const area of groups) await visitArea(page, area, { button, dialog, areas, districts })
+  at.district = 'beach'
   await page.reload()
   await expect(page.locator('[data-label="agent"]')).toHaveAttribute('data-state', 'shown')
   await expectAccessible(page)
